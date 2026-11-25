@@ -1,0 +1,168 @@
+{
+  "source": "https://giotaugiave.dsvn.vn/api/banggiotau/C",
+  "train": "SE4",
+  "chieu": "C",
+  "stops": [
+    {
+      "maGa": "SGO",
+      "tenGa": "Sài Gòn",
+      "km": 0,
+      "gioDi": "19:20:00",
+      "ngaySo": 0
+    },
+    {
+      "maGa": "DIA",
+      "tenGa": "Dĩ An",
+      "km": 19,
+      "gioDi": "19:51:00",
+      "ngaySo": 0
+    },
+    {
+      "maGa": "BHO",
+      "tenGa": "Biên Hòa",
+      "km": 29,
+      "gioDi": "20:07:00",
+      "ngaySo": 0
+    },
+    {
+      "maGa": "LKH",
+      "tenGa": "Long Khánh",
+      "km": 77,
+      "gioDi": "21:09:00",
+      "ngaySo": 0
+    },
+    {
+      "maGa": "MMA",
+      "tenGa": "Bình Thuận",
+      "km": 175,
+      "gioDi": "22:56:00",
+      "ngaySo": 0
+    },
+    {
+      "maGa": "NTR",
+      "tenGa": "Nha Trang",
+      "km": 411,
+      "gioDi": "02:47:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "THA",
+      "tenGa": "Tuy Hoà",
+      "km": 528,
+      "gioDi": "04:55:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "DTR",
+      "tenGa": "Diêu Trì",
+      "km": 630,
+      "gioDi": "06:51:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "BSN",
+      "tenGa": "Bồng Sơn",
+      "km": 709,
+      "gioDi": "08:09:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "QNG",
+      "tenGa": "Quảng Ngãi",
+      "km": 798,
+      "gioDi": "09:45:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "TKY",
+      "tenGa": "Tam Kỳ",
+      "km": 861,
+      "gioDi": "10:53:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "DNA",
+      "tenGa": "Đà Nẵng",
+      "km": 935,
+      "gioDi": "12:28:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "HUE",
+      "tenGa": "Huế",
+      "km": 1038,
+      "gioDi": "15:10:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "DHA",
+      "tenGa": "Đông Hà",
+      "km": 1104,
+      "gioDi": "16:25:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "DHO",
+      "tenGa": "Đồng Hới",
+      "km": 1204,
+      "gioDi": "18:18:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "HPO",
+      "tenGa": "Hương Phố",
+      "km": 1339,
+      "gioDi": "20:55:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "YTR",
+      "tenGa": "Yên Trung",
+      "km": 1386,
+      "gioDi": "21:56:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "VIN",
+      "tenGa": "Vinh",
+      "km": 1407,
+      "gioDi": "22:27:00",
+      "ngaySo": 1
+    },
+    {
+      "maGa": "THO",
+      "tenGa": "Thanh Hoá",
+      "km": 1551,
+      "gioDi": "01:08:00",
+      "ngaySo": 2
+    },
+    {
+      "maGa": "NBI",
+      "tenGa": "Ninh Bình",
+      "km": 1611,
+      "gioDi": "02:14:00",
+      "ngaySo": 2
+    },
+    {
+      "maGa": "NDI",
+      "tenGa": "Nam Định",
+      "km": 1639,
+      "gioDi": "02:52:00",
+      "ngaySo": 2
+    },
+    {
+      "maGa": "PLY",
+      "tenGa": "Phủ Lý",
+      "km": 1670,
+      "gioDi": "03:31:00",
+      "ngaySo": 2
+    },
+    {
+      "maGa": "HNO",
+      "tenGa": "Hà Nội",
+      "km": 1726,
+      "gioDi": "04:36:00",
+      "ngaySo": 2
+    }
+  ]
+}
