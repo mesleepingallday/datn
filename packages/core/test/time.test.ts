@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, isOperating, toInstant, vnToday } from '../src/index';
+
+describe('addDays', () => {
+  it('rolls over a year boundary', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+});
+
+describe('toInstant', () => {
+  it('maps day_offset + minutes on the service date to a UTC instant', () => {
+    // 02-Dec 04:30 VN
+    expect(toInstant('2026-12-01', 1, 4 * 60 + 30).toISOString()).toBe('2026-12-01T21:30:00.000Z');
+  });
+
+  it('puts VN local midnight on the previous UTC day', () => {
+    expect(toInstant('2026-12-01', 0, 0).toISOString()).toBe('2026-11-30T17:00:00.000Z');
+  });
+});
+
+describe('vnToday', () => {
+  it('returns the VN calendar date, which is ahead of UTC in the evening', () => {
+    expect(vnToday(new Date('2026-12-01T18:00:00Z'))).toBe('2026-12-02');
+  });
+});
+
+describe('isOperating', () => {
+  it('treats 127 as daily', () => {
+    expect(isOperating(127, '2026-12-06')).toBe(true);
+  });
+
+  it('excludes Sunday from a Mon-Fri mask', () => {
+    // Mon–Fri only; 06-Dec-2026 is a Sunday
+    expect(isOperating(0b0011111, '2026-12-06')).toBe(false);
+  });
+});
