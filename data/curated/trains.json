@@ -1,32 +1,160 @@
 [
   {
     "code": "SE1",
-    "nameVi": "Tàu Thống Nhất SE1",
-    "nameEn": "Reunification Express SE1",
     "type": "SE",
     "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE1",
+    "nameEn": "Reunification Express SE1",
     "stops": [
       {
-        "stationCode": "HN",
+        "stationCode": "HNO",
         "seq": 1,
         "dayOffset": 0,
         "arrMin": null,
-        "depMin": 1165,
+        "depMin": 1305,
         "km": 0
       },
       {
-        "stationCode": "DN",
+        "stationCode": "PLY",
         "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1370,
+        "km": 56
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1406,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 4,
         "dayOffset": 1,
-        "arrMin": 630,
-        "depMin": 642,
+        "arrMin": null,
+        "depMin": 3,
+        "km": 115
+      },
+      {
+        "stationCode": "THO",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 70,
+        "km": 175
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 208,
+        "km": 319
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 287,
+        "km": 387
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 453,
+        "km": 522
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 553,
+        "km": 622
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 630,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 809,
         "km": 791
       },
       {
-        "stationCode": "SG",
-        "seq": 3,
+        "stationCode": "TKY",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 889,
+        "km": 865
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 959,
+        "km": 928
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1130,
+        "km": 1096
+      },
+      {
+        "stationCode": "THA",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1238,
+        "km": 1198
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1362,
+        "km": 1315
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 17,
         "dayOffset": 2,
-        "arrMin": 305,
+        "arrMin": null,
+        "depMin": 332,
+        "km": 1697
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 18,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 349,
+        "km": 1707
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 19,
+        "dayOffset": 2,
+        "arrMin": 390,
         "depMin": null,
         "km": 1726
       }
@@ -34,13 +162,13 @@
   },
   {
     "code": "SE2",
-    "nameVi": "Tàu Thống Nhất SE2",
-    "nameEn": "Reunification Express SE2",
     "type": "SE",
     "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE2",
+    "nameEn": "Reunification Express SE2",
     "stops": [
       {
-        "stationCode": "SG",
+        "stationCode": "SGO",
         "seq": 1,
         "dayOffset": 0,
         "arrMin": null,
@@ -48,18 +176,1906 @@
         "km": 0
       },
       {
-        "stationCode": "DN",
+        "stationCode": "DIA",
         "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1266,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1283,
+        "km": 29
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 4,
         "dayOffset": 1,
-        "arrMin": 800,
-        "depMin": 815,
+        "arrMin": null,
+        "depMin": 231,
+        "km": 411
+      },
+      {
+        "stationCode": "THA",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 357,
+        "km": 528
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 482,
+        "km": 630
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 643,
+        "km": 798
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 708,
+        "km": 861
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 801,
         "km": 935
       },
       {
-        "stationCode": "HN",
-        "seq": 3,
+        "stationCode": "HUE",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 954,
+        "km": 1038
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1029,
+        "km": 1104
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1148,
+        "km": 1204
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1247,
+        "km": 1290
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1388,
+        "km": 1407
+      },
+      {
+        "stationCode": "THO",
+        "seq": 15,
         "dayOffset": 2,
-        "arrMin": 280,
+        "arrMin": null,
+        "depMin": 137,
+        "km": 1551
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 16,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 204,
+        "km": 1611
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 17,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 242,
+        "km": 1639
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 18,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 279,
+        "km": 1670
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 19,
+        "dayOffset": 2,
+        "arrMin": 342,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE3",
+    "type": "SE",
+    "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE3",
+    "nameEn": "Reunification Express SE3",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1160,
+        "km": 0
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1224,
+        "km": 56
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1260,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1296,
+        "km": 115
+      },
+      {
+        "stationCode": "THO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1361,
+        "km": 175
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 60,
+        "km": 319
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 297,
+        "km": 522
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 398,
+        "km": 622
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 475,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 643,
+        "km": 791
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 759,
+        "km": 865
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 831,
+        "km": 928
+      },
+      {
+        "stationCode": "BSN",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 925,
+        "km": 1017
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1014,
+        "km": 1096
+      },
+      {
+        "stationCode": "THA",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1148,
+        "km": 1198
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1272,
+        "km": 1315
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1372,
+        "km": 1408
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 18,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 217,
+        "km": 1649
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 19,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 282,
+        "km": 1697
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 20,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 299,
+        "km": 1707
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 21,
+        "dayOffset": 2,
+        "arrMin": 330,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE4",
+    "type": "SE",
+    "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE4",
+    "nameEn": "Reunification Express SE4",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1160,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1191,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1207,
+        "km": 29
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1269,
+        "km": 77
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1376,
+        "km": 175
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 167,
+        "km": 411
+      },
+      {
+        "stationCode": "THA",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 295,
+        "km": 528
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 411,
+        "km": 630
+      },
+      {
+        "stationCode": "BSN",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 489,
+        "km": 709
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 585,
+        "km": 798
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 653,
+        "km": 861
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 748,
+        "km": 935
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 910,
+        "km": 1038
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 985,
+        "km": 1104
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1098,
+        "km": 1204
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1255,
+        "km": 1339
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1316,
+        "km": 1386
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1347,
+        "km": 1407
+      },
+      {
+        "stationCode": "THO",
+        "seq": 19,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 68,
+        "km": 1551
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 20,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 134,
+        "km": 1611
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 21,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 172,
+        "km": 1639
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 22,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 211,
+        "km": 1670
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 23,
+        "dayOffset": 2,
+        "arrMin": 276,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE5",
+    "type": "SE",
+    "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE5",
+    "nameEn": "Reunification Express SE5",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 480,
+        "km": 0
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 544,
+        "km": 56
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 580,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 616,
+        "km": 115
+      },
+      {
+        "stationCode": "BSO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 650,
+        "km": 141
+      },
+      {
+        "stationCode": "THO",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 687,
+        "km": 175
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 829,
+        "km": 319
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 854,
+        "km": 340
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 9,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 912,
+        "km": 387
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 10,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 976,
+        "km": 436
+      },
+      {
+        "stationCode": "MLE",
+        "seq": 11,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1034,
+        "km": 482
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 12,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1091,
+        "km": 522
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 13,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1206,
+        "km": 622
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 14,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1300,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 36,
+        "km": 791
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 190,
+        "km": 928
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 362,
+        "km": 1096
+      },
+      {
+        "stationCode": "LHA",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 439,
+        "km": 1154
+      },
+      {
+        "stationCode": "THA",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 492,
+        "km": 1198
+      },
+      {
+        "stationCode": "GIA",
+        "seq": 20,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 556,
+        "km": 1254
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 21,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 625,
+        "km": 1315
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 22,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 728,
+        "km": 1408
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 23,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 868,
+        "km": 1551
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 24,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 975,
+        "km": 1649
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 25,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1040,
+        "km": 1697
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 26,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1057,
+        "km": 1707
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 27,
+        "dayOffset": 1,
+        "arrMin": 1100,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE6",
+    "type": "SE",
+    "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE6",
+    "nameEn": "Reunification Express SE6",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 525,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 556,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 572,
+        "km": 29
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 734,
+        "km": 175
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 973,
+        "km": 411
+      },
+      {
+        "stationCode": "NHO",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1018,
+        "km": 445
+      },
+      {
+        "stationCode": "GIA",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1048,
+        "km": 472
+      },
+      {
+        "stationCode": "THA",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1112,
+        "km": 528
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 9,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1239,
+        "km": 630
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 10,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1405,
+        "km": 798
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 121,
+        "km": 935
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 289,
+        "km": 1038
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 364,
+        "km": 1104
+      },
+      {
+        "stationCode": "MDU",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 449,
+        "km": 1175
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 505,
+        "km": 1204
+      },
+      {
+        "stationCode": "MLE",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 554,
+        "km": 1244
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 667,
+        "km": 1339
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 724,
+        "km": 1386
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 755,
+        "km": 1407
+      },
+      {
+        "stationCode": "CSY",
+        "seq": 20,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 817,
+        "km": 1447
+      },
+      {
+        "stationCode": "MKH",
+        "seq": 21,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 903,
+        "km": 1529
+      },
+      {
+        "stationCode": "THO",
+        "seq": 22,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 929,
+        "km": 1551
+      },
+      {
+        "stationCode": "BSO",
+        "seq": 23,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 979,
+        "km": 1585
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 24,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1015,
+        "km": 1611
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 25,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1053,
+        "km": 1639
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 26,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1091,
+        "km": 1670
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 27,
+        "dayOffset": 1,
+        "arrMin": 1154,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE7",
+    "type": "SE",
+    "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE7",
+    "nameEn": "Reunification Express SE7",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 360,
+        "km": 0
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 424,
+        "km": 56
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 460,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 496,
+        "km": 115
+      },
+      {
+        "stationCode": "THO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 562,
+        "km": 175
+      },
+      {
+        "stationCode": "MKH",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 588,
+        "km": 197
+      },
+      {
+        "stationCode": "CSY",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 673,
+        "km": 279
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 719,
+        "km": 319
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 9,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 755,
+        "km": 340
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 10,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 814,
+        "km": 387
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 11,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 879,
+        "km": 436
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 12,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 987,
+        "km": 522
+      },
+      {
+        "stationCode": "MDU",
+        "seq": 13,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1022,
+        "km": 551
+      },
+      {
+        "stationCode": "MTR",
+        "seq": 14,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1044,
+        "km": 565
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 15,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1105,
+        "km": 622
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 16,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1183,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 17,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1350,
+        "km": 791
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 76,
+        "km": 928
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 252,
+        "km": 1096
+      },
+      {
+        "stationCode": "THA",
+        "seq": 20,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 394,
+        "km": 1198
+      },
+      {
+        "stationCode": "NHO",
+        "seq": 21,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 483,
+        "km": 1281
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 22,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 527,
+        "km": 1315
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 23,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 625,
+        "km": 1408
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 24,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 780,
+        "km": 1551
+      },
+      {
+        "stationCode": "SKI",
+        "seq": 25,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 855,
+        "km": 1603
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 26,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 907,
+        "km": 1649
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 27,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 972,
+        "km": 1697
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 28,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 989,
+        "km": 1707
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 29,
+        "dayOffset": 1,
+        "arrMin": 1020,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE8",
+    "type": "SE",
+    "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE8",
+    "nameEn": "Reunification Express SE8",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 360,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 391,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 407,
+        "km": 29
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 469,
+        "km": 77
+      },
+      {
+        "stationCode": "SKI",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 520,
+        "km": 123
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 582,
+        "km": 175
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 730,
+        "km": 318
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 843,
+        "km": 411
+      },
+      {
+        "stationCode": "THA",
+        "seq": 9,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 970,
+        "km": 528
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 10,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1087,
+        "km": 630
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 11,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1261,
+        "km": 798
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 12,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1421,
+        "km": 935
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 137,
+        "km": 1038
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 211,
+        "km": 1104
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 334,
+        "km": 1204
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 457,
+        "km": 1290
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 520,
+        "km": 1339
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 581,
+        "km": 1386
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 612,
+        "km": 1407
+      },
+      {
+        "stationCode": "THO",
+        "seq": 20,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 773,
+        "km": 1551
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 21,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 839,
+        "km": 1611
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 22,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 879,
+        "km": 1639
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 23,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 917,
+        "km": 1670
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 24,
+        "dayOffset": 1,
+        "arrMin": 980,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE9",
+    "type": "SE",
+    "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE9",
+    "nameEn": "Reunification Express SE9",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 780,
+        "km": 0
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 844,
+        "km": 56
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 881,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 917,
+        "km": 115
+      },
+      {
+        "stationCode": "BSO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 950,
+        "km": 141
+      },
+      {
+        "stationCode": "THO",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 987,
+        "km": 175
+      },
+      {
+        "stationCode": "MKH",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1013,
+        "km": 197
+      },
+      {
+        "stationCode": "CSY",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1096,
+        "km": 279
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 9,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1142,
+        "km": 319
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 10,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1169,
+        "km": 340
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 11,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1227,
+        "km": 387
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 12,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1316,
+        "km": 436
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 13,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1437,
+        "km": 522
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 192,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 363,
+        "km": 791
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 457,
+        "km": 865
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 527,
+        "km": 928
+      },
+      {
+        "stationCode": "DPH",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 599,
+        "km": 968
+      },
+      {
+        "stationCode": "BSN",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 660,
+        "km": 1017
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 20,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 749,
+        "km": 1096
+      },
+      {
+        "stationCode": "THA",
+        "seq": 21,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 859,
+        "km": 1198
+      },
+      {
+        "stationCode": "GIA",
+        "seq": 22,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 936,
+        "km": 1254
+      },
+      {
+        "stationCode": "NHO",
+        "seq": 23,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 966,
+        "km": 1281
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 24,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1023,
+        "km": 1315
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 25,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1132,
+        "km": 1408
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 26,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1292,
+        "km": 1551
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 27,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 59,
+        "km": 1649
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 28,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 157,
+        "km": 1697
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 29,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 174,
+        "km": 1707
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 30,
+        "dayOffset": 2,
+        "arrMin": 206,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE10",
+    "type": "SE",
+    "operatingDays": 127,
+    "nameVi": "Tàu Thống Nhất SE10",
+    "nameEn": "Reunification Express SE10",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 795,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 826,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 842,
+        "km": 29
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 909,
+        "km": 77
+      },
+      {
+        "stationCode": "SKI",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 971,
+        "km": 123
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1032,
+        "km": 175
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1166,
+        "km": 318
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1318,
+        "km": 411
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 124,
+        "km": 630
+      },
+      {
+        "stationCode": "BSN",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 236,
+        "km": 709
+      },
+      {
+        "stationCode": "DPH",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 309,
+        "km": 758
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 358,
+        "km": 798
+      },
+      {
+        "stationCode": "NTH",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 399,
+        "km": 836
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 430,
+        "km": 861
+      },
+      {
+        "stationCode": "TKI",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 470,
+        "km": 901
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 539,
+        "km": 935
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 735,
+        "km": 1038
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 810,
+        "km": 1104
+      },
+      {
+        "stationCode": "MTR",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 870,
+        "km": 1161
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 20,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 930,
+        "km": 1204
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 21,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1057,
+        "km": 1290
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 22,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1130,
+        "km": 1339
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 23,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1204,
+        "km": 1386
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 24,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1233,
+        "km": 1407
+      },
+      {
+        "stationCode": "CSY",
+        "seq": 25,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1275,
+        "km": 1447
+      },
+      {
+        "stationCode": "MKH",
+        "seq": 26,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1359,
+        "km": 1529
+      },
+      {
+        "stationCode": "THO",
+        "seq": 27,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 1435,
+        "km": 1551
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 28,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 117,
+        "km": 1639
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 29,
+        "dayOffset": 2,
+        "arrMin": null,
+        "depMin": 155,
+        "km": 1670
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 30,
+        "dayOffset": 2,
+        "arrMin": 220,
         "depMin": null,
         "km": 1726
       }

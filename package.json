@@ -13,7 +13,8 @@
     "db:seed": "pnpm --filter @vr/db db:seed",
     "db:generate": "pnpm --filter @vr/db db:generate",
     "db:migrate": "pnpm --filter @vr/db db:migrate",
-    "data:check": "pnpm --filter @vr/db data:check"
+    "data:check": "pnpm --filter @vr/db data:check",
+    "data:convert": "pnpm --filter @vr/scraper data:convert"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

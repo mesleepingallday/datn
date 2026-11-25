@@ -242,6 +242,13 @@ importers:
         version: 4.23.15
 
   packages/scraper:
+    dependencies:
+      '@vr/core':
+        specifier: workspace:*
+        version: link:../core
+      '@vr/db':
+        specifier: workspace:*
+        version: link:../db
     devDependencies:
       playwright:
         specifier: ^1.50.0

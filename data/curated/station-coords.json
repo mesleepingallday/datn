@@ -1,0 +1,344 @@
+[
+  {
+    "code": "HNO",
+    "nameVi": "Hà Nội",
+    "nameEn": "Ha Noi",
+    "province": "Hà Nội",
+    "lat": 21.02417,
+    "lng": 105.84083,
+    "source": "https://www.wikidata.org/wiki/Q1207323"
+  },
+  {
+    "code": "PLY",
+    "nameVi": "Phủ Lý",
+    "nameEn": "Phu Ly",
+    "province": "Ninh Bình",
+    "lat": 20.54056,
+    "lng": 105.91306,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Phủ_Lý"
+  },
+  {
+    "code": "NDI",
+    "nameVi": "Nam Định",
+    "nameEn": "Nam Dinh",
+    "province": "Ninh Bình",
+    "lat": 20.42194,
+    "lng": 106.16389,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Nam_Định"
+  },
+  {
+    "code": "NBI",
+    "nameVi": "Ninh Bình",
+    "nameEn": "Ninh Binh",
+    "province": "Ninh Bình",
+    "lat": 20.242,
+    "lng": 105.97486,
+    "source": "https://www.wikidata.org/wiki/Q16877130"
+  },
+  {
+    "code": "THO",
+    "nameVi": "Thanh Hoá",
+    "nameEn": "Thanh Hoa",
+    "province": "Thanh Hóa",
+    "lat": 19.81167,
+    "lng": 105.76694,
+    "source": "https://www.wikidata.org/wiki/Q7710349"
+  },
+  {
+    "code": "VIN",
+    "nameVi": "Vinh",
+    "nameEn": "Vinh",
+    "province": "Nghệ An",
+    "lat": 18.68833,
+    "lng": 105.66444,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Vinh"
+  },
+  {
+    "code": "HPO",
+    "nameVi": "Hương Phố",
+    "nameEn": "Huong Pho",
+    "province": "Hà Tĩnh",
+    "lat": 18.16972,
+    "lng": 105.70778,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Hương_Phố"
+  },
+  {
+    "code": "DHO",
+    "nameVi": "Đồng Hới",
+    "nameEn": "Dong Hoi",
+    "province": "Quảng Trị",
+    "lat": 17.46887,
+    "lng": 106.59967,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Đồng_Hới"
+  },
+  {
+    "code": "DHA",
+    "nameVi": "Đông Hà",
+    "nameEn": "Dong Ha",
+    "province": "Quảng Trị",
+    "lat": 16.81111,
+    "lng": 107.11167,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Đông_Hà"
+  },
+  {
+    "code": "HUE",
+    "nameVi": "Huế",
+    "nameEn": "Hue",
+    "province": "Thành phố Huế",
+    "lat": 16.4565,
+    "lng": 107.578,
+    "source": "https://www.wikidata.org/wiki/Q994118"
+  },
+  {
+    "code": "DNA",
+    "nameVi": "Đà Nẵng",
+    "nameEn": "Da Nang",
+    "province": "Đà Nẵng",
+    "lat": 16.0716,
+    "lng": 108.2092,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Đà_Nẵng"
+  },
+  {
+    "code": "TKY",
+    "nameVi": "Tam Kỳ",
+    "nameEn": "Tam Ky",
+    "province": "Đà Nẵng",
+    "lat": 15.5575,
+    "lng": 108.48278,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Tam_Kỳ"
+  },
+  {
+    "code": "QNG",
+    "nameVi": "Quảng Ngãi",
+    "nameEn": "Quang Ngai",
+    "province": "Quảng Ngãi",
+    "lat": 15.12078,
+    "lng": 108.78114,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Quảng_Ngãi"
+  },
+  {
+    "code": "DTR",
+    "nameVi": "Diêu Trì",
+    "nameEn": "Dieu Tri",
+    "province": "Gia Lai",
+    "lat": 13.80722,
+    "lng": 109.14361,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Diêu_Trì"
+  },
+  {
+    "code": "THA",
+    "nameVi": "Tuy Hoà",
+    "nameEn": "Tuy Hoa",
+    "province": "Đắk Lắk",
+    "lat": 13.0881,
+    "lng": 109.2973,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Tuy_H%C3%B2a"
+  },
+  {
+    "code": "NTR",
+    "nameVi": "Nha Trang",
+    "nameEn": "Nha Trang",
+    "province": "Khánh Hòa",
+    "lat": 12.24833,
+    "lng": 109.18417,
+    "source": "https://www.wikidata.org/wiki/Q3097205"
+  },
+  {
+    "code": "BHO",
+    "nameVi": "Biên Hòa",
+    "nameEn": "Bien Hoa",
+    "province": "Đồng Nai",
+    "lat": 10.95056,
+    "lng": 106.82639,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Biên_Hòa"
+  },
+  {
+    "code": "DIA",
+    "nameVi": "Dĩ An",
+    "nameEn": "Di An",
+    "province": "Thành phố Hồ Chí Minh",
+    "lat": 10.90778,
+    "lng": 106.76917,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Dĩ_An"
+  },
+  {
+    "code": "SGO",
+    "nameVi": "Sài Gòn",
+    "nameEn": "Sai Gon",
+    "province": "Thành phố Hồ Chí Minh",
+    "lat": 10.78121,
+    "lng": 106.6772,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Sài_Gòn"
+  },
+  {
+    "code": "LKH",
+    "nameVi": "Long Khánh",
+    "nameEn": "Long Khanh",
+    "province": "Đồng Nai",
+    "lat": 10.93333,
+    "lng": 107.24583,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Long_Khánh"
+  },
+  {
+    "code": "SKI",
+    "nameVi": "Suối Kiết",
+    "nameEn": "Suoi Kiet",
+    "province": "Lâm Đồng",
+    "lat": 10.96833,
+    "lng": 107.63028,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Suối_Kiết"
+  },
+  {
+    "code": "MMA",
+    "nameVi": "Bình Thuận",
+    "nameEn": "Binh Thuan",
+    "province": "Lâm Đồng",
+    "lat": 10.96861,
+    "lng": 108.00306,
+    "source": "https://www.wikidata.org/wiki/Q4914343"
+  },
+  {
+    "code": "TCH",
+    "nameVi": "Tháp Chàm",
+    "nameEn": "Thap Cham",
+    "province": "Khánh Hòa",
+    "lat": 11.59722,
+    "lng": 108.95,
+    "source": "https://www.wikidata.org/wiki/Q2215367"
+  },
+  {
+    "code": "BSN",
+    "nameVi": "Bồng Sơn",
+    "nameEn": "Bong Son",
+    "province": "Gia Lai",
+    "lat": 14.43833,
+    "lng": 109.01944,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Bồng_Sơn"
+  },
+  {
+    "code": "DPH",
+    "nameVi": "Đức Phổ",
+    "nameEn": "Duc Pho",
+    "province": "Quảng Ngãi",
+    "lat": 14.80972,
+    "lng": 108.94639,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Đức_Phổ"
+  },
+  {
+    "code": "NTH",
+    "nameVi": "Núi Thành",
+    "nameEn": "Nui Thanh",
+    "province": "Đà Nẵng",
+    "lat": 15.42111,
+    "lng": 108.66972,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Núi_Thành"
+  },
+  {
+    "code": "TKI",
+    "nameVi": "Trà Kiệu",
+    "nameEn": "Tra Kieu",
+    "province": "Đà Nẵng",
+    "lat": 15.80944,
+    "lng": 108.23111,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Trà_Kiệu"
+  },
+  {
+    "code": "MTR",
+    "nameVi": "Mỹ Trạch",
+    "nameEn": "My Trach",
+    "province": "Quảng Trị",
+    "lat": 17.18687,
+    "lng": 106.80625,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Mỹ_Trạch"
+  },
+  {
+    "code": "DLE",
+    "nameVi": "Đồng Lê",
+    "nameEn": "Dong Le",
+    "province": "Quảng Trị",
+    "lat": 17.88778,
+    "lng": 106.02194,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Đồng_Lê"
+  },
+  {
+    "code": "YTR",
+    "nameVi": "Yên Trung",
+    "nameEn": "Yen Trung",
+    "province": "Hà Tĩnh",
+    "lat": 18.52361,
+    "lng": 105.58778,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Yên_Trung"
+  },
+  {
+    "code": "CSY",
+    "nameVi": "Chợ Sy",
+    "nameEn": "Cho Sy",
+    "province": "Nghệ An",
+    "lat": 19.0075,
+    "lng": 105.57583,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Chợ_Sy"
+  },
+  {
+    "code": "MKH",
+    "nameVi": "Minh Khôi",
+    "nameEn": "Minh Khoi",
+    "province": "Thanh Hóa",
+    "lat": 19.63278,
+    "lng": 105.70194,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Minh_Khôi"
+  },
+  {
+    "code": "BSO",
+    "nameVi": "Bỉm Sơn",
+    "nameEn": "Bim Son",
+    "province": "Thanh Hóa",
+    "lat": 20.08139,
+    "lng": 105.85528,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Bỉm_Sơn"
+  },
+  {
+    "code": "MLE",
+    "nameVi": "Minh Lệ",
+    "nameEn": "Minh Le",
+    "province": "Quảng Trị",
+    "lat": 17.71222,
+    "lng": 106.37028,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Minh_Lệ"
+  },
+  {
+    "code": "LHA",
+    "nameVi": "La Hai",
+    "nameEn": "La Hai",
+    "province": "Đắk Lắk",
+    "lat": 13.38167,
+    "lng": 109.10583,
+    "source": "https://vi.wikipedia.org/wiki/Ga_La_Hai"
+  },
+  {
+    "code": "GIA",
+    "nameVi": "Giã",
+    "nameEn": "Gia",
+    "province": "Khánh Hòa",
+    "lat": 12.7,
+    "lng": 109.22361,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Giã"
+  },
+  {
+    "code": "NHO",
+    "nameVi": "Ninh Hoà",
+    "nameEn": "Ninh Hoa",
+    "province": "Khánh Hòa",
+    "lat": 12.48889,
+    "lng": 109.12278,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Ninh_Hòa"
+  },
+  {
+    "code": "MDU",
+    "nameVi": "Mỹ Đức",
+    "nameEn": "My Duc",
+    "province": "Quảng Trị",
+    "lat": 17.23833,
+    "lng": 106.69583,
+    "source": "https://vi.wikipedia.org/wiki/Ga_Mỹ_Đức"
+  }
+]
