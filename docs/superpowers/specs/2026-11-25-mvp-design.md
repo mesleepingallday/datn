@@ -59,3 +59,9 @@ The design doc reviewed and approved by the user. The later implementation is ve
 - **Models:** Sonnet 5.5 runs chat and routing. Haiku 5.5 is used only for scraper normalization. Chat turns and tokens are capped, and the system prompt and tools use prompt caching.
 - **Geo:** PostGIS only if the host offers it for free. Otherwise, haversine in SQL (there are only ~20 stations).
 - **Eval:** about 30 bilingual questions with assertions against the DB, grown from W4 onward.
+
+## User answers after the review
+- **Demo device:** an Android phone with a real push notification. iOS is out of scope. Web is a secondary view, with in-app notices instead of push.
+- **Budget:** free tier or local only. The defense runs the API, DB and worker on the laptop (Docker Compose for Postgres), with the phone reaching it over the LAN or a tunnel. A free-tier deploy is for convenience only and may sleep. Claude API spend is kept minimal: Sonnet 5.5 with prompt caching, capped tokens, and a cached or replayed transcript as a fallback.
+- **Evaluation:** no strict requirement. A ~30-question bilingual eval set with assertions against the DB is enough.
+- **Consequence:** the "skeleton deployed by end of W2" goal becomes "local stack plus tunnel proven by end of W2". A free-tier deploy is optional.
