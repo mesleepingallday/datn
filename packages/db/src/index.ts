@@ -2,3 +2,4 @@ export { createDb, migrate, resolvePgliteDir, type Db } from './client';
 export { getStation, getTrain, listStations, loadTrainsServing, type Station } from './queries';
 export * from './schema';
 export { validateDataset, type ValidationResult } from './dataset';
+export { seedDataset } from './seed';

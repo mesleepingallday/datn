@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, isOperating, toInstant, vnToday } from '../src/index';
+import { addDays, isOperating, isValidLocalDate, toInstant, vnToday } from '../src/index';
+
+describe('isValidLocalDate', () => {
+  it('accepts real calendar dates, including leap days', () => {
+    expect(isValidLocalDate('2026-12-01')).toBe(true);
+    expect(isValidLocalDate('2028-02-29')).toBe(true);
+  });
+
+  it('rejects impossible or malformed dates', () => {
+    expect(isValidLocalDate('2026-02-30')).toBe(false);
+    expect(isValidLocalDate('2026-13-01')).toBe(false);
+    expect(isValidLocalDate('2027-02-29')).toBe(false);
+    expect(isValidLocalDate('2026-1-1')).toBe(false);
+    expect(isValidLocalDate('')).toBe(false);
+  });
+});
 
 describe('addDays', () => {
   it('rolls over a year boundary', () => {

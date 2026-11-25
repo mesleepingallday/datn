@@ -9,6 +9,7 @@
   "scripts": {
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/migrate-cli.ts",
+    "db:seed": "tsx src/seed-cli.ts",
     "data:check": "tsx src/data-check-cli.ts"
   },
   "dependencies": {

@@ -20,6 +20,14 @@ function utcMidnight(date: LocalDate): number {
   return Date.UTC(Number(y), Number(m) - 1, Number(d));
 }
 
+/** Whether `s` is a real calendar date written `YYYY-MM-DD` (rejects `2026-02-30`). */
+export function isValidLocalDate(s: string): boolean {
+  const match = LOCAL_DATE.exec(s);
+  if (!match) return false;
+  const ms = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return formatUtcDay(ms) === s;
+}
+
 /** Formats the UTC calendar day of an epoch ms value as `YYYY-MM-DD`. */
 function formatUtcDay(ms: number): LocalDate {
   return new Date(ms).toISOString().slice(0, 10);
