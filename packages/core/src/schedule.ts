@@ -3,7 +3,8 @@ import type { LocalDate } from './time';
 /**
  * One stop of a train's timetable. Times are `dayOffset` + minutes past VN
  * local midnight, relative to the train's service date (its origin date).
- * `arrMin` is null at the origin; `depMin` is null at the terminus.
+ * `arrMin` is null at the origin; `depMin` is null at the terminus. Intermediate
+ * stops may have a null `arrMin` (the source publishes departures only).
  */
 export type Stop = {
   stationCode: string;
@@ -32,6 +33,8 @@ export type Journey = {
   to: Stop;
   departAt: Date;
   arriveAt: Date;
+  /** True when `to` has no published arrival and `arriveAt` uses its departure time. */
+  arrivalIsEstimate: boolean;
   durationMin: number;
   distanceKm: number;
   /** Stops strictly between `from` and `to`. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { searchJourneys } from '../src/index';
+import { toInstant, type Train } from '../src/index';
 import { SE1, trains } from './fixtures';
 
 describe('searchJourneys', () => {
@@ -16,6 +17,7 @@ describe('searchJourneys', () => {
     expect(j?.arriveAt.toISOString()).toBe('2026-12-07T22:05:00.000Z');
     expect(j?.distanceKm).toBe(1726);
     expect(j?.intermediateStops).toBe(1);
+    expect(j?.arrivalIsEstimate).toBe(false);
     expect(j?.from).toBe(SE1.stops[0]);
     expect(j?.to).toBe(SE1.stops[2]);
   });
@@ -54,5 +56,20 @@ describe('searchJourneys', () => {
 
   it('from === to returns []', () => {
     expect(searchJourneys(trains, 'DN', 'DN', '2026-12-02')).toEqual([]);
+  });
+
+  it('uses departure as an estimated arrival at a departure-only stop', () => {
+    const train: Train = {
+      ...SE1,
+      stops: [
+        { stationCode: 'HN', seq: 1, dayOffset: 0, arrMin: null, depMin: 600, km: 0 },
+        { stationCode: 'DN', seq: 2, dayOffset: 0, arrMin: null, depMin: 700, km: 791 },
+        { stationCode: 'SG', seq: 3, dayOffset: 1, arrMin: 300, depMin: null, km: 1726 },
+      ],
+    };
+    const [j] = searchJourneys([train], 'HN', 'DN', '2026-12-06');
+    expect(j?.arrivalIsEstimate).toBe(true);
+    expect(j?.arriveAt).toEqual(toInstant('2026-12-06', 0, 700));
+    expect(j?.durationMin).toBe(100);
   });
 });

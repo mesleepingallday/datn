@@ -82,8 +82,8 @@ function checkTrain(t: z.infer<typeof trainSchema>, known: Set<string>, errors: 
     }
     if (i === 0 && s.arrMin !== null) errors.push(`${at}: origin stop must not have an arrival time`);
     if (i === last && s.depMin !== null) errors.push(`${at}: terminus stop must not have a departure time`);
-    if (i > 0 && i < last && (s.arrMin === null || s.depMin === null)) {
-      errors.push(`${at}: intermediate stop needs both arrival and departure`);
+    if (i > 0 && i < last && s.depMin === null) {
+      errors.push(`${at}: intermediate stop has no departure time`);
     }
     if (s.arrMin !== null && s.depMin !== null && s.arrMin > s.depMin) {
       errors.push(`${at}: arrival is after departure`);

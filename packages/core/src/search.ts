@@ -24,13 +24,14 @@ export function searchJourneys(
     const from = train.stops.find((s) => s.stationCode === fromCode);
     const to = train.stops.find((s) => s.stationCode === toCode);
     if (!from || !to || from.seq >= to.seq) continue;
-    if (from.depMin === null || to.arrMin === null) continue;
+    const toMin = to.arrMin ?? to.depMin;
+    if (from.depMin === null || toMin === null) continue;
 
     const serviceDate = addDays(boardingDate, -from.dayOffset);
     if (!isOperating(train.operatingDays, serviceDate)) continue;
 
     const departAt = toInstant(serviceDate, from.dayOffset, from.depMin);
-    const arriveAt = toInstant(serviceDate, to.dayOffset, to.arrMin);
+    const arriveAt = toInstant(serviceDate, to.dayOffset, toMin);
     journeys.push({
       trainCode: train.code,
       serviceDate,
@@ -38,6 +39,7 @@ export function searchJourneys(
       to,
       departAt,
       arriveAt,
+      arrivalIsEstimate: to.arrMin === null,
       durationMin: Math.round((arriveAt.getTime() - departAt.getTime()) / MS_PER_MINUTE),
       distanceKm: to.km - from.km,
       intermediateStops: train.stops.filter((s) => s.seq > from.seq && s.seq < to.seq).length,

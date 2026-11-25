@@ -150,8 +150,12 @@ describe('validateDataset', () => {
     expect(one(withStop(2, { depMin: 400 }))).toEqual(['SE1 stop 3: terminus stop must not have a departure time']);
   });
 
-  it('requires both times at intermediate stops', () => {
-    expect(one(withStop(1, { depMin: null }))).toEqual(['SE1 stop 2: intermediate stop needs both arrival and departure']);
+  it('accepts a departure-only intermediate stop', () => {
+    expect(validateDataset(stations(), [train(withStop(1, { arrMin: null }))]).ok).toBe(true);
+  });
+
+  it('requires a departure time at intermediate stops', () => {
+    expect(one(withStop(1, { depMin: null }))).toEqual(['SE1 stop 2: intermediate stop has no departure time']);
   });
 
   it('rejects a stop with neither arrival nor departure without a spurious time error', () => {
