@@ -1,0 +1,17 @@
+[
+  {
+    "url": "https://giotaugiave.dsvn.vn/appsettings.json",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "url": "https://giotaugiave.dsvn.vn/api/banggiotau/L",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "url": "https://giotaugiave.dsvn.vn/api/banggiotau/C",
+    "method": "GET",
+    "status": 200
+  }
+]
