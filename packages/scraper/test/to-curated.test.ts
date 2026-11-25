@@ -51,4 +51,16 @@ describe('convertGiotaugiave', () => {
     expect(stations.map((s) => s.code).sort()).toEqual(['DNA', 'HNO', 'SGO']);
     expect(stations[0]).toMatchObject({ facilities: [], lat: 1, lng: 2 });
   });
+  it('adds aliases from the alias map, and nothing for unlisted stations', () => {
+    const { stations } = convertGiotaugiave([raw('05:30:00')], coords);
+    const by = new Map(stations.map((s) => [s.code, s]));
+    expect(by.get('HNO')?.aliases).toEqual(['HN', 'Hanoi', 'Ha Noi']);
+    expect(by.get('SGO')?.aliases).toContain('TP HCM');
+    expect(by.get('DNA')?.aliases).toEqual(['DN', 'Danang']);
+    const other = convertGiotaugiave(
+      [{ ...raw('05:30:00'), stops: raw('05:30:00').stops.map((s, i) => (i === 1 ? { ...s, maGa: 'UNUSED' } : s)) }],
+      coords,
+    ).stations.find((s) => s.code === 'UNUSED');
+    expect(other).not.toHaveProperty('aliases');
+  });
 });

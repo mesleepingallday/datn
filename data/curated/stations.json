@@ -6,7 +6,12 @@
     "province": "Hà Nội",
     "lat": 21.02417,
     "lng": 105.84083,
-    "facilities": []
+    "facilities": [],
+    "aliases": [
+      "HN",
+      "Hanoi",
+      "Ha Noi"
+    ]
   },
   {
     "code": "PLY",
@@ -51,7 +56,10 @@
     "province": "Nghệ An",
     "lat": 18.68833,
     "lng": 105.66444,
-    "facilities": []
+    "facilities": [],
+    "aliases": [
+      "Vinh"
+    ]
   },
   {
     "code": "HPO",
@@ -87,7 +95,10 @@
     "province": "Thành phố Huế",
     "lat": 16.4565,
     "lng": 107.578,
-    "facilities": []
+    "facilities": [],
+    "aliases": [
+      "Hue"
+    ]
   },
   {
     "code": "DNA",
@@ -96,7 +107,11 @@
     "province": "Đà Nẵng",
     "lat": 16.0716,
     "lng": 108.2092,
-    "facilities": []
+    "facilities": [],
+    "aliases": [
+      "DN",
+      "Danang"
+    ]
   },
   {
     "code": "TKY",
@@ -141,7 +156,10 @@
     "province": "Khánh Hòa",
     "lat": 12.24833,
     "lng": 109.18417,
-    "facilities": []
+    "facilities": [],
+    "aliases": [
+      "Nhatrang"
+    ]
   },
   {
     "code": "BHO",
@@ -168,7 +186,18 @@
     "province": "Thành phố Hồ Chí Minh",
     "lat": 10.78121,
     "lng": 106.6772,
-    "facilities": []
+    "facilities": [],
+    "aliases": [
+      "SG",
+      "Saigon",
+      "Sai Gon",
+      "HCM",
+      "TP HCM",
+      "TPHCM",
+      "Ho Chi Minh",
+      "Hồ Chí Minh",
+      "Thành phố Hồ Chí Minh"
+    ]
   },
   {
     "code": "DLE",
@@ -213,7 +242,13 @@
     "province": "Lâm Đồng",
     "lat": 10.96861,
     "lng": 108.00306,
-    "facilities": []
+    "facilities": [],
+    "aliases": [
+      "Mương Mán",
+      "Muong Man",
+      "Phan Thiết",
+      "Phan Thiet"
+    ]
   },
   {
     "code": "YTR",

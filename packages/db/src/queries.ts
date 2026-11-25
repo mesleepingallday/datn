@@ -11,7 +11,11 @@ export type Station = {
   lat: number;
   lng: number;
   facilities: string[];
+  aliases: string[];
 };
+
+/** A station as written in the dataset; `aliases` may be omitted. */
+export type StationInput = Omit<Station, 'aliases'> & { aliases?: string[] };
 
 const stationCols = {
   code: stations.code,
@@ -21,6 +25,7 @@ const stationCols = {
   lat: stations.lat,
   lng: stations.lng,
   facilities: stations.facilities,
+  aliases: stations.aliases,
 };
 
 export async function listStations(db: Db): Promise<Station[]> {

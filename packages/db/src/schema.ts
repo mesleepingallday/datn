@@ -10,6 +10,8 @@ export const stations = pgTable('stations', {
   lat: doublePrecision('lat').notNull(),
   lng: doublePrecision('lng').notNull(),
   facilities: jsonb('facilities').$type<string[]>().notNull().default([]),
+  /** Other names users type for the station (e.g. "Saigon", "TP HCM"). */
+  aliases: jsonb('aliases').$type<string[]>().notNull().default([]),
 });
 
 export const trains = pgTable('trains', {

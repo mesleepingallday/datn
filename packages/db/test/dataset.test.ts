@@ -50,6 +50,23 @@ describe('validateDataset', () => {
     }
   });
 
+  it('accepts optional aliases and defaults them to []', () => {
+    const r = validateDataset(
+      [station('HN', 21.0245, 105.8412, { aliases: ['Hanoi'] }), ...stations().slice(1)],
+      [train(goodStops())],
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.data.stations[0]!.aliases).toEqual(['Hanoi']);
+      expect(r.data.stations[1]!.aliases).toEqual([]);
+    }
+  });
+
+  it('rejects empty or non-string aliases', () => {
+    const bad = [station('HN', 21.0245, 105.8412, { aliases: ['', 3] }), ...stations().slice(1)];
+    expect(errorsOf(bad, [train(goodStops())])).toHaveLength(2);
+  });
+
   it('rejects an unknown station code in a stop', () => {
     expect(errorsOf(stations(), [train(withStop(2, { stationCode: 'XYZ' }))])).toEqual([
       'SE1 stop 3: unknown station XYZ',

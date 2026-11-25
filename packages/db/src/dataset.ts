@@ -13,6 +13,7 @@ const stationSchema = z.object({
   lat: z.number().min(8).max(24),
   lng: z.number().min(102).max(110),
   facilities: z.array(z.string()),
+  aliases: z.array(nonEmpty).optional().default([]),
 });
 
 const minute = z.number().int().min(0).max(1439).nullable();

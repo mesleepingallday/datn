@@ -1,10 +1,10 @@
 import type { Train } from '@vr/core';
-import { createDb, migrate, seedDataset, type Db, type Station } from '@vr/db';
+import { createDb, migrate, seedDataset, type Db, type Station, type StationInput } from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { resolveStation } from '../src/stations';
 
-const stations: Station[] = [
+const stations: StationInput[] = [
   { code: 'HN', nameVi: 'Hà Nội', nameEn: 'Hanoi', province: 'Hà Nội', lat: 21.0245, lng: 105.8412, facilities: [] },
   { code: 'DN', nameVi: 'Đà Nẵng', nameEn: 'Da Nang', province: 'Đà Nẵng', lat: 16.0718, lng: 108.2093, facilities: ['wifi'] },
   { code: 'SG', nameVi: 'Sài Gòn', nameEn: 'Saigon', province: 'TP. Hồ Chí Minh', lat: 10.782, lng: 106.6772, facilities: [] },

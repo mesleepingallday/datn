@@ -1,0 +1,1 @@
+ALTER TABLE "stations" ADD COLUMN "aliases" jsonb DEFAULT '[]'::jsonb NOT NULL;
