@@ -1,0 +1,49 @@
+# Vietnam Railway — MVP Design & Next Steps
+
+## Context
+Graduation thesis (datn). Solo developer, defense in < 3 months. The success criterion is a convincing committee demo plus a defendable architecture, not real-user scale. The full production feature list (maps, search, details, tracking, AI assistant, booking redirect) is cut down to an MVP centered on the AI assistant. The repo is empty except for the agent-skills config (GitHub Issues tracker, GLOSSARY.md, docs/adr/).
+
+## Decisions (made by the user)
+- **Centerpiece:** AI travel assistant. Other features are kept thin and support it.
+- **Data:** a curated, hand-checked North–South dataset (SE/TN trains, ~20 major stations) is the source of truth, plus a small dsvn.vn scraper that demonstrates the collection pipeline.
+- **Platform:** one Expo (React Native) codebase for Android/iOS (push notifications) and web export.
+- **Language:** Vietnamese first, English toggle. The assistant replies in the user's language.
+- **Backend:** all TypeScript (see Architecture).
+
+## Calls made by Claude (the user can correct these)
+- The assistant uses **Claude tool use against the structured DB**, not RAG, so it never makes up times. Tools: `search_trains(from,to,date)`, `get_train`, `get_station`, `nearest_stations(lat,lng)`, `create_trip`, `schedule_reminder`, `booking_link`.
+- Runtime models: Sonnet 5.5 for chat; Haiku 5.5 for normalizing scraped data and classifying intent.
+- Journey tracking is **timetable-simulated** (no real live data source exists).
+- Booking is a deep link to dsvn.vn or third-party sites only.
+- No full user accounts: anonymous device ID plus saved trips (Expo push token).
+
+## Architecture
+```
+apps/mobile      Expo + expo-router, react-native-maps (web: leaflet), i18n vi/en
+apps/api         Hono: /search, /trains, /stations, /chat (SSE), /trips, reminder worker
+packages/db      Drizzle + PostgreSQL/PostGIS, seed = curated dataset
+packages/scraper Playwright -> raw -> Haiku normalize -> diff vs curated
+```
+Reminders: a DB job table polled by the API worker, sent via the Expo Push API.
+
+## MVP scope
+In: assistant (Q&A, route recommendation, pre-departure checklist, reminders, booking link); A→B search; train/station detail; network map of the North–South line; simulated trip view with upcoming stops and ETA.
+Out: carriage/seat maps (stretch goal), nationwide coverage, real-time tracking, accounts, ticket booking.
+Anti-goal: a live demo that fails because of the scraper or a hallucinated schedule.
+
+## Roadmap (~11 weeks)
+1. W1: monorepo, DB schema, curated dataset seed, ADRs + glossary
+2. W2–3: API search/detail plus the Expo shell (search, detail, map)
+3. W4–6: AI assistant with tools, streaming chat UI, bilingual responses
+4. W7: trips, reminders, push notifications, simulated tracking
+5. W8: scraper + Haiku normalization pipeline
+6. W9: polish, demo script, eval set of assistant questions
+7. W10–11: buffer, thesis report, deployment
+
+## Next steps after approval
+1. Write the design doc to `docs/superpowers/specs/2026-11-25-mvp-design.md` and commit it.
+2. Review with Fable 5.2 (as the user requested) plus a builder check; bring back only the questions that are the user's to answer.
+3. Invoke superpowers:writing-plans to produce the detailed task plan, with each task tagged by model (Haiku, Sonnet, or Opus).
+
+## Verification
+The design doc reviewed and approved by the user. The later implementation is verified by the demo script plus an assistant eval set (every answer about a train time must match the DB).
