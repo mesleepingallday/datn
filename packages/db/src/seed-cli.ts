@@ -14,7 +14,10 @@ if (!result.ok) {
 }
 
 const db = await createDb();
-await migrate(db);
-await seedDataset(db, result.data);
-console.log(`seeded ${result.data.stations.length} stations, ${result.data.trains.length} trains`);
-await db.$client.close();
+try {
+  await migrate(db);
+  await seedDataset(db, result.data);
+  console.log(`seeded ${result.data.stations.length} stations, ${result.data.trains.length} trains`);
+} finally {
+  await db.$client.close();
+}

@@ -3,8 +3,12 @@
 // Raw responses are saved verbatim; per-train files are pure filters of those responses.
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const OUT = process.env.OUT ?? "data/raw/giotaugiave";
+// Relative paths (including $OUT) anchor at the repo root, never at cwd.
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const OUT = resolve(ROOT, process.env.OUT ?? "data/raw/giotaugiave");
 const BASE = "https://giotaugiave.dsvn.vn";
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

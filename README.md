@@ -16,7 +16,7 @@ pnpm db:seed
 pnpm dev        # API on http://0.0.0.0:3000 (override with PORT)
 ```
 
-The database is PGlite stored in `.data/pglite` (no Docker needed).
+The database is PGlite stored in `.data/pglite` (no Docker needed). PGlite is single-process: stop `pnpm dev` before running `pnpm db:seed` or `pnpm db:migrate`.
 
 ## Data pipeline
 
@@ -37,7 +37,7 @@ Station codes are the official Vietnam Railways codes (Ha Noi `HNO`, Sai Gon `SG
 | `GET /trains/:code` | `/trains/SE1` |
 | `GET /search?from=&to=&date=` | `/search?from=HNO&to=SGO&date=2026-12-01` |
 
-`from`/`to` accept a code or a name; `date` (YYYY-MM-DD) defaults to today in Vietnam time.
+`from`/`to` accept a code, a Vietnamese or English name, or an alias (`Saigon`, `TP HCM`, `Danang`), ignoring accents, case and spaces; an input matching several stations returns 400 `AMBIGUOUS_STATION` with `error.candidates`. `date` (YYYY-MM-DD) defaults to today in Vietnam time. Each journey has UTC instants (`departAt`/`arriveAt`) plus `boardingDate` and `departLocal`/`arriveLocal` in Vietnam time.
 
 ## Phone access
 
