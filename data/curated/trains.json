@@ -1,0 +1,68 @@
+[
+  {
+    "code": "SE1",
+    "nameVi": "Tàu Thống Nhất SE1",
+    "nameEn": "Reunification Express SE1",
+    "type": "SE",
+    "operatingDays": 127,
+    "stops": [
+      {
+        "stationCode": "HN",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1165,
+        "km": 0
+      },
+      {
+        "stationCode": "DN",
+        "seq": 2,
+        "dayOffset": 1,
+        "arrMin": 630,
+        "depMin": 642,
+        "km": 791
+      },
+      {
+        "stationCode": "SG",
+        "seq": 3,
+        "dayOffset": 2,
+        "arrMin": 305,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE2",
+    "nameVi": "Tàu Thống Nhất SE2",
+    "nameEn": "Reunification Express SE2",
+    "type": "SE",
+    "operatingDays": 127,
+    "stops": [
+      {
+        "stationCode": "SG",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1235,
+        "km": 0
+      },
+      {
+        "stationCode": "DN",
+        "seq": 2,
+        "dayOffset": 1,
+        "arrMin": 800,
+        "depMin": 815,
+        "km": 935
+      },
+      {
+        "stationCode": "HN",
+        "seq": 3,
+        "dayOffset": 2,
+        "arrMin": 280,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  }
+]

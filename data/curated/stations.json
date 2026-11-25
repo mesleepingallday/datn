@@ -1,0 +1,29 @@
+[
+  {
+    "code": "HN",
+    "nameVi": "Hà Nội",
+    "nameEn": "Hanoi",
+    "province": "Hà Nội",
+    "lat": 21.0245,
+    "lng": 105.8412,
+    "facilities": []
+  },
+  {
+    "code": "DN",
+    "nameVi": "Đà Nẵng",
+    "nameEn": "Da Nang",
+    "province": "Đà Nẵng",
+    "lat": 16.0718,
+    "lng": 108.2093,
+    "facilities": []
+  },
+  {
+    "code": "SG",
+    "nameVi": "Sài Gòn",
+    "nameEn": "Saigon",
+    "province": "TP. Hồ Chí Minh",
+    "lat": 10.782,
+    "lng": 106.6772,
+    "facilities": []
+  }
+]
