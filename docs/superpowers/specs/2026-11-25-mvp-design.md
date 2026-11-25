@@ -47,3 +47,15 @@ Anti-goal: a live demo that fails because of the scraper or a hallucinated sched
 
 ## Verification
 The design doc reviewed and approved by the user. The later implementation is verified by the demo script plus an assistant eval set (every answer about a train time must match the DB).
+
+## Builder-review calls (made by Claude after the Fable 5.2 review; open to correction)
+- **Schedule model:** stop times are stored as `day_offset` + minutes since local midnight, and all times are in Asia/Ho_Chi_Minh. `search_trains` resolves the date at the boarding station, not at the origin.
+- **Push notifications:** an Android EAS development build from W2. Remote push does not work in Expo Go. The web build shows reminders as in-app notices only, with no web push.
+- **Maps:** react-native-maps on native and leaflet on web, using platform-split files. The Android Google Maps key is set up in W2.
+- **Demo safety:** a demo-clock override plus a pre-seeded demo trip, so simulated tracking always has a train running. Also a recorded backup video and a replayable chat transcript.
+- **Deployment:** a skeleton (API + DB + SSE + worker) is deployed by the end of W2, not W10.
+- **Reminder worker:** idempotent jobs. The assistant asks the user to confirm before `create_trip` / `schedule_reminder`.
+- **Scraper:** offline only. Its output is a diff report and is never auto-merged into the demo DB.
+- **Models:** Sonnet 5.5 runs chat and routing. Haiku 5.5 is used only for scraper normalization. Chat turns and tokens are capped, and the system prompt and tools use prompt caching.
+- **Geo:** PostGIS only if the host offers it for free. Otherwise, haversine in SQL (there are only ~20 stations).
+- **Eval:** about 30 bilingual questions with assertions against the DB, grown from W4 onward.
