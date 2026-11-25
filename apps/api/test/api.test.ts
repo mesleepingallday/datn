@@ -6,11 +6,15 @@ import { resolveStation } from '../src/stations';
 
 const stations: StationInput[] = [
   { code: 'HN', nameVi: 'Hà Nội', nameEn: 'Hanoi', province: 'Hà Nội', lat: 21.0245, lng: 105.8412, facilities: [] },
-  { code: 'DN', nameVi: 'Đà Nẵng', nameEn: 'Da Nang', province: 'Đà Nẵng', lat: 16.0718, lng: 108.2093, facilities: ['wifi'] },
-  { code: 'SG', nameVi: 'Sài Gòn', nameEn: 'Saigon', province: 'TP. Hồ Chí Minh', lat: 10.782, lng: 106.6772, facilities: [] },
-  { code: 'HUE', nameVi: 'Huế', nameEn: 'Hue', province: 'Thừa Thiên Huế', lat: 16.4583, lng: 107.5741, facilities: [] },
+  { code: 'DN', nameVi: 'Đà Nẵng', nameEn: 'Da Nang', province: 'Đà Nẵng', lat: 16.0718, lng: 108.2093, facilities: ['wifi'], aliases: ['Central'] },
+  { code: 'SG', nameVi: 'Sài Gòn', nameEn: 'Saigon', province: 'TP. Hồ Chí Minh', lat: 10.782, lng: 106.6772, facilities: [], aliases: ['TP HCM', 'Hồ Chí Minh'] },
+  { code: 'HUE', nameVi: 'Huế', nameEn: 'Hue', province: 'Thừa Thiên Huế', lat: 16.4583, lng: 107.5741, facilities: [], aliases: ['Central'] },
   { code: 'HP', nameVi: 'Hải Phòng', nameEn: 'Hai Phong', province: 'Hải Phòng', lat: 20.8561, lng: 106.6836, facilities: [] },
+  { code: 'DHO', nameVi: 'Đồng Hới', nameEn: 'Dong Hoi', province: 'Quảng Bình', lat: 17.4602, lng: 106.6011, facilities: [] },
+  { code: 'DLE', nameVi: 'Đồng Lê', nameEn: 'Dong Le', province: 'Quảng Bình', lat: 17.8846, lng: 106.0221, facilities: [] },
 ];
+
+const ALL = stations.length;
 
 const trains: Train[] = [
   {
@@ -72,8 +76,20 @@ describe('GET /stations', () => {
   });
 
   it('returns everything for an empty q', async () => {
-    expect((await get('/stations')).body).toHaveLength(5);
-    expect((await get('/stations?q=')).body).toHaveLength(5);
+    expect((await get('/stations')).body).toHaveLength(ALL);
+    expect((await get('/stations?q=')).body).toHaveLength(ALL);
+  });
+
+  it('matches English names, aliases, and ignores spaces', async () => {
+    expect(codes((await get('/stations?q=Hanoi')).body)).toEqual(['HN']);
+    expect(codes((await get('/stations?q=danang')).body)).toEqual(['DN']);
+    expect(codes((await get('/stations?q=tphcm')).body)).toEqual(['SG']);
+    expect(codes((await get(`/stations?q=${encodeURIComponent('Hồ Chí')}`)).body)).toEqual(['SG']);
+  });
+
+  it('returns aliases on each station', async () => {
+    expect((await get('/stations/SG')).body.aliases).toEqual(['TP HCM', 'Hồ Chí Minh']);
+    expect((await get('/stations/HN')).body.aliases).toEqual([]);
   });
 });
 
@@ -95,6 +111,14 @@ describe('GET /stations/nearest', () => {
     expect(r.status).toBe(400);
     expect(r.body.error.code).toBe('INVALID_QUERY');
     expect((await get('/stations/nearest')).status).toBe(400);
+  });
+
+  it('rejects empty or whitespace lat/lng/limit instead of reading them as 0', async () => {
+    for (const q of ['lat=&lng=', 'lat=%20&lng=%20', 'lat=16&lng=', 'lat=16&lng=108&limit=']) {
+      const r = await get(`/stations/nearest?${q}`);
+      expect(r.status, q).toBe(400);
+      expect(r.body.error.code).toBe('INVALID_QUERY');
+    }
   });
 
   it('rejects an out-of-range limit', async () => {
@@ -123,6 +147,14 @@ describe('GET /trains/:code', () => {
     expect(body.stops).toHaveLength(3);
   });
 
+  it('normalizes spaces, dashes and case in the code', async () => {
+    for (const code of ['SE 1', 'se-1', ' se1 ', 'Se - 1']) {
+      const r = await get(`/trains/${encodeURIComponent(code)}`);
+      expect(r.status, code).toBe(200);
+      expect(r.body.code).toBe('SE1');
+    }
+  });
+
   it('404s on unknown trains', async () => {
     const { status, body } = await get('/trains/NOPE');
     expect(status).toBe(404);
@@ -138,6 +170,25 @@ describe('GET /search', () => {
     expect(body[0].trainCode).toBe('SE1');
     expect(body[0].departAt).toBe('2026-12-01T12:00:00.000Z');
     expect(body[0].arriveAt).toBe('2026-12-02T22:00:00.000Z');
+    expect(body[0].boardingDate).toBe('2026-12-01');
+    expect(body[0].departLocal).toBe('2026-12-01 19:00');
+    expect(body[0].arriveLocal).toBe('2026-12-03 05:00');
+  });
+
+  it('accepts English names and aliases', async () => {
+    const { status, body } = await get('/search?from=Hanoi&to=TP%20HCM&date=2026-12-01');
+    expect(status).toBe(200);
+    expect(body.map((j: any) => j.trainCode)).toEqual(['SE1']);
+  });
+
+  it('400s with candidates on an ambiguous station', async () => {
+    const { status, body } = await get(`/search?from=${encodeURIComponent('Đồng')}&to=SG&date=2026-12-01`);
+    expect(status).toBe(400);
+    expect(body.error.code).toBe('AMBIGUOUS_STATION');
+    expect(body.error.candidates).toEqual([
+      { code: 'DHO', nameVi: 'Đồng Hới', nameEn: 'Dong Hoi' },
+      { code: 'DLE', nameVi: 'Đồng Lê', nameEn: 'Dong Le' },
+    ]);
   });
 
   it('accepts names and lowercase codes', async () => {
@@ -190,15 +241,45 @@ describe('unknown errors', () => {
 });
 
 describe('resolveStation', () => {
+  const found = async (input: string) => {
+    const r = await resolveStation(db, input);
+    return r.kind === 'found' ? r.station.code : r.kind;
+  };
+  const candidates = async (input: string) => {
+    const r = await resolveStation(db, input);
+    return r.kind === 'ambiguous' ? r.candidates.map((s) => s.code) : r.kind;
+  };
+
   it('resolves code, name, and unique prefix', async () => {
-    expect((await resolveStation(db, 'dn'))?.code).toBe('DN');
-    expect((await resolveStation(db, 'Đà Nẵng'))?.code).toBe('DN');
-    expect((await resolveStation(db, 'sai'))?.code).toBe('SG');
+    expect(await found('dn')).toBe('DN');
+    expect(await found('Đà Nẵng')).toBe('DN');
+    expect(await found('sai')).toBe('SG');
   });
 
-  it('refuses ambiguous prefixes and unknowns', async () => {
-    expect(await resolveStation(db, 'h')).toBeNull(); // Hà Nội, Huế, Hải Phòng
-    expect(await resolveStation(db, 'zzz')).toBeNull();
-    expect(await resolveStation(db, '  ')).toBeNull();
+  it('resolves English names and aliases, accent- and space-insensitively', async () => {
+    expect(await found('Hanoi')).toBe('HN');
+    expect(await found('Ha Noi')).toBe('HN');
+    expect(await found('danang')).toBe('DN');
+    expect(await found('Sai Gon')).toBe('SG');
+    expect(await found('tp hcm')).toBe('SG');
+    expect(await found('TPHCM')).toBe('SG');
+    expect(await found('Ho Chi Minh')).toBe('SG');
+  });
+
+  it('prefers an exact code over a name prefix', async () => {
+    expect(await found('HUE')).toBe('HUE');
+    expect(await found('hp')).toBe('HP');
+  });
+
+  it('reports ambiguous prefixes and exact-tier ties with candidates', async () => {
+    // 'h' also prefixes SG's alias "Hồ Chí Minh".
+    expect(await candidates('h')).toEqual(['HN', 'HP', 'HUE', 'SG']);
+    expect(await candidates('Đồng')).toEqual(['DHO', 'DLE']);
+    expect(await candidates('central')).toEqual(['DN', 'HUE']);
+  });
+
+  it('returns none for unknown or blank input', async () => {
+    expect(await found('zzz')).toBe('none');
+    expect(await found('  ')).toBe('none');
   });
 });
