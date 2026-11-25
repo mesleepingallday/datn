@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { validateDataset } from './dataset';
 
-const dir = fileURLToPath(new URL('../../../data/curated/', import.meta.url));
+const envDir = process.env.VR_DATA_DIR;
+const dir = envDir ? `${envDir.replace(/[\/]+$/, '')}/` : fileURLToPath(new URL('../../../data/curated/', import.meta.url));
 const read = (name: string): unknown => JSON.parse(readFileSync(`${dir}${name}`, 'utf8'));
 
 const result = validateDataset(read('stations.json'), read('trains.json'));

@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateDataset } from '../src/index';
 
@@ -60,7 +64,7 @@ describe('validateDataset', () => {
 
   it('rejects time going backwards', () => {
     expect(errorsOf(stations(), [train(withStop(2, { dayOffset: 0, arrMin: 100 }))])).toEqual([
-      'SE1 stop 3: time goes backwards',
+      'SE1 stop 3: arrival is before previous departure',
     ]);
   });
 
@@ -109,5 +113,74 @@ describe('validateDataset', () => {
   it('keeps the optional train type', () => {
     const r = validateDataset(stations(), [{ ...train(goodStops()), type: 'SE' }]);
     expect(r.ok && r.data.trains[0]).toMatchObject({ type: 'SE' });
+  });
+
+  const one = (stops: object[], extra: object = {}) => errorsOf(stations(), [{ ...train(stops), ...extra }]);
+
+  it('rejects arrival earlier than the previous departure', () => {
+    expect(one(withStop(1, { dayOffset: 0, arrMin: 100, depMin: 1200 }))).toEqual([
+      'SE1 stop 2: arrival is before previous departure',
+    ]);
+  });
+
+  it('rejects out-of-range and non-integer minutes', () => {
+    expect(one(withStop(1, { arrMin: 1440 }))).toEqual(['train[0] stops.1.arrMin: Too big: expected number to be <=1439']);
+    expect(one(withStop(1, { depMin: -1 }))).toEqual(['train[0] stops.1.depMin: Too small: expected number to be >=0']);
+    expect(one(withStop(1, { depMin: 10.5 }))).toEqual(['train[0] stops.1.depMin: Invalid input: expected int, received number']);
+  });
+
+  it('rejects negative dayOffset and bad operatingDays', () => {
+    expect(one(withStop(1, { dayOffset: -1 }))).toEqual(['train[0] stops.1.dayOffset: Too small: expected number to be >=0']);
+    expect(one(goodStops(), { operatingDays: 0 })).toEqual(['train[0] operatingDays: Too small: expected number to be >=1']);
+    expect(one(goodStops(), { operatingDays: 128 })).toEqual(['train[0] operatingDays: Too big: expected number to be <=127']);
+  });
+
+  it('rejects the bbox lower bounds', () => {
+    const st = stations();
+    st[0] = station('HN', 7, 105.8);
+    st[1] = station('DN', 16, 101);
+    expect(errorsOf(st, [])).toEqual([
+      'station[0] lat: Too small: expected number to be >=8',
+      'station[1] lng: Too small: expected number to be >=102',
+    ]);
+  });
+
+  it('enforces null arrival at origin and null departure at terminus', () => {
+    expect(one(withStop(0, { arrMin: 1000 }))).toEqual(['SE1 stop 1: origin stop must not have an arrival time']);
+    expect(one(withStop(2, { depMin: 400 }))).toEqual(['SE1 stop 3: terminus stop must not have a departure time']);
+  });
+
+  it('requires both times at intermediate stops', () => {
+    expect(one(withStop(1, { depMin: null }))).toEqual(['SE1 stop 2: intermediate stop needs both arrival and departure']);
+  });
+
+  it('rejects a stop with neither arrival nor departure without a spurious time error', () => {
+    expect(one(withStop(1, { arrMin: null, depMin: null }))).toEqual(['SE1 stop 2: stop has no arrival or departure time']);
+    expect(one(withStop(2, { arrMin: null, depMin: null }))).toEqual(['SE1 stop 3: stop has no arrival or departure time']);
+  });
+});
+
+describe('data:check CLI', () => {
+  const run = (stationsData: unknown, trainsData: unknown) => {
+    const dir = mkdtempSync(join(tmpdir(), 'vr-data-'));
+    writeFileSync(join(dir, 'stations.json'), JSON.stringify(stationsData));
+    writeFileSync(join(dir, 'trains.json'), JSON.stringify(trainsData));
+    return spawnSync(process.execPath, ['--import', 'tsx', 'src/data-check-cli.ts'], {
+      cwd: join(import.meta.dirname, '..'),
+      env: { ...process.env, VR_DATA_DIR: dir },
+      encoding: 'utf8',
+    });
+  };
+
+  it('exits 0 on valid data', () => {
+    const r = run(stations(), [train(goodStops())]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('OK: 3 stations, 1 trains');
+  });
+
+  it('exits 1 and prints errors on bad data', () => {
+    const r = run(stations(), [train(withStop(2, { stationCode: 'XYZ' }))]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('SE1 stop 3: unknown station XYZ');
   });
 });

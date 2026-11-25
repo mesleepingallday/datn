@@ -62,23 +62,41 @@ function parseList<T>(
 }
 
 function checkTrain(t: z.infer<typeof trainSchema>, known: Set<string>, errors: string[]): void {
-  let prev: z.infer<typeof stopSchema> | null = null;
+  let prevSeq: number | null = null;
+  let prevKm = 0;
+  let prevDepAbs: number | null = null;
+  const last = t.stops.length - 1;
   for (const [i, s] of t.stops.entries()) {
     const at = `${t.code} stop ${s.seq}`;
     if (!known.has(s.stationCode)) errors.push(`${at}: unknown station ${s.stationCode}`);
+    if (prevSeq !== null) {
+      if (s.seq <= prevSeq) errors.push(`${at}: seq must be strictly increasing`);
+      if (s.km <= prevKm) errors.push(`${at}: km must be strictly increasing`);
+    }
+    prevSeq = s.seq;
+    prevKm = s.km;
+
+    if (s.arrMin === null && s.depMin === null) {
+      errors.push(`${at}: stop has no arrival or departure time`);
+      continue;
+    }
+    if (i === 0 && s.arrMin !== null) errors.push(`${at}: origin stop must not have an arrival time`);
+    if (i === last && s.depMin !== null) errors.push(`${at}: terminus stop must not have a departure time`);
+    if (i > 0 && i < last && (s.arrMin === null || s.depMin === null)) {
+      errors.push(`${at}: intermediate stop needs both arrival and departure`);
+    }
     if (s.arrMin !== null && s.depMin !== null && s.arrMin > s.depMin) {
       errors.push(`${at}: arrival is after departure`);
     }
-    if (i === 0) {
-      if (s.arrMin === null && s.depMin === null) errors.push(`${at}: stop has no arrival or departure time`);
-    } else if (prev) {
-      if (s.seq <= prev.seq) errors.push(`${at}: seq must be strictly increasing`);
-      const now = s.dayOffset * 1440 + (s.depMin ?? s.arrMin ?? 0);
-      const before = prev.dayOffset * 1440 + (prev.depMin ?? prev.arrMin ?? 0);
-      if (now < before) errors.push(`${at}: time goes backwards`);
-      if (s.km <= prev.km) errors.push(`${at}: km must be strictly increasing`);
+    const base = s.dayOffset * 1440;
+    if (prevDepAbs !== null) {
+      if (s.arrMin !== null) {
+        if (base + s.arrMin < prevDepAbs) errors.push(`${at}: arrival is before previous departure`);
+      } else if (s.depMin !== null && base + s.depMin < prevDepAbs) {
+        errors.push(`${at}: time goes backwards`);
+      }
     }
-    prev = s;
+    prevDepAbs = base + (s.depMin ?? s.arrMin ?? 0);
   }
 }
 
