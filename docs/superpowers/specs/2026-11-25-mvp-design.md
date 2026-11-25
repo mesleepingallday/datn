@@ -21,7 +21,7 @@ Graduation thesis (datn). Solo developer, defense in < 3 months. The success cri
 ```
 apps/mobile      Expo + expo-router, react-native-maps (web: leaflet), i18n vi/en
 apps/api         Hono: /search, /trains, /stations, /chat (SSE), /trips, reminder worker
-packages/db      Drizzle + PostgreSQL/PostGIS, seed = curated dataset
+packages/db      Drizzle + PGlite (embedded Postgres), seed = curated dataset
 packages/scraper Playwright -> raw -> Haiku normalize -> diff vs curated
 ```
 Reminders: a DB job table polled by the API worker, sent via the Expo Push API.
@@ -62,6 +62,6 @@ The design doc reviewed and approved by the user. The later implementation is ve
 
 ## User answers after the review
 - **Demo device:** an Android phone with a real push notification. iOS is out of scope. Web is a secondary view, with in-app notices instead of push.
-- **Budget:** free tier or local only. The defense runs the API, DB and worker on the laptop (Docker Compose for Postgres), with the phone reaching it over the LAN or a tunnel. A free-tier deploy is for convenience only and may sleep. Claude API spend is kept minimal: Sonnet 5.5 with prompt caching, capped tokens, and a cached or replayed transcript as a fallback.
+- **Budget:** free tier or local only. The defense runs the API, DB and worker on the laptop (PGlite embedded Postgres; no Docker, decided 2026-11-26), with the phone reaching it over the LAN or a tunnel. A free-tier deploy is for convenience only and may sleep. Claude API spend is kept minimal: Sonnet 5.5 with prompt caching, capped tokens, and a cached or replayed transcript as a fallback.
 - **Evaluation:** no strict requirement. A ~30-question bilingual eval set with assertions against the DB is enough.
 - **Consequence:** the "skeleton deployed by end of W2" goal becomes "local stack plus tunnel proven by end of W2". A free-tier deploy is optional.

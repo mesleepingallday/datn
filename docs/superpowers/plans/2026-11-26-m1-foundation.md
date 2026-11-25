@@ -4,9 +4,9 @@
 
 **Goal:** A local backend that serves correct North–South schedules: stations, train detail, and A→B search, with dates resolved at the boarding station. The phone can reach it.
 
-**Architecture:** A pnpm TypeScript monorepo. Pure scheduling logic lives in `packages/core` (no I/O, fully unit-tested). Persistence is `packages/db` (Drizzle + plain Postgres in Docker). `apps/api` is a Hono server that wires the two together. The curated dataset is JSON in `data/curated/`, validated, then seeded.
+**Architecture:** A pnpm TypeScript monorepo. Pure scheduling logic lives in `packages/core` (no I/O, fully unit-tested). Persistence is `packages/db` (Drizzle + PGlite, an embedded Postgres; no Docker, no DB install). `apps/api` is a Hono server that wires the two together. The curated dataset is JSON in `data/curated/`, validated, then seeded.
 
-**Tech Stack:** Node 22, pnpm workspaces, TypeScript (strict), Vitest, Hono + @hono/node-server, Drizzle ORM + drizzle-kit, postgres (porsager driver), Zod, Docker Compose (postgres:16).
+**Tech Stack:** Node >=22 (dev machine: 26), pnpm 12 workspaces, TypeScript (strict), Vitest, Hono + @hono/node-server, Drizzle ORM + drizzle-kit, @electric-sql/pglite (drizzle-orm/pglite driver), Zod. No Docker.
 
 **Spec:** `docs/superpowers/specs/2026-11-25-mvp-design.md` (roadmap: `docs/superpowers/plans/2026-11-26-roadmap.md`)
 
@@ -17,7 +17,7 @@
 - Geo: **no PostGIS**. Use haversine in TypeScript or SQL (a call made per the spec's free-tier budget).
 - The curated dataset is the source of truth. Nothing from a scraper writes to it in M1.
 - Every station and train has both Vietnamese (`nameVi`) and English (`nameEn`) names.
-- Everything runs locally (`docker compose up` + `pnpm dev`). No cloud dependency is required.
+- Everything runs locally (`pnpm dev`; data persists in `.data/pglite/`, git-ignored). No cloud dependency is required.
 
 ## Review Focus
 1. **Overnight trains:** someone boarding SE1 at a station reached the day after origin departure must get that day's train. Covered by a test in Task 2.
@@ -83,25 +83,26 @@ expect(isOperating(0b0011111, '2026-12-06')).toBe(false); // Mon–Fri only; 06-
 - [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(core): boarding-date-aware journey search`
 
-### Task 3: Database schema + local Postgres  [Sonnet]
+### Task 3: Database schema + embedded Postgres (PGlite)  [Sonnet]
 
 **Files:**
-- Create: `docker-compose.yml` (postgres:16, port 5432, db `railway`, plus `railway_test`), `.env.example` (`DATABASE_URL`, `TEST_DATABASE_URL`)
+- Create: `.env.example` (`DATABASE_URL`: unset or `pglite:.data/pglite` uses embedded PGlite at that path; `pglite:memory` uses in-memory; a `postgres://` URL is reserved for a later hosted deploy and is NOT implemented in M1)
 - Create: `packages/db/src/schema.ts`, `packages/db/src/client.ts`, `packages/db/src/queries.ts`, `packages/db/drizzle.config.ts`
-- Test: `packages/db/test/queries.test.ts` (runs against `TEST_DATABASE_URL`; truncates before each test)
+- Test: `packages/db/test/queries.test.ts` (each test file uses `createDb("pglite:memory")` + `migrate(db)`; no external DB)
 
 **Interfaces:**
 - Consumes: `Train`, `Stop` types from `@vr/core`.
 - Produces (`@vr/db`):
   - Tables: `stations(code pk text, name_vi, name_en, name_search text /*lowercase, no diacritics*/, province, lat double, lng double, facilities jsonb default '[]')`, `trains(code pk, name_vi, name_en, type text /*'SE'|'TN'*/, operating_days smallint default 127)`, `train_stops(train_code fk, seq int, station_code fk, day_offset smallint, arr_min smallint null, dep_min smallint null, km real, pk(train_code, seq))`
-  - `createDb(url: string): Db`
+  - `createDb(url?: string): Promise<Db>` (default `pglite:.data/pglite`)
+  - `migrate(db: Db): Promise<void>` (applies drizzle migrations from `packages/db/drizzle/`)
   - `listStations(db): Promise<Station[]>`, `getStation(db, code): Promise<Station | null>`
   - `getTrain(db, code): Promise<Train | null>` (stops ordered by seq)
   - `loadTrainsServing(db, fromCode, toCode): Promise<Train[]>` (only trains that stop at both stations)
   - `type Station = { code; nameVi; nameEn; province; lat; lng; facilities: string[] }`
 
 - [ ] **Step 1: Write the failing tests.** Insert 2 stations and 1 train with 2 stops. `getTrain` returns stops in seq order. `loadTrainsServing(db,'HN','XX')` returns `[]`. `getStation(db,'NOPE')` returns `null`.
-- [ ] **Step 2: Run `docker compose up -d && pnpm --filter @vr/db test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm --filter @vr/db test`.** Expected: FAIL.
 - [ ] **Step 3: Implement the schema, migrations (`drizzle-kit generate`), client and queries.** Add a `db:migrate` script.
 - [ ] **Step 4: Run tests.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(db): schema, migrations, read queries`
@@ -168,7 +169,7 @@ Scope: about 20 major stations (at least Hà Nội, Phủ Lý, Nam Định, Ninh
 ### Task 7: Phone reachability + README  [Sonnet]
 
 **Files:**
-- Create: `README.md` (setup: `docker compose up -d`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`; LAN URL; tunnel option), `scripts/smoke.sh`
+- Create: `README.md` (setup: `pnpm install`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`; LAN URL; tunnel option), `scripts/smoke.sh`
 
 - [ ] **Step 1: Write `scripts/smoke.sh <baseUrl>`.** It curls `/health` and `/search?from=HN&to=SG` and exits non-zero unless both return 200 and the search is non-empty.
 - [ ] **Step 2: Run `pnpm dev` and `./scripts/smoke.sh http://localhost:3000`.** Expected: `SMOKE OK`.
