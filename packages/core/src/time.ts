@@ -46,6 +46,11 @@ export function toInstant(serviceDate: LocalDate, dayOffset: number, minutes: nu
   return new Date(localMs - VN_OFFSET_MS);
 }
 
+/** An instant as VN wall-clock time, `YYYY-MM-DD HH:mm` (Asia/Ho_Chi_Minh). */
+export function formatVnLocal(d: Date): string {
+  return new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ');
+}
+
 /** Today's VN calendar date at `now` (default: the current time). */
 export function vnToday(now: Date = new Date()): LocalDate {
   return formatUtcDay(now.getTime() + VN_OFFSET_MS);

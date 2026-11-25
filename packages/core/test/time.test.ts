@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, isOperating, isValidLocalDate, toInstant, vnToday } from '../src/index';
+import { addDays, formatVnLocal, isOperating, isValidLocalDate, toInstant, vnToday } from '../src/index';
 
 describe('isValidLocalDate', () => {
   it('accepts real calendar dates, including leap days', () => {
@@ -47,5 +47,19 @@ describe('isOperating', () => {
   it('excludes Sunday from a Mon-Fri mask', () => {
     // Mon–Fri only; 06-Dec-2026 is a Sunday
     expect(isOperating(0b0011111, '2026-12-06')).toBe(false);
+  });
+});
+
+describe('formatVnLocal', () => {
+  it('formats an instant as VN wall-clock time', () => {
+    expect(formatVnLocal(new Date('2026-12-01T05:00:00Z'))).toBe('2026-12-01 12:00');
+  });
+
+  it('rolls into the next VN day after 17:00Z', () => {
+    expect(formatVnLocal(new Date('2026-11-30T19:01:00Z'))).toBe('2026-12-01 02:01');
+  });
+
+  it('round-trips toInstant', () => {
+    expect(formatVnLocal(toInstant('2026-12-31', 1, 23 * 60 + 59))).toBe('2027-01-01 23:59');
   });
 });

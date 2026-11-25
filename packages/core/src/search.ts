@@ -1,5 +1,5 @@
 import type { Journey, Train } from './schedule';
-import { addDays, isOperating, toInstant, type LocalDate } from './time';
+import { addDays, formatVnLocal, isOperating, toInstant, type LocalDate } from './time';
 
 const MS_PER_MINUTE = 60 * 1000;
 
@@ -35,10 +35,13 @@ export function searchJourneys(
     journeys.push({
       trainCode: train.code,
       serviceDate,
+      boardingDate,
       from,
       to,
       departAt,
       arriveAt,
+      departLocal: formatVnLocal(departAt),
+      arriveLocal: formatVnLocal(arriveAt),
       arrivalIsEstimate: to.arrMin === null,
       durationMin: Math.round((arriveAt.getTime() - departAt.getTime()) / MS_PER_MINUTE),
       distanceKm: to.km - from.km,

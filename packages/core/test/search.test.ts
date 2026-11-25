@@ -20,6 +20,31 @@ describe('searchJourneys', () => {
     expect(j?.arrivalIsEstimate).toBe(false);
     expect(j?.from).toBe(SE1.stops[0]);
     expect(j?.to).toBe(SE1.stops[2]);
+    expect(j?.boardingDate).toBe('2026-12-06');
+    expect(j?.departLocal).toBe('2026-12-06 19:25');
+    expect(j?.arriveLocal).toBe('2026-12-08 05:05');
+  });
+
+  it('gives boarding date and local times at the stations, after midnight (SE6-style)', () => {
+    // Northbound: leaves the origin 20:00 on day 0, leaves DN 02:01 on day 1, reaches HUE 04:40 day 1.
+    const train: Train = {
+      code: 'SE6',
+      nameVi: 'SE6',
+      nameEn: 'SE6',
+      operatingDays: 127,
+      stops: [
+        { stationCode: 'SG', seq: 1, dayOffset: 0, arrMin: null, depMin: 20 * 60, km: 0 },
+        { stationCode: 'DN', seq: 2, dayOffset: 1, arrMin: null, depMin: 2 * 60 + 1, km: 935 },
+        { stationCode: 'HUE', seq: 3, dayOffset: 1, arrMin: null, depMin: 4 * 60 + 40, km: 1038 },
+        { stationCode: 'HN', seq: 4, dayOffset: 2, arrMin: 4 * 60, depMin: null, km: 1726 },
+      ],
+    };
+    const [j] = searchJourneys([train], 'DN', 'HUE', '2026-12-01');
+    expect(j?.serviceDate).toBe('2026-11-30');
+    expect(j?.boardingDate).toBe('2026-12-01');
+    expect(j?.departAt.toISOString()).toBe('2026-11-30T19:01:00.000Z');
+    expect(j?.departLocal).toBe('2026-12-01 02:01');
+    expect(j?.arriveLocal).toBe('2026-12-01 04:40');
   });
 
   it('ignores wrong direction', () => {

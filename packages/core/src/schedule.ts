@@ -29,10 +29,16 @@ export type Journey = {
   trainCode: string;
   /** The date the train left its origin. */
   serviceDate: LocalDate;
+  /** The VN date the train leaves `from` (serviceDate + from.dayOffset). */
+  boardingDate: LocalDate;
   from: Stop;
   to: Stop;
   departAt: Date;
   arriveAt: Date;
+  /** `departAt` as VN wall-clock time, `YYYY-MM-DD HH:mm`. */
+  departLocal: string;
+  /** `arriveAt` as VN wall-clock time, `YYYY-MM-DD HH:mm`. */
+  arriveLocal: string;
   /** True when `to` has no published arrival and `arriveAt` uses its departure time. */
   arrivalIsEstimate: boolean;
   durationMin: number;
