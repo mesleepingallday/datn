@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createDb,
@@ -6,6 +8,7 @@ import {
   listStations,
   loadTrainsServing,
   migrate,
+  resolvePgliteDir,
   stations,
   trainStops,
   trains,
@@ -65,5 +68,19 @@ describe('queries', () => {
 
   it('createDb rejects unsupported urls', async () => {
     await expect(createDb('postgres://x/y')).rejects.toThrow(/postgres:\/\/x\/y/);
+  });
+});
+
+describe('resolvePgliteDir', () => {
+  const root = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
+  it('anchors relative and default paths at the repo root', () => {
+    expect(resolvePgliteDir('pglite:.data/pglite')).toBe(resolve(root, '.data/pglite'));
+    delete process.env.DATABASE_URL;
+    expect(resolvePgliteDir()).toBe(resolve(root, '.data/pglite'));
+  });
+  it('returns null for memory and keeps absolute paths', () => {
+    expect(resolvePgliteDir('pglite:memory')).toBeNull();
+    expect(resolvePgliteDir('memory://')).toBeNull();
+    expect(resolvePgliteDir(`pglite:${resolve(root, 'x/y')}`)).toBe(resolve(root, 'x/y'));
   });
 });

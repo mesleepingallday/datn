@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -10,17 +10,24 @@ export type Db = ReturnType<typeof drizzle<typeof schema, PGlite>>;
 
 const DEFAULT_URL = 'pglite:.data/pglite';
 
-export async function createDb(url: string = process.env.DATABASE_URL || DEFAULT_URL): Promise<Db> {
-  let dataDir: string | undefined;
-  if (url === 'pglite:memory' || url === 'memory://') {
-    dataDir = undefined;
-  } else if (url.startsWith('pglite:') && url.length > 'pglite:'.length) {
-    dataDir = url.slice('pglite:'.length);
-    mkdirSync(dirname(dataDir), { recursive: true });
-  } else {
-    throw new Error(`Unsupported DATABASE_URL: ${url} (M1 supports pglite:<path> and pglite:memory only)`);
+const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+
+/**
+ * Maps a DATABASE_URL to a PGlite data dir: null for in-memory, otherwise an
+ * absolute path. Relative paths anchor at the repo root, never at cwd.
+ */
+export function resolvePgliteDir(url: string = process.env.DATABASE_URL || DEFAULT_URL): string | null {
+  if (url === 'pglite:memory' || url === 'memory://') return null;
+  if (url.startsWith('pglite:') && url.length > 'pglite:'.length) {
+    return resolve(REPO_ROOT, url.slice('pglite:'.length));
   }
-  const client = new PGlite(dataDir);
+  throw new Error(`Unsupported DATABASE_URL: ${url} (M1 supports pglite:<path> and pglite:memory only)`);
+}
+
+export async function createDb(url?: string): Promise<Db> {
+  const dataDir = resolvePgliteDir(url);
+  if (dataDir) mkdirSync(dirname(dataDir), { recursive: true });
+  const client = new PGlite(dataDir ?? undefined);
   await client.waitReady;
   return drizzle(client, { schema });
 }
