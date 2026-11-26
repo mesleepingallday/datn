@@ -65,6 +65,7 @@ export const vi = {
     apiUrlHint: 'Ví dụ: http://192.168.1.5:3000',
     apiUrlInvalid: 'Địa chỉ không hợp lệ. Hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://.',
     save: 'Lưu',
+    saved: 'Đã lưu.',
     reset: 'Đặt lại mặc định',
     testConnection: 'Kiểm tra kết nối',
     connected: 'Đã kết nối máy chủ.',

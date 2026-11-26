@@ -17,7 +17,7 @@ function RootStack() {
 }
 
 export default function RootLayout() {
-  const [client] = useState(() => new QueryClient());
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { networkMode: 'always' } } }));
   return (
     <SettingsProvider>
       <QueryClientProvider client={client}>

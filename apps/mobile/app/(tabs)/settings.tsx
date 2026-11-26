@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { isValidApiUrl } from '../../src/lib/config';
+import { createApi } from '../../src/lib/api';
+import { isValidApiUrl, planConnectionTest } from '../../src/lib/config';
 import type { Lang } from '../../src/lib/i18n';
-import { useApi } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 import { colors, space, TOUCH } from '../../src/theme';
 
@@ -12,26 +12,34 @@ type Check = 'idle' | 'checking' | 'ok' | 'failed';
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const { lang, setLang, apiUrl, apiUrlOverride, setApiUrlOverride } = useSettings();
-  const api = useApi();
   const [draft, setDraft] = useState(apiUrlOverride ?? '');
   const [invalid, setInvalid] = useState(false);
   const [check, setCheck] = useState<Check>('idle');
+  const [saved, setSaved] = useState(false);
+  // Bumped on every edit/save/reset/test so a late health result for an older draft is ignored.
+  const run = useRef(0);
 
   const save = () => {
+    run.current += 1;
     const value = draft.trim();
     if (value === '') {
       setApiUrlOverride(null);
       setInvalid(false);
+      setSaved(true);
     } else if (isValidApiUrl(value)) {
       setApiUrlOverride(value);
       setInvalid(false);
+      setSaved(true);
     } else {
       setInvalid(true);
+      setSaved(false);
     }
     setCheck('idle');
   };
 
   const reset = () => {
+    run.current += 1;
+    setSaved(false);
     setApiUrlOverride(null);
     setDraft('');
     setInvalid(false);
@@ -39,8 +47,19 @@ export default function SettingsScreen() {
   };
 
   const test = async () => {
+    const id = ++run.current;
+    const plan = planConnectionTest(draft, process.env.EXPO_PUBLIC_API_URL);
+    setSaved(false);
+    if (!plan.valid) {
+      setInvalid(true);
+      setCheck('idle');
+      return;
+    }
+    setInvalid(false);
+    setApiUrlOverride(plan.override);
     setCheck('checking');
-    setCheck((await api.health()) ? 'ok' : 'failed');
+    const ok = await createApi(plan.url).health();
+    if (id === run.current) setCheck(ok ? 'ok' : 'failed');
   };
 
   const langs: { code: Lang; label: string }[] = [
@@ -70,8 +89,11 @@ export default function SettingsScreen() {
         style={styles.input}
         value={draft}
         onChangeText={(v) => {
+          run.current += 1;
           setDraft(v);
           setInvalid(false);
+          setSaved(false);
+          setCheck('idle');
         }}
         placeholder={apiUrl}
         placeholderTextColor={colors.muted}
@@ -81,6 +103,7 @@ export default function SettingsScreen() {
       />
       <Text style={styles.hint}>{t('settings.apiUrlHint')}</Text>
       {invalid ? <Text style={styles.error}>{t('settings.apiUrlInvalid')}</Text> : null}
+      {saved ? <Text style={styles.ok}>{t('settings.saved')}</Text> : null}
       <View style={styles.buttons}>
         <Pressable style={styles.primary} onPress={save} accessibilityRole="button">
           <Text style={styles.primaryText}>{t('settings.save')}</Text>

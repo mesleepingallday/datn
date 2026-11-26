@@ -51,12 +51,12 @@ export default function TrainScreen() {
       ) : null}
       <Text style={styles.note}>{t('train.noArrivalNote')}</Text>
       <StopList
-          stops={stops}
-          stationIndex={index}
-          lang={lang}
-          fromCode={from}
-          toCode={to}
-          onPressStation={(stationCode) => router.push({ pathname: '/station/[code]', params: { code: stationCode } })}
+        stops={stops}
+        stationIndex={index}
+        lang={lang}
+        fromCode={from}
+        toCode={to}
+        onPressStation={(stationCode) => router.push({ pathname: '/station/[code]', params: { code: stationCode } })}
       />
     </ScrollView>
   );

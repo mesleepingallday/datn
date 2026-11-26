@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidApiUrl, resolveApiUrl } from '../src/lib/config';
+import { isValidApiUrl, planConnectionTest, resolveApiUrl } from '../src/lib/config';
 
 describe('resolveApiUrl', () => {
   it('trims whitespace and trailing slashes', () => {
@@ -18,5 +18,22 @@ describe('isValidApiUrl', () => {
     expect(isValidApiUrl('ftp://x')).toBe(false);
     expect(isValidApiUrl('https://x.y')).toBe(true);
     expect(isValidApiUrl('')).toBe(false);
+  });
+});
+
+describe('planConnectionTest', () => {
+  it('rejects an invalid draft without a URL to test', () => {
+    expect(planConnectionTest('not a url', 'http://e')).toEqual({ valid: false });
+  });
+  it('saves and tests the typed URL', () => {
+    expect(planConnectionTest(' http://10.0.0.5:3000/ ', 'http://e')).toEqual({
+      valid: true,
+      override: 'http://10.0.0.5:3000/',
+      url: 'http://10.0.0.5:3000',
+    });
+  });
+  it('an empty draft clears the override and tests the default', () => {
+    expect(planConnectionTest('  ', 'http://e')).toEqual({ valid: true, override: null, url: 'http://e' });
+    expect(planConnectionTest('', undefined)).toEqual({ valid: true, override: null, url: 'http://localhost:3000' });
   });
 });
