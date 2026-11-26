@@ -9,7 +9,7 @@ if (!googleMapsAndroidKey) {
 
 const config: ExpoConfig = {
   name: 'Đường sắt Việt Nam',
-  slug: 'vr-mobile',
+  slug: 'nguyen-hai',
   scheme: 'vr',
   version: '0.0.0',
   orientation: 'portrait',
@@ -44,6 +44,7 @@ const config: ExpoConfig = {
       },
     ],
   ],
+  owner: 'mesleepingalldays-team',
   // EAS project id (identifier, not a secret).
   extra: { eas: { projectId: 'f2a0bf96-9dc7-4f8a-8c76-9c86d08fb0b9' } },
   experiments: { typedRoutes: true },
