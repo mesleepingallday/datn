@@ -12,25 +12,25 @@ export function useApi(): Api {
 export function useStations(q: string) {
   const { apiUrl } = useSettings();
   const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'stations', q], queryFn: () => api.stations(q), retry: 1 });
+  return useQuery({ queryKey: [apiUrl, 'stations', q], queryFn: () => api.stations(q), retry: false });
 }
 
 export function useStation(code: string) {
   const { apiUrl } = useSettings();
   const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'station', code], queryFn: () => api.station(code), retry: 1 });
+  return useQuery({ queryKey: [apiUrl, 'station', code], queryFn: () => api.station(code), retry: false });
 }
 
 export function useStationTrains(code: string) {
   const { apiUrl } = useSettings();
   const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'stationTrains', code], queryFn: () => api.stationTrains(code), retry: 1 });
+  return useQuery({ queryKey: [apiUrl, 'stationTrains', code], queryFn: () => api.stationTrains(code), retry: false });
 }
 
 export function useTrain(code: string) {
   const { apiUrl } = useSettings();
   const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'train', code], queryFn: () => api.train(code), retry: 1 });
+  return useQuery({ queryKey: [apiUrl, 'train', code], queryFn: () => api.train(code), retry: false });
 }
 
 export function useSearch(params: { from: string; to: string; date?: LocalDate }) {
@@ -39,14 +39,14 @@ export function useSearch(params: { from: string; to: string; date?: LocalDate }
   return useQuery({
     queryKey: [apiUrl, 'search', params.from, params.to, params.date ?? null],
     queryFn: () => api.search(params),
-    retry: 1,
+    retry: false,
   });
 }
 
 export function useNetwork() {
   const { apiUrl } = useSettings();
   const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'network'], queryFn: () => api.network(), retry: 1 });
+  return useQuery({ queryKey: [apiUrl, 'network'], queryFn: () => api.network(), retry: false });
 }
 
 const EMPTY = new Map<string, Station>();
@@ -59,7 +59,7 @@ export function useStationIndex(): Map<string, Station> {
     queryKey: [apiUrl, 'stations', ''],
     queryFn: () => api.stations(''),
     staleTime: Infinity,
-    retry: 1,
+    retry: false,
   });
   return useMemo(() => (data ? new Map(data.map((s) => [s.code, s])) : EMPTY), [data]);
 }

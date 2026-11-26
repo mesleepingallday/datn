@@ -60,7 +60,7 @@ export default function SearchScreen() {
       </View>
 
       {problem === 'same' ? <Text style={styles.problem}>{t('search.problems.same')}</Text> : null}
-      {problem === 'missing' && (from || to) ? <Text style={styles.problem}>{t('search.problems.missing')}</Text> : null}
+      {problem === 'missing' ? <Text style={styles.problem}>{t('search.problems.missing')}</Text> : null}
 
       <Pressable
         style={[styles.submit, problem !== null && styles.submitDisabled]}
