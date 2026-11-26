@@ -13,17 +13,19 @@ import { colors, space, TOUCH } from '../../src/theme';
 export default function MapScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  // `k` is fresh on every "Show on map", so pressing it again for the same station recenters and reselects.
+  const { focus, k } = useLocalSearchParams<{ focus?: string; k?: string }>();
   const network = useNetwork();
   const [selectedCode, setSelectedCode] = useState<string | null>(focus ?? null);
 
   useEffect(() => {
     setSelectedCode(focus ?? null);
-  }, [focus]);
+  }, [focus, k]);
 
   const line = network.data;
   const focusStation = line?.find((s) => s.code === focus);
-  const region = useMemo(() => regionFor(line ?? [], focusStation), [line, focusStation]);
+  // k is a dependency on purpose: a new region object makes the map move again.
+  const region = useMemo(() => regionFor(line ?? [], focusStation), [line, focusStation, k]);
 
   if (network.isError) return <ErrorView error={network.error} onRetry={() => void network.refetch()} />;
   if (!line) return <LoadingView />;

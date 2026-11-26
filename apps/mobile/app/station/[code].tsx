@@ -73,7 +73,7 @@ export default function StationScreen() {
         />
         <ActionButton
           label={t('station.showOnMap')}
-          onPress={() => router.navigate({ pathname: '/map', params: { focus: s.code } })}
+          onPress={() => router.navigate({ pathname: '/map', params: { focus: s.code, k: String(Date.now()) } })}
         />
       </View>
 

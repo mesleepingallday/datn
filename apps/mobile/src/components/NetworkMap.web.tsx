@@ -4,8 +4,12 @@ import { useEffect } from 'react';
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvent } from 'react-leaflet';
 import { localName } from '../lib/i18n';
 import type { Region } from '../lib/map-geometry';
+import { resolveTiles } from '../lib/tiles';
 import { colors } from '../theme';
 import type { NetworkMapProps } from './NetworkMap.types';
+
+// Read once at build time; Expo inlines EXPO_PUBLIC_* only for static `process.env.NAME` access.
+const tiles = resolveTiles(process.env.EXPO_PUBLIC_TILE_URL, process.env.EXPO_PUBLIC_TILE_ATTRIBUTION);
 
 function boundsOf(r: Region): LatLngBoundsExpression {
   return [
@@ -14,7 +18,7 @@ function boundsOf(r: Region): LatLngBoundsExpression {
   ];
 }
 
-/** MapContainer props are fixed after mount, so later region changes are applied here. */
+/** MapContainer props are fixed after mount, so later region changes (a new object each time) are applied here. */
 function FitRegion({ region }: { region: Region }) {
   const map = useMap();
   useEffect(() => {
@@ -31,10 +35,7 @@ function MapClick({ onClick }: { onClick: () => void }) {
 export default function NetworkMap({ line, region, selectedCode, onSelect, lang }: NetworkMapProps) {
   return (
     <MapContainer bounds={boundsOf(region)} style={{ height: '100%', width: '100%' }}>
-      <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      />
+      <TileLayer url={tiles.url} attribution={tiles.attribution} />
       <FitRegion region={region} />
       <MapClick onClick={() => onSelect(null)} />
       <Polyline
