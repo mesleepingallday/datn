@@ -14,6 +14,8 @@ pnpm install
 pnpm db:migrate
 pnpm db:seed
 pnpm dev        # API on http://0.0.0.0:3000 (override with PORT)
+pnpm mobile     # Expo dev server (Android dev build)
+pnpm mobile:web # Expo app in the browser
 ```
 
 The database is PGlite stored in `.data/pglite` (no Docker needed). PGlite is single-process: stop `pnpm dev` before running `pnpm db:seed` or `pnpm db:migrate`.
