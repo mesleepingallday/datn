@@ -84,8 +84,10 @@ The web map uses OpenStreetMap tiles, which may not load on some Vietnamese ISPs
    npx eas-cli login
    npx eas-cli init
    ```
+   `eas init` cannot edit `apps/mobile/app.config.ts` (a dynamic config), so it prints a block like `extra: { eas: { projectId: '...' } }`. Paste it into `apps/mobile/app.config.ts` (and `owner` if the CLI asks for it) at the marked comment and commit it; the id is not secret. Without it `eas build` fails with "project not configured".
+   `npx eas-cli` downloads the CLI on each run; installing it once with `npm i -g eas-cli` is optional.
 2. In Google Cloud create a project, enable **Maps SDK for Android** and create an API key.
-3. Put the key in `apps/mobile/.env.local` and store it as an EAS environment variable (the `development` profile builds with the `development` environment):
+3. Put the key in `apps/mobile/.env.local` (read only on the laptop, by the dev server and local config; the cloud build gets the key only from the EAS variable) and store it as an EAS environment variable (the `development` profile builds with the `development` environment):
    ```bash
    npx eas-cli env:set development --name GOOGLE_MAPS_ANDROID_KEY --value <your-key> --visibility sensitive --non-interactive
    ```
@@ -101,6 +103,7 @@ Run all `eas` commands from `apps/mobile` (that is where `eas.json` lives; the b
 ### Pointing the app at the API
 
 - LAN: phone and laptop on the same Wi-Fi (see [Phone access](#phone-access)). Start the API (`pnpm dev`), set `EXPO_PUBLIC_API_URL=http://<laptop-ip>:3000` in `apps/mobile/.env.local`, run `pnpm mobile`, and open the dev build on the phone.
+  Order: install the development-build APK, run `pnpm mobile` on the laptop, then open the app on the phone and connect to the dev server shown in the terminal (same Wi-Fi).
 - Tunnel: run `cloudflared tunnel --url http://localhost:3000`, then paste the printed `https://...trycloudflare.com` URL into Settings -> API URL and tap Check connection.
 
 ### Manual smoke checklist

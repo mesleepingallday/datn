@@ -44,6 +44,8 @@ const config: ExpoConfig = {
       },
     ],
   ],
+  // After `eas init`, paste the printed block here (and `owner: '<expo-username>'` if the CLI asks):
+  // extra: { eas: { projectId: '<id printed by eas init>' } },
   experiments: { typedRoutes: true },
 };
 
