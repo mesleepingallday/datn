@@ -1,0 +1,17 @@
+export const colors = {
+  bg: '#F5F6F8',
+  card: '#FFFFFF',
+  text: '#1B1F24',
+  muted: '#5F6B76',
+  border: '#D9DEE3',
+  primary: '#0B6BCB',
+  onPrimary: '#FFFFFF',
+  danger: '#B3261E',
+  success: '#1B7F3B',
+  badge: '#FFF1D6',
+  badgeText: '#8A5A00',
+  disabled: '#AAB4BE',
+};
+
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
+export const TOUCH = 48;

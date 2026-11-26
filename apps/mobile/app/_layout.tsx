@@ -1,5 +1,28 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { SettingsProvider } from '../src/state/settings';
+
+function RootStack() {
+  const { t } = useTranslation();
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen
+        name="results"
+        options={{ headerShown: true, title: t('results.title'), headerBackTitle: t('common.back') }}
+      />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  const [client] = useState(() => new QueryClient());
+  return (
+    <SettingsProvider>
+      <QueryClientProvider client={client}>
+        <RootStack />
+      </QueryClientProvider>
+    </SettingsProvider>
+  );
 }
