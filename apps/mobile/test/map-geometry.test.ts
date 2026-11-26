@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { regionFor } from '../src/lib/map-geometry';
+
+describe('regionFor', () => {
+  it('defaults to Vietnam when empty', () => {
+    expect(regionFor([])).toEqual({ latitude: 16.0, longitude: 107.0, latitudeDelta: 14, longitudeDelta: 8 });
+  });
+  it('centers on focus with 0.5 deltas', () => {
+    expect(regionFor([{ lat: 10, lng: 100 }], { lat: 21, lng: 105.8 })).toEqual({
+      latitude: 21,
+      longitude: 105.8,
+      latitudeDelta: 0.5,
+      longitudeDelta: 0.5,
+    });
+  });
+  it('pads the bounding box by 10%', () => {
+    const r = regionFor([
+      { lat: 10, lng: 100 },
+      { lat: 20, lng: 110 },
+    ]);
+    expect(r.latitude).toBeCloseTo(15);
+    expect(r.longitude).toBeCloseTo(105);
+    expect(r.latitudeDelta).toBeCloseTo(11);
+    expect(r.longitudeDelta).toBeCloseTo(11);
+  });
+});

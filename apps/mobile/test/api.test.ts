@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError, createApi } from '../src/lib/api';
+
+const base = 'http://x:3000';
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+}
+
+function recorder(res: () => Response | Promise<Response>) {
+  const urls: string[] = [];
+  const fetchImpl = (async (input: RequestInfo | URL) => {
+    urls.push(String(input));
+    return res();
+  }) as typeof fetch;
+  return { urls, fetchImpl };
+}
+
+describe('createApi', () => {
+  it('encodes search query params', async () => {
+    const { urls, fetchImpl } = recorder(() => json(200, []));
+    await expect(createApi(base, fetchImpl).search({ from: 'HNO', to: 'Sài Gòn' })).resolves.toEqual([]);
+    expect(urls[0]).toBe(`${base}/search?from=HNO&to=S%C3%A0i+G%C3%B2n`);
+  });
+
+  it('includes date when given', async () => {
+    const { urls, fetchImpl } = recorder(() => json(200, []));
+    await createApi(base, fetchImpl).search({ from: 'HNO', to: 'SGO', date: '2026-12-02' });
+    expect(urls[0]).toBe(`${base}/search?from=HNO&to=SGO&date=2026-12-02`);
+  });
+
+  it('unwraps network line', async () => {
+    const { urls, fetchImpl } = recorder(() => json(200, { line: [{ code: 'HNO' }] }));
+    await expect(createApi(base, fetchImpl).network()).resolves.toEqual([{ code: 'HNO' }]);
+    expect(urls[0]).toBe(`${base}/network`);
+  });
+
+  it('rejects with the server error code', async () => {
+    const { fetchImpl } = recorder(() => json(404, { error: { code: 'TRAIN_NOT_FOUND', message: 'nope' } }));
+    const err = await createApi(base, fetchImpl).train('SE1').catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 404, code: 'TRAIN_NOT_FOUND' });
+  });
+
+  it('keeps candidates of an ambiguous station', async () => {
+    const candidates = [{ code: 'A', nameVi: 'A', nameEn: 'A' }];
+    const { fetchImpl } = recorder(() => json(400, { error: { code: 'AMBIGUOUS_STATION', message: 'm', candidates } }));
+    const err = await createApi(base, fetchImpl).search({ from: 'x', to: 'y' }).catch((e) => e);
+    expect(err.candidates).toEqual(candidates);
+  });
+
+  it('maps a fetch rejection to NETWORK', async () => {
+    const fetchImpl = (async () => {
+      throw new TypeError('Network request failed');
+    }) as typeof fetch;
+    const err = await createApi(base, fetchImpl).stations().catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 0, code: 'NETWORK' });
+  });
+
+  it('maps a timeout to NETWORK', async () => {
+    const fetchImpl = ((_url: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      })) as typeof fetch;
+    const err = await createApi(base, fetchImpl, 20).stations().catch((e) => e);
+    expect(err).toMatchObject({ status: 0, code: 'NETWORK' });
+  });
+
+  it('maps a 200 non-JSON body to BAD_RESPONSE', async () => {
+    const { fetchImpl } = recorder(() => new Response('<html>502</html>', { status: 200 }));
+    const err = await createApi(base, fetchImpl).stations().catch((e) => e);
+    expect(err).toMatchObject({ code: 'BAD_RESPONSE' });
+  });
+
+  it('maps a 502 HTML body to BAD_RESPONSE with status', async () => {
+    const { fetchImpl } = recorder(() => new Response('<html>502</html>', { status: 502 }));
+    const err = await createApi(base, fetchImpl).stations().catch((e) => e);
+    expect(err).toMatchObject({ status: 502, code: 'BAD_RESPONSE' });
+  });
+
+  it('health is true on ok and false instead of throwing', async () => {
+    const ok = recorder(() => json(200, { ok: true }));
+    await expect(createApi(base, ok.fetchImpl).health()).resolves.toBe(true);
+    const bad = (async () => {
+      throw new TypeError('x');
+    }) as typeof fetch;
+    await expect(createApi(base, bad).health()).resolves.toBe(false);
+  });
+
+  it('treats a trailing slash on the base URL the same', async () => {
+    const a = recorder(() => json(200, []));
+    const b = recorder(() => json(200, []));
+    await createApi('http://x:3000/', a.fetchImpl).stations('ha');
+    await createApi('http://x:3000', b.fetchImpl).stations('ha');
+    expect(a.urls[0]).toBe(b.urls[0]);
+    expect(a.urls[0]).toBe('http://x:3000/stations?q=ha');
+  });
+});
