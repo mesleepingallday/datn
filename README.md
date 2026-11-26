@@ -14,8 +14,6 @@ pnpm install
 pnpm db:migrate
 pnpm db:seed
 pnpm dev        # API on http://0.0.0.0:3000 (override with PORT)
-pnpm mobile     # Expo dev server (Android dev build)
-pnpm mobile:web # Expo app in the browser
 ```
 
 The database is PGlite stored in `.data/pglite` (no Docker needed). PGlite is single-process: stop `pnpm dev` before running `pnpm db:seed` or `pnpm db:migrate`.
@@ -57,6 +55,69 @@ cloudflared tunnel --url http://localhost:3000
 ```
 
 Quick tunnels are free and need no account. Open the printed `https://...trycloudflare.com/health` on the phone.
+
+## Mobile app
+
+The Expo app in `apps/mobile` targets Android (EAS development build) and the web.
+
+```bash
+pnpm mobile      # Expo dev server (use with the Android dev build)
+pnpm mobile:web  # the app in the browser
+```
+
+### Environment variables
+
+Copy `apps/mobile/.env.example` to `apps/mobile/.env.local` (git-ignored) and set:
+
+| Variable | Purpose |
+| --- | --- |
+| `EXPO_PUBLIC_API_URL` | Base URL of the API, default `http://localhost:3000`. On a phone use `http://<laptop-ip>:3000` (emulator: `http://10.0.2.2:3000`). |
+| `GOOGLE_MAPS_ANDROID_KEY` | Maps SDK for Android key for the native map. Not needed for web. Never commit it. |
+| `EXPO_PUBLIC_TILE_URL`, `EXPO_PUBLIC_TILE_ATTRIBUTION` | Optional web map tile source (`{z}/{x}/{y}` template, HTML attribution). |
+
+The web map uses OpenStreetMap tiles, which may not load on some Vietnamese ISPs' DNS. If the web map is blank, set `EXPO_PUBLIC_TILE_URL` to another provider's tile template.
+
+### One-time setup for the Android dev build
+
+1. Create a free Expo account, then from `apps/mobile`:
+   ```bash
+   npx eas-cli login
+   npx eas-cli init
+   ```
+2. In Google Cloud create a project, enable **Maps SDK for Android** and create an API key.
+3. Put the key in `apps/mobile/.env.local` and store it as an EAS environment variable (the `development` profile builds with the `development` environment):
+   ```bash
+   npx eas-cli env:set development --name GOOGLE_MAPS_ANDROID_KEY --value <your-key> --visibility sensitive --non-interactive
+   ```
+4. Build the development client (cloud build, yields an APK link):
+   ```bash
+   npx eas-cli build --profile development --platform android
+   ```
+5. After the first build run `npx eas-cli credentials`, read the SHA-1 of the Android keystore, and restrict the key in Google Cloud to package `vn.datn.vr` plus that SHA-1.
+6. Open the build link on the phone and install the APK.
+
+Run all `eas` commands from `apps/mobile` (that is where `eas.json` lives; the builder uses the pnpm workspace from the repo root). The dev build allows plain `http://` so it can reach the API on the LAN.
+
+### Pointing the app at the API
+
+- LAN: phone and laptop on the same Wi-Fi (see [Phone access](#phone-access)). Start the API (`pnpm dev`), set `EXPO_PUBLIC_API_URL=http://<laptop-ip>:3000` in `apps/mobile/.env.local`, run `pnpm mobile`, and open the dev build on the phone.
+- Tunnel: run `cloudflared tunnel --url http://localhost:3000`, then paste the printed `https://...trycloudflare.com` URL into Settings -> API URL and tap Check connection.
+
+### Manual smoke checklist
+
+On the phone, over LAN and then over a tunnel:
+
+- [ ] Search HNO -> SGO returns journeys
+- [ ] Train detail and station detail open
+- [ ] Map shows Google tiles (not a blank grey grid) with the line and station markers
+- [ ] The whole line fits on first open
+- [ ] Tapping a pin shows the station card and does not clear it immediately
+- [ ] Tapping empty map clears the card
+- [ ] "Show on map" from a station animates to it
+- [ ] The card is not hidden behind the Google logo
+- [ ] Switching language relabels the pin titles
+- [ ] The language choice persists across an app restart
+- [ ] Airplane mode shows the error view with Retry, and it recovers afterwards
 
 ## Smoke test
 

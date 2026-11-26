@@ -31,6 +31,9 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    'expo-dev-client',
+    // The demo API is plain http:// on the LAN, which Android blocks by default.
+    ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
     ['react-native-maps', { androidGoogleMapsApiKey: googleMapsAndroidKey }],
     [
       'expo-splash-screen',
