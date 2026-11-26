@@ -23,4 +23,8 @@ describe('regionFor', () => {
     expect(r.latitudeDelta).toBeCloseTo(11);
     expect(r.longitudeDelta).toBeCloseTo(11);
   });
+  it('never returns a zero-size region for a single point', () => {
+    const r = regionFor([{ lat: 10, lng: 106 }]);
+    expect(r).toEqual({ latitude: 10, longitude: 106, latitudeDelta: 0.5, longitudeDelta: 0.5 });
+  });
 });

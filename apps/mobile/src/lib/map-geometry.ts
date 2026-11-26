@@ -4,9 +4,10 @@ type Point = { lat: number; lng: number };
 
 const VIETNAM: Region = { latitude: 16.0, longitude: 107.0, latitudeDelta: 14, longitudeDelta: 8 };
 const PADDING = 1.1;
+const MIN_DELTA = 0.5;
 
 export function regionFor(points: Point[], focus?: Point): Region {
-  if (focus) return { latitude: focus.lat, longitude: focus.lng, latitudeDelta: 0.5, longitudeDelta: 0.5 };
+  if (focus) return { latitude: focus.lat, longitude: focus.lng, latitudeDelta: MIN_DELTA, longitudeDelta: MIN_DELTA };
   if (points.length === 0) return VIETNAM;
   const lats = points.map((p) => p.lat);
   const lngs = points.map((p) => p.lng);
@@ -15,7 +16,7 @@ export function regionFor(points: Point[], focus?: Point): Region {
   return {
     latitude: (minLat + maxLat) / 2,
     longitude: (minLng + maxLng) / 2,
-    latitudeDelta: (maxLat - minLat) * PADDING,
-    longitudeDelta: (maxLng - minLng) * PADDING,
+    latitudeDelta: Math.max((maxLat - minLat) * PADDING, MIN_DELTA),
+    longitudeDelta: Math.max((maxLng - minLng) * PADDING, MIN_DELTA),
   };
 }

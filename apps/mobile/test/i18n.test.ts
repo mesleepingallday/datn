@@ -3,9 +3,14 @@ import { createI18n, localName } from '../src/lib/i18n';
 import { en } from '../src/lib/i18n/en';
 import { vi } from '../src/lib/i18n/vi';
 
+// Plural forms (key_one, key_other, ...) count as the same key.
+const PLURAL = /_(zero|one|two|few|many|other)$/;
+
 function leaves(o: object, prefix = ''): [string, unknown][] {
   return Object.entries(o).flatMap(([k, v]) =>
-    typeof v === 'object' && v !== null ? leaves(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v] as [string, unknown]],
+    typeof v === 'object' && v !== null
+      ? leaves(v, `${prefix}${k}.`)
+      : [[`${prefix}${k.replace(PLURAL, '')}`, v] as [string, unknown]],
   );
 }
 
@@ -18,11 +23,19 @@ describe('i18n', () => {
       const e = enMap.get(key);
       expect(typeof e === 'string' && e.length > 0, `en ${key}`).toBe(true);
     }
-    expect(enMap.size).toBe(leaves(vi).length);
+    expect(enMap.size).toBe(new Set(leaves(vi).map(([k]) => k)).size);
   });
   it('day badge interpolates', () => {
     expect(createI18n('en').t('results.dayBadge', { count: 1 })).toContain('+1');
     expect(createI18n('vi').t('results.dayBadge', { count: 2 })).toContain('+2');
+  });
+  it('english day badge and stop count are pluralised', () => {
+    const en = createI18n('en');
+    expect(en.t('results.dayBadge', { count: 1 })).toBe('+1 day');
+    expect(en.t('results.dayBadge', { count: 2 })).toBe('+2 days');
+    expect(en.t('results.stops', { count: 1 })).toBe('1 stop in between');
+    expect(en.t('results.stops', { count: 3 })).toBe('3 stops in between');
+    expect(createI18n('vi').t('results.stops', { count: 1 })).toBe('1 ga dừng giữa');
   });
   it('duration in both languages', () => {
     expect(createI18n('vi').t('results.duration', { hours: 31, minutes: 5 })).toBe('31 giờ 5 phút');

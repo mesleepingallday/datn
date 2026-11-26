@@ -19,9 +19,9 @@ export const vi = {
     title: 'Kết quả',
     empty: 'Không có chuyến tàu nào trong ngày này.',
     estimateNote: 'Giờ đến là ước tính vì ga đến không công bố giờ tàu đến.',
-    dayBadge: '+{{count}} ngày',
+    dayBadge_other: '+{{count}} ngày',
     duration: '{{hours}} giờ {{minutes}} phút',
-    stops: '{{n}} ga dừng giữa',
+    stops_other: '{{count}} ga dừng giữa',
     distance: '{{km}} km',
   },
   train: {
@@ -78,5 +78,5 @@ export const vi = {
   },
 } as const;
 
-type Widen<T> = { [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
-export type Translations = Widen<typeof vi>;
+/** Shape shared by every language; plural forms add `_one`/`_other` keys per language. */
+export type Translations = { [key: string]: string | Translations };

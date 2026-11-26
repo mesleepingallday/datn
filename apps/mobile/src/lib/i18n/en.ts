@@ -21,9 +21,11 @@ export const en: Translations = {
     title: 'Results',
     empty: 'No trains on this day.',
     estimateNote: 'Arrival time is an estimate: the destination does not publish arrivals.',
-    dayBadge: '+{{count}}d',
+    dayBadge_one: '+{{count}} day',
+    dayBadge_other: '+{{count}} days',
     duration: '{{hours}}h {{minutes}}m',
-    stops: '{{n}} stops in between',
+    stops_one: '{{count}} stop in between',
+    stops_other: '{{count}} stops in between',
     distance: '{{km}} km',
   },
   train: {
