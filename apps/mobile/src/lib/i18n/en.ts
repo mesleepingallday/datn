@@ -57,6 +57,8 @@ export const en: Translations = {
     title: 'Railway map',
     focusStation: 'Show station on map',
     unavailable: 'The map is not available on this device.',
+    km: 'Km {{km}}',
+    details: 'Details',
   },
   settings: {
     title: 'Settings',

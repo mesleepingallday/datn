@@ -1,5 +1,12 @@
 import type { ExpoConfig } from 'expo/config';
 
+// Google Maps key for the Android map (react-native-maps). Read from the environment, never committed.
+// Without it the app still builds and the web map works; only the Android map shows blank tiles.
+const googleMapsAndroidKey = process.env.GOOGLE_MAPS_ANDROID_KEY;
+if (!googleMapsAndroidKey) {
+  console.warn('GOOGLE_MAPS_ANDROID_KEY is not set: the Android map will not load tiles.');
+}
+
 const config: ExpoConfig = {
   name: 'Đường sắt Việt Nam',
   slug: 'vr-mobile',
@@ -24,6 +31,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    ['react-native-maps', { androidGoogleMapsApiKey: googleMapsAndroidKey }],
     [
       'expo-splash-screen',
       {
