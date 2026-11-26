@@ -33,13 +33,14 @@ export function useTrain(code: string) {
   return useQuery({ queryKey: [apiUrl, 'train', code], queryFn: () => api.train(code), retry: false });
 }
 
-export function useSearch(params: { from: string; to: string; date?: LocalDate }) {
+export function useSearch(params: { from: string; to: string; date?: LocalDate; enabled?: boolean }) {
   const { apiUrl } = useSettings();
   const api = useApi();
   return useQuery({
     queryKey: [apiUrl, 'search', params.from, params.to, params.date ?? null],
     queryFn: () => api.search(params),
     retry: false,
+    enabled: params.enabled ?? true,
   });
 }
 

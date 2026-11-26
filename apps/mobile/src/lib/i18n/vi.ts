@@ -23,6 +23,7 @@ export const vi = {
     duration: '{{hours}} giờ {{minutes}} phút',
     stops_other: '{{count}} ga dừng giữa',
     distance: '{{km}} km',
+    invalidDate: 'Ngày không hợp lệ. Vui lòng quay lại và chọn lại ngày đi.',
   },
   train: {
     title: 'Chi tiết tàu',
@@ -33,6 +34,7 @@ export const vi = {
     distance: 'Km',
     operatingDays: 'Ngày chạy',
     daily: 'Hằng ngày',
+    noArrivalNote: 'Dấu — ở giờ đến nghĩa là nhà ga chỉ công bố giờ tàu đi.',
   },
   station: {
     title: 'Chi tiết ga',
@@ -43,6 +45,9 @@ export const vi = {
     noTrains: 'Chưa có tàu nào qua ga này.',
     arrive: 'Đến',
     depart: 'Đi',
+    searchFromHere: 'Tìm chuyến từ ga này',
+    searchToHere: 'Tìm chuyến đến ga này',
+    showOnMap: 'Xem trên bản đồ',
   },
   map: {
     title: 'Bản đồ đường sắt',

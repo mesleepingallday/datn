@@ -27,6 +27,7 @@ export const en: Translations = {
     stops_one: '{{count}} stop in between',
     stops_other: '{{count}} stops in between',
     distance: '{{km}} km',
+    invalidDate: 'Invalid date. Go back and choose the travel date again.',
   },
   train: {
     title: 'Train details',
@@ -37,6 +38,7 @@ export const en: Translations = {
     distance: 'Km',
     operatingDays: 'Runs',
     daily: 'Daily',
+    noArrivalNote: 'A — in the arrival time means the operator publishes departures only.',
   },
   station: {
     title: 'Station details',
@@ -47,6 +49,9 @@ export const en: Translations = {
     noTrains: 'No trains call at this station.',
     arrive: 'Arr',
     depart: 'Dep',
+    searchFromHere: 'Search from here',
+    searchToHere: 'Search to here',
+    showOnMap: 'Show on map',
   },
   map: {
     title: 'Railway map',

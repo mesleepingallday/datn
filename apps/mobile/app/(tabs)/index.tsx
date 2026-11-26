@@ -1,5 +1,5 @@
 import { vnToday } from '@vr/core';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,7 @@ import { colors, space, TOUCH } from '../../src/theme';
 
 export default function SearchScreen() {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ from?: string; to?: string }>();
+  const params = useLocalSearchParams<{ from?: string; to?: string; k?: string }>();
   const dates = dateChoices(vnToday());
   const [from, setFrom] = useState<string | null>(params.from ?? null);
   const [to, setTo] = useState<string | null>(params.to ?? null);
@@ -18,10 +18,10 @@ export default function SearchScreen() {
 
   useEffect(() => {
     if (params.from) setFrom(params.from);
-  }, [params.from]);
+  }, [params.from, params.k]);
   useEffect(() => {
     if (params.to) setTo(params.to);
-  }, [params.to]);
+  }, [params.to, params.k]);
 
   const problem = searchProblem(from, to);
   const chipLabel = (d: string, i: number) =>
@@ -65,7 +65,7 @@ export default function SearchScreen() {
       <Pressable
         style={[styles.submit, problem !== null && styles.submitDisabled]}
         disabled={problem !== null}
-        onPress={() => router.push(`/results?from=${encodeURIComponent(from!)}&to=${encodeURIComponent(to!)}&date=${date}` as Href)}
+        onPress={() => router.push({ pathname: '/results', params: { from: from!, to: to!, date } })}
         accessibilityRole="button"
         accessibilityState={{ disabled: problem !== null }}
       >

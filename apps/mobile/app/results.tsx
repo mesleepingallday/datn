@@ -1,10 +1,12 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { isValidLocalDate } from '@vr/core';
+import { router, useLocalSearchParams } from 'expo-router';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { JourneyCard } from '../src/components/JourneyCard';
 import { EmptyView, ErrorView, LoadingView } from '../src/components/StateViews';
 import { formatDate } from '../src/lib/format';
 import { localName } from '../src/lib/i18n';
+import { searchProblem } from '../src/lib/search-form';
 import { useSearch, useStationIndex } from '../src/state/queries';
 import { useSettings } from '../src/state/settings';
 import { colors, space } from '../src/theme';
@@ -14,7 +16,9 @@ export default function ResultsScreen() {
   const { lang } = useSettings();
   const { from = '', to = '', date } = useLocalSearchParams<{ from?: string; to?: string; date?: string }>();
   const index = useStationIndex();
-  const search = useSearch({ from, to, date });
+  const problem = searchProblem(from, to);
+  const dateInvalid = date !== undefined && !isValidLocalDate(date);
+  const search = useSearch({ from, to, date, enabled: problem === null && !dateInvalid });
 
   const nameOf = (code: string) => {
     const s = index.get(code);
@@ -24,6 +28,8 @@ export default function ResultsScreen() {
   const toName = nameOf(to);
   const header = `${fromName} → ${toName}${date ? ` · ${formatDate(date)}` : ''}`;
 
+  if (problem) return <EmptyView message={t(`search.problems.${problem}`)} />;
+  if (dateInvalid) return <EmptyView message={t('results.invalidDate')} />;
   if (search.isPending) return <LoadingView />;
   if (search.isError) return <ErrorView error={search.error} onRetry={() => void search.refetch()} />;
 
@@ -44,9 +50,7 @@ export default function ResultsScreen() {
               fromName={fromName}
               toName={toName}
               onPress={() =>
-                router.push(
-                  `/train/${encodeURIComponent(item.trainCode)}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` as Href,
-                )
+                router.push({ pathname: '/train/[code]', params: { code: item.trainCode, from, to } })
               }
             />
           )}
