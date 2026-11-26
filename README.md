@@ -87,24 +87,32 @@ The web map uses OpenStreetMap tiles, which may not load on some Vietnamese ISPs
    `eas init` cannot edit `apps/mobile/app.config.ts` (a dynamic config), so it prints a block like `extra: { eas: { projectId: '...' } }`. Paste it into `apps/mobile/app.config.ts` (and `owner` if the CLI asks for it) at the marked comment and commit it; the id is not secret. Without it `eas build` fails with "project not configured".
    `npx eas-cli` downloads the CLI on each run; installing it once with `npm i -g eas-cli` is optional.
 2. In Google Cloud create a project, enable **Maps SDK for Android** and create an API key.
-3. Put the key in `apps/mobile/.env.local` (read only on the laptop, by the dev server and local config; the cloud build gets the key only from the EAS variable) and store it as an EAS environment variable (the `development` profile builds with the `development` environment):
+3. Put the key in `apps/mobile/.env.local` (read only on the laptop, by the dev server and local config; the cloud build gets the key only from the EAS variable) and store it as an EAS environment variable (the `development` profile builds with the `development` environment). Replace `YOUR_KEY_HERE` with the real key (no angle brackets):
    ```bash
-   npx eas-cli env:set development --name GOOGLE_MAPS_ANDROID_KEY --value <your-key> --visibility sensitive --non-interactive
+   npx eas-cli env:set --name GOOGLE_MAPS_ANDROID_KEY --value YOUR_KEY_HERE --environment development --visibility sensitive --non-interactive
    ```
 4. Build the development client (cloud build, yields an APK link):
    ```bash
    npx eas-cli build --profile development --platform android
    ```
-5. After the first build run `npx eas-cli credentials`, read the SHA-1 of the Android keystore, and restrict the key in Google Cloud to package `vn.datn.vr` plus that SHA-1.
+5. **Required:** after the first build run `npx eas-cli credentials`, read the SHA-1 of the Android keystore, and restrict the key in Google Cloud to package `vn.datn.vr` plus that SHA-1. The key is embedded in the APK and also appears in the dev-server manifest and any local web bundle, so the restriction is what keeps it safe. Never export or host the web build (`expo export`) while the key is in `.env.local`.
 6. Open the build link on the phone and install the APK.
 
 Run all `eas` commands from `apps/mobile` (that is where `eas.json` lives; the builder uses the pnpm workspace from the repo root). The dev build allows plain `http://` so it can reach the API on the LAN.
 
 ### Pointing the app at the API
 
-- LAN: phone and laptop on the same Wi-Fi (see [Phone access](#phone-access)). Start the API (`pnpm dev`), set `EXPO_PUBLIC_API_URL=http://<laptop-ip>:3000` in `apps/mobile/.env.local`, run `pnpm mobile`, and open the dev build on the phone.
-  Order: install the development-build APK, run `pnpm mobile` on the laptop, then open the app on the phone and connect to the dev server shown in the terminal (same Wi-Fi).
-- Tunnel: run `cloudflared tunnel --url http://localhost:3000`, then paste the printed `https://...trycloudflare.com` URL into Settings -> API URL and tap Check connection.
+A development build contains no JavaScript: it loads its bundle from Metro (port 8081) on the laptop, and separately calls the API (port 3000). Both must be reachable from the phone. Start the API (`pnpm dev`) and the dev server (`pnpm mobile`) first.
+
+- **Same Wi-Fi (LAN):** set `EXPO_PUBLIC_API_URL=http://<laptop-ip>:3000` in `apps/mobile/.env.local` (or type that URL in Settings), open the dev build on the phone and pick the dev server shown in the terminal. Fails on networks with client isolation.
+- **USB (most robust, no Wi-Fi needed):** enable USB debugging, connect the phone, then
+  ```bash
+  adb reverse tcp:8081 tcp:8081
+  adb reverse tcp:3000 tcp:3000
+  ```
+  In the dev build choose "Enter URL manually" and enter `http://localhost:8081`. The API URL can stay `http://localhost:3000`. Re-run the two `adb reverse` commands after reconnecting the cable.
+- **Different networks (Expo tunnel):** `pnpm --filter @vr/mobile start --tunnel` serves the bundle through an ngrok tunnel (Expo CLI asks to install `@expo/ngrok` on first use). This only carries Metro, so the API still needs its own route, for example the cloudflared tunnel below.
+- **API tunnel:** `cloudflared tunnel --url http://localhost:3000` exposes only the API, never the bundle. The app must already be running (via LAN, USB or the Expo tunnel). Paste the printed `https://...trycloudflare.com` URL into Settings -> API URL and tap "Test connection": it saves the URL you typed and checks that URL (an invalid URL is neither saved nor tested).
 
 ### Manual smoke checklist
 
