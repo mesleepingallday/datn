@@ -1,5 +1,17 @@
 import type { LocalDate } from './time';
 
+/** A station as stored in the dataset. */
+export type Station = {
+  code: string;
+  nameVi: string;
+  nameEn: string;
+  province: string;
+  lat: number;
+  lng: number;
+  facilities: string[];
+  aliases: string[];
+};
+
 /**
  * One stop of a train's timetable. Times are `dayOffset` + minutes past VN
  * local midnight, relative to the train's service date (its origin date).

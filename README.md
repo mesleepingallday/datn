@@ -34,6 +34,8 @@ Station codes are the official Vietnam Railways codes (Ha Noi `HNO`, Sai Gon `SG
 | `GET /stations?q=` | `/stations?q=da` |
 | `GET /stations/nearest?lat=&lng=&limit=` | `/stations/nearest?lat=16.07&lng=108.21&limit=3` |
 | `GET /stations/:code` | `/stations/HNO` |
+| `GET /stations/:code/trains` | `/stations/DNA/trains` |
+| `GET /network` | `/network` |
 | `GET /trains/:code` | `/trains/SE1` |
 | `GET /search?from=&to=&date=` | `/search?from=HNO&to=SGO&date=2026-12-01` |
 

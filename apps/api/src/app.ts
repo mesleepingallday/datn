@@ -1,6 +1,7 @@
-import { isValidLocalDate, searchJourneys, vnToday } from '@vr/core';
-import { getStation, getTrain, listStations, loadTrainsServing, type Db, type Station } from '@vr/db';
+import { isValidLocalDate, lineOrder, searchJourneys, stationCalls, vnToday } from '@vr/core';
+import { getStation, getTrain, listStations, listTrains, loadTrainsServing, type Db, type Station } from '@vr/db';
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { z } from 'zod';
 import { filterStations, haversineKm, resolveStation } from './stations';
 
@@ -56,6 +57,8 @@ async function resolveOrThrow(db: Db, input: string): Promise<Station> {
 export function createApp(db: Db): Hono {
   const app = new Hono();
 
+  app.use('*', cors());
+
   app.get('/health', (c) => c.json({ ok: true }));
 
   app.get('/stations', async (c) => {
@@ -76,6 +79,17 @@ export function createApp(db: Db): Hono {
     const station = await getStation(db, c.req.param('code').toUpperCase());
     if (!station) throw new ApiError(404, 'STATION_NOT_FOUND', 'Station not found');
     return c.json(station);
+  });
+
+  app.get('/stations/:code/trains', async (c) => {
+    const code = c.req.param('code').toUpperCase();
+    if (!(await getStation(db, code))) throw new ApiError(404, 'STATION_NOT_FOUND', 'Station not found');
+    return c.json(stationCalls(await listTrains(db), code));
+  });
+
+  app.get('/network', async (c) => {
+    const [stations, trains] = await Promise.all([listStations(db), listTrains(db)]);
+    return c.json({ line: lineOrder(trains, stations) });
   });
 
   app.get('/trains/:code', async (c) => {

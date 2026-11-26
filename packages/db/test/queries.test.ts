@@ -6,6 +6,7 @@ import {
   getStation,
   getTrain,
   listStations,
+  listTrains,
   loadTrainsServing,
   migrate,
   resolvePgliteDir,
@@ -32,6 +33,12 @@ beforeEach(async () => {
 });
 
 describe('queries', () => {
+  it('lists all trains with stops in seq order', async () => {
+    const list = await listTrains(db);
+    expect(list.map((t) => t.code)).toEqual(['SE1']);
+    expect(list[0]?.stops.map((s) => s.stationCode)).toEqual(['HN', 'SG']);
+  });
+
   it('lists stations with defaults', async () => {
     const list = await listStations(db);
     expect(list).toHaveLength(2);

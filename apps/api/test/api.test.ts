@@ -196,6 +196,12 @@ describe('GET /search', () => {
     expect(body[0].trainCode).toBe('SE1');
   });
 
+  it('decodes + as a space in query values (URLSearchParams style)', async () => {
+    const { status, body } = await get('/search?from=H%C3%A0+N%E1%BB%99i&to=SG&date=2026-12-01');
+    expect(status).toBe(200);
+    expect(body.map((j: any) => j.trainCode)).toEqual(['SE1']);
+  });
+
   it('defaults date to today without erroring', async () => {
     expect((await get('/search?from=HN&to=SG')).status).toBe(200);
   });
@@ -224,6 +230,44 @@ describe('GET /search', () => {
     const { status, body } = await get('/search?date=2026-12-01');
     expect(status).toBe(400);
     expect(body.error.code).toBe('INVALID_QUERY');
+  });
+});
+
+describe('GET /network', () => {
+  it('lists served stations north to south with km', async () => {
+    const { status, body } = await get('/network');
+    expect(status).toBe(200);
+    expect(body.line.map((s: any) => [s.code, s.km])).toEqual([
+      ['HN', 0],
+      ['DN', 791],
+      ['SG', 1726],
+    ]);
+  });
+});
+
+describe('GET /stations/:code/trains', () => {
+  it('lists calls, upper-casing the code', async () => {
+    const { status, body } = await get('/stations/dn/trains');
+    expect(status).toBe(200);
+    expect(body).toHaveLength(1);
+    expect(body[0]).toMatchObject({ trainCode: 'SE1', originCode: 'HN', terminusCode: 'SG', depMin: 8 * 60 + 10 });
+  });
+
+  it('returns an empty list for a station nobody serves', async () => {
+    expect(await get('/stations/HP/trains')).toEqual({ status: 200, body: [] });
+  });
+
+  it('404s on unknown stations', async () => {
+    const { status, body } = await get('/stations/XXX/trains');
+    expect(status).toBe(404);
+    expect(body.error.code).toBe('STATION_NOT_FOUND');
+  });
+});
+
+describe('CORS', () => {
+  it('allows any origin', async () => {
+    const res = await app.request('/health', { headers: { Origin: 'http://localhost:8081' } });
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
   });
 });
 
