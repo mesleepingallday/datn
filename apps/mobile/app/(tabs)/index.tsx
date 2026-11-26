@@ -10,18 +10,19 @@ import { colors, space, TOUCH } from '../../src/theme';
 
 export default function SearchScreen() {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ from?: string; to?: string; k?: string }>();
+  const params = useLocalSearchParams<{ side?: string; station?: string; k?: string }>();
   const dates = dateChoices(vnToday());
-  const [from, setFrom] = useState<string | null>(params.from ?? null);
-  const [to, setTo] = useState<string | null>(params.to ?? null);
+  const [from, setFrom] = useState<string | null>(params.side === 'from' ? (params.station ?? null) : null);
+  const [to, setTo] = useState<string | null>(params.side === 'to' ? (params.station ?? null) : null);
   const [date, setDate] = useState(dates[0]!);
 
+  // Each navigation from a station screen carries a fresh `k`, a side and a station:
+  // apply only that side so the other field stays as the user left it.
   useEffect(() => {
-    if (params.from) setFrom(params.from);
-  }, [params.from, params.k]);
-  useEffect(() => {
-    if (params.to) setTo(params.to);
-  }, [params.to, params.k]);
+    if (!params.k || !params.station) return;
+    if (params.side === 'from') setFrom(params.station);
+    if (params.side === 'to') setTo(params.station);
+  }, [params.k]);
 
   const problem = searchProblem(from, to);
   const chipLabel = (d: string, i: number) =>
