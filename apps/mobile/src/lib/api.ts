@@ -40,7 +40,7 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   }
 }
 
-function errorEnvelope(value: unknown): { code: string; message: string; candidates?: Candidate[] } | null {
+export function errorEnvelope(value: unknown): { code: string; message: string; candidates?: Candidate[] } | null {
   if (typeof value !== 'object' || value === null) return null;
   const e = (value as { error?: unknown }).error;
   if (typeof e !== 'object' || e === null) return null;
