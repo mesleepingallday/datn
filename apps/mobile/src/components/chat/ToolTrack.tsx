@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { chat } from '../../theme';
 
 const TRACK_W = 120;
 const DOT = 6;
@@ -28,8 +29,14 @@ export function ToolTrack() {
   return (
     <View className="justify-center bg-border" style={{ width: TRACK_W, height: 2, marginVertical: 3 }}>
       <Animated.View
-        className="absolute rounded-full bg-navy"
-        style={{ width: DOT, height: DOT, transform: [{ translateX: x }] }}
+        style={{
+          position: 'absolute',
+          width: DOT,
+          height: DOT,
+          borderRadius: DOT / 2,
+          backgroundColor: chat.railNavy,
+          transform: [{ translateX: x }],
+        }}
       />
     </View>
   );

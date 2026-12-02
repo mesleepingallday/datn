@@ -2,8 +2,8 @@ import { usePathname } from 'expo-router';
 import { RotateCcw, X } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { useKeyboardState, useReanimatedKeyboardAnimation, useWindowDimensions } from 'react-native-keyboard-controller';
+import { Image, Platform, Pressable, StyleSheet, useWindowDimensions as useRNWindowDimensions, View } from 'react-native';
+import { useKeyboardState, useReanimatedKeyboardAnimation, useWindowDimensions as useKCWindowDimensions } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -88,12 +88,14 @@ function ChatWindow({
   );
 }
 
+const useWindowDims = Platform.OS === 'web' ? useRNWindowDimensions : useKCWindowDimensions;
+
 export function ChatBubble() {
   const { t } = useTranslation();
   const { windowOpen, setWindowOpen } = useChat();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height } = useWindowDims();
   const keyboardVisible = useKeyboardState((s) => s.isVisible);
   const onAssistantTab = pathname === '/';
 

@@ -2,6 +2,7 @@ import { ArrowUp, Square } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { Icon } from '../ui/icon';
+import { chat } from '../../theme';
 import { Textarea } from '../ui/textarea';
 
 export function Composer({
@@ -25,7 +26,7 @@ export function Composer({
         className="flex-row items-end gap-2 rounded-3xl border border-border bg-sleeper py-1 pr-1 pl-4"
         style={{
           elevation: 3,
-          shadowColor: '#14202E',
+          shadowColor: chat.ink,
           shadowOpacity: 0.08,
           shadowRadius: 8,
           shadowOffset: { width: 0, height: 2 },

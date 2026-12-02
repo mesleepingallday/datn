@@ -3,10 +3,8 @@ import { Map, MessageSquareText, Search, Settings } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { type ColorValue, View } from 'react-native';
+import { chat } from '../../src/theme';
 
-const NAVY = '#0A2E5C';
-const PLATFORM = '#5B6878';
-const LIVERY = '#F2C230';
 
 function tabIcon(Glyph: LucideIcon) {
   return function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
@@ -18,7 +16,7 @@ function tabIcon(Glyph: LucideIcon) {
             height: 3,
             borderRadius: 2,
             marginBottom: 3,
-            backgroundColor: focused ? LIVERY : 'transparent',
+            backgroundColor: focused ? chat.liveryYellow : 'transparent',
           }}
         />
         <Glyph size={22} color={color} />
@@ -33,11 +31,11 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: NAVY,
-        tabBarInactiveTintColor: PLATFORM,
+        tabBarActiveTintColor: chat.railNavy,
+        tabBarInactiveTintColor: chat.platform,
         tabBarStyle: { backgroundColor: '#FFFFFF' },
         tabBarLabelStyle: { fontFamily: 'BeVietnamPro_500Medium', fontSize: 12 },
-        headerTitleStyle: { fontFamily: 'BeVietnamPro_600SemiBold', color: '#14202E' },
+        headerTitleStyle: { fontFamily: 'BeVietnamPro_600SemiBold', color: chat.ink },
       }}
     >
       <Tabs.Screen

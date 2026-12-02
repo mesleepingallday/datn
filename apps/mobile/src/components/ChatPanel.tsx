@@ -6,6 +6,7 @@ import { KeyboardAvoidingView, KeyboardEvents } from 'react-native-keyboard-cont
 import { type ChatUiMessage } from '../lib/chat';
 import { useChat } from '../state/chat';
 import { useTrainCodes } from '../state/queries';
+import { chat } from '../theme';
 import { Composer } from './chat/Composer';
 import { DepartureBoard } from './chat/DepartureBoard';
 import { MessageRow } from './chat/MessageRow';
@@ -56,7 +57,7 @@ export function ChatPanel({
   const hasMessages = state.messages.length > 0;
 
   return (
-    <KeyboardAvoidingView behavior="padding" enabled={!compact} automaticOffset style={{ flex: 1 }} className="bg-ballast">
+    <KeyboardAvoidingView behavior="padding" enabled={!compact} automaticOffset style={{ flex: 1, backgroundColor: chat.ballast }}>
       {compact ? null : (
         <View className="border-livery border-b-[3px] bg-sleeper">
           <View className="min-h-14 flex-row items-center justify-between px-4">
