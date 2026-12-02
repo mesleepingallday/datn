@@ -138,7 +138,7 @@ The assistant answers timetable questions in Vietnamese or English. It calls fiv
 | Variable | Purpose |
 | --- | --- |
 | `GEMINI_API_KEY` | The AI Studio key. Leave empty to run without the assistant (`/chat` returns 503). |
-| `GEMINI_MODEL` | Required when a key is set; there is no default. Pick a Flash model that AI Studio lists for the free tier. |
+| `GEMINI_MODEL` | Required when a key is set; there is no default. Pick a Flash model that AI Studio lists for the free tier. Tested 2026-12-02: `gemini-3.5-flash-lite` answers in 1–4 s; `gemini-3.5-flash` took ~30 s per question (it hits the 30 s timeout); `gemini-3.8-flash` and `gemini-flash-latest` often return 503 "high demand"; `gemini-2.5-flash` is closed to new keys. |
 
 `pnpm dev` loads `apps/api/.env` and prints one of:
 
