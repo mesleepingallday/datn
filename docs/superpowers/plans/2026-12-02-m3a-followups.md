@@ -1,0 +1,31 @@
+# M3a follow-ups (deferred findings)
+
+These were set aside during the M3a reviews as safe to wait. Pick them up when the code is next touched.
+
+## User items (before M3b eval)
+- Spot-check SE1, SE4 and SE7 against the real timetable (the assistant's answers come straight from the seed).
+- Confirm SE1-SE10 run daily (the seed assumes it).
+- Run the live Gemini test once with a real key (`GEMINI_LIVE=1`, see README "Live test"); it has never been run.
+- Verify on the phone: `expo/fetch` streaming works on the device, Android taps on train codes, the keyboard-avoiding view in the chat window, and the FAB offset above the tab bar.
+
+## M3b candidates
+- `nearest_stations` needs coordinates the chat does not have: add lat/lng (device location or station list) so "nearest station" can be answered. The empty-state chip was changed to "Ga Huế có những tàu nào?" meanwhile.
+- Be Vietnam Pro font (needs `expo-font`, maybe a rebuild); the app uses the system font.
+- Tab bar icons are default triangles (pre-existing from M2; needs `@expo/vector-icons`).
+- Replay mode: a scripted fake `LlmClient` served by the API for a network-free demo (`LLM_PROVIDER` was dropped in M3a).
+
+## api / assistant
+- `LlmRequest` has no abort signal, so an aborted `/chat` does not cancel the in-flight Gemini call.
+- `get_station` calls lack `operatingDays`; `get_train` name lookup sits outside the services; `hhmm` wraps at 1440 minutes or more; no `arrivalPublished` hint.
+- `server.ts` logs an untrimmed `GEMINI_MODEL`; writing after a client disconnect adds log noise.
+- Duplicate `Candidate` type in `app.ts` and `services.ts`.
+- `services.test.ts` asserts a rounded value with float equality.
+- Check Gemini accepts every JSON-schema keyword used in the tool declarations (verify with the live test).
+- PGlite `beforeAll` timeouts under load make some suites flaky.
+
+## mobile
+- Chat stream: a malformed `error`/`done` payload is dropped silently.
+- After Retry, consecutive user turns can reach the server (check live that Gemini accepts them).
+- `TAB_BAR` height (56) is hardcoded.
+- `FlatList` rows of the chat are not memoised.
+- Keyboard-avoiding behaviour is only verified on web; confirm on device (see user items).
