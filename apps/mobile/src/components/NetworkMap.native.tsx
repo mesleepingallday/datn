@@ -1,8 +1,8 @@
-import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
-import { useMemo } from 'react';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { boundsFor } from '../lib/map-geometry';
-import { lineGeoJson, rasterStyle, stationsGeoJson } from '../lib/maplibre-style';
+import { LABEL_FONT, lineGeoJson, rasterStyle, stationsGeoJson } from '../lib/maplibre-style';
 import { resolveTiles } from '../lib/tiles';
 import { colors } from '../theme';
 import type { NetworkMapProps } from './NetworkMap.types';
@@ -13,11 +13,15 @@ const style = rasterStyle(resolveTiles(process.env.EXPO_PUBLIC_TILE_URL, process
 export default function NetworkMap({ line, region, selectedCode, onSelect, lang }: NetworkMapProps) {
   const track = useMemo(() => lineGeoJson(line), [line]);
   const stations = useMemo(() => stationsGeoJson(line, lang, selectedCode), [line, lang, selectedCode]);
-  const bounds = useMemo(() => boundsFor(region), [region]);
+  const camera = useRef<CameraRef>(null);
+  // Imperative, so a new region object with the same bounds (re-focus after a pan) still moves the map.
+  useEffect(() => {
+    camera.current?.fitBounds(boundsFor(region), { duration: 800 });
+  }, [region]);
 
   return (
     <Map style={StyleSheet.absoluteFill} mapStyle={style} logo={false} onPress={() => onSelect(null)}>
-      <Camera initialViewState={{ bounds }} bounds={bounds} duration={800} easing="ease" />
+      <Camera ref={camera} initialViewState={{ bounds: boundsFor(region) }} />
       <GeoJSONSource id="track" data={track}>
         <Layer id="track-line" type="line" paint={{ 'line-color': colors.primary, 'line-width': 4 }} />
       </GeoJSONSource>
@@ -45,7 +49,7 @@ export default function NetworkMap({ line, region, selectedCode, onSelect, lang 
           id="station-labels"
           type="symbol"
           minzoom={6}
-          layout={{ 'text-field': ['get', 'title'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top' }}
+          layout={{ 'text-font': LABEL_FONT, 'text-field': ['get', 'title'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top' }}
           paint={{ 'text-color': '#222222', 'text-halo-color': '#ffffff', 'text-halo-width': 1 }}
         />
       </GeoJSONSource>

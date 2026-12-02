@@ -27,6 +27,10 @@ describe('rasterStyle', () => {
     });
     expect(s.layers).toEqual([{ id: 'osm', type: 'raster', source: 'osm' }]);
   });
+  it('declares a glyphs endpoint so station labels can render', () => {
+    const s = rasterStyle({ url: 'https://t.example/{z}/{x}/{y}.png', attribution: 'A' });
+    expect(s.glyphs).toMatch(/^https:\/\/.*\{fontstack\}\/\{range\}\.pbf$/);
+  });
   it('expands {s} into a, b, c subdomains', () => {
     const s = rasterStyle({ url: 'https://{s}.t.example/{z}/{x}/{y}.png', attribution: 'A' });
     expect(s.sources.osm.tiles).toEqual([

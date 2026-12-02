@@ -7,15 +7,22 @@ type RasterSource = { type: 'raster'; tiles: string[]; tileSize: number; attribu
 /** A MapLibre style (v8) that shows one raster tile source; used by the native map. */
 export type RasterStyle = {
   version: 8;
+  glyphs: string;
   sources: { osm: RasterSource };
   layers: { id: string; type: 'raster'; source: 'osm' }[];
 };
+
+export const GLYPHS_URL = 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf';
+/** A font stack served by GLYPHS_URL. */
+export const LABEL_FONT = ['Open Sans Semibold'];
 
 export function rasterStyle(t: TileSource): RasterStyle {
   // MapLibre has no {s} placeholder; expand it into explicit subdomain URLs.
   const tiles = t.url.includes('{s}') ? ['a', 'b', 'c'].map((s) => t.url.replace('{s}', s)) : [t.url];
   return {
     version: 8,
+    // Fonts for the station labels; a raster-only style has none of its own.
+    glyphs: GLYPHS_URL,
     sources: { osm: { type: 'raster', tiles, tileSize: 256, attribution: t.attribution } },
     layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
   };
