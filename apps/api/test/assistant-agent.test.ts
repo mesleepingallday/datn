@@ -259,19 +259,28 @@ describe('runAgent', () => {
 });
 
 describe('history caps', () => {
+  /** `n` messages m0..m(n-1), alternating user/assistant, starting with user. */
+  const alternating = (n: number): ChatMessage[] =>
+    Array.from({ length: n }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', text: `m${i}` }));
+
   it(`keeps the last ${MAX_HISTORY_MESSAGES} messages, starting with a user message`, async () => {
-    expect(MAX_HISTORY_MESSAGES).toBe(12);
-    // u0 a1 u2 a3 ... u12: 13 messages. The last 12 start with a1, which is dropped.
-    const history: ChatMessage[] = Array.from({ length: 13 }, (_, i) => ({
-      role: i % 2 === 0 ? 'user' : 'assistant',
-      text: `m${i}`,
-    }));
-    const { llm } = await collect([[{ type: 'text', delta: 'ok' }]], { history });
+    // 12 turns: a passenger message and its reply each count as one message.
+    expect(MAX_HISTORY_MESSAGES).toBe(24);
+    // u0 a1 u2 a3 ... u24: 25 messages. The last 24 start with a1, which is dropped.
+    const { llm } = await collect([[{ type: 'text', delta: 'ok' }]], { history: alternating(25) });
     const msgs = llm.requests[0]!.messages;
-    expect(msgs).toHaveLength(11);
+    expect(msgs).toHaveLength(23);
     expect(msgs[0]).toEqual({ role: 'user', parts: [{ type: 'text', text: 'm2' }] });
     expect(msgs[1]).toEqual({ role: 'model', parts: [{ type: 'text', text: 'm3' }] });
-    expect(msgs[10]).toEqual({ role: 'user', parts: [{ type: 'text', text: 'm12' }] });
+    expect(msgs[22]).toEqual({ role: 'user', parts: [{ type: 'text', text: 'm24' }] });
+  });
+
+  it('keeps exactly the last 24 messages when they already start with a user message', async () => {
+    // u0 a1 ... a25: 26 messages. The last 24 are m2..m25 and start with user m2.
+    const { llm } = await collect([[{ type: 'text', delta: 'ok' }]], { history: alternating(26) });
+    const msgs = llm.requests[0]!.messages;
+    expect(msgs).toHaveLength(24);
+    expect(msgs[0]).toEqual({ role: 'user', parts: [{ type: 'text', text: 'm2' }] });
   });
 
   it(`truncates user messages to ${MAX_USER_MESSAGE_CHARS} characters, not assistant ones`, async () => {
