@@ -24,4 +24,14 @@ check_search() {
 check_search "codes" "from=HNO&to=SGO&date=$DATE"
 check_search "names" "from=H%C3%A0%20N%E1%BB%99i&to=S%C3%A0i%20G%C3%B2n&date=$DATE"
 
+# /network: 200 with the line geometry (a "line" key in the body).
+body=$(curl -s -w '\n%{http_code}' --max-time 30 "$BASE/network") || fail "GET /network unreachable"
+code="${body##*$'\n'}"
+body="${body%$'\n'*}"
+[ "$code" = "200" ] || fail "GET /network returned $code"
+case "$body" in
+  *'"line"'*) ;;
+  *) fail "GET /network body has no \"line\"" ;;
+esac
+
 echo "SMOKE OK"

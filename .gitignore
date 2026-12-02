@@ -4,3 +4,8 @@ dist/
 *.tsbuildinfo
 .data/
 .env
+.expo/
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/dist/
+.env.local

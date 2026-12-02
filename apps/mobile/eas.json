@@ -1,0 +1,17 @@
+{
+  "cli": {
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development",
+      "node": "22.23.3",
+      "pnpm": "12.23.0",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}
