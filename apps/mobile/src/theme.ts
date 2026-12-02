@@ -15,3 +15,10 @@ export const colors = {
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 export const TOUCH = 48;
+
+/** Assistant look, from the Thống Nhất (SE) livery: navy body, yellow stripe. */
+export const chat = {
+  railNavy: '#0A2E5C',
+  liveryYellow: '#F2C230',
+  stubInk: '#0A2E5C',
+};

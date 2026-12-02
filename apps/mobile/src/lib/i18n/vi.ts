@@ -1,5 +1,5 @@
 export const vi = {
-  tabs: { search: 'Tìm chuyến', stations: 'Ga tàu', map: 'Bản đồ', settings: 'Cài đặt' },
+  tabs: { assistant: 'Trợ lý', search: 'Tìm chuyến', stations: 'Ga tàu', map: 'Bản đồ', settings: 'Cài đặt' },
   search: {
     title: 'Tìm chuyến tàu',
     from: 'Ga đi',
@@ -70,6 +70,39 @@ export const vi = {
     testConnection: 'Kiểm tra kết nối',
     connected: 'Đã kết nối máy chủ.',
     notConnected: 'Không kết nối được máy chủ.',
+  },
+  assistant: {
+    title: 'Trợ lý',
+    placeholder: 'Hỏi về tàu, ga, giờ chạy…',
+    send: 'Gửi',
+    stop: 'Dừng',
+    newConversation: 'Cuộc trò chuyện mới',
+    retry: 'Thử lại',
+    emptyTitle: 'Hỏi về chuyến tàu của bạn',
+    suggestions: {
+      route: 'Tàu Hà Nội → Đà Nẵng ngày mai',
+      stops: 'SE1 dừng ở những ga nào?',
+      station: 'Ga Huế có những tàu nào?',
+    },
+    typing: '…',
+    tool: {
+      search_trains: 'Đang tra lịch tàu…',
+      get_train: 'Đang xem thông tin tàu…',
+      get_station: 'Đang xem thông tin ga…',
+      nearest_stations: 'Đang tìm ga gần nhất…',
+      booking_link: 'Đang lấy liên kết đặt vé…',
+    },
+    error: {
+      RATE_LIMITED: 'Trợ lý đang nhận quá nhiều câu hỏi. Đợi khoảng một phút rồi thử lại.',
+      UNAVAILABLE: 'Trợ lý tạm thời không phản hồi. Thử lại sau ít phút.',
+      BAD_RESPONSE: 'Trợ lý trả về câu trả lời không đọc được. Hãy thử lại.',
+      INTERNAL: 'Máy chủ gặp sự cố khi xử lý câu hỏi. Hãy thử lại.',
+      NETWORK: 'Mất kết nối tới máy chủ. Kiểm tra mạng rồi thử lại.',
+      ASSISTANT_UNAVAILABLE: 'Trợ lý chưa được bật trên máy chủ.',
+      generic: 'Chưa gửi được tin nhắn. Hãy thử lại.',
+    },
+    openChat: 'Mở trợ lý',
+    closeChat: 'Đóng trợ lý',
   },
   common: {
     retry: 'Thử lại',

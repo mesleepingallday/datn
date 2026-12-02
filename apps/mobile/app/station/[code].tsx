@@ -65,11 +65,11 @@ export default function StationScreen() {
       <View style={styles.actions}>
         <ActionButton
           label={t('station.searchFromHere')}
-          onPress={() => router.dismissTo({ pathname: '/', params: { side: 'from', station: s.code, k: String(Date.now()) } })}
+          onPress={() => router.dismissTo({ pathname: '/search', params: { side: 'from', station: s.code, k: String(Date.now()) } })}
         />
         <ActionButton
           label={t('station.searchToHere')}
-          onPress={() => router.dismissTo({ pathname: '/', params: { side: 'to', station: s.code, k: String(Date.now()) } })}
+          onPress={() => router.dismissTo({ pathname: '/search', params: { side: 'to', station: s.code, k: String(Date.now()) } })}
         />
         <ActionButton
           label={t('station.showOnMap')}
