@@ -79,6 +79,7 @@ export const vi = {
     newConversation: 'Cuộc trò chuyện mới',
     retry: 'Thử lại',
     emptyTitle: 'Hỏi về chuyến tàu của bạn',
+    boardLabel: 'Bảng gợi ý câu hỏi',
     suggestions: {
       route: 'Tàu Hà Nội → Đà Nẵng ngày mai',
       stops: 'SE1 dừng ở những ga nào?',

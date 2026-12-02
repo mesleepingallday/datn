@@ -21,4 +21,8 @@ export const chat = {
   railNavy: '#0A2E5C',
   liveryYellow: '#F2C230',
   stubInk: '#0A2E5C',
+  ballast: '#EEF1F4',
+  ink: '#14202E',
+  platform: '#5B6878',
+  signal: '#B3261E',
 };

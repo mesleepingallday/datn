@@ -83,6 +83,7 @@ export const en: Translations = {
     newConversation: 'New conversation',
     retry: 'Retry',
     emptyTitle: 'Ask about your train',
+    boardLabel: 'Suggested questions board',
     suggestions: {
       route: 'Trains from Hanoi to Da Nang tomorrow',
       stops: 'Which stations does SE1 stop at?',
