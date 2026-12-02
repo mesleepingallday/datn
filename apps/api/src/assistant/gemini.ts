@@ -1,10 +1,14 @@
 import {
   ApiError,
+  FinishReason,
+  FunctionCallingConfigMode,
   GoogleGenAI,
+  ThinkingLevel,
   type Content,
   type GenerateContentParameters,
   type GenerateContentResponse,
   type Part,
+  type ThinkingConfig,
   type Tool,
 } from '@google/genai';
 import { LlmError, type LlmClient, type LlmEvent, type LlmMessage, type LlmRequest, type LlmToolDecl } from './llm';
@@ -21,6 +25,14 @@ export type GeminiLlmOptions = { apiKey: string; model: string; client?: GeminiS
 
 /** Per-request timeout. It also bounds reading the streamed body. */
 const REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Keeps thinking short: thinking tokens count against `maxOutputTokens`.
+ * Gemini 3 models take a thinking level, older ones a token budget.
+ */
+function thinkingConfigFor(model: string): ThinkingConfig {
+  return model.startsWith('gemini-3') ? { thinkingLevel: ThinkingLevel.LOW } : { thinkingBudget: 512 };
+}
 
 /** `response` must be a JSON object; anything else is wrapped as `{ result }`. */
 function toResponseObject(result: unknown): Record<string, unknown> {
@@ -50,6 +62,7 @@ export function toGeminiContents(messages: readonly LlmMessage[]): Content[] {
   const withId = (id: string) => (known.has(id) ? { id } : {});
   return messages.map((m): Content => {
     if (m.role === 'model' && m.raw !== undefined) return m.raw as Content;
+    // No raw: a text-only turn, or history from another source (no thought signatures to keep).
     const parts = m.parts.map((p): Part => {
       switch (p.type) {
         case 'text':
@@ -85,7 +98,10 @@ const isNetworkError = (err: unknown): boolean =>
 function toLlmError(err: unknown): LlmError {
   if (err instanceof LlmError) return err;
   if (err instanceof ApiError) {
-    if (err.status === 429) return new LlmError('RATE_LIMITED', 'Gemini rate limit or quota exceeded', { cause: err });
+    if (err.status === 429) {
+      console.warn('Gemini rate limited (429)');
+      return new LlmError('RATE_LIMITED', 'Gemini rate limit or quota exceeded', { cause: err });
+    }
     if (err.status >= 500) {
       console.error(`Gemini unavailable (HTTP ${err.status}): ${err.message}`);
       return new LlmError('UNAVAILABLE', `Gemini unavailable (HTTP ${err.status})`, { cause: err });
@@ -122,18 +138,24 @@ export function createGeminiLlm(options: GeminiLlmOptions): LlmClient {
         config: {
           systemInstruction: req.system,
           maxOutputTokens: req.maxOutputTokens,
+          thinkingConfig: thinkingConfigFor(model),
           ...(tools.length > 0 ? { tools } : {}),
+          ...(tools.length > 0 && req.toolMode === 'none'
+            ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.NONE } } }
+            : {}),
         },
       };
 
       const parts: Part[] = [];
       let sawCandidate = false;
+      let finishReason: FinishReason | undefined;
       try {
         const stream = await client.generateContentStream(params);
         for await (const chunk of stream) {
           const candidate = chunk.candidates?.[0];
           if (!candidate) continue;
           sawCandidate = true;
+          if (candidate.finishReason) finishReason = candidate.finishReason;
           for (const part of candidate.content?.parts ?? []) {
             // Plain JSON copy: `raw` is stored and cloned by callers.
             parts.push(JSON.parse(JSON.stringify(part)) as Part);
@@ -151,6 +173,8 @@ export function createGeminiLlm(options: GeminiLlmOptions): LlmClient {
       }
       // No candidates at all: the prompt was blocked or the stream was empty.
       if (!sawCandidate) throw new LlmError('BAD_RESPONSE', 'Gemini returned no candidates');
+      // The text so far has streamed already; the answer is just cut short.
+      if (finishReason === FinishReason.MAX_TOKENS) console.warn(`Gemini output stopped at MAX_TOKENS (${req.maxOutputTokens})`);
       yield { type: 'end', raw: { role: 'model', parts } satisfies Content };
     },
   };

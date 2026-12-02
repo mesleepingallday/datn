@@ -32,8 +32,8 @@ export type RunAgentInput = {
 export const MAX_HISTORY_MESSAGES = 24;
 /** Longer passenger messages are cut to this many characters. */
 export const MAX_USER_MESSAGE_CHARS = 1000;
-export const MAX_OUTPUT_TOKENS = 1024;
-/** Model turns that may call tools; one more call without tools then forces an answer. */
+export const MAX_OUTPUT_TOKENS = 2048;
+/** Model turns that may call tools; one more call with tool mode 'none' then forces an answer. */
 export const MAX_TOOL_ROUNDS = 4;
 
 /** Applies the history caps and maps chat messages to LLM messages. */
@@ -50,7 +50,7 @@ function toLlmMessages(history: readonly ChatMessage[]): LlmMessage[] {
 /**
  * Answers the passenger's latest message. Streams the model's text as it
  * arrives, runs the tools the model calls and feeds their results back, for
- * at most `MAX_TOOL_ROUNDS` rounds; then asks once more without tools so the
+ * at most `MAX_TOOL_ROUNDS` rounds; then asks once more with tool calls forbidden so the
  * model must answer. Ends with `done`, or with one `error` event.
  */
 export async function* runAgent(input: RunAgentInput): AsyncGenerator<AgentEvent, void, undefined> {
@@ -73,7 +73,8 @@ export async function* runAgent(input: RunAgentInput): AsyncGenerator<AgentEvent
       const stream = llm.stream({
         system,
         messages,
-        tools: toolsAllowed ? decls : [],
+        tools: decls,
+        ...(toolsAllowed ? {} : { toolMode: 'none' as const }),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
       });
       for await (const e of stream) {
@@ -83,7 +84,7 @@ export async function* runAgent(input: RunAgentInput): AsyncGenerator<AgentEvent
           text += e.delta;
           yield { type: 'text', delta: e.delta };
         } else if (e.type === 'tool_call') {
-          // The final call offers no tools; a tool call there is ignored.
+          // The final call forbids tool calls; a tool call there anyway is ignored.
           if (toolsAllowed) calls.push({ type: 'tool_call', id: e.id, name: e.name, args: e.args });
         } else {
           raw = e.raw;

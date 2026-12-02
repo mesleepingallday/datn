@@ -26,6 +26,11 @@ export type LlmRequest = {
   system: string;
   messages: LlmMessage[];
   tools: LlmToolDecl[];
+  /**
+   * 'auto' (the default): the model may call tools. 'none': the model must
+   * answer in text; tools stay declared because the history may hold tool calls.
+   */
+  toolMode?: 'auto' | 'none';
   maxOutputTokens: number;
 };
 

@@ -8,7 +8,7 @@ import { geminiFromEnv } from '../src/assistant/gemini';
 import type { LlmEvent, LlmMessage } from '../src/assistant/llm';
 
 describe.skipIf(!process.env.GEMINI_LIVE)('Gemini live', () => {
-  it('calls a tool, then answers from its result', { timeout: 60_000 }, async () => {
+  it('calls a tool, then answers from its result', { timeout: 90_000 }, async () => {
     const llm = geminiFromEnv(process.env);
     if (!llm) throw new Error('GEMINI_API_KEY is not set');
     const tools = [
@@ -22,7 +22,7 @@ describe.skipIf(!process.env.GEMINI_LIVE)('Gemini live', () => {
     const messages: LlmMessage[] = [{ role: 'user', parts: [{ type: 'text', text: 'When does train SE1 depart?' }] }];
 
     const first: LlmEvent[] = [];
-    for await (const e of llm.stream({ system, messages, tools, maxOutputTokens: 1024 })) first.push(e);
+    for await (const e of llm.stream({ system, messages, tools, maxOutputTokens: 2048 })) first.push(e);
     const call = first.find((e) => e.type === 'tool_call');
     expect(call).toMatchObject({ name: 'get_train', args: { code: 'SE1' } });
     const end = first.at(-1);
@@ -36,9 +36,19 @@ describe.skipIf(!process.env.GEMINI_LIVE)('Gemini live', () => {
     });
 
     let text = '';
-    for await (const e of llm.stream({ system, messages, tools, maxOutputTokens: 1024 })) {
+    for await (const e of llm.stream({ system, messages, tools, maxOutputTokens: 2048 })) {
       if (e.type === 'text') text += e.delta;
     }
     expect(text).toContain('19:25');
+
+    // The agent's final round: tools stay declared (the history holds a call) but calls are forbidden.
+    let forced = '';
+    const forcedCalls: LlmEvent[] = [];
+    for await (const e of llm.stream({ system, messages, tools, toolMode: 'none', maxOutputTokens: 2048 })) {
+      if (e.type === 'text') forced += e.delta;
+      if (e.type === 'tool_call') forcedCalls.push(e);
+    }
+    expect(forced.trim()).not.toBe('');
+    expect(forcedCalls).toEqual([]);
   });
 });

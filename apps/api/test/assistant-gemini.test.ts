@@ -1,4 +1,4 @@
-import { ApiError } from '@google/genai';
+import { ApiError, FinishReason, FunctionCallingConfigMode, ThinkingLevel } from '@google/genai';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
   createGeminiLlm,
@@ -18,9 +18,9 @@ const req = (over: Partial<LlmRequest> = {}): LlmRequest => ({
   ...over,
 });
 
-async function collect(it: AsyncIterable<LlmEvent>): Promise<LlmEvent[]> {
+async function collect(src: AsyncIterable<LlmEvent>): Promise<LlmEvent[]> {
   const out: LlmEvent[] = [];
-  for await (const e of it) out.push(e);
+  for await (const e of src) out.push(e);
   return out;
 }
 
@@ -58,12 +58,17 @@ async function failWith(err: unknown): Promise<LlmError> {
 }
 
 let errorSpy: MockInstance;
+let warnSpy: MockInstance;
 beforeEach(() => {
   errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => {
   errorSpy.mockRestore();
+  warnSpy.mockRestore();
 });
+
+const configOf = (calls: unknown[]) => (calls[0] as { config: Record<string, unknown> }).config;
 
 describe('createGeminiLlm stream', () => {
   it('streams text deltas and ends with the whole model turn as raw', async () => {
@@ -96,7 +101,40 @@ describe('createGeminiLlm stream', () => {
   it('omits tools when none are offered', async () => {
     const { client, calls } = stub([chunk({ text: 'ok' })]);
     await collect(createGeminiLlm({ apiKey: 'k', model: 'm', client }).stream(req({ tools: [] })));
-    expect((calls[0] as { config: object }).config).not.toHaveProperty('tools');
+    expect(configOf(calls)).not.toHaveProperty('tools');
+  });
+
+  it("keeps tools declared but forbids calls when toolMode is 'none'", async () => {
+    const { client, calls } = stub([chunk({ text: 'ok' })]);
+    await collect(createGeminiLlm({ apiKey: 'k', model: 'm', client }).stream(req({ toolMode: 'none' })));
+    expect(configOf(calls).tools).toHaveLength(1);
+    expect(configOf(calls).toolConfig).toEqual({ functionCallingConfig: { mode: FunctionCallingConfigMode.NONE } });
+  });
+
+  it('sends no toolConfig in auto mode', async () => {
+    const { client, calls } = stub([chunk({ text: 'ok' })]);
+    await collect(createGeminiLlm({ apiKey: 'k', model: 'm', client }).stream(req({ toolMode: 'auto' })));
+    expect(configOf(calls)).not.toHaveProperty('toolConfig');
+  });
+
+  it('uses a low thinking level on gemini-3 models and a 512-token budget otherwise', async () => {
+    const a = stub([chunk({ text: 'ok' })]);
+    await collect(createGeminiLlm({ apiKey: 'k', model: 'gemini-3.8-flash', client: a.client }).stream(req()));
+    expect(configOf(a.calls).thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
+    const b = stub([chunk({ text: 'ok' })]);
+    await collect(createGeminiLlm({ apiKey: 'k', model: 'gemini-2.5-flash', client: b.client }).stream(req()));
+    expect(configOf(b.calls).thinkingConfig).toEqual({ thinkingBudget: 512 });
+  });
+
+  it('ends normally but warns once when output stops at MAX_TOKENS', async () => {
+    const { client } = stub([
+      chunk({ text: 'Tàu ' }),
+      { candidates: [{ content: { role: 'model', parts: [{ text: 'SE1' }] }, finishReason: FinishReason.MAX_TOKENS }] },
+    ]);
+    const events = await collect(createGeminiLlm({ apiKey: 'k', model: 'm', client }).stream(req()));
+    expect(events.map((e) => e.type)).toEqual(['text', 'text', 'end']);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(String(warnSpy.mock.calls[0]?.join(' '))).toContain('MAX_TOKENS');
   });
 
   it('skips thought parts but keeps them, and thought signatures, in raw', async () => {
@@ -148,8 +186,9 @@ describe('createGeminiLlm stream', () => {
 });
 
 describe('error mapping', () => {
-  it('maps HTTP 429 to RATE_LIMITED', async () => {
+  it('maps HTTP 429 to RATE_LIMITED and warns', async () => {
     expect((await failWith(new ApiError({ status: 429, message: 'quota' }))).code).toBe('RATE_LIMITED');
+    expect(warnSpy).toHaveBeenCalledWith('Gemini rate limited (429)');
   });
 
   it('maps HTTP 5xx to UNAVAILABLE', async () => {

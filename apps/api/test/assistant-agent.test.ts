@@ -92,7 +92,7 @@ describe('runAgent', () => {
       tools: toolDecls(),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
     });
-    expect(MAX_OUTPUT_TOKENS).toBe(1024);
+    expect(MAX_OUTPUT_TOKENS).toBe(2048);
   });
 
   it('runs one tool round and sends the results back with matching ids', async () => {
@@ -188,7 +188,7 @@ describe('runAgent', () => {
     ]);
   });
 
-  it(`stops tools after ${MAX_TOOL_ROUNDS} rounds and forces a final answer without tools`, async () => {
+  it(`stops tools after ${MAX_TOOL_ROUNDS} rounds and forces a final answer with tool mode none`, async () => {
     expect(MAX_TOOL_ROUNDS).toBe(4);
     const round = (i: number): ScriptedStep => [call(`c${i}`, 'get_train', { code: 'SE1' })];
     const { llm, events } = await collect([
@@ -196,7 +196,7 @@ describe('runAgent', () => {
       round(2),
       round(3),
       round(4),
-      // The final call has no tools; a tool call here anyway is ignored.
+      // The final call forbids tool calls; a tool call here anyway is ignored.
       [{ type: 'text', delta: 'Tàu SE1 chạy hằng ngày.' }, call('c5', 'get_train', { code: 'SE1' })],
     ]);
     const toolPair = [
@@ -212,8 +212,13 @@ describe('runAgent', () => {
       { type: 'done' },
     ]);
     expect(llm.requests).toHaveLength(5);
-    for (const r of llm.requests.slice(0, 4)) expect(r.tools).toEqual(toolDecls());
-    expect(llm.requests[4]!.tools).toEqual([]);
+    for (const r of llm.requests.slice(0, 4)) {
+      expect(r.tools).toEqual(toolDecls());
+      expect(r.toolMode).toBeUndefined();
+    }
+    // Tools stay declared (history holds tool calls); the mode forbids new ones.
+    expect(llm.requests[4]!.tools).toEqual(toolDecls());
+    expect(llm.requests[4]!.toolMode).toBe('none');
     // 1 question + 4 × (model call + tool results)
     expect(llm.requests[4]!.messages).toHaveLength(9);
   });

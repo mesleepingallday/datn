@@ -3,4 +3,6 @@ packages:
   - "apps/*"
 allowBuilds:
   esbuild: true
+  # @google/genai depends on protobufjs, whose postinstall only checks versions; skip it
+  # (pnpm 12 fails install on unreviewed build scripts).
   protobufjs: false
