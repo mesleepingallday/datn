@@ -20,3 +20,11 @@ export function regionFor(points: Point[], focus?: Point): Region {
     longitudeDelta: Math.max((maxLng - minLng) * PADDING, MIN_DELTA),
   };
 }
+
+/** Camera bounds for a region, as [lng, lat] corners (MapLibre order). */
+export function boundsFor(r: Region): { ne: [number, number]; sw: [number, number] } {
+  return {
+    ne: [r.longitude + r.longitudeDelta / 2, r.latitude + r.latitudeDelta / 2],
+    sw: [r.longitude - r.longitudeDelta / 2, r.latitude - r.latitudeDelta / 2],
+  };
+}
