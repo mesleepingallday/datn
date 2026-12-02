@@ -2,8 +2,8 @@ import { usePathname } from 'expo-router';
 import { RotateCcw, X } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useKeyboardState, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useKeyboardState, useReanimatedKeyboardAnimation, useWindowDimensions } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -46,22 +46,18 @@ function ChatWindow({
   const frameStyle = useAnimatedStyle(() => {
     const kb = Math.max(0, -kbHeight.value);
     const p = progress.value;
-    const kbBottom = kb + KEYBOARD_GAP;
-    const available = screenHeight - kbBottom - topInset - space.sm;
+    const b = bottom * (1 - p) + (kb + KEYBOARD_GAP) * p;
     return {
-      bottom: bottom * (1 - p) + kbBottom * p,
-      height: Math.min(height, available),
+      bottom: b,
+      height: Math.max(0, Math.min(height, screenHeight - b - topInset - space.sm)),
+      opacity: open.value,
+      transform: [{ translateY: (1 - open.value) * 12 }],
     };
   });
 
-  const openStyle = useAnimatedStyle(() => ({
-    opacity: open.value,
-    transform: [{ translateY: (1 - open.value) * 12 }],
-  }));
-
   return (
     <Animated.View style={[styles.window, frameStyle]}>
-      <Animated.View style={[styles.fill, openStyle]}>
+      <View style={styles.fill}>
         <View className="flex-row items-center bg-navy pl-4" style={{ height: HEADER }}>
           <Text className="flex-1 font-semibold text-base text-sleeper" accessibilityRole="header">
             {t('assistant.title')}
@@ -87,7 +83,7 @@ function ChatWindow({
         </View>
         <View className="h-[3px] bg-livery" />
         <ChatPanel compact showNewConversation={false} onNavigate={() => setWindowOpen(false)} />
-      </Animated.View>
+      </View>
     </Animated.View>
   );
 }
