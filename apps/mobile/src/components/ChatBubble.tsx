@@ -1,64 +1,93 @@
 import { usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { RotateCcw, X } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useKeyboardState, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useChat } from '../state/chat';
-import { chat, colors, space, TOUCH } from '../theme';
-import { ChatPanel, useReduceMotion } from './ChatPanel';
+import { space, TOUCH } from '../theme';
+import { ChatPanel } from './ChatPanel';
+import { Icon } from './ui/icon';
+import { Text } from './ui/text';
 
 const bubbleIcon = require('../../assets/images/assistant/bubble.png');
 
 const BUTTON = 56;
 const TAB_BAR = 56;
 const HEADER = 52;
+const KEYBOARD_GAP = 8;
 const TAB_ROUTES = ['/search', '/map', '/settings'];
 
-function ChatWindow({ bottom, height }: { bottom: number; height: number }) {
+function ChatWindow({
+  bottom,
+  height,
+  screenHeight,
+  topInset,
+}: {
+  bottom: number;
+  height: number;
+  screenHeight: number;
+  topInset: number;
+}) {
   const { t } = useTranslation();
   const { state, reset, setWindowOpen } = useChat();
   const reduce = useReduceMotion();
-  const progress = useRef(new Animated.Value(0)).current;
+  const open = useSharedValue(0);
+  // `height` is negative while the keyboard is open (it is the translateY that lifts a view).
+  const { height: kbHeight, progress } = useReanimatedKeyboardAnimation();
 
   useEffect(() => {
-    if (reduce) {
-      progress.setValue(1);
-      return;
-    }
-    Animated.timing(progress, { toValue: 1, duration: 160, useNativeDriver: true }).start();
-  }, [reduce, progress]);
+    open.value = reduce ? 1 : withTiming(1, { duration: 160 });
+  }, [reduce, open]);
+
+  const frameStyle = useAnimatedStyle(() => {
+    const kb = Math.max(0, -kbHeight.value);
+    const p = progress.value;
+    const kbBottom = kb + KEYBOARD_GAP;
+    const available = screenHeight - kbBottom - topInset - space.sm;
+    return {
+      bottom: bottom * (1 - p) + kbBottom * p,
+      height: Math.min(height, available),
+    };
+  });
+
+  const openStyle = useAnimatedStyle(() => ({
+    opacity: open.value,
+    transform: [{ translateY: (1 - open.value) * 12 }],
+  }));
 
   return (
-    <Animated.View
-      style={[
-        styles.window,
-        {
-          bottom,
-          height,
-          opacity: progress,
-          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
-        },
-      ]}
-    >
-      <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          {t('assistant.title')}
-        </Text>
-        {state.messages.length > 0 ? (
-          <Pressable style={styles.headerText} onPress={reset} accessibilityRole="button">
-            <Text style={styles.headerTextLabel}>{t('assistant.newConversation')}</Text>
+    <Animated.View style={[styles.window, frameStyle]}>
+      <Animated.View style={[styles.fill, openStyle]}>
+        <View className="flex-row items-center bg-navy pl-4" style={{ height: HEADER }}>
+          <Text className="flex-1 font-semibold text-base text-sleeper" accessibilityRole="header">
+            {t('assistant.title')}
+          </Text>
+          {state.messages.length > 0 ? (
+            <Pressable
+              className="h-12 w-12 items-center justify-center active:opacity-70"
+              onPress={reset}
+              accessibilityRole="button"
+              accessibilityLabel={t('assistant.newConversation')}
+            >
+              <Icon as={RotateCcw} size={20} className="text-sleeper" />
+            </Pressable>
+          ) : null}
+          <Pressable
+            className="h-12 w-12 items-center justify-center active:opacity-70"
+            onPress={() => setWindowOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel={t('assistant.closeChat')}
+          >
+            <Icon as={X} size={22} className="text-sleeper" />
           </Pressable>
-        ) : null}
-        <Pressable
-          style={styles.close}
-          onPress={() => setWindowOpen(false)}
-          accessibilityRole="button"
-          accessibilityLabel={t('assistant.closeChat')}
-        >
-          <Text style={styles.closeGlyph}>✕</Text>
-        </Pressable>
-      </View>
-      <ChatPanel compact showNewConversation={false} onNavigate={() => setWindowOpen(false)} />
+        </View>
+        <View className="h-[3px] bg-livery" />
+        <ChatPanel compact showNewConversation={false} onNavigate={() => setWindowOpen(false)} />
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -69,6 +98,7 @@ export function ChatBubble() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const keyboardVisible = useKeyboardState((s) => s.isVisible);
   const onAssistantTab = pathname === '/';
 
   useEffect(() => {
@@ -83,33 +113,34 @@ export function ChatBubble() {
 
   return (
     <>
-      {windowOpen ? <ChatWindow bottom={windowBottom} height={windowHeight} /> : null}
-      <Pressable
-        style={[styles.fab, { bottom }]}
-        onPress={() => setWindowOpen(!windowOpen)}
-        accessibilityRole="button"
-        accessibilityLabel={windowOpen ? t('assistant.closeChat') : t('assistant.openChat')}
-      >
-        {windowOpen ? (
-          <Text style={styles.fabGlyph}>✕</Text>
-        ) : (
-          <Image source={bubbleIcon} style={styles.fabIcon} accessibilityIgnoresInvertColors />
-        )}
-      </Pressable>
+      {windowOpen ? (
+        <ChatWindow bottom={windowBottom} height={windowHeight} screenHeight={height} topInset={insets.top} />
+      ) : null}
+      {keyboardVisible ? null : (
+        <Pressable
+          className="absolute items-center justify-center rounded-full bg-navy"
+          style={[styles.fab, { bottom }]}
+          onPress={() => setWindowOpen(!windowOpen)}
+          accessibilityRole="button"
+          accessibilityLabel={windowOpen ? t('assistant.closeChat') : t('assistant.openChat')}
+        >
+          {windowOpen ? (
+            <Icon as={X} size={24} className="text-sleeper" />
+          ) : (
+            <Image source={bubbleIcon} style={styles.fabIcon} accessibilityIgnoresInvertColors />
+          )}
+        </Pressable>
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
   fab: {
-    position: 'absolute',
     right: space.lg,
     width: BUTTON,
     height: BUTTON,
-    borderRadius: BUTTON / 2,
-    backgroundColor: chat.railNavy,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minHeight: TOUCH,
     elevation: 6,
     shadowColor: '#000',
     shadowOpacity: 0.2,
@@ -117,13 +148,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
   },
   fabIcon: { width: 30, height: 30 },
-  fabGlyph: { color: colors.onPrimary, fontSize: 22, fontWeight: '600' },
   window: {
     position: 'absolute',
     left: 12,
     right: 12,
     borderRadius: 20,
-    backgroundColor: colors.card,
+    backgroundColor: '#FFFFFF',
     overflow: 'hidden',
     elevation: 8,
     shadowColor: '#000',
@@ -131,16 +161,5 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
   },
-  header: {
-    height: HEADER,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: space.lg,
-    backgroundColor: chat.railNavy,
-  },
-  title: { flex: 1, fontSize: 17, fontWeight: '600', color: colors.onPrimary },
-  headerText: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.sm },
-  headerTextLabel: { color: colors.onPrimary, fontSize: 14, fontWeight: '600' },
-  close: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  closeGlyph: { color: colors.onPrimary, fontSize: 18 },
+  fill: { flex: 1 },
 });
