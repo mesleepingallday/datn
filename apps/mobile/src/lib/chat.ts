@@ -180,10 +180,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
 const MAX_MESSAGES = 24;
 
 /** Request body: the last 12 turns, minus failed/empty assistant messages, starting with a user message. */
+/** The server truncates assistant history to this; slicing here saves the bytes. */
+const MAX_ASSISTANT_CHARS = 4000;
+
 export function toRequest(state: ChatState, lang: ChatLang): ChatRequest {
   const sendable = state.messages
     .filter((m) => m.status !== 'error' && !(m.role === 'assistant' && m.text === ''))
-    .map((m) => ({ role: m.role, text: m.text }));
+    .map((m) => ({ role: m.role, text: m.role === 'assistant' ? m.text.slice(0, MAX_ASSISTANT_CHARS) : m.text }));
   const messages = sendable.slice(-MAX_MESSAGES);
   while (messages.length > 0 && messages[0]?.role !== 'user') messages.shift();
   return { messages, lang };

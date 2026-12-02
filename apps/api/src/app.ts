@@ -51,9 +51,22 @@ function unwrap<T>(r: ServiceResult<T>): T {
   throw new ApiError(errorStatus(r.code), r.code, r.message, r.candidates);
 }
 
+/** Assistant text is the app's own earlier output: truncate it rather than reject the whole chat. */
+const chatMessage = z.discriminatedUnion('role', [
+  z.object({ role: z.literal('user'), text: z.string().trim().min(1).max(4000) }),
+  z.object({
+    role: z.literal('assistant'),
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .transform((s) => s.slice(0, 4000)),
+  }),
+]);
+
 const chatBody = z.object({
   messages: z
-    .array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().trim().min(1).max(4000) }))
+    .array(chatMessage)
     .min(1)
     .max(24)
     .refine((m) => m.at(-1)?.role === 'user', 'last message must be from the user'),

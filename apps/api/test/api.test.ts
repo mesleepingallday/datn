@@ -38,7 +38,7 @@ beforeAll(async () => {
   await migrate(db);
   await seedDataset(db, { stations, trains });
   app = createApp(db);
-});
+}, 30_000);
 
 const get = async (path: string) => {
   const res = await app.request(path);

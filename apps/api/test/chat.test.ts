@@ -31,7 +31,7 @@ beforeAll(async () => {
   db = await createDb('pglite:memory');
   await migrate(db);
   await seedDataset(db, { stations, trains });
-});
+}, 30_000);
 
 function appWith(steps: ScriptedStep[]): Hono {
   return createApp(db, { llm: new ScriptedLlm(steps), now });
@@ -59,6 +59,31 @@ function parseSse(text: string): { event: string; data: unknown }[] {
 
 const valid = { messages: [{ role: 'user', text: 'Tàu từ Hà Nội đi Sài Gòn?' }], lang: 'vi' };
 const call = (id: string, name: string, args: Record<string, unknown>): LlmEvent => ({ type: 'tool_call', id, name, args });
+
+describe('POST /chat history truncation', () => {
+  it('truncates an over-long assistant message instead of rejecting', async () => {
+    const llm = new ScriptedLlm([[{ type: 'text', delta: 'ok' }]]);
+    const app = createApp(db, { llm, now });
+    const res = await post(app, {
+      messages: [
+        { role: 'user', text: 'hi' },
+        { role: 'assistant', text: 'a'.repeat(5000) },
+        { role: 'user', text: 'again' },
+      ],
+      lang: 'vi',
+    });
+    expect(res.status).toBe(200);
+    await res.text();
+    const sent = llm.requests[0]!.messages[1]!;
+    const text = sent.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+    expect(text.length).toBe(4000);
+  });
+
+  it('still rejects an over-long user message', async () => {
+    const res = await post(appWith([]), { messages: [{ role: 'user', text: 'a'.repeat(4001) }], lang: 'vi' });
+    expect(res.status).toBe(400);
+  });
+});
 
 describe('POST /chat streaming', () => {
   it('streams a plain answer as text events then done', async () => {

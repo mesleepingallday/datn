@@ -1,4 +1,4 @@
-import type { LocalDate } from '@vr/core';
+import { addDays, type LocalDate } from '@vr/core';
 
 /** The app's UI language, sent with each chat request as a hint. */
 export type Lang = 'vi' | 'en';
@@ -7,6 +7,13 @@ export type Lang = 'vi' | 'en';
 export type PromptStation = { code: string; nameVi: string; nameEn: string };
 
 export type SystemPromptInput = { lang: Lang; today: LocalDate; stations: readonly PromptStation[] };
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+
+/** English weekday of a calendar date. UTC-based, so independent of the host time zone. */
+function weekdayOf(date: LocalDate): string {
+  return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
+}
 
 const LANGUAGE_NAME: Record<Lang, string> = { vi: 'Vietnamese', en: 'English' };
 
@@ -28,7 +35,7 @@ Facts come only from tools
 - A null time in a timetable means VNR publishes no time there; do not fill it in.
 
 Dates
-- Today is ${today} in Vietnam (Asia/Ho_Chi_Minh, UTC+7). Resolve relative dates against it: "hôm nay"/"today" is ${today}, "ngày mai"/"tomorrow" is the next day, "thứ Sáu"/"Friday" is the next such weekday. Pass dates to tools as YYYY-MM-DD.
+- Today is ${today} (${weekdayOf(today)}) in Vietnam (Asia/Ho_Chi_Minh, UTC+7). Resolve relative dates against it: "hôm nay"/"today" is ${today}, "ngày mai"/"tomorrow" is ${addDays(today, 1)} (${weekdayOf(addDays(today, 1))}), "thứ Sáu"/"Friday" is the next such weekday. Pass dates to tools as YYYY-MM-DD.
 
 Stations
 - Tools accept station names (with or without Vietnamese accents), aliases or codes.

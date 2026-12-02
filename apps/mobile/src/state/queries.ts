@@ -60,7 +60,6 @@ export function useStationIndex(): Map<string, Station> {
     queryKey: [apiUrl, 'stations', ''],
     queryFn: () => api.stations(''),
     staleTime: Infinity,
-    retry: false,
   });
   return useMemo(() => (data ? new Map(data.map((s) => [s.code, s])) : EMPTY), [data]);
 }
@@ -75,7 +74,6 @@ export function useTrainCodes(): Set<string> {
     queryKey: [apiUrl, 'trains'],
     queryFn: () => api.trains(),
     staleTime: Infinity,
-    retry: false,
   });
   return useMemo(() => (data ? new Set(data.map((t) => t.code)) : NO_CODES), [data]);
 }

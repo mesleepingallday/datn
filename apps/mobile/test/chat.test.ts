@@ -259,6 +259,16 @@ describe('toRequest', () => {
     expect(toRequest(state, 'vi').messages.map((x) => x.text)).toEqual(['t1', 't3']);
   });
 
+  it('truncates assistant text to 4000 chars', () => {
+    const state: ChatState = {
+      pending: false,
+      messages: [m(1, 'user'), m(2, 'assistant', 'a'.repeat(5000)), m(3, 'user', 'b'.repeat(10))],
+    };
+    const out = toRequest(state, 'vi').messages;
+    expect(out[1]?.text.length).toBe(4000);
+    expect(out[2]?.text).toBe('b'.repeat(10));
+  });
+
   it('keeps the last 24 and starts with a user message', () => {
     const msgs = Array.from({ length: 30 }, (_, i) => m(i, i % 2 === 0 ? 'user' : 'assistant'));
     const out = toRequest({ pending: false, messages: msgs }, 'vi').messages;

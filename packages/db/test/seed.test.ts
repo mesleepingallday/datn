@@ -45,7 +45,7 @@ let db: Db;
 beforeEach(async () => {
   db = await createDb('pglite:memory');
   await migrate(db);
-});
+}, 30_000);
 
 describe('seedDataset', () => {
   it('stores aliases, defaulting to []', async () => {

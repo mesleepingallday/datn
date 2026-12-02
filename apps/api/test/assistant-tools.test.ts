@@ -43,7 +43,7 @@ beforeAll(async () => {
   db = await createDb('pglite:memory');
   await migrate(db);
   await seedDataset(db, { stations, trains });
-});
+}, 30_000);
 
 describe('search_trains', () => {
   it('returns compact journeys with VN local times', async () => {

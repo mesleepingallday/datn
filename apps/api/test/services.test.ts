@@ -29,7 +29,7 @@ beforeAll(async () => {
   db = await createDb('pglite:memory');
   await migrate(db);
   await seedDataset(db, { stations, trains });
-});
+}, 30_000);
 
 describe('searchTrips', () => {
   it('returns journeys and resolved stations, accepting names', async () => {

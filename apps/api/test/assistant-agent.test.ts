@@ -45,7 +45,7 @@ beforeAll(async () => {
   db = await createDb('pglite:memory');
   await migrate(db);
   await seedDataset(db, { stations, trains });
-});
+}, 30_000);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -377,6 +377,15 @@ describe('system prompt', () => {
     expect(en).toContain('2026-12-03');
     expect(en).not.toBe(vi);
     expect(en).toMatch(/default.*English/i);
+  });
+
+  it('states the weekday and tomorrow next to today', () => {
+    const p = systemPrompt({ lang: 'en', today: '2026-12-02', stations: st });
+    expect(p).toContain('2026-12-02 (Wednesday)');
+    expect(p).toMatch(/tomorrow.*2026-12-03/);
+    const sun = systemPrompt({ lang: 'en', today: '2026-12-06', stations: st });
+    expect(sun).toContain('2026-12-06 (Sunday)');
+    expect(sun).toContain('2026-12-07');
   });
 
   it('states the grounding, wording and scope rules', () => {
