@@ -5,6 +5,7 @@ These were set aside during the M2 reviews as safe to wait. Pick them up when th
 ## Demo / build
 - Add a standalone `preview` EAS profile (APK with embedded JS) for the defense day: it needs no Metro, only the API reachable.
 - README: `--visibility sensitive` means `eas env:pull` cannot return the key.
+- DNS-independent native map (moved to M6): serve the label glyph PBFs from the API instead of demotiles.maplibre.org, document a fallback tile URL reachable on VNPT DNS, and `LogBox.ignoreLogs(['MapLibre Native [ERROR]'])` so tile/glyph lookup failures don't show red LogBox errors during the demo.
 - Web map tiles: tile.openstreetmap.org does not resolve on VNPT DNS. Choose a tile provider reachable on the demo network and set `EXPO_PUBLIC_TILE_URL` (user decision).
 
 ## api / core / db
