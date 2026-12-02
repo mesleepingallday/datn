@@ -72,10 +72,9 @@ Copy `apps/mobile/.env.example` to `apps/mobile/.env.local` (git-ignored) and se
 | Variable | Purpose |
 | --- | --- |
 | `EXPO_PUBLIC_API_URL` | Base URL of the API, default `http://localhost:3000`. On a phone use `http://<laptop-ip>:3000` (emulator: `http://10.0.2.2:3000`). |
-| `GOOGLE_MAPS_ANDROID_KEY` | Maps SDK for Android key for the native map. Not needed for web. Never commit it. |
-| `EXPO_PUBLIC_TILE_URL`, `EXPO_PUBLIC_TILE_ATTRIBUTION` | Optional web map tile source (`{z}/{x}/{y}` template, HTML attribution). |
+| `EXPO_PUBLIC_TILE_URL`, `EXPO_PUBLIC_TILE_ATTRIBUTION` | Optional map tile source for web and Android (`{z}/{x}/{y}` template, HTML attribution). |
 
-The web map uses OpenStreetMap tiles, which may not load on some Vietnamese ISPs' DNS. If the web map is blank, set `EXPO_PUBLIC_TILE_URL` to another provider's tile template.
+Both maps (leaflet on web, MapLibre on Android) use OpenStreetMap raster tiles and need no API key. These may not load on some Vietnamese ISPs' DNS. If the map is blank, set `EXPO_PUBLIC_TILE_URL` to another provider's tile template.
 
 ### One-time setup for the Android dev build
 
@@ -86,17 +85,11 @@ The web map uses OpenStreetMap tiles, which may not load on some Vietnamese ISPs
    ```
    `eas init` cannot edit `apps/mobile/app.config.ts` (a dynamic config), so it prints a block like `extra: { eas: { projectId: '...' } }`. Paste it into `apps/mobile/app.config.ts` (and `owner` if the CLI asks for it) at the marked comment and commit it; the id is not secret. Without it `eas build` fails with "project not configured".
    `npx eas-cli` downloads the CLI on each run; installing it once with `npm i -g eas-cli` is optional.
-2. In Google Cloud create a project, enable **Maps SDK for Android** and create an API key.
-3. Put the key in `apps/mobile/.env.local` (read only on the laptop, by the dev server and local config; the cloud build gets the key only from the EAS variable) and store it as an EAS environment variable (the `development` profile builds with the `development` environment). Replace `YOUR_KEY_HERE` with the real key (no angle brackets):
-   ```bash
-   npx eas-cli env:set --name GOOGLE_MAPS_ANDROID_KEY --value YOUR_KEY_HERE --environment development --visibility sensitive --non-interactive
-   ```
-4. Build the development client (cloud build, yields an APK link):
+2. Build the development client (cloud build, yields an APK link):
    ```bash
    npx eas-cli build --profile development --platform android
    ```
-5. **Required:** after the first build run `npx eas-cli credentials`, read the SHA-1 of the Android keystore, and restrict the key in Google Cloud to package `vn.datn.vr` plus that SHA-1. The key is embedded in the APK and also appears in the dev-server manifest and any local web bundle, so the restriction is what keeps it safe. Never export or host the web build (`expo export`) while the key is in `.env.local`.
-6. Open the build link on the phone and install the APK.
+3. Open the build link on the phone and install the APK.
 
 Run all `eas` commands from `apps/mobile` (that is where `eas.json` lives; the builder uses the pnpm workspace from the repo root). The dev build allows plain `http://` so it can reach the API on the LAN.
 
@@ -120,13 +113,13 @@ On the phone, over LAN and then over a tunnel:
 
 - [ ] Search HNO -> SGO returns journeys
 - [ ] Train detail and station detail open
-- [ ] Map shows Google tiles (not a blank grey grid) with the line and station markers
+- [ ] Map shows tiles (not a blank background) with the line and station markers
 - [ ] The whole line fits on first open
 - [ ] Tapping a pin shows the station card and does not clear it immediately
 - [ ] Tapping empty map clears the card
 - [ ] "Show on map" from a station animates to it
-- [ ] The card is not hidden behind the Google logo
-- [ ] Switching language relabels the pin titles
+- [ ] The card is not hidden behind the attribution button
+- [ ] Switching language relabels the station labels
 - [ ] The language choice persists across an app restart
 - [ ] Airplane mode shows the error view with Retry, and it recovers afterwards
 
