@@ -21,10 +21,12 @@ export function regionFor(points: Point[], focus?: Point): Region {
   };
 }
 
-/** Camera bounds for a region, as [lng, lat] corners (MapLibre order). */
-export function boundsFor(r: Region): { ne: [number, number]; sw: [number, number] } {
-  return {
-    ne: [r.longitude + r.longitudeDelta / 2, r.latitude + r.latitudeDelta / 2],
-    sw: [r.longitude - r.longitudeDelta / 2, r.latitude - r.latitudeDelta / 2],
-  };
+/** Camera bounds for a region as [west, south, east, north] (MapLibre v11 LngLatBounds). */
+export function boundsFor(r: Region): [number, number, number, number] {
+  return [
+    r.longitude - r.longitudeDelta / 2,
+    r.latitude - r.latitudeDelta / 2,
+    r.longitude + r.longitudeDelta / 2,
+    r.latitude + r.latitudeDelta / 2,
+  ];
 }

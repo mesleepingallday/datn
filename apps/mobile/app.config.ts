@@ -1,12 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
 
-// Google Maps key for the Android map (react-native-maps). Read from the environment, never committed.
-// Without it the app still builds and the web map works; only the Android map shows blank tiles.
-const googleMapsAndroidKey = process.env.GOOGLE_MAPS_ANDROID_KEY;
-if (!googleMapsAndroidKey) {
-  console.warn('GOOGLE_MAPS_ANDROID_KEY is not set: the Android map will not load tiles.');
-}
-
 const config: ExpoConfig = {
   name: 'Đường sắt Việt Nam',
   slug: 'nguyen-hai',
@@ -34,7 +27,8 @@ const config: ExpoConfig = {
     'expo-dev-client',
     // The demo API is plain http:// on the LAN, which Android blocks by default.
     ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
-    ['react-native-maps', { androidGoogleMapsApiKey: googleMapsAndroidKey }],
+    // Native map (MapLibre): raster tiles, no API key.
+    '@maplibre/maplibre-react-native',
     [
       'expo-splash-screen',
       {

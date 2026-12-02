@@ -38,11 +38,8 @@ describe('rasterStyle', () => {
 });
 
 describe('boundsFor', () => {
-  it('is center plus/minus half the deltas, as [lng, lat]', () => {
-    expect(boundsFor({ latitude: 16, longitude: 108, latitudeDelta: 2, longitudeDelta: 4 })).toEqual({
-      ne: [110, 17],
-      sw: [106, 15],
-    });
+  it('is [west, south, east, north] around the center', () => {
+    expect(boundsFor({ latitude: 16, longitude: 108, latitudeDelta: 2, longitudeDelta: 4 })).toEqual([106, 15, 110, 17]);
   });
 });
 
