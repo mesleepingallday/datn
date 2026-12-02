@@ -35,6 +35,8 @@ module.exports = {
         bold: ['BeVietnamPro_700Bold'],
       },
       // Family key alone selects the weight; avoid Tailwind adding a synthetic font-weight.
+      // Type scale: 13 / 16 (body, 24) / 20 / 28.
+      fontSize: { sm: ['13px', '18px'], base: ['16px', '24px'], xl: ['20px', '28px'], '3xl': ['28px', '34px'] },
       fontWeight: { medium: '400', semibold: '400', bold: '400' },
       borderWidth: { hairline: hairlineWidth() },
     },

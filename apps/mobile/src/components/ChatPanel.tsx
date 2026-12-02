@@ -56,7 +56,7 @@ export function ChatPanel({
   const hasMessages = state.messages.length > 0;
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} className="bg-ballast">
+    <KeyboardAvoidingView behavior="padding" enabled={!compact} automaticOffset style={{ flex: 1 }} className="bg-ballast">
       {compact ? null : (
         <View className="border-livery border-b-[3px] bg-sleeper">
           <View className="min-h-14 flex-row items-center justify-between px-4">

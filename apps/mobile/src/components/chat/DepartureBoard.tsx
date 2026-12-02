@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
@@ -10,22 +10,26 @@ const STAGGER_MS = 120;
 const ROW_MS = 380;
 const TICK_MS = 50;
 
-/** Characters cycle through random glyphs, then settle left to right. Runs once per mount. */
+/** Characters cycle through random glyphs, then settle left to right. Runs once per mount; later text changes render directly. */
 function FlapText({ text, index, animate }: { text: string; index: number; animate: boolean }) {
-  const [shown, setShown] = useState(animate ? scrambleFrame(text, 0) : text);
+  const [frame, setFrame] = useState<string | null>(null); // null = show final text
+  const played = useRef(false);
   useEffect(() => {
     if (!animate) {
-      setShown(text);
+      setFrame(null);
       return;
     }
+    if (played.current) return;
+    played.current = true;
     const start = Date.now() + index * STAGGER_MS;
+    setFrame(scrambleFrame(text, 0));
     const id = setInterval(() => {
       const p = (Date.now() - start) / ROW_MS;
       if (p >= 1) {
-        setShown(text);
+        setFrame(null);
         clearInterval(id);
       } else {
-        setShown(scrambleFrame(text, p));
+        setFrame(scrambleFrame(text, p));
       }
     }, TICK_MS);
     return () => clearInterval(id);
@@ -33,7 +37,7 @@ function FlapText({ text, index, animate }: { text: string; index: number; anima
   }, [animate]);
   return (
     <Text className="flex-1 font-medium text-base text-livery" style={{ lineHeight: 24 }}>
-      {shown}
+      {frame ?? text}
     </Text>
   );
 }
@@ -47,24 +51,32 @@ export function DepartureBoard({ compact, onPick }: { compact: boolean; onPick: 
     return () => clearInterval(id);
   }, [now]);
 
+  const clock = formatBoardClock(now);
+  const date = formatBoardDate(now, i18n.language);
+
   return (
-    <View
-      className="overflow-hidden rounded-2xl bg-navy"
-      accessible={false}
-      accessibilityLabel={t('assistant.boardLabel')}
-    >
+    <View className="overflow-hidden rounded-2xl bg-navy">
       {compact ? null : (
-        <View className="flex-row items-baseline justify-between px-4 pt-4 pb-2">
+        <View
+          className="flex-row items-baseline justify-between px-4 pt-4 pb-2"
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={`${t('assistant.boardLabel')}, ${clock}, ${date}`}
+        >
           <Text
             className="font-semibold text-livery"
             style={{ fontSize: 28, lineHeight: 34, fontVariant: ['tabular-nums'] }}
           >
-            {formatBoardClock(now)}
+            {clock}
           </Text>
-          <Text className="font-medium text-sleeper/80 text-base">{formatBoardDate(now, i18n.language)}</Text>
+          <Text className="font-medium text-sleeper/80 text-base">{date}</Text>
         </View>
       )}
-      <View className={compact ? 'py-1' : 'pb-2'}>
+      <View
+        className={compact ? 'py-1' : 'pb-2'}
+        accessibilityRole="list"
+        accessibilityLabel={compact ? t('assistant.boardLabel') : undefined}
+      >
         {SUGGESTIONS.map((k, i) => {
           const text = t(`assistant.suggestions.${k}`);
           return (
