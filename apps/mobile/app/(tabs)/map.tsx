@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   card: {
     position: 'absolute',
     left: space.lg,
-    right: space.lg,
+    right: space.lg + 56 + space.md, // leaves room for the floating chat button
     // Clear of the map's attribution (OpenStreetMap on web, the Google logo on Android).
     bottom: space.xl * 2,
     flexDirection: 'row',

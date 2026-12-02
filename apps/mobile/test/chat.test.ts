@@ -199,6 +199,17 @@ describe('chatReducer', () => {
     expect(chatReducer(sent, { type: 'reset' })).toEqual(initialChatState);
   });
 
+  it('a second send closes the streaming row; its text lands in the new row', () => {
+    let s = chatReducer(sent, { type: 'text', delta: 'A' });
+    s = chatReducer(s, { type: 'tool', name: 'x', phase: 'start' });
+    s = chatReducer(s, { type: 'send', text: 'Q2', userId: 'u2', assistantId: 'a2' });
+    expect(s.messages[1]).toMatchObject({ id: 'a1', status: 'done', text: 'A' });
+    expect(s.messages[1]).not.toHaveProperty('tool');
+    s = chatReducer(s, { type: 'text', delta: 'B' });
+    expect(s.messages[1]?.text).toBe('A');
+    expect(s.messages[3]).toMatchObject({ id: 'a2', text: 'B', status: 'streaming' });
+  });
+
   it('retry removes the failed assistant row and its user message', () => {
     const first = chatReducer(chatReducer(sent, { type: 'done' }), { type: 'send', text: 'Q2', userId: 'u2', assistantId: 'a2' });
     const failed = chatReducer(first, { type: 'error', code: 'NETWORK' });

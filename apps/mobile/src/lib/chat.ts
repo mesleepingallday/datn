@@ -140,7 +140,10 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         pending: true,
         messages: [
-          ...state.messages,
+          // A new turn closes any row still streaming, so late events never land in it.
+          ...state.messages.map(({ tool: _t, ...m }) =>
+            m.role === 'assistant' && m.status === 'streaming' ? { ...m, status: 'done' as const } : m,
+          ),
           { id: action.userId, role: 'user', text: action.text, status: 'done' },
           { id: action.assistantId, role: 'assistant', text: '', status: 'streaming' },
         ],

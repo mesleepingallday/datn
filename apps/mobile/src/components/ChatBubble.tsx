@@ -58,7 +58,7 @@ function ChatWindow({ bottom, height }: { bottom: number; height: number }) {
           <Text style={styles.closeGlyph}>✕</Text>
         </Pressable>
       </View>
-      <ChatPanel showNewConversation={false} onNavigate={() => setWindowOpen(false)} />
+      <ChatPanel compact showNewConversation={false} onNavigate={() => setWindowOpen(false)} />
     </Animated.View>
   );
 }

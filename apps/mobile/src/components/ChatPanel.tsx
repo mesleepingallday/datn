@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -74,7 +75,7 @@ function ToolTrack() {
 function AssistantText({ text, codes, onNavigate }: { text: string; codes: string[]; onNavigate?: () => void }) {
   const segments = useMemo(() => splitTrainCodes(text, codes), [text, codes]);
   return (
-    <Text style={styles.assistantText} selectable>
+    <Text style={styles.assistantText}>
       {segments.map((seg, i) =>
         seg.kind === 'train' ? (
           <Text
@@ -99,10 +100,13 @@ function AssistantText({ text, codes, onNavigate }: { text: string; codes: strin
 export function ChatPanel({
   onNavigate,
   showNewConversation = true,
+  compact = false,
 }: {
   onNavigate?: () => void;
   /** The floating window puts this action in its own header. */
   showNewConversation?: boolean;
+  /** Less room (the floating window): drops the illustration. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const { state, send, stop, reset, retry } = useChat();
@@ -128,13 +132,15 @@ export function ChatPanel({
       return (
         <View style={styles.userRow}>
           <View style={styles.userBubble}>
-            <Text style={styles.userText} selectable>
+            <Text style={styles.userText}>
               {item.text}
             </Text>
           </View>
         </View>
       );
     }
+    // Stop pressed before any text arrived: nothing to show.
+    if (item.status === 'done' && item.text === '') return null;
     const streaming = item.status === 'streaming';
     const waiting = streaming && item.text === '' && !item.tool;
     return (
@@ -156,9 +162,11 @@ export function ChatPanel({
               <Text style={styles.meta}>
                 {t(`assistant.error.${item.errorCode ?? 'generic'}`, { defaultValue: t('assistant.error.generic') })}
               </Text>
-              <Pressable style={styles.textButton} onPress={retry} accessibilityRole="button">
-                <Text style={styles.textButtonLabel}>{t('assistant.retry')}</Text>
-              </Pressable>
+              {item.id === last?.id ? (
+                <Pressable style={styles.textButton} onPress={retry} accessibilityRole="button">
+                  <Text style={styles.textButtonLabel}>{t('assistant.retry')}</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -179,8 +187,10 @@ export function ChatPanel({
       ) : null}
 
       {state.messages.length === 0 ? (
-        <View style={styles.empty}>
-          <Image source={emptyArt} style={styles.emptyArt} resizeMode="contain" accessibilityIgnoresInvertColors />
+        <ScrollView style={styles.list} contentContainerStyle={styles.empty} keyboardShouldPersistTaps="handled">
+          {compact ? null : (
+            <Image source={emptyArt} style={styles.emptyArt} resizeMode="contain" accessibilityIgnoresInvertColors />
+          )}
           <Text style={styles.emptyTitle}>{t('assistant.emptyTitle')}</Text>
           <View style={styles.suggestions}>
             {SUGGESTIONS.map((k) => (
@@ -194,7 +204,7 @@ export function ChatPanel({
               </Pressable>
             ))}
           </View>
-        </View>
+        </ScrollView>
       ) : (
         <FlatList
           ref={listRef}
@@ -280,8 +290,8 @@ const styles = StyleSheet.create({
   textButton: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: space.sm },
   textButtonLabel: { color: colors.primary, fontSize: 15, fontWeight: '600' },
 
-  empty: { flex: 1, padding: space.lg, gap: space.lg },
-  emptyArt: { width: '100%', aspectRatio: 4 / 3 },
+  empty: { padding: space.lg, gap: space.lg, alignItems: 'stretch' },
+  emptyArt: { width: 213, height: 160, alignSelf: 'flex-start' },
   emptyTitle: { fontSize: 22, lineHeight: 28, fontWeight: '600', color: colors.text },
   suggestions: { gap: space.sm },
   suggestion: {

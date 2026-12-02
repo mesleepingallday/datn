@@ -34,10 +34,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   stateRef.current = state;
   const abortRef = useRef<AbortController | null>(null);
   const idRef = useRef(0);
+  const pendingRef = useRef(false);
 
   const abort = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
+    pendingRef.current = false;
   }, []);
 
   useEffect(() => abort, [abort]);
@@ -48,6 +50,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const action = { type: 'send' as const, text, userId: `u${n}`, assistantId: `a${n}` };
       const request = toRequest(chatReducer(base, action), lang);
       abort();
+      pendingRef.current = true;
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       dispatch(action);
@@ -64,7 +67,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           if (ctrl.signal.aborted) return;
           dispatch({ type: 'error', code: e instanceof ApiError ? e.code : 'INTERNAL' });
         } finally {
-          if (abortRef.current === ctrl) abortRef.current = null;
+          if (abortRef.current === ctrl) {
+            abortRef.current = null;
+            pendingRef.current = false;
+          }
         }
       })();
     },
@@ -74,7 +80,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const send = useCallback(
     (raw: string) => {
       const text = raw.trim();
-      if (!text || stateRef.current.pending) return;
+      if (!text || pendingRef.current || stateRef.current.pending) return;
       run(text, stateRef.current);
     },
     [run],
@@ -84,7 +90,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const s = stateRef.current;
     const last = s.messages.at(-1);
     const userMsg = s.messages.at(-2);
-    if (s.pending || last?.role !== 'assistant' || last.status !== 'error' || userMsg?.role !== 'user') return;
+    if (pendingRef.current || s.pending || last?.role !== 'assistant' || last.status !== 'error' || userMsg?.role !== 'user') return;
     const base = chatReducer(s, { type: 'retry' });
     dispatch({ type: 'retry' });
     run(userMsg.text, base);

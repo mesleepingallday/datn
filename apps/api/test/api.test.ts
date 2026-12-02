@@ -142,9 +142,15 @@ describe('GET /stations/:code', () => {
 
 describe('GET /trains', () => {
   it('lists train codes and names, sorted by code', async () => {
-    const { status, body } = await get('/trains');
-    expect(status).toBe(200);
-    expect(body).toEqual([{ code: 'SE1', nameVi: 'SE1', nameEn: 'SE1' }]);
+    const own = await createDb('pglite:memory');
+    await migrate(own);
+    const mk = (code: string): Train => ({ ...trains[0]!, code, nameVi: `Tàu ${code}`, nameEn: `Train ${code}` });
+    await seedDataset(own, { stations, trains: [mk('SE2'), mk('SE10'), mk('SE1')] });
+    const res = await createApp(own).request('/trains');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { code: string; nameVi: string; nameEn: string }[];
+    expect(body.map((t) => t.code)).toEqual(['SE1', 'SE10', 'SE2']);
+    expect(body[0]).toEqual({ code: 'SE1', nameVi: 'Tàu SE1', nameEn: 'Train SE1' });
   });
 });
 
