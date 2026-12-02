@@ -2,6 +2,7 @@ const { hairlineWidth } = require('nativewind/theme');
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: 'class', // app is light-only; NativeWind web throws "Cannot manually set color scheme" with 'media'
   content: { relative: true, files: ['./app/**/*.{ts,tsx}', './src/**/*.{ts,tsx}'] },
   presets: [require('nativewind/preset')],
   theme: {
