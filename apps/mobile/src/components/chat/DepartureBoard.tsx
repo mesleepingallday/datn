@@ -20,19 +20,22 @@ function FlapText({ text, index, animate }: { text: string; index: number; anima
       return;
     }
     if (played.current) return;
-    played.current = true;
     const start = Date.now() + index * STAGGER_MS;
     setFrame(scrambleFrame(text, 0));
     const id = setInterval(() => {
       const p = (Date.now() - start) / ROW_MS;
       if (p >= 1) {
+        played.current = true;
         setFrame(null);
         clearInterval(id);
       } else {
         setFrame(scrambleFrame(text, p));
       }
     }, TICK_MS);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      setFrame(null);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [animate]);
   return (
@@ -56,7 +59,14 @@ export function DepartureBoard({ compact, onPick }: { compact: boolean; onPick: 
 
   return (
     <View className="overflow-hidden rounded-2xl bg-navy">
-      {compact ? null : (
+      {compact ? (
+        <View
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={t('assistant.boardLabel')}
+          style={{ height: 1 }}
+        />
+      ) : (
         <View
           className="flex-row items-baseline justify-between px-4 pt-4 pb-2"
           accessible
@@ -75,7 +85,6 @@ export function DepartureBoard({ compact, onPick }: { compact: boolean; onPick: 
       <View
         className={compact ? 'py-1' : 'pb-2'}
         accessibilityRole="list"
-        accessibilityLabel={compact ? t('assistant.boardLabel') : undefined}
       >
         {SUGGESTIONS.map((k, i) => {
           const text = t(`assistant.suggestions.${k}`);
