@@ -29,6 +29,13 @@ describe('createApi', () => {
     expect(urls[0]).toBe(`${base}/search?from=HNO&to=SGO&date=2026-12-02`);
   });
 
+  it('lists trains', async () => {
+    const list = [{ code: 'SE1', nameVi: 'SE1', nameEn: 'SE1' }];
+    const { urls, fetchImpl } = recorder(() => json(200, list));
+    await expect(createApi(base, fetchImpl).trains()).resolves.toEqual(list);
+    expect(urls[0]).toBe(`${base}/trains`);
+  });
+
   it('unwraps network line', async () => {
     const { urls, fetchImpl } = recorder(() => json(200, { line: [{ code: 'HNO' }] }));
     await expect(createApi(base, fetchImpl).network()).resolves.toEqual([{ code: 'HNO' }]);

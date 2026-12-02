@@ -1,13 +1,17 @@
 import { serve } from '@hono/node-server';
 import { createDb, migrate } from '@vr/db';
 import { createApp } from './app';
+import { geminiFromEnv } from './assistant/gemini';
 import { parsePort } from './port';
 
 const port = parsePort(process.env.PORT);
 const db = await createDb();
 await migrate(db);
 
-const server = serve({ fetch: createApp(db).fetch, hostname: '0.0.0.0', port }, (info) => {
+const llm = geminiFromEnv(process.env);
+console.log(llm ? `Assistant: Gemini ${process.env.GEMINI_MODEL}` : 'Assistant: disabled (set GEMINI_API_KEY in apps/api/.env)');
+
+const server = serve({ fetch: createApp(db, { llm }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 

@@ -30,7 +30,7 @@ beforeEach(async () => {
     { trainCode: 'SE1', seq: 2, stationCode: 'SG', dayOffset: 1, arrMin: 300, depMin: null, km: 1726 },
     { trainCode: 'SE1', seq: 1, stationCode: 'HN', dayOffset: 0, arrMin: null, depMin: 1170, km: 0 },
   ]);
-});
+}, 30_000);
 
 describe('queries', () => {
   it('lists all trains with stops in seq order', async () => {

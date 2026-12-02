@@ -1,6 +1,6 @@
 # Vietnam Railways
 
-Vietnam railway information platform built as a thesis MVP. An HTTP API (Hono, TypeScript) serves stations, trains and journey search over the North-South line, backed by a PGlite database seeded from curated timetable data. An Android app consumes this API.
+Vietnam railway information platform built as a thesis MVP. An HTTP API (Hono, TypeScript) serves stations, trains and journey search over the North-South line, backed by a PGlite database seeded from curated timetable data. An Android app consumes this API, and an AI assistant (Gemini) answers timetable questions from it.
 
 ## Prerequisites
 
@@ -37,7 +37,9 @@ Station codes are the official Vietnam Railways codes (Ha Noi `HNO`, Sai Gon `SG
 | `GET /stations/:code/trains` | `/stations/DNA/trains` |
 | `GET /network` | `/network` |
 | `GET /trains/:code` | `/trains/SE1` |
+| `GET /trains` | `/trains` (code and names of every train) |
 | `GET /search?from=&to=&date=` | `/search?from=HNO&to=SGO&date=2026-12-01` |
+| `POST /chat` | SSE stream, see [Assistant](#assistant) |
 
 `from`/`to` accept a code, a Vietnamese or English name, or an alias (`Saigon`, `TP HCM`, `Danang`), ignoring accents, case and spaces; an input matching several stations returns 400 `AMBIGUOUS_STATION` with `error.candidates`. `date` (YYYY-MM-DD) defaults to today in Vietnam time. Each journey has UTC instants (`departAt`/`arriveAt`) plus `boardingDate` and `departLocal`/`arriveLocal` in Vietnam time.
 
@@ -111,7 +113,7 @@ A development build contains no JavaScript: it loads its bundle from Metro (port
 
 On the phone, over LAN and then over a tunnel:
 
-- [ ] Search HNO -> SGO returns journeys
+- [ ] Search HNO -> SGO returns journeys (Search is the second tab, route `/search`; the app opens on Assistant)
 - [ ] Train detail and station detail open
 - [ ] Map shows tiles (not a blank background) with the line and station markers
 - [ ] The whole line fits on first open
@@ -122,6 +124,92 @@ On the phone, over LAN and then over a tunnel:
 - [ ] Switching language relabels the station labels
 - [ ] The language choice persists across an app restart
 - [ ] Airplane mode shows the error view with Retry, and it recovers afterwards
+
+## Assistant
+
+The assistant answers timetable questions in Vietnamese or English. It calls five typed tools backed by the same code as the REST API, so times come from the database, never from the model ([ADR 0002](docs/adr/0002-assistant-llm-provider.md)). The server is stateless: the app sends the conversation with each `POST /chat`.
+
+### Get a Gemini key
+
+1. Open [aistudio.google.com](https://aistudio.google.com) and sign in with a Google account (no payment card is needed for the free tier).
+2. Create an API key from the "Get API key" page.
+3. Copy `apps/api/.env.example` to `apps/api/.env` (git-ignored) and set:
+
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` | The AI Studio key. Leave empty to run without the assistant (`/chat` returns 503). |
+| `GEMINI_MODEL` | Required when a key is set; there is no default. Pick a Flash model that AI Studio lists for the free tier. Tested 2026-12-02: `gemini-3.5-flash-lite` answers in 1–4 s; `gemini-3.5-flash` took ~30 s per question (it hits the 30 s timeout); `gemini-3.8-flash` and `gemini-flash-latest` often return 503 "high demand"; `gemini-2.5-flash` is closed to new keys. |
+
+`pnpm dev` loads `apps/api/.env` and prints one of:
+
+```
+Assistant: Gemini <your GEMINI_MODEL>
+Assistant: disabled (set GEMINI_API_KEY in apps/api/.env)
+```
+
+A key without `GEMINI_MODEL` stops the server at startup with an error message.
+
+### Free-tier notes
+
+- Rate limits are low, and one question usually uses 2-3 and at most 5 model calls (tool round trips plus the answer). When Gemini returns 429 the app shows "wait about a minute", then Retry.
+- Google may use free-tier prompts for training. Do not type personal data; the tools only take stations, dates and train codes.
+- Quota can run out during a demo; keep this in mind before a defense.
+- Demo prep: keep a spare AI Studio key or a second free-tier model ready.
+- Warning: a public tunnel exposes `/chat` (no auth, CORS `*`), so anyone with the URL can spend the key's quota. Share the tunnel URL only while demoing and stop the tunnel afterwards.
+
+### Try it with curl
+
+```bash
+curl -N -X POST localhost:3000/chat -H "content-type: application/json"   -d '{"messages":[{"role":"user","text":"Tàu từ Hà Nội đi Đà Nẵng ngày mai"}],"lang":"vi"}'
+```
+
+The response is a server-sent event stream, one JSON payload per event:
+
+```
+event: tool
+data: {"name":"search_trains","phase":"start"}
+
+event: tool
+data: {"name":"search_trains","phase":"end"}
+
+event: text
+data: {"delta":"Ngày mai có các chuyến ..."}
+
+event: done
+data: {}
+```
+
+On failure the stream carries `event: error` with `{"code":"RATE_LIMITED"}` (or `UNAVAILABLE`, `BAD_RESPONSE`, `INTERNAL`). A bad body gives 400 `INVALID_BODY`; no key gives 503 `ASSISTANT_UNAVAILABLE`. Times in the answer should match `/search?from=HNO&to=DNA&date=...`.
+
+### Live test
+
+The unit tests use a scripted fake and need no network. One real Gemini call (needs the key and model):
+
+```bash
+GEMINI_LIVE=1 node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run apps/api/test/assistant-gemini.live.test.ts
+```
+
+PowerShell:
+
+```powershell
+$env:GEMINI_LIVE='1'; node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run apps/api/test/assistant-gemini.live.test.ts
+```
+
+Without `GEMINI_LIVE` the test is skipped.
+
+### Phone checklist (assistant)
+
+With the API running (`pnpm dev`) and the dev build connected (see above):
+
+- [ ] The app opens on the Assistant tab
+- [ ] Tapping a suggestion streams an answer
+- [ ] A yellow train code (e.g. SE1) opens train detail
+- [ ] On Search, Map and Settings the floating bubble opens and closes the chat window, and the conversation is the same
+- [ ] The English toggle gives an English reply
+- [ ] An out-of-scope question (e.g. "thời tiết Huế?") is politely refused
+- [ ] With the LAN API URL, airplane mode shows a network error with Retry; over USB (adb reverse), stop the API (Ctrl+C) or unplug the cable instead
+- [ ] The keyboard does not cover the input in the chat window
+- [ ] With reduce motion on, the track dot stops animating
 
 ## Smoke test
 

@@ -27,6 +27,7 @@ export type Api = {
   stations(q?: string): Promise<Station[]>;
   station(code: string): Promise<Station>;
   stationTrains(code: string): Promise<StationCall[]>;
+  trains(): Promise<Candidate[]>;
   train(code: string): Promise<Train>;
   search(p: { from: string; to: string; date?: LocalDate }): Promise<JourneyDto[]>;
   network(): Promise<NetworkStation[]>;
@@ -40,7 +41,7 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   }
 }
 
-function errorEnvelope(value: unknown): { code: string; message: string; candidates?: Candidate[] } | null {
+export function errorEnvelope(value: unknown): { code: string; message: string; candidates?: Candidate[] } | null {
   if (typeof value !== 'object' || value === null) return null;
   const e = (value as { error?: unknown }).error;
   if (typeof e !== 'object' || e === null) return null;
@@ -96,6 +97,7 @@ export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, time
     stations: (q) => request('/stations', { q }),
     station: (code) => request(`/stations/${seg(code)}`),
     stationTrains: (code) => request(`/stations/${seg(code)}/trains`),
+    trains: () => request('/trains'),
     train: (code) => request(`/trains/${seg(code)}`),
     search: ({ from, to, date }) => request('/search', { from, to, date }),
     network: () => request<{ line: NetworkStation[] }>('/network').then((b) => b.line),
