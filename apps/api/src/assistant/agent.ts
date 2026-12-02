@@ -28,7 +28,7 @@ export type RunAgentInput = {
   signal?: AbortSignal | undefined;
 };
 
-/** Most recent history messages sent to the model: 12 turns (a passenger message and its reply each count as one message). */
+/** Most recent history messages sent to the model: 12 turns; a turn is a passenger message plus its reply, so 24 messages. */
 export const MAX_HISTORY_MESSAGES = 24;
 /** Longer passenger messages are cut to this many characters. */
 export const MAX_USER_MESSAGE_CHARS = 1000;

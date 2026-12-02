@@ -264,7 +264,7 @@ describe('history caps', () => {
     Array.from({ length: n }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', text: `m${i}` }));
 
   it(`keeps the last ${MAX_HISTORY_MESSAGES} messages, starting with a user message`, async () => {
-    // 12 turns: a passenger message and its reply each count as one message.
+    // 12 turns; a turn is a passenger message plus its reply, so 24 messages.
     expect(MAX_HISTORY_MESSAGES).toBe(24);
     // u0 a1 u2 a3 ... u24: 25 messages. The last 24 start with a1, which is dropped.
     const { llm } = await collect([[{ type: 'text', delta: 'ok' }]], { history: alternating(25) });
@@ -385,6 +385,11 @@ describe('system prompt', () => {
     expect(p).toContain('ngày mai');
     expect(p).toMatch(/clarifying question/i);
     expect(p).toMatch(/out of scope|outside/i);
+    // Examples must be answerable: chat sends no location, so no "near me" example.
+    expect(p).toContain('Ga Huế có những tàu nào?');
+    expect(p).not.toContain('gần tôi');
+    expect(p).toMatch(/nearest_stations only with a latitude and longitude the passenger gave/);
+    expect(p).toMatch(/never guess coordinates/i);
   });
 
   it('is pure', () => {
