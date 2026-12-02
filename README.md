@@ -151,9 +151,11 @@ A key without `GEMINI_MODEL` stops the server at startup with an error message.
 
 ### Free-tier notes
 
-- Rate limits are low, and one question uses 2-3 model calls (tool round trip plus the answer). When Gemini returns 429 the app shows "wait about a minute", then Retry.
+- Rate limits are low, and one question usually uses 2-3 and at most 5 model calls (tool round trips plus the answer). When Gemini returns 429 the app shows "wait about a minute", then Retry.
 - Google may use free-tier prompts for training. Do not type personal data; the tools only take stations, dates and train codes.
 - Quota can run out during a demo; keep this in mind before a defense.
+- Demo prep: keep a spare AI Studio key or a second free-tier model ready.
+- Warning: a public tunnel exposes `/chat` (no auth, CORS `*`), so anyone with the URL can spend the key's quota. Share the tunnel URL only while demoing and stop the tunnel afterwards.
 
 ### Try it with curl
 
@@ -187,6 +189,12 @@ The unit tests use a scripted fake and need no network. One real Gemini call (ne
 GEMINI_LIVE=1 node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run apps/api/test/assistant-gemini.live.test.ts
 ```
 
+PowerShell:
+
+```powershell
+$env:GEMINI_LIVE='1'; node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run apps/api/test/assistant-gemini.live.test.ts
+```
+
 Without `GEMINI_LIVE` the test is skipped.
 
 ### Phone checklist (assistant)
@@ -199,7 +207,7 @@ With the API running (`pnpm dev`) and the dev build connected (see above):
 - [ ] On Search, Map and Settings the floating bubble opens and closes the chat window, and the conversation is the same
 - [ ] The English toggle gives an English reply
 - [ ] An out-of-scope question (e.g. "thời tiết Huế?") is politely refused
-- [ ] Airplane mode shows a network error row with Retry
+- [ ] With the LAN API URL, airplane mode shows a network error with Retry; over USB (adb reverse), stop the API (Ctrl+C) or unplug the cable instead
 - [ ] The keyboard does not cover the input in the chat window
 - [ ] With reduce motion on, the track dot stops animating
 

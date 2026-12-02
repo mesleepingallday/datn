@@ -31,5 +31,5 @@ The MVP spec chose Sonnet 5.5 for the chat assistant. That needs a paid Anthropi
 ## Consequences
 
 - Free-tier limits apply: low rate limits, and Google may use prompts for training. Prompts must not contain personal data; the tools take only stations, dates and train numbers.
-- Free-tier quota can run out during a demo. The fake client replay is the fallback.
+- Free-tier quota can run out during a demo. A fake-client replay is the planned fallback (M3b); it does not exist yet.
 - Tool use limits the assistant to what the five tools can answer. New question types need new tools.
