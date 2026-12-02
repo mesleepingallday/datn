@@ -64,3 +64,18 @@ export function useStationIndex(): Map<string, Station> {
   });
   return useMemo(() => (data ? new Map(data.map((s) => [s.code, s])) : EMPTY), [data]);
 }
+
+const NO_CODES = new Set<string>();
+
+/** Codes of all trains, for linking train mentions. Empty until loaded. */
+export function useTrainCodes(): Set<string> {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  const { data } = useQuery({
+    queryKey: [apiUrl, 'trains'],
+    queryFn: () => api.trains(),
+    staleTime: Infinity,
+    retry: false,
+  });
+  return useMemo(() => (data ? new Set(data.map((t) => t.code)) : NO_CODES), [data]);
+}

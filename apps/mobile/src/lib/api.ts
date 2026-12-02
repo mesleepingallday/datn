@@ -27,6 +27,7 @@ export type Api = {
   stations(q?: string): Promise<Station[]>;
   station(code: string): Promise<Station>;
   stationTrains(code: string): Promise<StationCall[]>;
+  trains(): Promise<Candidate[]>;
   train(code: string): Promise<Train>;
   search(p: { from: string; to: string; date?: LocalDate }): Promise<JourneyDto[]>;
   network(): Promise<NetworkStation[]>;
@@ -96,6 +97,7 @@ export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, time
     stations: (q) => request('/stations', { q }),
     station: (code) => request(`/stations/${seg(code)}`),
     stationTrains: (code) => request(`/stations/${seg(code)}/trains`),
+    trains: () => request('/trains'),
     train: (code) => request(`/trains/${seg(code)}`),
     search: ({ from, to, date }) => request('/search', { from, to, date }),
     network: () => request<{ line: NetworkStation[] }>('/network').then((b) => b.line),

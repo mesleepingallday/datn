@@ -199,6 +199,21 @@ describe('chatReducer', () => {
     expect(chatReducer(sent, { type: 'reset' })).toEqual(initialChatState);
   });
 
+  it('retry removes the failed assistant row and its user message', () => {
+    const first = chatReducer(chatReducer(sent, { type: 'done' }), { type: 'send', text: 'Q2', userId: 'u2', assistantId: 'a2' });
+    const failed = chatReducer(first, { type: 'error', code: 'NETWORK' });
+    const s = chatReducer(failed, { type: 'retry' });
+    expect(s.messages.map((m) => m.id)).toEqual(['u1', 'a1']);
+    expect(s.pending).toBe(false);
+  });
+
+  it('retry is a no-op unless the last message is a failed assistant row', () => {
+    expect(chatReducer(sent, { type: 'retry' })).toBe(sent);
+    const done = chatReducer(sent, { type: 'done' });
+    expect(chatReducer(done, { type: 'retry' })).toBe(done);
+    expect(chatReducer(initialChatState, { type: 'retry' })).toBe(initialChatState);
+  });
+
   it('ignores stream actions when nothing is streaming', () => {
     expect(chatReducer(initialChatState, { type: 'text', delta: 'x' })).toBe(initialChatState);
     const done = chatReducer(sent, { type: 'done' });

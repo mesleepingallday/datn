@@ -103,6 +103,11 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
     return c.json({ line: lineOrder(trains, stations) });
   });
 
+  app.get('/trains', async (c) => {
+    const all = await listTrains(db);
+    return c.json(all.map((t) => ({ code: t.code, nameVi: t.nameVi, nameEn: t.nameEn })));
+  });
+
   app.get('/trains/:code', async (c) => {
     return c.json(unwrap(await trainByCode(db, c.req.param('code'))));
   });

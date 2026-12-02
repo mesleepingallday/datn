@@ -140,6 +140,14 @@ describe('GET /stations/:code', () => {
   });
 });
 
+describe('GET /trains', () => {
+  it('lists train codes and names, sorted by code', async () => {
+    const { status, body } = await get('/trains');
+    expect(status).toBe(200);
+    expect(body).toEqual([{ code: 'SE1', nameVi: 'SE1', nameEn: 'SE1' }]);
+  });
+});
+
 describe('GET /trains/:code', () => {
   it('returns a train with stops', async () => {
     const { status, body } = await get('/trains/SE1');

@@ -118,6 +118,7 @@ export type ChatAction =
   | { type: 'done' }
   | { type: 'error'; code: string }
   | { type: 'stop' }
+  | { type: 'retry' }
   | { type: 'reset' };
 
 /** Applies `fn` to the streaming assistant message; no-op when none is streaming. */
@@ -160,6 +161,14 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         ({ tool: _t, ...m }) => ({ ...m, status: 'error', errorCode: action.code }),
         false,
       );
+    case 'retry': {
+      // Drop the trailing failed assistant row and the user message that triggered it.
+      const last = state.messages.at(-1);
+      if (state.pending || !last || last.role !== 'assistant' || last.status !== 'error') return state;
+      const rest = state.messages.slice(0, -1);
+      if (rest.at(-1)?.role === 'user') rest.pop();
+      return { ...state, messages: rest };
+    }
     case 'reset':
       return initialChatState;
   }
