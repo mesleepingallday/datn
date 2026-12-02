@@ -34,6 +34,8 @@ module.exports = {
         semibold: ['BeVietnamPro_600SemiBold'],
         bold: ['BeVietnamPro_700Bold'],
       },
+      // Family key alone selects the weight; avoid Tailwind adding a synthetic font-weight.
+      fontWeight: { medium: '400', semibold: '400', bold: '400' },
       borderWidth: { hairline: hairlineWidth() },
     },
   },
