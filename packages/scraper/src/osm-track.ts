@@ -60,9 +60,35 @@ export function buildGraph(elements: OsmElement[]): Graph {
   return { coords, adj };
 }
 
-export function nearestNode(graph: Graph, p: LatLng): { id: number; distM: number } | null {
+/** Node ids of the largest connected component (stray siding fragments are excluded). */
+export function largestComponent(graph: Graph): Set<number> {
+  const seen = new Set<number>();
+  let best: number[] = [];
+  for (const start of graph.coords.keys()) {
+    if (seen.has(start)) continue;
+    const members = [start];
+    seen.add(start);
+    for (let i = 0; i < members.length; i++) {
+      for (const { to } of graph.adj.get(members[i]!) ?? []) {
+        if (!seen.has(to)) {
+          seen.add(to);
+          members.push(to);
+        }
+      }
+    }
+    if (members.length > best.length) best = members;
+  }
+  return new Set(best);
+}
+
+export function nearestNode(
+  graph: Graph,
+  p: LatLng,
+  only?: Set<number>,
+): { id: number; distM: number } | null {
   let best: { id: number; distM: number } | null = null;
   for (const [id, c] of graph.coords) {
+    if (only && !only.has(id)) continue;
     // Cheap reject using degrees before the exact distance.
     if (best && (Math.abs(c.lat - p.lat) > 0.05 || Math.abs(c.lng - p.lng) > 0.05)) continue;
     const d = haversine(p, c);
@@ -154,8 +180,9 @@ export type RawPath = {
 export function buildPath(graph: Graph, stations: AnchorStation[]): RawPath {
   const anchorNode: number[] = [];
   const snapM: number[] = [];
+  const main = largestComponent(graph);
   for (const s of stations) {
-    const n = nearestNode(graph, s);
+    const n = nearestNode(graph, s, main);
     if (!n) throw new Error(`no graph node near ${s.code}`);
     anchorNode.push(n.id);
     snapM.push(n.distM);

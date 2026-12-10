@@ -32,21 +32,24 @@ console.log(`${anchors.length} stations, km ${anchors[0]?.km}..${anchors[anchors
 
 mkdirSync(`${root}data/raw/osm`, { recursive: true });
 
-type Attempt = { name: string; file: string; endpoint: string; report: TrackReport; full: ReturnType<typeof calibrateKm>; anchorIdx: number[] };
+type Attempt = { name: string; endpoint: string; report: TrackReport; full: ReturnType<typeof calibrateKm>; anchorIdx: number[] };
+const endpoints: Record<string, string> = {};
 
-async function attempt(name: string, file: string, query: string): Promise<Attempt> {
+async function load(name: string, file: string, query: string): Promise<OsmElement[]> {
   const path = `${root}data/raw/osm/${file}`;
-  let endpoint = 'cached';
   if (offline && existsSync(path)) {
     console.log(`[${name}] using cached ${file}`);
   } else {
     console.log(`[${name}] querying Overpass...`);
     const res = await fetchOverpass(query, undefined, undefined, 4);
-    endpoint = res.endpoint;
+    endpoints[name] = res.endpoint;
     writeFileSync(path, res.body);
-    console.log(`[${name}] saved ${file} (${(res.body.length / 1e6).toFixed(1)} MB) from ${endpoint}`);
+    console.log(`[${name}] saved ${file} (${(res.body.length / 1e6).toFixed(1)} MB) from ${res.endpoint}`);
   }
-  const elements = (JSON.parse(readFileSync(path, 'utf8')) as { elements: OsmElement[] }).elements;
+  return (JSON.parse(readFileSync(path, 'utf8')) as { elements: OsmElement[] }).elements;
+}
+
+function evaluate(name: string, elements: OsmElement[]): Attempt {
   const graph = buildGraph(elements);
   console.log(`[${name}] graph: ${graph.coords.size} nodes`);
   const raw = buildPath(graph, anchors);
@@ -57,7 +60,7 @@ async function attempt(name: string, file: string, query: string): Promise<Attem
   );
   const output = simplify(full, raw.anchorIdx, 25);
   const report = validateTrackQuality({ full, stations: anchors, anchorIdx: raw.anchorIdx, output });
-  return { name, file, endpoint, report, full, anchorIdx: raw.anchorIdx };
+  return { name, endpoint: endpoints[name] ?? 'cached', report, full, anchorIdx: raw.anchorIdx };
 }
 
 function print(a: Attempt, outLen: number): void {
@@ -71,17 +74,17 @@ function print(a: Attempt, outLen: number): void {
   for (const e of r.errors) console.error(`  FAIL ${e}`);
 }
 
-const attempts: Array<[string, string, () => string]> = [
-  ['relation', 'overpass-relation-2709148.json', () => relationQuery],
-  ['corridor', 'overpass-corridors.json', () => corridorQuery(anchors)],
-];
-
 let chosen: Attempt | null = null;
-for (const [name, file, q] of attempts) {
+const loaded: Record<string, OsmElement[]> = {};
+const sources: Array<[string, () => Promise<OsmElement[]>]> = [
+  ['relation', async () => (loaded.relation ??= await load('relation', 'overpass-relation-2709148.json', relationQuery))],
+  ['corridor', async () => (loaded.corridor ??= await load('corridor', 'overpass-corridors.json', corridorQuery(anchors)))],
+  ['relation+corridor', async () => [...(await sources[0]![1]()), ...(await sources[1]![1]())]],
+];
+for (const [name, get] of sources) {
   try {
-    const a = await attempt(name, file, q());
-    const out = simplify(a.full, a.anchorIdx, 25);
-    print(a, out.length);
+    const a = evaluate(name, await get());
+    print(a, simplify(a.full, a.anchorIdx, 25).length);
     if (a.report.errors.length === 0) {
       chosen = a;
       break;
@@ -105,7 +108,7 @@ const track = {
   source: 'OpenStreetMap',
   license: 'ODbL-1.0',
   attribution: '© OpenStreetMap contributors',
-  capturedAt: new Date().toISOString().slice(0, 10),
+  capturedAt: new Date().toLocaleDateString('sv-SE'),
   relation: RELATION_ID,
   points,
 };
