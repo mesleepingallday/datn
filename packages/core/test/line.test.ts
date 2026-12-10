@@ -86,7 +86,7 @@ describe('sectionAt', () => {
   });
 
   it('treats a station km as the start of the section after it', () => {
-    expect(codes(791)).toEqual(['DNA', 'NTR']);
+    expect(codes(791)).toEqual(['DNA', 'QNG']);
     expect(codes(0)).toEqual(['HNO', 'VIN']);
   });
 

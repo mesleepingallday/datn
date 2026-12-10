@@ -67,13 +67,16 @@ export const liveLine: NetworkStation[] = [
   lineStation('DHA', 'Đông Hà', 'Dong Ha', 622, 16.81111, 107.11167),
   lineStation('HUE', 'Huế', 'Hue', 688, 16.4565, 107.578),
   lineStation('DNA', 'Đà Nẵng', 'Da Nang', 791, 16.0716, 108.2092),
+  lineStation('QNG', 'Quảng Ngãi', 'Quang Ngai', 928, 15.12078, 108.78114),
+  lineStation('DTR', 'Diêu Trì', 'Dieu Tri', 1096, 13.80722, 109.14361),
   lineStation('NTR', 'Nha Trang', 'Nha Trang', 1315, 12.24833, 109.18417),
   lineStation('SGO', 'Sài Gòn', 'Sai Gon', 1726, 10.78121, 106.6772),
 ];
 
 /**
  * Southbound, daily, 34 h: leaves Hà Nội 19:00, Sài Gòn 05:00 two days later.
- * Runs through Đông Hà without stopping. Huế 08:00 → Đà Nẵng 10:00 covers 103 km.
+ * Runs through Đông Hà, Quảng Ngãi and Diêu Trì without stopping.
+ * Huế 08:00 → Đà Nẵng 10:00 covers 103 km.
  */
 export const liveSE3: Train = {
   code: 'SE3',
