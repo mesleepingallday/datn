@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { validateDataset } from './dataset';
+import { validateDataset, validateTrack } from './dataset';
 
 const envDir = process.env.VR_DATA_DIR;
 const dir = envDir ? `${envDir.replace(/[\/]+$/, '')}/` : fileURLToPath(new URL('../../../data/curated/', import.meta.url));
@@ -12,4 +12,14 @@ if (result.ok) {
 } else {
   for (const e of result.errors) console.error(e);
   process.exit(1);
+}
+
+if (existsSync(`${dir}line-track.json`)) {
+  const track = validateTrack(read('line-track.json'));
+  if (track.ok) {
+    console.log(`OK: track with ${track.pointCount} points`);
+  } else {
+    for (const e of track.errors) console.error(e);
+    process.exit(1);
+  }
 }

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "capture:giotaugiave": "tsx src/capture-giotaugiave.ts",
-    "data:convert": "tsx src/to-curated-cli.ts"
+    "data:convert": "tsx src/to-curated-cli.ts",
+    "data:track": "tsx src/osm-track-cli.ts"
   },
   "devDependencies": {
     "playwright": "^1.50.0",
