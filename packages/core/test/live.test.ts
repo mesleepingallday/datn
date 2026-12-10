@@ -1,6 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { formatVnLocal, runState, type RunEvent, type RunInput, type RunState, type Train } from '../src/index';
+import {
+  formatVnLocal,
+  runState,
+  type Incident,
+  type IncidentStage,
+  type RunEvent,
+  type RunInput,
+  type RunState,
+  type Train,
+} from '../src/index';
 import { liveLine, liveSE3, liveSE4, liveSE9, vn } from './fixtures';
+
+const delay = (at: string, delayMin: number): RunEvent => ({ kind: 'delay', at: vn(at), delayMin });
+const stop = (at: string, incidentId: string | null = null, expectedResumeAt: string | null = null): RunEvent => ({
+  kind: 'stop',
+  at: vn(at),
+  incidentId,
+  expectedResumeAt: expectedResumeAt === null ? null : vn(expectedResumeAt),
+});
+const resume = (at: string): RunEvent => ({ kind: 'resume', at: vn(at) });
+
+/** The Hải Vân fallen-tree incident with updates `[at, stage, expectedClearAt]`. */
+const haiVan = (updates: [string, IncidentStage, string | null][]): ReadonlyMap<string, Incident> =>
+  new Map([
+    [
+      'inc-1',
+      {
+        id: 'inc-1',
+        kind: 'fallen_tree',
+        km: 765.2,
+        kmEnd: null,
+        titleVi: 'Cây đổ chắn đường',
+        titleEn: 'Fallen tree blocking the line',
+        placeVi: 'đèo Hải Vân',
+        placeEn: 'Hải Vân pass',
+        announcedAt: vn(updates[0]?.[0] ?? '2026-12-11 09:00'),
+        updates: updates.map(([at, stage, clear]) => ({
+          at: vn(at),
+          stage,
+          messageVi: '',
+          messageEn: '',
+          expectedClearAt: clear === null ? null : vn(clear),
+        })),
+      },
+    ],
+  ]);
 
 // liveSE3 on 10 Dec: HNO 10/12 19:00 · VIN 01:00 · (DHA) · HUE 08:00 · DNA 10:00 · NTR 20:00 · SGO 12/12 05:00.
 const run = (train: Train, serviceDate: string, events: RunEvent[] = [], extra: Pick<RunInput, 'incidents'> = {}): RunInput => ({
@@ -172,5 +216,235 @@ describe('runState: timetable position', () => {
     expect(newer.km).toBe(79.75);
     expect([newer.prev?.code, newer.next?.code]).toEqual(['HNO', 'VIN']);
     expect(runState(run(liveSE9, '2026-12-09'), now).phase).toBe('arrived');
+  });
+});
+
+describe('runState: delay reports', () => {
+  it('runs late after a delay report, its estimated position moved back', () => {
+    const s = runState(se3([delay('2026-12-11 09:00', 30)]), vn('2026-12-11 09:00'));
+    expect(s).toMatchObject({ phase: 'running', status: 'delayed', delayMin: 30, km: 713.75 });
+    expect(s.lastReportAt).toEqual(vn('2026-12-11 09:00'));
+    expect(rows(s)[3]).toEqual(['DNA', false, '2026-12-11 10:30', 30]);
+  });
+
+  it('is delayed from DELAYED_FROM_MIN minutes', () => {
+    expect(runState(se3([delay('2026-12-11 08:30', 4)]), vn('2026-12-11 09:00')).status).toBe('on_time');
+    expect(runState(se3([delay('2026-12-11 08:30', 5)]), vn('2026-12-11 09:00')).status).toBe('delayed');
+  });
+
+  it('gives each passed stop the delay in force when it was passed', () => {
+    const s = runState(se3([delay('2026-12-11 00:00', 10), delay('2026-12-11 08:30', 25)]), vn('2026-12-11 09:00'));
+    expect(s.km).toBeCloseTo(718.0417, 4);
+    expect(rows(s)).toEqual([
+      ['HNO', true, '2026-12-10 19:00', 0],
+      ['VIN', true, '2026-12-11 01:10', 10],
+      ['HUE', true, '2026-12-11 08:10', 10],
+      ['DNA', false, '2026-12-11 10:25', 25],
+      ['NTR', false, '2026-12-11 20:25', 25],
+      ['SGO', false, '2026-12-12 05:25', 25],
+    ]);
+  });
+
+  it('un-passes a stop when a correction puts the train back behind it, re-timing it when passed again', () => {
+    const events = [delay('2026-12-11 08:10', 25)];
+    expect(rows(runState(se3(events), vn('2026-12-11 08:20')))[2]).toEqual(['HUE', false, '2026-12-11 08:25', 25]);
+    expect(rows(runState(se3(events), vn('2026-12-11 08:40')))[2]).toEqual(['HUE', true, '2026-12-11 08:25', 25]);
+  });
+
+  it('rounds delays to whole minutes and never goes below zero', () => {
+    const tenMin40 = new Date(vn('2026-12-11 09:10').getTime() + 40_000);
+    expect(runState(se3([stop('2026-12-11 09:00')]), tenMin40).delayMin).toBe(11);
+    const early = runState(se3([delay('2026-12-11 08:30', -5)]), vn('2026-12-11 09:00'));
+    expect(early).toMatchObject({ status: 'on_time', delayMin: 0, km: 739.5 });
+    expect(rows(early)[3]).toEqual(['DNA', false, '2026-12-11 10:00', 0]);
+  });
+
+  it('ignores reports after now', () => {
+    const s = runState(se3([delay('2026-12-11 08:30', 25), stop('2026-12-11 09:30', 'inc-1')]), vn('2026-12-11 09:00'));
+    expect(s).toMatchObject({ phase: 'running', delayMin: 25, incidentIds: [], stoppedSince: null });
+    expect(s.lastReportAt).toEqual(vn('2026-12-11 08:30'));
+  });
+});
+
+describe('runState: stops and resumes', () => {
+  it('stops with no resume estimate: no expected times, a lower bound that grows with now', () => {
+    const events = [stop('2026-12-11 09:00', 'inc-1')];
+    const s = runState(se3(events), vn('2026-12-11 09:30'));
+    expect(s).toMatchObject({
+      phase: 'stopped',
+      status: 'stopped',
+      delayMin: 30,
+      km: 739.5,
+      atStationCode: null,
+      expectedResumeAt: null,
+      incidentIds: ['inc-1'],
+    });
+    expect(s.stoppedSince).toEqual(vn('2026-12-11 09:00'));
+    expect(s.lastReportAt).toEqual(vn('2026-12-11 09:00'));
+    expect([s.prev?.code, s.next?.code]).toEqual(['HUE', 'DNA']);
+    expect(s.nextStop).toMatchObject({ stationCode: 'DNA', expectedAt: null, delayMin: 30 });
+    expect(rows(s)).toEqual([
+      ['HNO', true, '2026-12-10 19:00', 0],
+      ['VIN', true, '2026-12-11 01:00', 0],
+      ['HUE', true, '2026-12-11 08:00', 0],
+      ['DNA', false, '≥ 2026-12-11 10:30', 30],
+      ['NTR', false, '≥ 2026-12-11 20:30', 30],
+      ['SGO', false, '≥ 2026-12-12 05:30', 30],
+    ]);
+    const later = runState(se3(events), vn('2026-12-11 10:15'));
+    expect(later.delayMin).toBe(75);
+    expect(rows(later)[3]).toEqual(['DNA', false, '≥ 2026-12-11 11:15', 75]);
+  });
+
+  it('expects the stops ahead after the most recent resume estimate (incident revised)', () => {
+    const input = se3([stop('2026-12-11 09:00', 'inc-1', '2026-12-11 10:00')], {
+      incidents: haiVan([
+        ['2026-12-11 09:00', 'announced', null],
+        ['2026-12-11 09:10', 'handling', '2026-12-11 10:30'],
+        ['2026-12-11 09:40', 'handling', '2026-12-11 10:45'],
+      ]),
+    });
+    const own = runState(input, vn('2026-12-11 09:05'));
+    expect(own.expectedResumeAt).toEqual(vn('2026-12-11 10:00'));
+    expect(rows(own)[3]).toEqual(['DNA', false, '2026-12-11 11:00', 60]);
+    const first = runState(input, vn('2026-12-11 09:20'));
+    expect(first.delayMin).toBe(20);
+    expect(first.expectedResumeAt).toEqual(vn('2026-12-11 10:30'));
+    expect(rows(first)[3]).toEqual(['DNA', false, '2026-12-11 11:30', 90]);
+    const revised = runState(input, vn('2026-12-11 09:50'));
+    expect(revised.expectedResumeAt).toEqual(vn('2026-12-11 10:45'));
+    expect(rows(revised)[3]).toEqual(['DNA', false, '2026-12-11 11:45', 105]);
+  });
+
+  it("keeps the stop's own estimate when it is newer than the incident's", () => {
+    const input = se3([stop('2026-12-11 09:00', 'inc-1', '2026-12-11 10:00')], {
+      incidents: haiVan([['2026-12-11 08:55', 'announced', '2026-12-11 10:30']]),
+    });
+    const s = runState(input, vn('2026-12-11 09:10'));
+    expect(s.expectedResumeAt).toEqual(vn('2026-12-11 10:00'));
+    expect(rows(s)[3]).toEqual(['DNA', false, '2026-12-11 11:00', 60]);
+  });
+
+  it('drops a resume estimate that has gone by while the run is still stopped', () => {
+    const events = [stop('2026-12-11 09:00', null, '2026-12-11 09:30')];
+    const due = runState(se3(events), vn('2026-12-11 09:30'));
+    expect(due.expectedResumeAt).toEqual(vn('2026-12-11 09:30'));
+    expect(rows(due)[3]).toEqual(['DNA', false, '2026-12-11 10:30', 30]);
+    const stale = runState(se3(events), vn('2026-12-11 09:45'));
+    expect(stale.expectedResumeAt).toBeNull();
+    expect(rows(stale)[3]).toEqual(['DNA', false, '≥ 2026-12-11 10:45', 45]);
+  });
+
+  it('treats a stop report while stopped as news about the same stop', () => {
+    const events = [stop('2026-12-11 09:00', 'inc-1'), stop('2026-12-11 09:20', null, '2026-12-11 10:00')];
+    const s = runState(se3(events), vn('2026-12-11 09:30'));
+    expect(s).toMatchObject({ delayMin: 30, incidentIds: ['inc-1'] });
+    expect(s.stoppedSince).toEqual(vn('2026-12-11 09:00'));
+    expect(s.expectedResumeAt).toEqual(vn('2026-12-11 10:00'));
+    expect(rows(s)[3]).toEqual(['DNA', false, '2026-12-11 11:00', 60]);
+  });
+
+  it('adds the stop to the delay on resume and moves on from where it stopped', () => {
+    const events = [delay('2026-12-11 08:30', 10), stop('2026-12-11 09:10', 'inc-1'), resume('2026-12-11 09:40')];
+    expect(runState(se3(events), vn('2026-12-11 09:20')).km).toBe(739.5);
+    expect(runState(se3(events), vn('2026-12-11 09:40'))).toMatchObject({ phase: 'running', delayMin: 40, km: 739.5 });
+    const s = runState(se3(events), vn('2026-12-11 10:00'));
+    expect(s).toMatchObject({ status: 'delayed', delayMin: 40, stoppedSince: null, expectedResumeAt: null, incidentIds: ['inc-1'] });
+    expect(s.km).toBeCloseTo(756.6667, 4);
+    expect(s.lastReportAt).toEqual(vn('2026-12-11 09:40'));
+    expect(rows(s)[2]).toEqual(['HUE', true, '2026-12-11 08:00', 0]);
+    expect(rows(s)[3]).toEqual(['DNA', false, '2026-12-11 10:40', 40]);
+  });
+
+  it('keeps the time a stop was passed after a later 58-minute stop', () => {
+    const events = [delay('2026-12-11 07:00', 10), stop('2026-12-11 09:10'), resume('2026-12-11 10:08')];
+    const s = runState(se3(events), vn('2026-12-11 10:30'));
+    expect(s.delayMin).toBe(68);
+    expect(rows(s)[2]).toEqual(['HUE', true, '2026-12-11 08:10', 10]);
+    expect(rows(s)[3]).toEqual(['DNA', false, '2026-12-11 11:08', 68]);
+  });
+
+  it('ignores a delay report while stopped and a resume without a stop', () => {
+    const stopped = runState(se3([stop('2026-12-11 09:00'), delay('2026-12-11 09:10', 5)]), vn('2026-12-11 09:30'));
+    expect(stopped).toMatchObject({ phase: 'stopped', delayMin: 30 });
+    const moving = runState(se3([resume('2026-12-11 09:00')]), vn('2026-12-11 09:30'));
+    expect(moving).toMatchObject({ phase: 'running', delayMin: 0, km: 765.25, lastReportAt: null });
+  });
+
+  it('keeps input order for reports at the same instant', () => {
+    const now = vn('2026-12-11 09:30');
+    expect(runState(se3([stop('2026-12-11 09:00'), resume('2026-12-11 09:00')]), now)).toMatchObject({
+      phase: 'running',
+      delayMin: 0,
+    });
+    expect(runState(se3([resume('2026-12-11 09:00'), stop('2026-12-11 09:00')]), now)).toMatchObject({
+      phase: 'stopped',
+      delayMin: 30,
+    });
+  });
+
+  it('is at a station while held there, and passes it when it leaves', () => {
+    // liveSE4 is due to leave Đà Nẵng at 09:30 and is held there.
+    const held = (events: RunEvent[], local: string) => runState(run(liveSE4, '2026-12-10', events), vn(local));
+    const s = held([stop('2026-12-11 09:30', 'inc-1')], '2026-12-11 09:50');
+    expect(s).toMatchObject({ phase: 'stopped', km: 791, atStationCode: 'DNA' });
+    expect(s.prev).toEqual({ code: 'QNG', km: 928 });
+    expect(s.next).toEqual({ code: 'HUE', km: 688 });
+    expect(s.nextStop?.stationCode).toBe('DNA');
+    expect(rows(s)[2]).toEqual(['DNA', false, '≥ 2026-12-11 09:50', 20]);
+    const left = held([stop('2026-12-11 09:30', 'inc-1'), resume('2026-12-11 10:20')], '2026-12-11 10:30');
+    expect(left).toMatchObject({ atStationCode: null, delayMin: 50 });
+    expect([left.prev?.code, left.next?.code]).toEqual(['DNA', 'HUE']);
+    expect(rows(left)[2]).toEqual(['DNA', true, '2026-12-11 10:20', 50]);
+  });
+
+  it('holds a run stopped before departure at its origin; departure slips only past the timetable', () => {
+    const held = [stop('2026-12-10 18:30')];
+    const early = runState(se3(held), vn('2026-12-10 18:45'));
+    expect(early).toMatchObject({ phase: 'not_started', status: 'not_started', delayMin: 0, km: 0, atStationCode: 'HNO', prev: null });
+    expect(early.next).toEqual({ code: 'VIN', km: 319 });
+    expect(early.stoppedSince).toEqual(vn('2026-12-10 18:30'));
+    expect(rows(early)[0]).toEqual(['HNO', false, '≥ 2026-12-10 19:00', 0]);
+    const late = runState(se3(held), vn('2026-12-10 19:30'));
+    expect(late).toMatchObject({ phase: 'not_started', delayMin: 30 });
+    expect(rows(late)[0]).toEqual(['HNO', false, '≥ 2026-12-10 19:30', 30]);
+
+    const released = runState(se3([...held, resume('2026-12-10 19:40')]), vn('2026-12-10 20:00'));
+    expect(released).toMatchObject({ phase: 'running', delayMin: 40, atStationCode: null });
+    expect(released.km).toBeCloseTo(17.7222, 4);
+    expect(rows(released)[0]).toEqual(['HNO', true, '2026-12-10 19:40', 40]);
+    const releasedInTime = runState(se3([...held, resume('2026-12-10 18:50')]), vn('2026-12-10 19:10'));
+    expect(releasedInTime).toMatchObject({ phase: 'running', delayMin: 0 });
+    expect(releasedInTime.km).toBeCloseTo(8.8611, 4);
+    expect(rows(releasedInTime)[0]).toEqual(['HNO', true, '2026-12-10 19:00', 0]);
+  });
+
+  it('lists the incidents that stopped it until they are back to normal', () => {
+    const input = se3([stop('2026-12-11 09:00', 'inc-1'), resume('2026-12-11 09:40')], {
+      incidents: haiVan([
+        ['2026-12-11 09:00', 'announced', null],
+        ['2026-12-11 09:35', 'reopened', null],
+        ['2026-12-11 10:30', 'normal', null],
+      ]),
+    });
+    expect(runState(input, vn('2026-12-11 10:00')).incidentIds).toEqual(['inc-1']);
+    expect(runState(input, vn('2026-12-11 10:45')).incidentIds).toEqual([]);
+  });
+});
+
+describe('runState: arrival', () => {
+  it('arrives with the delay it reached the terminus with', () => {
+    const events = [delay('2026-12-12 04:00', 15)];
+    const s = runState(se3(events), vn('2026-12-12 06:00'));
+    expect(s).toMatchObject({ phase: 'arrived', delayMin: 15 });
+    expect(rows(s).at(-1)).toEqual(['SGO', true, '2026-12-12 05:15', 15]);
+    expect(runState(se3(events), vn('2026-12-12 05:14')).phase).toBe('running');
+    expect(runState(se3(events), vn('2026-12-12 05:15')).phase).toBe('arrived');
+  });
+
+  it('ignores reports after arrival', () => {
+    const s = runState(se3([delay('2026-12-12 06:00', 30), stop('2026-12-12 06:10')]), vn('2026-12-12 06:30'));
+    expect(s).toMatchObject({ phase: 'arrived', delayMin: 0, stoppedSince: null, lastReportAt: null });
+    expect(rows(s).at(-1)).toEqual(['SGO', true, '2026-12-12 05:00', 0]);
   });
 });
