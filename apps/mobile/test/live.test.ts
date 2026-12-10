@@ -1,0 +1,225 @@
+import type { IncidentSummaryDto, NoticeDto, RunSummaryDto } from '@vr/core';
+import { describe, expect, it } from 'vitest';
+import { ApiError, createApi } from '../src/lib/api';
+import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serializeFollows, type Follow } from '../src/lib/follows';
+import { delayText, minutesBetween, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
+import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
+import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/maplibre-style';
+import { alertFor } from '../src/lib/notify';
+
+const base = 'http://x:3000';
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+describe('live api', () => {
+  it('builds urls', async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (u: RequestInfo | URL) => {
+      urls.push(String(u));
+      return json(200, {});
+    }) as typeof fetch;
+    const api = createApi(base, fetchImpl);
+    await api.clock();
+    await api.live();
+    await api.trainRuns('SE 3');
+    await api.trainLive('SE3');
+    await api.trainLive('SE3', '2026-12-10');
+    await api.incidents();
+    await api.incidents(true);
+    await api.incident('a/b');
+    await api.notices('2026-12-10T00:00:00.000Z');
+    expect(urls).toEqual([
+      `${base}/clock`,
+      `${base}/live`,
+      `${base}/trains/SE%203/runs`,
+      `${base}/trains/SE3/live`,
+      `${base}/trains/SE3/live?date=2026-12-10`,
+      `${base}/incidents`,
+      `${base}/incidents?active=1`,
+      `${base}/incidents/a%2Fb`,
+      `${base}/notices?since=2026-12-10T00%3A00%3A00.000Z`,
+    ]);
+  });
+
+  it('maps errors and exposes track', async () => {
+    const err = await createApi(base, (async () =>
+      json(404, { error: { code: 'RUN_NOT_FOUND', message: 'x' } })) as typeof fetch)
+      .trainLive('SE3')
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.code).toBe('RUN_NOT_FOUND');
+    const api = createApi(base, (async () => json(200, { line: [{ code: 'A' }], track: [[1, 2]] })) as typeof fetch);
+    await expect(api.networkWithTrack()).resolves.toEqual({ line: [{ code: 'A' }], track: [[1, 2]] });
+    await expect(api.network()).resolves.toEqual([{ code: 'A' }]);
+  });
+});
+
+const enc = new TextEncoder();
+function sse(chunks: string[], status = 200): Response {
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) {
+      for (const ch of chunks) c.enqueue(enc.encode(ch));
+      c.close();
+    },
+  });
+  return new Response(stream, { status });
+}
+async function collect(it: AsyncIterable<LiveStreamEvent>) {
+  const out: LiveStreamEvent[] = [];
+  for await (const e of it) out.push(e);
+  return out;
+}
+
+function notice(over: Partial<NoticeDto> = {}): NoticeDto {
+  return {
+    id: 'n1',
+    at: '2026-12-11T03:00:00.000Z',
+    kind: 'delay',
+    trainCode: 'SE3',
+    serviceDate: '2026-12-10',
+    incidentId: null,
+    stage: null,
+    delayMin: 25,
+    affected: [{ trainCode: 'SE3', serviceDate: '2026-12-10' }],
+    titleVi: 'SE3 chậm',
+    titleEn: 'SE3 late',
+    bodyVi: 'Chậm 25 phút.',
+    bodyEn: '25 min late.',
+    expected: [
+      { stationCode: 'DNA', expectedAt: '2026-12-11T05:30:00.000Z' },
+      { stationCode: 'HUE', expectedAt: null },
+    ],
+    ...over,
+  };
+}
+
+describe('streamLive', () => {
+  it('yields notices and heartbeats, ignoring junk, then completes', async () => {
+    const n = notice();
+    let req: { url: string; init?: RequestInit } | undefined;
+    const fetchImpl = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      req = { url: String(url), init };
+      return sse([
+        `event: notice\ndata: ${JSON.stringify(n).slice(0, 20)}`,
+        `${JSON.stringify(n).slice(20)}\n\nevent: heartbeat\ndata: {"now":"t"}\n\n`,
+        'event: weird\ndata: {}\n\nevent: notice\ndata: {oops\n\n',
+      ]);
+    }) as typeof fetch;
+    const out = await collect(streamLive(`${base}/`, { fetchImpl }));
+    expect(out).toEqual([
+      { type: 'notice', notice: n },
+      { type: 'heartbeat', now: 't' },
+    ]);
+    expect(req?.url).toBe(`${base}/live/stream`);
+    expect(new Headers(req?.init?.headers).get('accept')).toBe('text/event-stream');
+  });
+
+  it('throws ApiError for non-2xx and network failure', async () => {
+    const bad = (async () => json(503, { error: { code: 'UNAVAILABLE', message: 'm' } })) as typeof fetch;
+    await expect(collect(streamLive(base, { fetchImpl: bad }))).rejects.toMatchObject({ status: 503, code: 'UNAVAILABLE' });
+    const down = (async () => {
+      throw new TypeError('x');
+    }) as typeof fetch;
+    await expect(collect(streamLive(base, { fetchImpl: down }))).rejects.toMatchObject({ code: 'NETWORK' });
+  });
+
+  it('backs off 1s, 2s, 5s, then 10s', () => {
+    expect([0, 1, 2, 3, 9].map(nextBackoffMs)).toEqual([1000, 2000, 5000, 10000, 10000]);
+  });
+});
+
+describe('follows', () => {
+  const f = (code: string, date: string, extra: Partial<Follow> = {}): Follow => ({
+    trainCode: code,
+    serviceDate: date,
+    addedAt: 'a',
+    ...extra,
+  });
+  it('adds, replaces, finds, removes', () => {
+    let l = addFollow([], f('SE3', '2026-12-10'));
+    l = addFollow(l, f('SE1', '2026-12-10'));
+    l = addFollow(l, f('SE3', '2026-12-10', { toCode: 'DNA' }));
+    expect(l.map((x) => x.trainCode)).toEqual(['SE3', 'SE1']);
+    expect(findFollow(l, 'SE3', '2026-12-10')?.toCode).toBe('DNA');
+    expect(removeFollow(l, 'SE3', '2026-12-10').map((x) => x.trainCode)).toEqual(['SE1']);
+  });
+  it('prunes runs more than 3 days old', () => {
+    const l = [f('A', '2026-12-07'), f('B', '2026-12-06'), f('C', '2026-12-12')];
+    expect(pruneFollows(l, '2026-12-10').map((x) => x.trainCode)).toEqual(['A', 'C']);
+  });
+  it('round-trips and survives garbage', () => {
+    const l = [f('SE3', '2026-12-10', { fromCode: 'HNO', toCode: 'DNA' })];
+    expect(parseFollows(serializeFollows(l))).toEqual(l);
+    expect(parseFollows(null)).toEqual([]);
+    expect(parseFollows('{bad')).toEqual([]);
+    expect(parseFollows('{}')).toEqual([]);
+    expect(parseFollows(JSON.stringify([1, null, { trainCode: 'X' }, { trainCode: 'X', serviceDate: 'nope', addedAt: 'a' }, l[0]]))).toEqual(l);
+  });
+});
+
+describe('alertFor', () => {
+  const now = new Date('2026-12-11T03:05:00.000Z');
+  const follows: Follow[] = [{ trainCode: 'SE3', serviceDate: '2026-12-10', toCode: 'DNA', addedAt: 'a' }];
+  const opts = { lang: 'vi' as const, seen: new Set<string>(), now, stationName: (c: string) => (c === 'DNA' ? 'Đà Nẵng' : c) };
+
+  it('alerts with the destination estimate', () => {
+    const a = alertFor(notice(), follows, opts);
+    expect(a).toMatchObject({ id: 'n1', runKey: 'SE3@2026-12-10', title: 'SE3 chậm', trainCode: 'SE3' });
+    expect(a?.body).toBe('Chậm 25 phút. Đến Đà Nẵng dự kiến 12:30');
+    expect(alertFor(notice(), follows, { ...opts, lang: 'en' })?.body).toBe('25 min late. Expected at Đà Nẵng 12:30');
+  });
+  it('handles unknown estimate and no toCode', () => {
+    const hue = [{ ...follows[0]!, toCode: 'HUE' }];
+    expect(alertFor(notice(), hue, opts)?.body).toBe('Chậm 25 phút. Đến HUE chưa xác định');
+    expect(alertFor(notice(), hue, { ...opts, lang: 'en' })?.body).toBe('25 min late. Expected at HUE not yet known');
+    expect(alertFor(notice(), [{ ...follows[0]!, toCode: undefined }], opts)?.body).toBe('Chậm 25 phút.');
+  });
+  it('ignores seen, stale, and unfollowed notices', () => {
+    expect(alertFor(notice(), follows, { ...opts, seen: new Set(['n1']) })).toBeNull();
+    expect(alertFor(notice({ at: '2026-12-11T02:50:00.000Z' }), follows, opts)).toBeNull();
+    expect(alertFor(notice({ at: '2026-12-11T02:50:00.000Z' }), follows, { ...opts, maxAgeMin: 30 })).not.toBeNull();
+    expect(alertFor(notice({ affected: [{ trainCode: 'SE1', serviceDate: '2026-12-10' }] }), follows, opts)).toBeNull();
+  });
+  it('uses the first followed run in follow order', () => {
+    const two: Follow[] = [
+      { trainCode: 'SE1', serviceDate: '2026-12-10', addedAt: 'a' },
+      follows[0]!,
+    ];
+    const n = notice({ affected: [follows[0]!, two[0]!].map((x) => ({ trainCode: x.trainCode, serviceDate: x.serviceDate })) });
+    expect(alertFor(n, two, opts)?.trainCode).toBe('SE1');
+  });
+});
+
+describe('live-format', () => {
+  it('tones, delay, times', () => {
+    expect(['on_time', 'delayed', 'stopped', 'not_started', 'arrived'].map((s) => statusTone(s as never))).toEqual([
+      'ok',
+      'warn',
+      'danger',
+      'muted',
+      'muted',
+    ]);
+    expect(delayText(25)).toBe("+25'");
+    expect(delayText(0)).toBe('');
+    expect(vnTime('2026-12-11T17:05:00.000Z')).toBe('00:05');
+    expect(vnTime('2026-12-11T03:52:00.000Z')).toBe('10:52');
+    expect(vnDayMonth('2026-12-10')).toBe('10/12');
+    expect(minutesBetween('2026-12-11T03:00:00.000Z', '2026-12-11T03:25:30.000Z')).toBe(26);
+  });
+});
+
+describe('live geojson', () => {
+  const run = { trainCode: 'SE3', serviceDate: '2026-12-10', status: 'delayed', lat: 16, lng: 108 } as RunSummaryDto;
+  it('builds track, trains, incidents', () => {
+    expect(trackGeoJson([[1, 2], [3, 4]]).geometry).toEqual({ type: 'LineString', coordinates: [[1, 2], [3, 4]] });
+    const t = trainsGeoJson([run], 'SE3@2026-12-10').features[0]!;
+    expect(t.geometry.coordinates).toEqual([108, 16]);
+    expect(t.properties).toEqual({ key: 'SE3@2026-12-10', code: 'SE3', status: 'delayed', tone: 'warn', selected: true });
+    expect(trainsGeoJson([run], null).features[0]!.properties.selected).toBe(false);
+    const inc = { id: 'i1', kind: 'flooding', stage: 'handling', lat: 15, lng: 107 } as IncidentSummaryDto;
+    expect(incidentsGeoJson([inc], 'i1').features[0]).toMatchObject({
+      properties: { id: 'i1', selected: true },
+      geometry: { coordinates: [107, 15] },
+    });
+  });
+});
