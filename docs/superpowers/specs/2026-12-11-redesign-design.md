@@ -53,7 +53,7 @@ Pink is Bol and the brand, and is used for fills only, never as text on white. G
 | `go` | `#0B6B50` | `#5BD3A4` | buttons, links, active tab, your segment (6.5:1 with white) |
 | `on-go` | `#FFFFFF` | `#03140E` | text on `go` |
 | `go-soft` | `#DDF0E8` | `#12352A` | selected chip, "Fastest" tag, segment wash |
-| `bol` | `#F4B9CB`* | `#F4B9CB`* | Bol, brand fields, train-code stubs (ink text, 10:1) |
+| `bol` | `#F6BACB`* | `#F6BACB`* | Bol, brand fields, train-code stubs (ink text, 10:1) |
 | `bol-soft` | `#FCE8EE` | `#3A2530` | onboarding field, assistant empty wash |
 | `danger` | `#C0362C` | `#FF8A80` | errors (with icon) |
 
