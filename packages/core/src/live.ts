@@ -21,9 +21,10 @@ import {
 } from './live-types';
 import type { NetworkStation } from './network';
 import type { Train } from './schedule';
-import { toInstant, type LocalDate } from './time';
+import { addDays, isOperating, toInstant, vnToday, type LocalDate } from './time';
 
 const MIN = 60_000;
+const HOUR = 60 * MIN;
 
 export type RunInput = {
   train: Train;
@@ -74,6 +75,18 @@ function scheduleOf(train: Train, serviceDate: LocalDate, line: NetworkStation[]
     }
   });
   return { stops, points, direction };
+}
+
+/** The schedule time at line km `km` (rounded to the ms), null when km is off the route. */
+function scheduleTimeAt(stops: Point[], km: number): number | null {
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1] as Point;
+    const b = stops[i] as Point;
+    if (a.km !== b.km && (km - a.km) * (b.km - km) >= 0) {
+      return Math.round(a.t + ((b.t - a.t) * (km - a.km)) / (b.km - a.km));
+    }
+  }
+  return null;
 }
 
 /** Line km at schedule time `tau`: the origin before departure, the terminus after arrival. */
@@ -329,4 +342,62 @@ export function runState(input: RunInput, now: Date): RunState {
     stops: estimates,
     lastReportAt: lastReport ? new Date(lastReport.at.getTime()) : null,
   };
+}
+
+/** Whether the run is out on the line: running or stopped. */
+export function isOnLine(state: RunState): boolean {
+  return state.phase === 'running' || state.phase === 'stopped';
+}
+
+/**
+ * VN service dates whose run of `train` could be on the line at `now` or leave
+ * within 12 h, allowing up to 24 h of delay: operating dates D, oldest first,
+ * with scheduled departure − 12 h ≤ now ≤ scheduled arrival + 24 h. D ranges
+ * from today − (max day offset + 1) to tomorrow (a run leaving before noon
+ * tomorrow is within 12 h this evening). Callers compute `runState` and filter.
+ */
+export function candidateServiceDates(train: Train, now: Date): LocalDate[] {
+  const first = train.stops[0];
+  const last = train.stops[train.stops.length - 1];
+  const departMin = first?.depMin ?? first?.arrMin ?? null;
+  const arriveMin = last?.arrMin ?? last?.depMin ?? null;
+  if (!first || !last || departMin === null || arriveMin === null) return [];
+
+  const t = now.getTime();
+  const today = vnToday(now);
+  const lookback = Math.max(...train.stops.map((s) => s.dayOffset)) + 1;
+  const dates: LocalDate[] = [];
+  for (let k = -lookback; k <= 1; k++) {
+    const date = addDays(today, k);
+    if (!isOperating(train.operatingDays, date)) continue;
+    const departAt = toInstant(date, first.dayOffset, departMin).getTime();
+    const arriveAt = toInstant(date, last.dayOffset, arriveMin).getTime();
+    if (departAt - 12 * HOUR <= t && t <= arriveAt + 24 * HOUR) dates.push(date);
+  }
+  return dates;
+}
+
+/**
+ * When the run gets to line km `km` under its delay timeline: the time it got
+ * there if it has, else the expected time (the delay in force; while stopped,
+ * after the resume estimate). Null when km is off the route, or while the run
+ * is stopped short of it with no current estimate. Without `now`, every report
+ * counts and no estimate is treated as gone by.
+ */
+export function timeAtKm(input: RunInput, km: number, now?: Date): Date | null {
+  const { stops } = scheduleOf(input.train, input.serviceDate, input.line);
+  const target = scheduleTimeAt(stops, km);
+  if (target === null) return null;
+  const first = stops[0] as Point;
+  const last = stops[stops.length - 1] as Point;
+  const until = now ? now.getTime() : Infinity;
+  const { tl } = replay(input.events, until, first.t, last.t);
+
+  const reachedWith = crossedWith(tl.moves, target, true);
+  if (reachedWith !== null) return new Date(target + reachedWith);
+  const { open } = tl;
+  if (!open) return new Date(target + tl.d);
+  const incident = open.incidentId ? input.incidents?.get(open.incidentId) : undefined;
+  const resumeAt = resumeEstimate(open.own, clearEstimate(incident, until), now ? until : -Infinity);
+  return resumeAt === null ? null : new Date(target + open.d0 + Math.max(0, resumeAt - open.from));
 }

@@ -5,7 +5,7 @@ export type { NetworkStation, StationCall } from './network';
 export { lineOrder, stationCalls } from './network';
 export { geoAtKm, sectionAt, trackFromStations } from './line';
 export type { RunInput } from './live';
-export { runState } from './live';
+export { candidateServiceDates, isOnLine, runState, timeAtKm } from './live';
 export { searchJourneys } from './search';
 export { normalizeVi } from './text';
 export type {

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  candidateServiceDates,
   formatVnLocal,
+  isOnLine,
   runState,
+  timeAtKm,
   type Incident,
   type IncidentStage,
   type RunEvent,
@@ -446,5 +449,137 @@ describe('runState: arrival', () => {
     const s = runState(se3([delay('2026-12-12 06:00', 30), stop('2026-12-12 06:10')]), vn('2026-12-12 06:30'));
     expect(s).toMatchObject({ phase: 'arrived', delayMin: 0, stoppedSince: null, lastReportAt: null });
     expect(rows(s).at(-1)).toEqual(['SGO', true, '2026-12-12 05:00', 0]);
+  });
+});
+
+/** Leaves Hà Nội at 00:30 VN (17:30Z the day before), reaches Vinh 06:30. */
+const night: Train = {
+  code: 'N1',
+  nameVi: 'N1',
+  nameEn: 'N1',
+  operatingDays: 127,
+  stops: [
+    { stationCode: 'HNO', seq: 1, dayOffset: 0, arrMin: null, depMin: 30, km: 0 },
+    { stationCode: 'VIN', seq: 2, dayOffset: 0, arrMin: 6 * 60 + 30, depMin: null, km: 319 },
+  ],
+};
+
+describe('candidateServiceDates', () => {
+  it('lists runs that may be on the line, allowing 24 h of delay after arrival', () => {
+    // At 02:00 on 12 Dec SE3 of the 10th and 11th are on the line; the 9th arrived 21 h ago.
+    expect(candidateServiceDates(liveSE3, vn('2026-12-12 02:00'))).toEqual(['2026-12-09', '2026-12-10', '2026-12-11']);
+  });
+
+  it('skips service dates the train does not run on', () => {
+    const now = vn('2026-12-13 02:00'); // a Sunday
+    expect(candidateServiceDates(liveSE3, now)).toEqual(['2026-12-10', '2026-12-11', '2026-12-12']);
+    const weekdays = { ...liveSE3, operatingDays: 0b0011111 };
+    expect(candidateServiceDates(weekdays, now)).toEqual(['2026-12-10', '2026-12-11']);
+  });
+
+  it('looks back as far as the longest run needs', () => {
+    // Arrives on day 3 at 20:00: the run of the 6th is still within 24 h of arrival on the 10th.
+    const slow: Train = {
+      ...night,
+      code: 'X1',
+      stops: [
+        { stationCode: 'HNO', seq: 1, dayOffset: 0, arrMin: null, depMin: 8 * 60, km: 0 },
+        { stationCode: 'SGO', seq: 2, dayOffset: 3, arrMin: 20 * 60, depMin: null, km: 1726 },
+      ],
+    };
+    expect(candidateServiceDates(slow, vn('2026-12-10 10:00'))).toEqual([
+      '2026-12-06',
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-09',
+      '2026-12-10',
+    ]);
+  });
+
+  it("includes tomorrow's run once it leaves within 12 h", () => {
+    expect(candidateServiceDates(night, vn('2026-12-10 12:00'))).toEqual(['2026-12-10']);
+    expect(candidateServiceDates(night, vn('2026-12-10 13:00'))).toEqual(['2026-12-10', '2026-12-11']);
+  });
+
+  it('uses VN dates at 00:30, which is 17:30Z the day before', () => {
+    // liveSE4 of the 9th reaches Hà Nội 11/12 00:30; 24 h later it drops out.
+    expect(candidateServiceDates(liveSE4, new Date('2026-12-11T17:30:00Z'))).toEqual([
+      '2026-12-09',
+      '2026-12-10',
+      '2026-12-11',
+    ]);
+    expect(candidateServiceDates(liveSE4, new Date('2026-12-11T17:31:00Z'))).toEqual(['2026-12-10', '2026-12-11']);
+  });
+
+  it('finds both runs of an SE9-like train on the line in the afternoon', () => {
+    const now = vn('2026-12-11 14:30');
+    const dates = candidateServiceDates(liveSE9, now);
+    expect(dates).toEqual(['2026-12-09', '2026-12-10', '2026-12-11']);
+    expect(dates.filter((d) => isOnLine(runState(run(liveSE9, d), now)))).toEqual(['2026-12-10', '2026-12-11']);
+  });
+});
+
+describe('runState around 00:30 VN', () => {
+  it('arrives at 00:30 VN, 17:30Z on the previous UTC day', () => {
+    const se4 = run(liveSE4, '2026-12-10');
+    const s = runState(se4, new Date('2026-12-11T17:30:00Z'));
+    expect(s.phase).toBe('arrived');
+    expect(s.stops.at(-1)?.scheduledAt.toISOString()).toBe('2026-12-11T17:30:00.000Z');
+    expect(runState(se4, new Date('2026-12-11T17:29:00Z')).phase).toBe('running');
+  });
+
+  it('departs at 00:30 VN on its own service date', () => {
+    const n1 = run(night, '2026-12-11');
+    expect(runState(n1, new Date('2026-12-10T17:15:00Z')).phase).toBe('not_started');
+    expect(runState(n1, new Date('2026-12-10T17:45:00Z')).phase).toBe('running');
+  });
+});
+
+describe('isOnLine', () => {
+  it('is true while running or stopped', () => {
+    expect(isOnLine(runState(se3(), vn('2026-12-10 18:00')))).toBe(false);
+    expect(isOnLine(runState(se3(), vn('2026-12-11 09:00')))).toBe(true);
+    expect(isOnLine(runState(se3([stop('2026-12-11 09:00')]), vn('2026-12-11 09:30')))).toBe(true);
+    expect(isOnLine(runState(se3(), vn('2026-12-12 06:00')))).toBe(false);
+  });
+});
+
+describe('timeAtKm', () => {
+  it('gives the timetable instant at a km with no reports, either way', () => {
+    expect(timeAtKm(se3(), 791)).toEqual(vn('2026-12-11 10:00'));
+    expect(timeAtKm(se3(), 739.5)).toEqual(vn('2026-12-11 09:00'));
+    expect(timeAtKm(run(liveSE4, '2026-12-10'), 739.5)).toEqual(vn('2026-12-11 10:30'));
+  });
+
+  it('reaches a km later by the delay in force', () => {
+    const late = se3([delay('2026-12-11 08:30', 10)]);
+    expect(timeAtKm(late, 791)).toEqual(vn('2026-12-11 10:10'));
+    const onTime = timeAtKm(se3(), 765.2);
+    expect((timeAtKm(late, 765.2)?.getTime() ?? 0) - (onTime?.getTime() ?? 0)).toBe(10 * 60_000);
+  });
+
+  it('gives the time a km was actually passed', () => {
+    const events = [delay('2026-12-11 08:30', 25)];
+    expect(timeAtKm(se3(events), 688)).toEqual(vn('2026-12-11 08:00'));
+    expect(timeAtKm(se3(events), 688, vn('2026-12-11 09:00'))).toEqual(vn('2026-12-11 08:00'));
+  });
+
+  it('is null off the route', () => {
+    expect(timeAtKm(se3(), -1)).toBeNull();
+    expect(timeAtKm(se3(), 1800)).toBeNull();
+  });
+
+  it('is unknown while stopped short of it with no estimate, known after the resume', () => {
+    const events = [stop('2026-12-11 09:00'), resume('2026-12-11 09:30')];
+    expect(timeAtKm(se3(events), 791, vn('2026-12-11 09:15'))).toBeNull();
+    expect(timeAtKm(se3(events), 791, vn('2026-12-11 09:45'))).toEqual(vn('2026-12-11 10:30'));
+    expect(timeAtKm(se3(events), 791)).toEqual(vn('2026-12-11 10:30'));
+    const estimated = se3([stop('2026-12-11 09:00', null, '2026-12-11 09:40')]);
+    expect(timeAtKm(estimated, 791, vn('2026-12-11 09:15'))).toEqual(vn('2026-12-11 10:40'));
+  });
+
+  it('gives a run held at a station the time it got there', () => {
+    const held = run(liveSE4, '2026-12-10', [stop('2026-12-11 09:30', 'inc-1')]);
+    expect(timeAtKm(held, 791, vn('2026-12-11 09:50'))).toEqual(vn('2026-12-11 09:30'));
   });
 });
