@@ -1,5 +1,5 @@
 import type { LocalDate, Station } from '@vr/core';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { createApi, type Api } from '../lib/api';
 import { useSettings } from './settings';
@@ -48,6 +48,71 @@ export function useNetwork() {
   const { apiUrl } = useSettings();
   const api = useApi();
   return useQuery({ queryKey: [apiUrl, 'network'], queryFn: () => api.network(), retry: false });
+}
+
+/** Query-key roots (after the apiUrl) of live data, for invalidation. */
+export const LIVE_QUERY_ROOTS = ['live', 'train-live', 'train-runs', 'incidents', 'incident'] as const;
+
+type LiveOpts = { refetchInterval?: number | false };
+
+export function useClock() {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({ queryKey: [apiUrl, 'clock'], queryFn: () => api.clock(), retry: false });
+}
+
+export function useLive(opts?: LiveOpts) {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({
+    queryKey: [apiUrl, 'live'],
+    queryFn: () => api.live(),
+    retry: false,
+    placeholderData: keepPreviousData,
+    refetchInterval: opts?.refetchInterval ?? false,
+  });
+}
+
+export function useTrainRuns(code: string) {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({ queryKey: [apiUrl, 'train-runs', code], queryFn: () => api.trainRuns(code), retry: false });
+}
+
+export function useTrainLive(code: string, date?: string, opts?: LiveOpts) {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({
+    queryKey: [apiUrl, 'train-live', code, date ?? null],
+    queryFn: () => api.trainLive(code, date),
+    retry: false,
+    placeholderData: keepPreviousData,
+    refetchInterval: opts?.refetchInterval ?? false,
+  });
+}
+
+export function useIncidents(active: boolean, opts?: LiveOpts) {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({
+    queryKey: [apiUrl, 'incidents', active],
+    queryFn: () => api.incidents(active),
+    retry: false,
+    placeholderData: keepPreviousData,
+    refetchInterval: opts?.refetchInterval ?? false,
+  });
+}
+
+export function useIncident(id: string, opts?: LiveOpts) {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({
+    queryKey: [apiUrl, 'incident', id],
+    queryFn: () => api.incident(id),
+    retry: false,
+    placeholderData: keepPreviousData,
+    refetchInterval: opts?.refetchInterval ?? false,
+  });
 }
 
 const EMPTY = new Map<string, Station>();
