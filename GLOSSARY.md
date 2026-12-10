@@ -1,6 +1,6 @@
 # Vietnam Railway
 
-A timetable and journey-search app for Vietnam Railways (Đường sắt Việt Nam, VNR), with an assistant that answers passengers' questions about trains.
+A timetable and journey-search app for Vietnam Railways (Đường sắt Việt Nam, VNR), with live train status for passengers and an assistant that answers their questions about trains.
 
 ## Language
 
@@ -45,3 +45,54 @@ _Avoid_: Session, thread
 **Turn** (lượt):
 One passenger message and the assistant's reply to it.
 _Avoid_: Message pair, exchange
+
+### Live status
+
+**Run** (chuyến tàu):
+One train on one service date, such as SE3 that left Hà Nội on 10 December. Live status belongs to a run, and the same train code can have two runs on the line at once.
+_Avoid_: Trip, service, journey
+
+**Running status** (tình trạng chạy tàu):
+What a run is doing now: not departed (chưa khởi hành), on time (đúng giờ), delayed (chậm), stopped (đang dừng) or arrived (đã đến ga cuối). A run is delayed from 5 minutes late.
+_Avoid_: State, condition
+
+**Delay** (thời gian chậm):
+How many minutes a run is behind its timetable. It keeps growing while the run is stopped.
+_Avoid_: Lateness, lag
+
+**Km marker** (lý trình):
+A position along the line, counted in km from Hà Nội whichever way the train runs, written `Km 765+200`.
+_Avoid_: Distance, mileage
+
+**Estimated position** (vị trí ước tính):
+Where a run is computed to be from its timetable and the latest reports. VNR publishes no live positions.
+_Avoid_: GPS position, live location
+
+**Expected time** (giờ dự kiến):
+The time a run is now expected at a station: its timetable time plus its current delay, or unknown while it is stopped with no estimate.
+_Avoid_: ETA, live time
+
+**Incident** (sự cố):
+An event on the line that disrupts runs, such as heavy rain, flooding, a fallen tree, a landslide or a technical fault, at a km marker.
+_Avoid_: Problem, event, disruption
+
+**Incident stage** (giai đoạn xử lý):
+How far an incident has got: announced (đã ghi nhận), being handled (đang khắc phục), line reopened (đã thông tuyến), normal operations (chạy tàu bình thường).
+_Avoid_: Incident status
+
+**Operations feed** (nguồn tin vận hành):
+The reports about runs and incidents that live status is computed from. In this app a scenario simulates it.
+_Avoid_: Data source, live data
+
+**Scenario** (kịch bản):
+A scripted set of reports, such as heavy rain and a fallen tree at the Hải Vân pass, played on the demo clock.
+_Avoid_: Simulation, script
+
+**Followed run** (chuyến đang theo dõi):
+A run a passenger has chosen to follow, optionally with their boarding and alighting stations, so they get its notices.
+_Avoid_: Subscription, saved trip
+
+**Notice** (thông báo):
+A significant change in a run or an incident that passengers are told about: a stop, a restart, a delay change of 10 minutes or more, a revised estimate, or a new incident stage.
+_Avoid_: Alert, notification (the notification is how a notice is shown)
+
