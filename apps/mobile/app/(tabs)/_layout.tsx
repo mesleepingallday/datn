@@ -39,7 +39,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
+        name="assistant"
         options={{ title: t('tabs.assistant'), headerShown: false, tabBarIcon: tabIcon(MessageSquareText) }}
       />
       <Tabs.Screen name="search" options={{ title: t('tabs.search'), tabBarIcon: tabIcon(Search) }} />
