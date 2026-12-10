@@ -15,6 +15,13 @@
       "when": 1795632578710,
       "tag": "0001_orange_jack_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796929925373,
+      "tag": "0002_fluffy_ender_wiggin",
+      "breakpoints": true
     }
   ]
 }
