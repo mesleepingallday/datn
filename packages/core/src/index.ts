@@ -6,6 +6,8 @@ export { lineOrder, stationCalls } from './network';
 export { geoAtKm, sectionAt, trackFromStations } from './line';
 export type { RunInput } from './live';
 export { candidateServiceDates, isOnLine, runState, timeAtKm } from './live';
+export type { FeedItem, NoticeContext } from './notices';
+export { buildNotices, compareFeedItems } from './notices';
 export { searchJourneys } from './search';
 export { normalizeVi } from './text';
 export type {
