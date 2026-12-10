@@ -91,12 +91,17 @@ export type StopEstimate = {
   km: number;
   /** Timetable time at this stop: departure, or arrival at the terminus. */
   scheduledAt: Date;
-  /** Expected time with the current delay; null when it cannot be estimated (stopped, no resume estimate). */
+  /**
+   * A passed stop: when the run passed it. A stop ahead: the expected time with
+   * the current delay; null when it cannot be estimated (stopped with no current
+   * resume estimate).
+   */
   expectedAt: Date | null;
   /** When `expectedAt` is null: the earliest the run can be there. */
   notBefore: Date | null;
   /** Expected minus scheduled, in whole minutes (from `notBefore` when `expectedAt` is null). */
   delayMin: number;
+  /** The run is strictly beyond this stop; the terminus counts once the run has arrived. */
   passed: boolean;
 };
 
@@ -110,11 +115,19 @@ export type RunState = {
   /** Estimated position, line km. */
   km: number;
   direction: 'south' | 'north';
-  /** The last line station passed (stations the train runs through included), null before departure. */
+  /**
+   * The last line station strictly behind the train (stations it runs through
+   * included); null before departure, the terminus after arrival.
+   */
   prev: StationRef | null;
-  /** The next line station ahead, null after arrival. */
+  /** The next line station strictly ahead, null after arrival. */
   next: StationRef | null;
-  /** The next station where this train stops. */
+  /**
+   * The station the train is at: at the scheduled instant of a stop, or held
+   * there by a stop event (the origin included). Null otherwise and after arrival.
+   */
+  atStationCode: string | null;
+  /** The next stop not yet passed (the stop the train is at, if any). */
   nextStop: StopEstimate | null;
   stoppedSince: Date | null;
   expectedResumeAt: Date | null;
@@ -156,6 +169,7 @@ export type RunSummaryDto = {
   direction: 'south' | 'north';
   prev: StationRef | null;
   next: StationRef | null;
+  atStationCode: string | null;
   nextStop: StopEstimateDto | null;
   incidentIds: string[];
 };
@@ -232,7 +246,8 @@ export type TrainRunsDto = {
   }[];
 };
 
-export type ClockDto = { now: Iso; demo: boolean; speed: number };
+/** `epoch`: id of the current scenario run, `''` when none; it changes when a scenario starts or resets. */
+export type ClockDto = { now: Iso; demo: boolean; speed: number; epoch: string };
 
 export type NoticeKind = 'delay' | 'stopped' | 'resumed' | 'resume_estimate' | 'incident_stage';
 
@@ -260,5 +275,5 @@ export type NoticeDto = {
   expected: { stationCode: string; expectedAt: Iso | null }[];
 };
 
-/** SSE events on `GET /live/stream`: `notice` (NoticeDto) and `heartbeat` (this). */
-export type HeartbeatDto = { now: Iso };
+/** SSE events on `GET /live/stream`: `notice` (NoticeDto) and `heartbeat` (this). Fields as in `ClockDto`. */
+export type HeartbeatDto = { now: Iso; speed: number; epoch: string };
