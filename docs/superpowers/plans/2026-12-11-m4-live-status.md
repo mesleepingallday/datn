@@ -21,6 +21,17 @@ The thesis app (Expo Android + web, Hono API, PGlite) answers timetable question
 - Followed runs live on the device (AsyncStorage); no device id or server-side subscriptions are needed for local notifications.
 - A demo clock (server-owned, persisted, optional speed) drives everything, including Search's "today" and the assistant's date.
 
+## Revisions after the design review (2026-12-11)
+
+These override the sections below where they disagree.
+
+- **Two PRs.** A parallel session is redesigning the whole app on `feat/redesign`. User decision: M4's screens are built on the redesign. **PR 1** (this branch) = engine, data, track, API, scenario, demo CLI, assistant tools, and the pure mobile data layer (`src/lib`, query hooks), with no screen, i18n or native changes. **PR 2** = the M4 screens, providers and notifications on the redesign's components (Tasks 13–16), plus expo-notifications in the redesign's final dev build.
+- **Step-only scenario, no ticker.** The demo clock freezes (speed 0) during a scenario. `POST /ops/scenario/next` sets the clock to the next step, builds the notices for rows in `(previous now, new now]` with the same pure function as `GET /notices`, publishes them on the SSE bus and returns them. No 2-s ticker, no auto mode, no speed, no `/ops/clock`. Every clock change also sends an SSE `clock` event; heartbeats and `/clock` carry `epoch` (the scenario run id) and `speed`.
+- **Scenario fitted to the timetable.** SE3 leaves Huế 07:55 and Đà Nẵng 10:43, and no northbound train meets it near the site. Target **SE1** instead: with a +10 delay it reaches the site (Km ~765+200, Hải Vân pass) around 12:54; **SE4** is a few km short on the south side and stops on the line; **SE2** is held at Đà Nẵng (~13:21). Add one delay report below the 10-min gate (e.g. 68 → 63) so the demo shows a report that is not notified. `start` = reset + insert + set clock; it targets the run whose service date is today, so the clock always jumps forward and a "Hôm nay" HNO→DNA search finds the followed run. Row ids carry a per-start nonce so rehearsals are not hidden by the app's seen-set.
+- **Engine.** `timeAtKm` for placing the incident where the delayed train will be; `atStationCode`; a stop is passed only when the position is strictly beyond it; passed stops keep the time they were passed; a resume estimate in the past counts as no estimate; one notice per feed item (a stage change with a new estimate is one `incident_stage` notice); the delay gate compares with the last delay any notice stated.
+- **API helpers** moved to `apps/api/src/http.ts` (`ApiError` with 401/409, `parseQuery`, `numberParam`, `unwrap`); `createApp` keeps `now` as the single clock injection and gains `clock` for `/clock` and `/ops/*`.
+- **For PR 2 (from the review):** route param `service` for the service date (redesign naming); search date chips and freshness from server time; a demo-time badge when the clock is not real; SSE watchdog (no heartbeat for 30 s → reconnect); `focusManager` wired to AppState and polling only while focused; invalidate `[apiUrl, ...]` keys; notification channel created before the permission prompt; tap handling inside the root stack (after fonts and onboarding); `notifications.native.ts`/`.web.ts` split; collapse notices per run per step into one system notification; dismiss run notifications when the epoch changes; persist the notice cursor with the follows; train codes in the selection card rather than MapLibre labels (glyph dependency).
+
 ## Approaches considered
 
 | | How | Trade-off |
