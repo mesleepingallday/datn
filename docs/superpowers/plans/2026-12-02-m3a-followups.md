@@ -20,7 +20,7 @@ These were set aside during the M3a reviews as safe to wait. Pick them up when t
 - `LlmRequest` has no abort signal, so an aborted `/chat` does not cancel the in-flight Gemini call.
 - `get_station` calls lack `operatingDays`; `get_train` name lookup sits outside the services; `hhmm` wraps at 1440 minutes or more; no `arrivalPublished` hint.
 - `server.ts` logs an untrimmed `GEMINI_MODEL`; writing after a client disconnect adds log noise.
-- Duplicate `Candidate` type in `app.ts` and `services.ts`.
+- ~~Duplicate `Candidate` type in `app.ts` and `services.ts`.~~ Done in M4: the error helpers moved to `http.ts`, which imports `Candidate` from `services.ts`.
 - `services.test.ts` asserts a rounded value with float equality.
 - Gemini accepting every JSON-schema keyword in the tool declarations is covered by the live test (it declares the real `toolDecls()`), but still needs one real run.
 - PGlite `beforeAll` timeouts under load make some suites flaky.
