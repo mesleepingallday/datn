@@ -84,7 +84,7 @@ New `notices.ts`: event-driven notices with a significance gate: stop, resume, i
 - Ops routes `/ops/*` (header `x-ops-key` = env `OPS_KEY`; unset → disabled, 404): `POST /ops/scenario/start {id, mode:'step'|'auto', speed?}`, `POST /ops/scenario/next` (jump the clock to the next step), `POST /ops/scenario/reset` (delete rows by scenario_id, clock to real time), `POST /ops/clock`. Widen the `ApiError` status union (401).
 - Scenario `live/scenarios/hai-van.ts`: steps relative to T0 = when SE3 reaches the incident km; start resolves the target run, sets the clock to T0 − lead and inserts all rows with absolute times. Sketch: T0−20 delay +10 (speed restriction in heavy rain) → T0 stop + incident announced (fallen tree, Km ~765+200) → +5 northbound run held at Đà Nẵng → +12 handling, clear expected +45 → +30 clear estimate revised +15 → +58 reopened, resume both → +90 normal operations. The Opus task fits it to the real timetable.
 - `demo-cli.ts` + root script `pnpm demo <start|next|reset|status>` (reads `OPS_KEY`, API URL from `apps/api/.env`).
-- Assistant: tools `train_status(code, date?)`, `incidents(active?)`; `ToolContext` gains `now`; prompt: live questions use these tools, positions/times are "ước tính/dự kiến", never guess delays; tool-count and schema tests updated; suggestion chip "Tàu SE3 đang ở đâu?".
+- Assistant: tools `train_status(code, date?)`, `incidents(active?)`; `ToolContext` gains `now`; prompt: live questions use these tools, positions/times are "ước tính/dự kiến", never guess delays; tool-count and schema tests updated. No mobile changes in PR 1: the "Tàu SE3 đang ở đâu?" suggestion becomes one of Bol's suggestion pills in PR 2, and the `assistant.tool.train_status` / `assistant.tool.incidents` labels go into the redesign's `i18n/{vi,en}/assistant.ts` then (until PR 2 the app shows its generic tool label).
 
 ### Mobile (`apps/mobile`, StyleSheet + `theme.ts` like the other non-chat screens)
 - `src/lib` (pure, tested): `api.ts` methods for the new GETs; `live-stream.ts` (reuses `createSseParser`, `errorEnvelope`; long-lived GET, no 10 s timeout); `follows.ts` (add/remove/prune arrived runs); `notify.ts` (notice → notification text, personalised by the followed boarding/alighting stations; dedupe by notice id; only followed runs; only fresh notices); `live-format.ts` (status key/colour, `+25'`, VN `HH:mm`); `maplibre-style.ts` builders `trackGeoJson`, `trainsGeoJson`, `incidentsGeoJson`.
@@ -152,7 +152,7 @@ Files: `packages/scraper/src/osm-track.ts`, `osm-track-cli.ts`, test with a tiny
 `/ops/*` with `OPS_KEY`, `live/scenarios/hai-van.ts`, `demo-cli.ts`, root `demo` script, `apps/api/.env.example`; tests: start → next (clock jumps, notices) → reset.
 
 ### Task 11 — Assistant tools [Opus]
-`tools.ts`, `prompt.ts`, `agent.ts` (`now` in `ToolContext`), tests; i18n suggestion chip.
+`tools.ts`, `prompt.ts`, `agent.ts` (`now` in `ToolContext`), tests. No mobile or i18n changes: the suggestion chip and tool labels are PR 2.
 
 ### Task 12 — Mobile pure libs [Sonnet, TDD]
 `src/lib/api.ts`, `live-stream.ts`, `follows.ts`, `notify.ts`, `live-format.ts`, `maplibre-style.ts` + tests; i18n keys.
