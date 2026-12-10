@@ -3,6 +3,7 @@ export { addDays, formatVnLocal, isOperating, isValidLocalDate, toInstant, vnTod
 export type { Journey, Station, Stop, Train } from './schedule';
 export type { NetworkStation, StationCall } from './network';
 export { lineOrder, stationCalls } from './network';
+export { geoAtKm, sectionAt, trackFromStations } from './line';
 export { searchJourneys } from './search';
 export { normalizeVi } from './text';
 export type {
