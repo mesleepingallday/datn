@@ -1,0 +1,262 @@
+/**
+ * Live status contract shared by the API and the app (see
+ * docs/adr/0003-live-status-simulated-feed.md). Domain types use `Date`;
+ * the `*Dto` types are the JSON wire shapes, with instants as ISO strings.
+ *
+ * Km values are **line km**: distance along the North–South line from Hà Nội
+ * (HNO = 0, SGO = 1726), whatever the train's direction. This is the railway
+ * km marker (lý trình) shown to passengers as `Km 765+200`.
+ */
+import type { LocalDate } from './time';
+
+/** One train code on one service date, written `SE3@2026-12-10`. */
+export type RunKey = string;
+
+export function runKey(trainCode: string, serviceDate: LocalDate): RunKey {
+  return `${trainCode}@${serviceDate}`;
+}
+
+export function parseRunKey(key: RunKey): { trainCode: string; serviceDate: LocalDate } | null {
+  const at = key.indexOf('@');
+  if (at <= 0 || at === key.length - 1) return null;
+  return { trainCode: key.slice(0, at), serviceDate: key.slice(at + 1) };
+}
+
+/** `765.2` → `Km 765+200`. Metres are rounded; negative km clamp to 0. */
+export function kmLabel(km: number): string {
+  const metres = Math.max(0, Math.round(km * 1000));
+  const whole = Math.floor(metres / 1000);
+  const rest = metres - whole * 1000;
+  return `Km ${whole}+${String(rest).padStart(3, '0')}`;
+}
+
+export type IncidentKind = 'heavy_rain' | 'flooding' | 'fallen_tree' | 'landslide' | 'technical' | 'other';
+
+/** Announced → being handled → line reopened → normal operations. */
+export type IncidentStage = 'announced' | 'handling' | 'reopened' | 'normal';
+
+export const INCIDENT_STAGES: readonly IncidentStage[] = ['announced', 'handling', 'reopened', 'normal'];
+
+/**
+ * A report about one run from the operations feed.
+ * - `delay`: the run is reported `delayMin` behind its timetable (replaces the previous delay).
+ * - `stop`: the run stopped where it is at `at` (on the line or at a station), usually because of an incident.
+ * - `resume`: the run moves again; the time spent stopped is added to its delay.
+ */
+export type RunEvent =
+  | { kind: 'delay'; at: Date; delayMin: number }
+  | { kind: 'stop'; at: Date; incidentId: string | null; expectedResumeAt: Date | null }
+  | { kind: 'resume'; at: Date };
+
+export type IncidentUpdate = {
+  at: Date;
+  stage: IncidentStage;
+  messageVi: string;
+  messageEn: string;
+  /** The current estimate for reopening the line, if one was given. */
+  expectedClearAt: Date | null;
+};
+
+export type Incident = {
+  id: string;
+  kind: IncidentKind;
+  /** Line km of the incident point. */
+  km: number;
+  /** Line km where an incident section ends (e.g. heavy rain over a section), or null for a point. */
+  kmEnd: number | null;
+  titleVi: string;
+  titleEn: string;
+  /** Short place name, e.g. "đèo Hải Vân" / "Hải Vân pass". */
+  placeVi: string;
+  placeEn: string;
+  announcedAt: Date;
+  /** Visible updates in time order (the first is the announcement). */
+  updates: IncidentUpdate[];
+};
+
+export type RunPhase = 'not_started' | 'running' | 'stopped' | 'arrived';
+
+/** Passenger-facing status. `delayed` means at least `DELAYED_FROM_MIN` behind. */
+export type RunStatus = 'not_started' | 'on_time' | 'delayed' | 'stopped' | 'arrived';
+
+export const DELAYED_FROM_MIN = 5;
+
+/** A point of the line geometry, ordered by increasing `km`. */
+export type LinePoint = { lat: number; lng: number; km: number };
+
+export type StationRef = { code: string; km: number };
+
+export type StopEstimate = {
+  stationCode: string;
+  km: number;
+  /** Timetable time at this stop: departure, or arrival at the terminus. */
+  scheduledAt: Date;
+  /** Expected time with the current delay; null when it cannot be estimated (stopped, no resume estimate). */
+  expectedAt: Date | null;
+  /** When `expectedAt` is null: the earliest the run can be there. */
+  notBefore: Date | null;
+  /** Expected minus scheduled, in whole minutes (from `notBefore` when `expectedAt` is null). */
+  delayMin: number;
+  passed: boolean;
+};
+
+export type RunState = {
+  trainCode: string;
+  serviceDate: LocalDate;
+  phase: RunPhase;
+  status: RunStatus;
+  /** Current delay in whole minutes (grows while stopped). */
+  delayMin: number;
+  /** Estimated position, line km. */
+  km: number;
+  direction: 'south' | 'north';
+  /** The last line station passed (stations the train runs through included), null before departure. */
+  prev: StationRef | null;
+  /** The next line station ahead, null after arrival. */
+  next: StationRef | null;
+  /** The next station where this train stops. */
+  nextStop: StopEstimate | null;
+  stoppedSince: Date | null;
+  expectedResumeAt: Date | null;
+  /** Incidents that stopped this run and are not yet at stage `normal`. */
+  incidentIds: string[];
+  /** The train's own stops in travel order. */
+  stops: StopEstimate[];
+  /** Time of the latest feed report for this run, null if none. */
+  lastReportAt: Date | null;
+};
+
+// ---------------------------------------------------------------- wire DTOs
+
+/** ISO 8601 instant, e.g. `2026-12-11T03:52:00.000Z`. */
+export type Iso = string;
+
+export type StopEstimateDto = {
+  stationCode: string;
+  km: number;
+  scheduledAt: Iso;
+  expectedAt: Iso | null;
+  notBefore: Iso | null;
+  delayMin: number;
+  passed: boolean;
+};
+
+export type RunSummaryDto = {
+  trainCode: string;
+  serviceDate: LocalDate;
+  originCode: string;
+  terminusCode: string;
+  phase: RunPhase;
+  status: RunStatus;
+  delayMin: number;
+  km: number;
+  kmLabel: string;
+  lat: number;
+  lng: number;
+  direction: 'south' | 'north';
+  prev: StationRef | null;
+  next: StationRef | null;
+  nextStop: StopEstimateDto | null;
+  incidentIds: string[];
+};
+
+export type IncidentUpdateDto = {
+  at: Iso;
+  stage: IncidentStage;
+  messageVi: string;
+  messageEn: string;
+  expectedClearAt: Iso | null;
+};
+
+export type IncidentSummaryDto = {
+  id: string;
+  kind: IncidentKind;
+  stage: IncidentStage;
+  /** False once the stage is `normal`. */
+  active: boolean;
+  km: number;
+  kmLabel: string;
+  kmEnd: number | null;
+  lat: number;
+  lng: number;
+  /** The line stations either side of `km`. */
+  prevStationCode: string;
+  nextStationCode: string;
+  titleVi: string;
+  titleEn: string;
+  placeVi: string;
+  placeEn: string;
+  announcedAt: Iso;
+  updatedAt: Iso;
+  expectedClearAt: Iso | null;
+  /** Runs stopped by this incident. */
+  affected: { trainCode: string; serviceDate: LocalDate }[];
+};
+
+export type IncidentDetailDto = IncidentSummaryDto & {
+  /** Visible updates, oldest first. */
+  updates: IncidentUpdateDto[];
+  /** Live state of every affected run. */
+  affectedRuns: RunSummaryDto[];
+};
+
+export type RunDetailDto = RunSummaryDto & {
+  stops: StopEstimateDto[];
+  stoppedSince: Iso | null;
+  expectedResumeAt: Iso | null;
+  lastReportAt: Iso | null;
+  incidents: IncidentSummaryDto[];
+  /** Service dates of this train's other runs on the line now (for a picker). */
+  otherLiveDates: LocalDate[];
+};
+
+/** `GET /live`. */
+export type LiveSnapshotDto = {
+  now: Iso;
+  demo: boolean;
+  runs: RunSummaryDto[];
+  /** Incidents not yet at stage `normal`. */
+  incidents: IncidentSummaryDto[];
+};
+
+/** `GET /trains/:code/runs`: runs on the line now, plus the next departure. */
+export type TrainRunsDto = {
+  trainCode: string;
+  runs: {
+    serviceDate: LocalDate;
+    phase: RunPhase;
+    status: RunStatus;
+    delayMin: number;
+    departAt: Iso;
+    arriveAt: Iso;
+  }[];
+};
+
+export type ClockDto = { now: Iso; demo: boolean; speed: number };
+
+export type NoticeKind = 'delay' | 'stopped' | 'resumed' | 'resume_estimate' | 'incident_stage';
+
+/**
+ * A significant change worth telling passengers. Run notices carry the run's
+ * expected times so the app can name the passenger's own station.
+ */
+export type NoticeDto = {
+  /** Stable id: the same change always yields the same id (dedupe key). */
+  id: string;
+  at: Iso;
+  kind: NoticeKind;
+  trainCode: string | null;
+  serviceDate: LocalDate | null;
+  incidentId: string | null;
+  stage: IncidentStage | null;
+  delayMin: number | null;
+  titleVi: string;
+  titleEn: string;
+  bodyVi: string;
+  bodyEn: string;
+  /** For run notices: the expected time at each stop not yet passed. */
+  expected: { stationCode: string; expectedAt: Iso | null }[];
+};
+
+/** SSE events on `GET /live/stream`: `notice` (NoticeDto) and `heartbeat` (this). */
+export type HeartbeatDto = { now: Iso };

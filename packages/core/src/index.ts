@@ -5,3 +5,31 @@ export type { NetworkStation, StationCall } from './network';
 export { lineOrder, stationCalls } from './network';
 export { searchJourneys } from './search';
 export { normalizeVi } from './text';
+export type {
+  ClockDto,
+  HeartbeatDto,
+  Incident,
+  IncidentDetailDto,
+  IncidentKind,
+  IncidentStage,
+  IncidentSummaryDto,
+  IncidentUpdate,
+  IncidentUpdateDto,
+  Iso,
+  LinePoint,
+  LiveSnapshotDto,
+  NoticeDto,
+  NoticeKind,
+  RunDetailDto,
+  RunEvent,
+  RunKey,
+  RunPhase,
+  RunState,
+  RunStatus,
+  RunSummaryDto,
+  StationRef,
+  StopEstimate,
+  StopEstimateDto,
+  TrainRunsDto,
+} from './live-types';
+export { DELAYED_FROM_MIN, INCIDENT_STAGES, kmLabel, parseRunKey, runKey } from './live-types';
