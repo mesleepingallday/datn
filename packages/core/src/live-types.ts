@@ -250,6 +250,8 @@ export type NoticeDto = {
   incidentId: string | null;
   stage: IncidentStage | null;
   delayMin: number | null;
+  /** Runs this notice is about: the run itself, or every run an incident has stopped. */
+  affected: { trainCode: string; serviceDate: LocalDate }[];
   titleVi: string;
   titleEn: string;
   bodyVi: string;
