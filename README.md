@@ -217,7 +217,7 @@ With the API running (`pnpm dev`) and the dev build connected (see above):
 ./scripts/smoke.sh http://localhost:3000    # or the LAN / tunnel URL
 ```
 
-Prints `SMOKE OK` and exits 0, or prints the failure and exits 1.
+It checks search, the network with its track, the clock, the live snapshot, the runs of SE1, the active incidents, and that the live stream opens with a clock event. It prints `SMOKE OK` and exits 0, or prints the failure and exits 1.
 
 ## Tests
 
