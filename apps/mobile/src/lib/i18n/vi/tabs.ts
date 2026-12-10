@@ -1,1 +1,1 @@
-export const tabs = { assistant: 'Trợ lý', search: 'Tìm chuyến', stations: 'Ga tàu', map: 'Bản đồ', settings: 'Cài đặt' } as const;
+export const tabs = { home: 'Trang chủ', assistant: 'Hỏi Bol', map: 'Bản đồ' } as const;

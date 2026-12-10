@@ -1,12 +1,14 @@
-import { usePathname } from 'expo-router';
+import { usePathname, useSegments } from 'expo-router';
+import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { RotateCcw, X } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, Platform, Pressable, StyleSheet, useWindowDimensions as useRNWindowDimensions, View } from 'react-native';
 import { useKeyboardState, useReanimatedKeyboardAnimation, useWindowDimensions as useKCWindowDimensions } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { fabBottom, fabVisibleFor } from '../lib/chat-fab';
 import { useChat } from '../state/chat';
 import { space, TOUCH } from '../theme';
 import { ChatPanel } from './ChatPanel';
@@ -16,10 +18,35 @@ import { Text } from './ui/text';
 const bubbleIcon = require('../../assets/images/assistant/bubble.png');
 
 const BUTTON = 56;
-const TAB_BAR = 56;
 const HEADER = 52;
 const KEYBOARD_GAP = 8;
-const TAB_ROUTES = ['/search', '/map', '/settings'];
+
+// The tab bar height React Navigation hands the tab screens, passed on by `TabBarHeightReporter`
+// so the button clears the bar without this file knowing which tabs exist.
+let tabBarHeight = 0;
+const tabBarListeners = new Set<() => void>();
+function subscribeTabBarHeight(listener: () => void) {
+  tabBarListeners.add(listener);
+  return () => {
+    tabBarListeners.delete(listener);
+  };
+}
+const readTabBarHeight = () => tabBarHeight;
+
+/**
+ * Wraps every tab screen: pass it as the tabs navigator's `screenLayout`. It reads the bar height
+ * from `BottomTabBarHeightContext` (0 when the bar is not at the bottom, e.g. a sidebar) and hands
+ * it to the floating button.
+ */
+export function TabBarHeightReporter({ children }: { children: ReactNode }) {
+  const height = useContext(BottomTabBarHeightContext) ?? 0;
+  useLayoutEffect(() => {
+    if (height === tabBarHeight) return;
+    tabBarHeight = height;
+    for (const listener of tabBarListeners) listener();
+  }, [height]);
+  return children;
+}
 
 function ChatWindow({
   bottom,
@@ -94,18 +121,25 @@ export function ChatBubble() {
   const { t } = useTranslation();
   const { windowOpen, setWindowOpen } = useChat();
   const pathname = usePathname();
+  const segments = useSegments();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDims();
   const keyboardVisible = useKeyboardState((s) => s.isVisible);
-  const onAssistantTab = pathname === '/';
+  const barHeight = useSyncExternalStore(subscribeTabBarHeight, readTabBarHeight, readTabBarHeight);
+  const visible = fabVisibleFor(pathname);
 
+  // Where the button is hidden, the floating window goes too.
   useEffect(() => {
-    if (onAssistantTab) setWindowOpen(false);
-  }, [onAssistantTab, setWindowOpen]);
+    if (!visible) setWindowOpen(false);
+  }, [visible, setWindowOpen]);
 
-  if (onAssistantTab) return null;
+  if (!visible) return null;
 
-  const bottom = insets.bottom + (TAB_ROUTES.includes(pathname) ? TAB_BAR : 0) + space.lg;
+  const bottom = fabBottom({
+    onTabRoute: segments[0] === '(tabs)',
+    tabBarHeight: barHeight,
+    insetBottom: insets.bottom,
+  });
   const windowBottom = bottom + BUTTON + space.sm;
   const windowHeight = Math.min(height * 0.75, height - windowBottom - insets.top - space.sm);
 

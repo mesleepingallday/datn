@@ -19,20 +19,40 @@ import { ChatBubble } from '../src/components/ChatBubble';
 import { navThemes } from '../src/design/nav-theme';
 import { ThemeProvider, useTheme } from '../src/design/theme';
 import { ChatProvider } from '../src/state/chat';
-import { SettingsProvider } from '../src/state/settings';
+import { SearchDraftProvider } from '../src/state/search-draft';
+import { SettingsProvider, useSettings } from '../src/state/settings';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// The tabs sit under any screen opened directly (e.g. /train/SE1), so Back lands on Home.
+export const unstable_settings = { anchor: '(tabs)' };
+
+/**
+ * Until onboarding is finished only `onboarding` is reachable, and afterwards only the app: a
+ * guarded screen renders a redirect instead of itself, so first run never paints Home, and the
+ * flip drops the other side from the stack (no Back into onboarding). Every app screen is listed
+ * here so it is guarded.
+ */
 function RootStack() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { onboarded } = useSettings();
+  const back = { headerShown: true, headerBackTitle: t('common.back') };
   return (
     <>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
-        <Stack.Screen
-          name="results"
-          options={{ headerShown: true, title: t('results.title'), headerBackTitle: t('common.back') }}
-        />
+        <Stack.Protected guard={onboarded} redirectTo="/onboarding">
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="results" options={{ ...back, title: t('results.title') }} />
+          <Stack.Screen name="train/[code]" />
+          <Stack.Screen name="station/[code]" />
+          <Stack.Screen name="pick-station" options={back} />
+          <Stack.Screen name="settings/index" options={{ ...back, title: t('settings.title') }} />
+          <Stack.Screen name="settings/server" options={{ ...back, title: t('settings.server') }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!onboarded} redirectTo="/">
+          <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
+        </Stack.Protected>
       </Stack>
       <ChatBubble />
     </>
@@ -50,8 +70,10 @@ function ThemedApp({ client }: { client: QueryClient }) {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <QueryClientProvider client={client}>
         <ChatProvider>
-          <RootStack />
-          <PortalHost />
+          <SearchDraftProvider>
+            <RootStack />
+            <PortalHost />
+          </SearchDraftProvider>
         </ChatProvider>
       </QueryClientProvider>
     </NavThemeProvider>

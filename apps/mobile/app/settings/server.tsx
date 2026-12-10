@@ -3,15 +3,14 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useTranslation } from 'react-i18next';
 import { createApi } from '../../src/lib/api';
 import { isValidApiUrl, planConnectionTest } from '../../src/lib/config';
-import type { Lang } from '../../src/lib/i18n';
 import { useSettings } from '../../src/state/settings';
 import { colors, space, TOUCH } from '../../src/theme';
 
 type Check = 'idle' | 'checking' | 'ok' | 'failed';
 
-export default function SettingsScreen() {
+export default function ServerSettingsScreen() {
   const { t } = useTranslation();
-  const { lang, setLang, apiUrl, apiUrlOverride, setApiUrlOverride } = useSettings();
+  const { apiUrl, apiUrlOverride, setApiUrlOverride } = useSettings();
   const [draft, setDraft] = useState(apiUrlOverride ?? '');
   const [invalid, setInvalid] = useState(false);
   const [check, setCheck] = useState<Check>('idle');
@@ -62,28 +61,8 @@ export default function SettingsScreen() {
     if (id === run.current) setCheck(ok ? 'ok' : 'failed');
   };
 
-  const langs: { code: Lang; label: string }[] = [
-    { code: 'vi', label: t('settings.vietnamese') },
-    { code: 'en', label: t('settings.english') },
-  ];
-
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.label}>{t('settings.language')}</Text>
-      <View style={styles.segmented}>
-        {langs.map((l) => (
-          <Pressable
-            key={l.code}
-            style={[styles.segment, lang === l.code && styles.segmentActive]}
-            onPress={() => setLang(l.code)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: lang === l.code }}
-          >
-            <Text style={[styles.segmentText, lang === l.code && styles.segmentTextActive]}>{l.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-
       <Text style={styles.label}>{t('settings.apiUrl')}</Text>
       <TextInput
         style={styles.input}
@@ -127,20 +106,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.lg, gap: space.md },
   label: { fontSize: 14, color: colors.muted, fontWeight: '600' },
-  segmented: { flexDirection: 'row', gap: space.sm },
-  segment: {
-    flex: 1,
-    minHeight: TOUCH,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  segmentText: { fontSize: 16, color: colors.text },
-  segmentTextActive: { color: colors.onPrimary, fontWeight: '600' },
   input: {
     minHeight: TOUCH,
     borderWidth: 1,

@@ -1,47 +1,39 @@
 import { vnToday } from '@vr/core';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
+import { Settings } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { StationPicker } from '../../src/components/StationPicker';
+import { StationField } from '../../src/components/StationPicker';
+import { useTheme } from '../../src/design/theme';
 import { formatDate } from '../../src/lib/format';
+import { effectiveDate, type Side } from '../../src/lib/search-draft';
 import { dateChoices, searchProblem } from '../../src/lib/search-form';
+import { useRecents, useSearchDraft } from '../../src/state/search-draft';
 import { colors, space, TOUCH } from '../../src/theme';
 
-export default function SearchScreen() {
+export default function HomeScreen() {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ side?: string; station?: string; k?: string }>();
-  const dates = dateChoices(vnToday());
-  const [from, setFrom] = useState<string | null>(params.side === 'from' ? (params.station ?? null) : null);
-  const [to, setTo] = useState<string | null>(params.side === 'to' ? (params.station ?? null) : null);
-  const [date, setDate] = useState(dates[0]!);
-
-  // Each navigation from a station screen carries a fresh `k`, a side and a station:
-  // apply only that side so the other field stays as the user left it.
-  useEffect(() => {
-    if (!params.k || !params.station) return;
-    if (params.side === 'from') setFrom(params.station);
-    if (params.side === 'to') setTo(params.station);
-  }, [params.k]);
+  const { draft, swap, setDate } = useSearchDraft();
+  const { addRecent } = useRecents();
+  const today = vnToday();
+  const dates = dateChoices(today);
+  const date = effectiveDate(draft, today);
+  const { from, to } = draft;
 
   const problem = searchProblem(from, to);
   const chipLabel = (d: string, i: number) =>
     i === 0 ? t('search.today') : i === 1 ? t('search.tomorrow') : formatDate(d);
+  const pick = (side: Side) => router.push({ pathname: '/pick-station', params: { side } });
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <StationPicker label={t('search.from')} value={from} onChange={setFrom} />
-      <Pressable
-        style={styles.swap}
-        onPress={() => {
-          setFrom(to);
-          setTo(from);
-        }}
-        accessibilityRole="button"
-      >
+      <Tabs.Screen options={HEADER} />
+      <StationField label={t('search.from')} value={from} onPress={() => pick('from')} />
+      <Pressable style={styles.swap} onPress={swap} accessibilityRole="button">
         <Text style={styles.swapText}>⇅ {t('search.swap')}</Text>
       </Pressable>
-      <StationPicker label={t('search.to')} value={to} onChange={setTo} />
+      <StationField label={t('search.to')} value={to} onPress={() => pick('to')} />
 
       <View style={styles.dates}>
         <Text style={styles.label}>{t('search.date')}</Text>
@@ -66,7 +58,11 @@ export default function SearchScreen() {
       <Pressable
         style={[styles.submit, problem !== null && styles.submitDisabled]}
         disabled={problem !== null}
-        onPress={() => router.push({ pathname: '/results', params: { from: from!, to: to!, date } })}
+        onPress={() => {
+          if (!from || !to) return;
+          addRecent({ from, to });
+          router.push({ pathname: '/results', params: { from, to, date } });
+        }}
         accessibilityRole="button"
         accessibilityState={{ disabled: problem !== null }}
       >
@@ -76,9 +72,28 @@ export default function SearchScreen() {
   );
 }
 
+/** The way into Settings until Home gets its own header. */
+const HEADER = { headerRight: () => <SettingsButton /> };
+
+function SettingsButton() {
+  const { t } = useTranslation();
+  const { colors: tokens } = useTheme();
+  return (
+    <Pressable
+      style={styles.settings}
+      onPress={() => router.push('/settings')}
+      accessibilityRole="button"
+      accessibilityLabel={t('settings.title')}
+    >
+      <Settings size={22} color={tokens.ink} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.lg, gap: space.md },
+  settings: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center', marginRight: space.xs },
   swap: { minHeight: TOUCH, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: space.sm },
   swapText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
   dates: { gap: space.xs },

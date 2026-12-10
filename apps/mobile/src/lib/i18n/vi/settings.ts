@@ -1,5 +1,7 @@
 export const settings = {
   title: 'Cài đặt',
+  server: 'Máy chủ',
+  replayIntro: 'Xem lại giới thiệu',
   language: 'Ngôn ngữ',
   vietnamese: 'Tiếng Việt',
   english: 'English',

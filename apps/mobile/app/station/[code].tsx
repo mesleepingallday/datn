@@ -5,12 +5,14 @@ import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { formatMinutes } from '../../src/lib/format';
 import { localName } from '../../src/lib/i18n';
 import { useStation, useStationIndex, useStationTrains } from '../../src/state/queries';
+import { useSearchDraft } from '../../src/state/search-draft';
 import { useSettings } from '../../src/state/settings';
 import { colors, space, TOUCH } from '../../src/theme';
 
 export default function StationScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
+  const { setStation } = useSearchDraft();
   const { code = '' } = useLocalSearchParams<{ code?: string }>();
   const station = useStation(code);
   const calls = useStationTrains(code);
@@ -64,12 +66,18 @@ export default function StationScreen() {
 
       <View style={styles.actions}>
         <ActionButton
-          label={t('station.searchFromHere')}
-          onPress={() => router.dismissTo({ pathname: '/search', params: { side: 'from', station: s.code, k: String(Date.now()) } })}
+          label={t('station.departFromHere')}
+          onPress={() => {
+            setStation('from', s.code);
+            router.dismissTo('/');
+          }}
         />
         <ActionButton
-          label={t('station.searchToHere')}
-          onPress={() => router.dismissTo({ pathname: '/search', params: { side: 'to', station: s.code, k: String(Date.now()) } })}
+          label={t('station.arriveHere')}
+          onPress={() => {
+            setStation('to', s.code);
+            router.dismissTo('/');
+          }}
         />
         <ActionButton
           label={t('station.showOnMap')}

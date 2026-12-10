@@ -120,7 +120,7 @@ Run all `eas` commands from `apps/mobile` (that is where `eas.json` lives; the b
 
 A development build contains no JavaScript: it loads its bundle from Metro (port 8081) on the laptop, and separately calls the API (port 3000). Both must be reachable from the phone. Start the API (`pnpm dev`) and the dev server (`pnpm mobile`) first.
 
-- **Same Wi-Fi (LAN):** set `EXPO_PUBLIC_API_URL=http://<laptop-ip>:3000` in `apps/mobile/.env.local` (or type that URL in Settings), open the dev build on the phone and pick the dev server shown in the terminal. Fails on networks with client isolation.
+- **Same Wi-Fi (LAN):** set `EXPO_PUBLIC_API_URL=http://<laptop-ip>:3000` in `apps/mobile/.env.local` (or type that URL in Settings -> Server), open the dev build on the phone and pick the dev server shown in the terminal. Fails on networks with client isolation.
 - **USB (most robust, no Wi-Fi needed):** enable USB debugging, connect the phone, then
   ```bash
   adb reverse tcp:8081 tcp:8081
@@ -128,14 +128,15 @@ A development build contains no JavaScript: it loads its bundle from Metro (port
   ```
   In the dev build choose "Enter URL manually" and enter `http://localhost:8081`. The API URL can stay `http://localhost:3000`. Re-run the two `adb reverse` commands after reconnecting the cable.
 - **Different networks (Expo tunnel):** `pnpm --filter @vr/mobile start --tunnel` serves the bundle through an ngrok tunnel (Expo CLI asks to install `@expo/ngrok` on first use). This only carries Metro, so the API still needs its own route, for example the cloudflared tunnel below.
-- **API tunnel:** `cloudflared tunnel --url http://localhost:3000` exposes only the API, never the bundle. The app must already be running (via LAN, USB or the Expo tunnel). Paste the printed `https://...trycloudflare.com` URL into Settings -> API URL and tap "Test connection": it saves the URL you typed and checks that URL (an invalid URL is neither saved nor tested).
+- **API tunnel:** `cloudflared tunnel --url http://localhost:3000` exposes only the API, never the bundle. The app must already be running (via LAN, USB or the Expo tunnel). Paste the printed `https://...trycloudflare.com` URL into Settings (the gear on Home) -> Server and tap "Test connection": it saves the URL you typed and checks that URL (an invalid URL is neither saved nor tested).
 
 ### Manual smoke checklist
 
 On the phone, over LAN and then over a tunnel:
 
-- [ ] Search HNO -> SGO returns journeys (Search is the second tab, route `/search`; the app opens on Assistant)
-- [ ] Train detail and station detail open
+- [ ] First run shows the introduction (never a flash of Home); Get started lands on Home and Back does not return to it; Settings -> "Replay introduction" shows it again
+- [ ] The app opens on Home (the first tab, route `/`); picking HNO -> SGO there and searching returns journeys
+- [ ] Train detail and station detail open; "Depart from here" / "Arrive here" on a station fill that field on Home
 - [ ] Map shows tiles (not a blank background) with the line and station markers
 - [ ] The whole line fits on first open
 - [ ] Tapping a pin shows the station card and does not clear it immediately
@@ -222,10 +223,10 @@ Without `GEMINI_LIVE` the test is skipped.
 
 With the API running (`pnpm dev`) and the dev build connected (see above):
 
-- [ ] The app opens on the Assistant tab
+- [ ] The "Hỏi Bol" / "Ask Bol" tab (the second tab) opens the assistant
 - [ ] Tapping a suggestion streams an answer
 - [ ] A yellow train code (e.g. SE1) opens train detail
-- [ ] On Search, Map and Settings the floating bubble opens and closes the chat window, and the conversation is the same
+- [ ] On Map, Results, train and station detail and Settings the floating bubble opens and closes the chat window, and the conversation is the same; it is hidden on Home and on the Ask Bol tab
 - [ ] The English toggle gives an English reply
 - [ ] An out-of-scope question (e.g. "thời tiết Huế?") is politely refused
 - [ ] With the LAN API URL, airplane mode shows a network error with Retry; over USB (adb reverse), stop the API (Ctrl+C) or unplug the cable instead

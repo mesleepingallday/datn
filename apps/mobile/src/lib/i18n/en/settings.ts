@@ -2,6 +2,8 @@ import type { Translations } from '../vi';
 
 export const settings: Translations = {
   title: 'Settings',
+  server: 'Server',
+  replayIntro: 'Replay introduction',
   language: 'Language',
   vietnamese: 'Tiếng Việt',
   english: 'English',

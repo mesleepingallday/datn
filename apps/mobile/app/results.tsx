@@ -50,7 +50,10 @@ export default function ResultsScreen() {
               fromName={fromName}
               toName={toName}
               onPress={() =>
-                router.push({ pathname: '/train/[code]', params: { code: item.trainCode, from, to } })
+                router.push({
+                  pathname: '/train/[code]',
+                  params: { code: item.trainCode, from, to, service: item.serviceDate },
+                })
               }
             />
           )}

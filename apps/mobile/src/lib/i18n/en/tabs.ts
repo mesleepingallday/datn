@@ -1,3 +1,3 @@
 import type { Translations } from '../vi';
 
-export const tabs: Translations = { assistant: 'Assistant', search: 'Search', stations: 'Stations', map: 'Map', settings: 'Settings' };
+export const tabs: Translations = { home: 'Home', assistant: 'Ask Bol', map: 'Map' };
