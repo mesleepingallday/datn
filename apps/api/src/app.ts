@@ -1,37 +1,14 @@
 import { lineOrder, stationCalls } from '@vr/core';
-import { getStation, listStations, listTrains, type Db, type Station } from '@vr/db';
+import { getStation, listStations, listTrains, type Db } from '@vr/db';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { runAgent } from './assistant/agent';
 import type { LlmClient } from './assistant/llm';
-import { errorStatus, nearestStations, searchTrips, trainByCode, type ServiceResult } from './services';
+import { ApiError, numberParam, parseQuery, unwrap } from './http';
+import { nearestStations, searchTrips, trainByCode } from './services';
 import { filterStations } from './stations';
-
-type Candidate = Pick<Station, 'code' | 'nameVi' | 'nameEn'>;
-
-class ApiError extends Error {
-  constructor(
-    readonly status: 400 | 404 | 503,
-    readonly code: string,
-    message: string,
-    readonly candidates?: Candidate[],
-  ) {
-    super(message);
-  }
-}
-
-function parseQuery<T extends z.ZodType>(schema: T, query: unknown): z.infer<T> {
-  const r = schema.safeParse(query);
-  if (!r.success) {
-    throw new ApiError(400, 'INVALID_QUERY', r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
-  }
-  return r.data;
-}
-
-/** A numeric query param. Empty or whitespace is rejected (z.coerce.number would read it as 0). */
-const numberParam = (n: z.ZodNumber) => z.string().trim().min(1, 'must not be empty').transform(Number).pipe(n);
 
 const nearestQuery = z.object({
   lat: numberParam(z.number().min(-90).max(90)),
@@ -44,12 +21,6 @@ const searchQuery = z.object({
   to: z.string().trim().min(1),
   date: z.string().optional(),
 });
-
-/** Unwraps a service result, mapping errors to ApiError. */
-function unwrap<T>(r: ServiceResult<T>): T {
-  if (r.ok) return r.value;
-  throw new ApiError(errorStatus(r.code), r.code, r.message, r.candidates);
-}
 
 /** Assistant text is the app's own earlier output: truncate it rather than reject the whole chat. */
 const chatMessage = z.discriminatedUnion('role', [
