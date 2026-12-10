@@ -141,7 +141,7 @@ function moveTo(tl: Timeline, to: number): void {
 }
 
 /** Runs the clock to `t`: τ follows unless the run is stopped. */
-export function advance(tl: Timeline, t: number): void {
+function advance(tl: Timeline, t: number): void {
   if (!tl.open) moveTo(tl, t - tl.d);
 }
 
@@ -182,7 +182,7 @@ export function applyEvent(tl: Timeline, e: RunEvent, departAt: number, arriveAt
 }
 
 /** The delay (ms) at `t`, after the timeline's last report. */
-export function delayAt(tl: Timeline, t: number): number {
+function delayAt(tl: Timeline, t: number): number {
   return tl.open ? tl.open.d0 + Math.max(0, t - tl.open.from) : tl.d;
 }
 

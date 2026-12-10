@@ -20,7 +20,6 @@ import {
   type IncidentStage,
   type IncidentUpdate,
   type NoticeDto,
-  type NoticeKind,
   type RunEvent,
   type RunState,
 } from './live-types';
@@ -31,6 +30,10 @@ const MIN = 60_000;
 /** A delay or resume estimate must move this much (minutes) to be told again. */
 const STEP_MIN = 10;
 
+/**
+ * One item of the operations feed: a run report or an incident update. `id` is
+ * unique across the whole feed, both kinds (e.g. `e12`, `u7`): notice ids derive from it.
+ */
 export type FeedItem =
   | { id: string; at: Date; kind: 'run'; trainCode: string; serviceDate: LocalDate; event: RunEvent }
   | { id: string; at: Date; kind: 'incident'; incident: Incident; update: IncidentUpdate };
@@ -58,7 +61,7 @@ export function compareFeedItems(a: FeedItem, b: FeedItem): number {
 
 /** The notices `item` yields, given the feed up to it. */
 export function buildNotices(item: FeedItem, ctx: NoticeContext): NoticeDto[] {
-  const index = ctx.history.findIndex((h) => h.id === item.id);
+  const index = ctx.history.findIndex((h) => h.kind === item.kind && h.id === item.id);
   const feed = [...(index >= 0 ? ctx.history.slice(0, index) : ctx.history), item];
 
   if (item.kind === 'run') return runNotices(item, { trainCode: item.trainCode, serviceDate: item.serviceDate }, feed, ctx);
@@ -73,7 +76,11 @@ type IncidentItem = Extract<FeedItem, { kind: 'incident' }>;
 
 // ------------------------------------------------------------ gate
 
-type Decision = { kind: Exclude<NoticeKind, 'incident_stage'>; estimate: number | null; incidentId: string | null };
+/** The notice one item earns for a run, with the resume estimate it tells. */
+type Decision =
+  | { kind: 'delay' | 'resumed'; incidentId: string | null }
+  | { kind: 'stopped'; incidentId: string | null; estimate: number | null }
+  | { kind: 'resume_estimate'; incidentId: string | null; estimate: number };
 
 type IncidentTrack = { incident: Incident; stage: IncidentStage; clear: Stamp | null };
 
@@ -132,7 +139,7 @@ function step(
       const delayMin = Math.round(gate.tl.d / MIN);
       if (Math.abs(delayMin - gate.told) < STEP_MIN) return null;
       gate.told = delayMin;
-      return { kind: 'delay', estimate: null, incidentId: null };
+      return { kind: 'delay', incidentId: null };
     }
     case 'stop': {
       const open = gate.tl.open as OpenStop;
@@ -145,7 +152,7 @@ function step(
     case 'resume':
       gate.told = Math.round(gate.tl.d / MIN);
       gate.toldEstimate = null;
-      return { kind: 'resumed', estimate: null, incidentId: stoppedBefore?.incidentId ?? null };
+      return { kind: 'resumed', incidentId: stoppedBefore?.incidentId ?? null };
   }
 }
 
@@ -213,27 +220,23 @@ function placeOf(state: RunState, ctx: NoticeContext): Both {
   return { vi: `tại ${kmLabel(state.km)}`, en: `at ${kmLabel(state.km)}` };
 }
 
-/** The expected departure, or the expected time at the next stop the run is not at. */
+/**
+ * The expected departure, or the expected time at the next stop the run is not
+ * at. Notices that use it come with a running run or a resume estimate, so the
+ * time is known.
+ */
 function aheadOf(state: RunState, ctx: NoticeContext): Both | null {
   if (state.phase === 'not_started') {
-    const origin = state.stops[0];
-    if (origin?.expectedAt) {
-      return { vi: `Dự kiến khởi hành ${hhmm(origin.expectedAt)}.`, en: `Expected to depart at ${hhmm(origin.expectedAt)}.` };
-    }
-    if (origin?.notBefore) {
-      return { vi: `Khởi hành không sớm hơn ${hhmm(origin.notBefore)}.`, en: `Departs no earlier than ${hhmm(origin.notBefore)}.` };
-    }
-    return null;
+    const at = state.stops[0]?.expectedAt;
+    return at ? { vi: `Dự kiến khởi hành ${hhmm(at)}.`, en: `Expected to depart at ${hhmm(at)}.` } : null;
   }
   const stop = state.stops.find((s) => !s.passed && s.stationCode !== state.atStationCode);
-  if (!stop) return null;
-  const vi = ctx.stationName(stop.stationCode, 'vi');
-  const en = ctx.stationName(stop.stationCode, 'en');
-  if (stop.expectedAt) return { vi: `Dự kiến đến ${vi} ${hhmm(stop.expectedAt)}.`, en: `Expected at ${en} ${hhmm(stop.expectedAt)}.` };
-  if (stop.notBefore) {
-    return { vi: `Đến ${vi} không sớm hơn ${hhmm(stop.notBefore)}.`, en: `At ${en} no earlier than ${hhmm(stop.notBefore)}.` };
-  }
-  return null;
+  if (!stop?.expectedAt) return null;
+  const at = hhmm(stop.expectedAt);
+  return {
+    vi: `Dự kiến đến ${ctx.stationName(stop.stationCode, 'vi')} ${at}.`,
+    en: `Expected at ${ctx.stationName(stop.stationCode, 'en')} ${at}.`,
+  };
 }
 
 function kmText(incident: Incident): string {
@@ -283,7 +286,7 @@ function runText(decision: Decision, state: RunState, incident: Incident | undef
         bodyEn: ahead?.en ?? '',
       };
     case 'resume_estimate': {
-      const at = hhmm(decision.estimate ?? 0);
+      const at = hhmm(decision.estimate);
       return {
         titleVi: `${code} dự kiến chạy lại lúc ${at}`,
         titleEn: `${code} expected to restart at ${at}`,
