@@ -175,6 +175,30 @@ describe('buildNotices: run reports', () => {
     expect(notices?.[0]?.expected[0]).toEqual({ stationCode: 'DNA', expectedAt: '2026-12-11T05:45:00.000Z' });
   });
 
+  it('names a section incident by its km range, leaving out an empty place', () => {
+    const update: IncidentUpdate = { at: vn('2026-12-11 08:50'), stage: 'announced', messageVi: '', messageEn: '', expectedClearAt: null };
+    const rain: Incident = {
+      ...HAI_VAN,
+      id: 'inc-2',
+      kind: 'heavy_rain',
+      km: 700,
+      kmEnd: 760.5,
+      titleVi: 'Mưa lớn',
+      titleEn: 'Heavy rain',
+      placeVi: '',
+      placeEn: '',
+      updates: [update],
+    };
+    const feed: FeedItem[] = [
+      { id: 'u1', at: update.at, kind: 'incident', incident: rain, update },
+      stop('e1', 'SE3', '2026-12-11 09:00', 'inc-2'),
+    ];
+    expect(noticesOf(feed)[1]?.[0]).toMatchObject({
+      bodyVi: 'Mưa lớn tại Km 700+000–Km 760+500. Chưa có giờ chạy lại.',
+      bodyEn: 'Heavy rain at Km 700+000–Km 760+500. No restart time yet.',
+    });
+  });
+
   it('names the station a held train is at', () => {
     const [notices] = noticesOf([stop('e1', 'SE4', '2026-12-11 09:30')]);
     expect(notices?.[0]).toMatchObject({ titleVi: 'SE4 đang dừng tại Đà Nẵng', titleEn: 'SE4 stopped at Da Nang' });
