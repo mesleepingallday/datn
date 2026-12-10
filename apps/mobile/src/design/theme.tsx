@@ -1,9 +1,9 @@
-import { colorScheme } from 'nativewind';
+import { colorScheme, vars } from 'nativewind';
 import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSettings } from '../state/settings';
 import { resolveScheme, type Scheme, type ThemePref } from './scheme';
-import { palettes, type Palette } from './tokens';
+import { cssVars, palettes, type Palette } from './tokens';
 
 /**
  * Dark mode stays off (everything renders light, whatever the setting or the OS) until every
@@ -71,4 +71,30 @@ export function useTheme(): Theme {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useTheme must be used inside ThemeProvider');
   return ctx;
+}
+
+/**
+ * Renders a subtree in `scheme`, whatever the app's own scheme: the token variables are set on a
+ * wrapping View (NativeWind `vars`, so className colours follow) and `useTheme()` inside reports
+ * that scheme's `colors`. For previews such as the kit gallery; the app follows the setting.
+ * The View's own className cannot rely on the variables it sets: put backgrounds on a child.
+ * Portals and modals render outside the subtree and keep the app's scheme.
+ */
+export function SchemeScope({
+  scheme,
+  style,
+  children,
+}: {
+  scheme: Scheme;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const parent = useTheme();
+  const value = useMemo<Theme>(() => ({ ...parent, scheme, colors: palettes[scheme] }), [parent, scheme]);
+  const variables = useMemo(() => vars(cssVars(scheme)), [scheme]);
+  return (
+    <ThemeContext.Provider value={value}>
+      <View style={[variables, style]}>{children}</View>
+    </ThemeContext.Provider>
+  );
 }

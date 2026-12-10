@@ -4,4 +4,5 @@ export const common: Translations = {
   retry: 'Retry',
   loading: 'Loading…',
   back: 'Back',
+  clear: 'Clear',
 };
