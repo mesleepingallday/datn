@@ -90,7 +90,7 @@ export function MessageRow({
         ) : null}
         {item.status === 'error' ? (
           <View className="gap-1">
-            <Text className="text-signal text-sm">
+            <Text className="text-danger text-sm">
               {t(`assistant.error.${item.errorCode ?? 'generic'}`, { defaultValue: t('assistant.error.generic') })}
             </Text>
             {isLast ? (
