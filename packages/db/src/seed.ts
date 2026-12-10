@@ -1,8 +1,8 @@
-import { normalizeVi, type Train } from '@vr/core';
+import { normalizeVi, type LinePoint, type Train } from '@vr/core';
 import { notInArray } from 'drizzle-orm';
 import type { Db } from './client';
 import type { StationInput } from './queries';
-import { stations, trainStops, trains } from './schema';
+import { linePoints, stations, trainStops, trains } from './schema';
 
 /** `type` survives validation at runtime but is not on the core Train type. */
 function trainType(t: Train): string {
@@ -15,7 +15,10 @@ function trainType(t: Train): string {
  * truth: stations, trains and stops not in it are deleted, rows in it are
  * upserted, and every train's stops are replaced wholesale.
  */
-export async function seedDataset(db: Db, data: { stations: StationInput[]; trains: Train[] }): Promise<void> {
+export async function seedDataset(
+  db: Db,
+  data: { stations: StationInput[]; trains: Train[]; track?: LinePoint[] },
+): Promise<void> {
   const stationCodes = data.stations.map((s) => s.code);
   const trainCodes = data.trains.map((t) => t.code);
   await db.transaction(async (tx) => {
@@ -46,5 +49,13 @@ export async function seedDataset(db: Db, data: { stations: StationInput[]; trai
     }
     if (stationCodes.length > 0) await tx.delete(stations).where(notInArray(stations.code, stationCodes));
     else await tx.delete(stations);
+    if (data.track) {
+      await tx.delete(linePoints);
+      for (let i = 0; i < data.track.length; i += 1000) {
+        await tx.insert(linePoints).values(
+          data.track.slice(i, i + 1000).map((p, j) => ({ seq: i + j, lat: p.lat, lng: p.lng, km: p.km })),
+        );
+      }
+    }
   });
 }

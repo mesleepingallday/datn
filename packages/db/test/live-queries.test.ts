@@ -1,0 +1,217 @@
+import type { Train } from '@vr/core';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  createDb,
+  deleteScenarioRows,
+  getDemoClock,
+  incidentUpdates,
+  insertIncident,
+  insertIncidentUpdates,
+  insertRunEvents,
+  listLinePoints,
+  migrate,
+  runEvents,
+  seedDataset,
+  setDemoClock,
+  visibleIncidents,
+  visibleIncidentUpdates,
+  visibleRunEvents,
+  type Db,
+  type IncidentInput,
+} from '../src/index';
+
+const t = (iso: string) => new Date(`2026-12-10T${iso}:00Z`);
+
+const incident = (id: string, over: Partial<IncidentInput> = {}): IncidentInput => ({
+  id,
+  kind: 'fallen_tree',
+  km: 765.2,
+  titleVi: 'Cây đổ',
+  titleEn: 'Fallen tree',
+  placeVi: 'đèo Hải Vân',
+  placeEn: 'Hai Van pass',
+  announcedAt: t('10:00'),
+  ...over,
+});
+
+const update = (id: string, incidentId: string, at: string, stage: 'announced' | 'handling' | 'reopened' = 'handling') => ({
+  id,
+  incidentId,
+  at: t(at),
+  stage,
+  messageVi: `vi ${id}`,
+  messageEn: `en ${id}`,
+});
+
+const station = (code: string) => ({ code, nameVi: code, nameEn: code, province: 'P', lat: 16, lng: 107, facilities: [] });
+const train = (code: string): Train => ({
+  code,
+  nameVi: code,
+  nameEn: code,
+  operatingDays: 127,
+  stops: [
+    { stationCode: 'AAA', seq: 1, dayOffset: 0, arrMin: null, depMin: 600, km: 0 },
+    { stationCode: 'BBB', seq: 2, dayOffset: 0, arrMin: 700, depMin: null, km: 100 },
+  ],
+});
+
+let db: Db;
+beforeEach(async () => {
+  db = await createDb('pglite:memory');
+  await migrate(db);
+});
+
+describe('visibleRunEvents', () => {
+  const ev = (id: string, at: string, over: Partial<Parameters<typeof insertRunEvents>[1][number]> = {}) => ({
+    id,
+    trainCode: 'SE3',
+    serviceDate: '2026-12-10',
+    at: t(at),
+    kind: 'delay' as const,
+    delayMin: 10,
+    ...over,
+  });
+
+  it('never returns future rows and orders by at then id', async () => {
+    await insertRunEvents(db, [ev('b', '10:00'), ev('a', '10:00'), ev('c', '09:00'), ev('future', '12:00')]);
+    const rows = await visibleRunEvents(db, t('11:00'));
+    expect(rows.map((r) => r.id)).toEqual(['c', 'a', 'b']);
+    expect((await visibleRunEvents(db, t('12:00'))).map((r) => r.id)).toContain('future');
+  });
+
+  it('filters by train, service date and since (exclusive)', async () => {
+    await insertRunEvents(db, [
+      ev('a', '09:00'),
+      ev('b', '10:00'),
+      ev('c', '10:00', { trainCode: 'SE4' }),
+      ev('d', '10:30', { serviceDate: '2026-12-11' }),
+    ]);
+    const now = t('11:00');
+    expect((await visibleRunEvents(db, now, { trainCode: 'SE3' })).map((r) => r.id)).toEqual(['a', 'b', 'd']);
+    expect((await visibleRunEvents(db, now, { trainCode: 'SE3', serviceDate: '2026-12-10' })).map((r) => r.id)).toEqual(['a', 'b']);
+    expect((await visibleRunEvents(db, now, { since: t('09:00') })).map((r) => r.id)).toEqual(['b', 'c', 'd']);
+  });
+
+  it('maps each kind to the RunEvent union', async () => {
+    await insertIncident(db, incident('inc'));
+    await insertRunEvents(db, [
+      ev('1', '09:00', { kind: 'delay', delayMin: 25 }),
+      ev('2', '09:10', { kind: 'stop', delayMin: null, incidentId: 'inc', expectedResumeAt: t('11:00') }),
+      ev('3', '09:20', { kind: 'stop', delayMin: null }),
+      ev('4', '09:30', { kind: 'resume', delayMin: null }),
+    ]);
+    const events = (await visibleRunEvents(db, t('12:00'))).map((r) => r.event);
+    expect(events).toEqual([
+      { kind: 'delay', at: t('09:00'), delayMin: 25 },
+      { kind: 'stop', at: t('09:10'), incidentId: 'inc', expectedResumeAt: t('11:00') },
+      { kind: 'stop', at: t('09:20'), incidentId: null, expectedResumeAt: null },
+      { kind: 'resume', at: t('09:30') },
+    ]);
+  });
+});
+
+describe('incidents', () => {
+  it('excludes incidents announced after now and updates after now', async () => {
+    await insertIncident(db, incident('now', { announcedAt: t('10:00') }));
+    await insertIncident(db, incident('later', { announcedAt: t('13:00') }));
+    await insertIncidentUpdates(db, [
+      update('u1', 'now', '10:00', 'announced'),
+      update('u2', 'now', '11:00'),
+      update('u3', 'now', '12:00', 'reopened'),
+      update('u4', 'later', '13:00', 'announced'),
+    ]);
+    const list = await visibleIncidents(db, t('11:30'));
+    expect(list.map((i) => i.id)).toEqual(['now']);
+    expect(list[0]?.updates.map((u) => u.stage)).toEqual(['announced', 'handling']);
+    expect(await visibleIncidents(db, t('11:30'), { id: 'later' })).toEqual([]);
+    expect((await visibleIncidents(db, t('14:00'), { id: 'later' }))[0]?.updates).toHaveLength(1);
+  });
+
+  it('round-trips km through metres', async () => {
+    await insertIncident(db, incident('a', { km: 765.2, kmEnd: 770.0004 }));
+    await insertIncident(db, incident('b', { km: 12 }));
+    const [a, b] = await visibleIncidents(db, t('23:00'));
+    expect(a).toMatchObject({ id: 'a', km: 765.2, kmEnd: 770 });
+    expect(b).toMatchObject({ id: 'b', km: 12, kmEnd: null });
+  });
+
+  it('visibleIncidentUpdates: window (since, now], only announced incidents', async () => {
+    await insertIncident(db, incident('i', { announcedAt: t('10:00') }));
+    await insertIncident(db, incident('later', { announcedAt: t('12:00') }));
+    await insertIncidentUpdates(db, [
+      update('u1', 'i', '10:00', 'announced'),
+      update('u2', 'i', '11:00'),
+      update('u3', 'i', '13:00', 'reopened'),
+      update('u4', 'later', '11:00'),
+    ]);
+    const now = t('11:30');
+    expect((await visibleIncidentUpdates(db, now)).map((u) => u.id)).toEqual(['u1', 'u2']);
+    const since = await visibleIncidentUpdates(db, now, t('10:00'));
+    expect(since).toEqual([
+      {
+        id: 'u2',
+        incidentId: 'i',
+        update: { at: t('11:00'), stage: 'handling', messageVi: 'vi u2', messageEn: 'en u2', expectedClearAt: null },
+      },
+    ]);
+  });
+});
+
+describe('deleteScenarioRows', () => {
+  it('removes only that scenario, cascading updates and incident-linked events', async () => {
+    await insertIncident(db, incident('s1', { scenarioId: 'hai-van' }));
+    await insertIncident(db, incident('keep'));
+    await insertIncidentUpdates(db, [update('u1', 's1', '10:00', 'announced'), update('u2', 'keep', '10:00', 'announced')]);
+    await insertRunEvents(db, [
+      { id: 'e1', trainCode: 'SE3', serviceDate: '2026-12-10', at: t('10:00'), kind: 'stop', incidentId: 's1', scenarioId: 'hai-van' },
+      { id: 'e2', trainCode: 'SE3', serviceDate: '2026-12-10', at: t('10:00'), kind: 'delay', delayMin: 5 },
+    ]);
+    await deleteScenarioRows(db, 'hai-van');
+    expect((await visibleIncidents(db, t('23:00'))).map((i) => i.id)).toEqual(['keep']);
+    expect((await db.select().from(incidentUpdates)).map((u) => u.id)).toEqual(['u2']);
+    expect((await db.select().from(runEvents)).map((e) => e.id)).toEqual(['e2']);
+  });
+});
+
+describe('demo clock', () => {
+  it('sets, upserts, gets and clears', async () => {
+    expect(await getDemoClock(db)).toBeNull();
+    const a = { anchorReal: t('01:00'), anchorDemo: t('08:00'), speed: 1 };
+    await setDemoClock(db, a);
+    expect(await getDemoClock(db)).toEqual(a);
+    const b = { anchorReal: t('02:00'), anchorDemo: t('09:00'), speed: 30.5 };
+    await setDemoClock(db, b);
+    expect(await getDemoClock(db)).toEqual(b);
+    await setDemoClock(db, null);
+    expect(await getDemoClock(db)).toBeNull();
+  });
+});
+
+describe('line points', () => {
+  const data = { stations: [station('AAA'), station('BBB')], trains: [train('SE1')] };
+  const track = [
+    { lat: 21, lng: 105.8, km: 0 },
+    { lat: 20.5, lng: 105.9, km: 60.123456789 },
+  ];
+
+  it('seedDataset replaces the track when given and leaves it when absent', async () => {
+    expect(await listLinePoints(db)).toEqual([]);
+    await seedDataset(db, { ...data, track });
+    expect(await listLinePoints(db)).toEqual(track);
+    await seedDataset(db, data);
+    expect(await listLinePoints(db)).toEqual(track);
+    const shorter = [{ lat: 1, lng: 2, km: 3 }];
+    await seedDataset(db, { ...data, track: shorter });
+    expect(await listLinePoints(db)).toEqual(shorter);
+  });
+
+  it('re-seeding the timetable keeps run_events', async () => {
+    await insertRunEvents(db, [
+      { id: 'e', trainCode: 'SE1', serviceDate: '2026-12-10', at: t('10:00'), kind: 'delay', delayMin: 5 },
+      { id: 'gone', trainCode: 'SE99', serviceDate: '2026-12-10', at: t('10:00'), kind: 'resume' },
+    ]);
+    await seedDataset(db, data);
+    await seedDataset(db, { stations: [station('AAA'), station('BBB')], trains: [train('SE2')] });
+    expect((await visibleRunEvents(db, t('23:00'))).map((r) => r.id)).toEqual(['e', 'gone']);
+  });
+});
