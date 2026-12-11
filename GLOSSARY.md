@@ -38,6 +38,10 @@ _Avoid_: Purchase link, checkout
 The chat feature that answers passengers' questions about trains and stations in natural language, using only timetable data.
 _Avoid_: Chatbot, bot
 
+**Bol**:
+The app's mascot, a pink station arch in a conductor's cap, and the name the assistant goes by in the app ("Hỏi Bol" / "Ask Bol"). Bol is the face of the **Assistant**, not a separate feature.
+_Avoid_: Robot, avatar (for the assistant itself)
+
 **Conversation** (cuộc trò chuyện):
 One continuous exchange between a passenger and the assistant.
 _Avoid_: Session, thread

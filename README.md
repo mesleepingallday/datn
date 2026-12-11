@@ -88,6 +88,24 @@ pnpm mobile      # Expo dev server (use with the Android dev build)
 pnpm mobile:web  # the app in the browser
 ```
 
+### Screens
+
+The app (named "Tra cứu Đường sắt" on the launcher) follows the redesign in `docs/superpowers/specs/2026-12-11-redesign-design.md`, with Bol the mascot as the face of the assistant. Light and dark follow the OS or Settings -> Giao diện ([ADR 0004](docs/adr/0004-design-tokens-and-theming.md)).
+
+| Route | Screen |
+| --- | --- |
+| `/onboarding` | First run: two steps (name and language, then meet Bol) over the day or night arch scene; Get started plays the gate reveal |
+| `/` (tab) | Home: search card (From, To, date strip), Ask Bol pill, recent and popular routes, gear to Settings |
+| `/assistant` (tab) | "Hỏi Bol": the full-screen assistant |
+| `/map` (tab) | Network map with the line; tapping a station opens the station sheet |
+| `/pick-station?side=` | Station picker: search, recents, major stations and the whole line |
+| `/results?from=&to=&date=` | Journeys for a route and day, with a date switcher |
+| `/train/:code` | Train detail: hero with the segment, timeline of stops, booking sheet (links to dsvn.vn) |
+| `/station/:code` | Station detail: departures by time of day, Depart from here / Arrive here, Show on map |
+| `/settings`, `/settings/server` | Language, appearance, replay introduction, about; API server URL and connection test |
+
+Phones get a bottom tab bar; wide windows (web) get a sidebar. On Map, Results, train, station and Settings the floating "Hỏi Bol" button opens the chat window.
+
 ### Environment variables
 
 Copy `apps/mobile/.env.example` to `apps/mobile/.env.local` (git-ignored) and set:
@@ -132,20 +150,24 @@ A development build contains no JavaScript: it loads its bundle from Metro (port
 
 ### Manual smoke checklist
 
-On the phone, over LAN and then over a tunnel:
+On the phone (also with font scale 1.3 and in dark mode), over LAN and then over a tunnel:
 
-- [ ] First run shows the introduction (never a flash of Home); Get started lands on Home and Back does not return to it; Settings -> "Replay introduction" shows it again
-- [ ] The app opens on Home (the first tab, route `/`); picking HNO -> SGO there and searching returns journeys
-- [ ] Train detail and station detail open; "Depart from here" / "Arrive here" on a station fill that field on Home
+- [ ] Launcher shows "Tra cứu Đường sắt" with the green adaptive icon; the splash is Bol on pink (black in dark mode)
+- [ ] First run shows the introduction (never a flash of Home); Continue shows "Chào bạn, mình là Bol"; Get started plays the gate reveal and lands on Home, and Back does not return to it; Settings -> "Xem lại giới thiệu" shows it again
+- [ ] The app opens on Home (the first tab, route `/`); picking HNO -> SGO in the picker and searching returns journeys; swap and the date strip work; the search shows up under Recent
+- [ ] Results: the date switcher changes day; a journey opens train detail with the right segment highlighted
+- [ ] Train detail: the timeline is readable and not covered by the "Hỏi Bol" button; "Đặt vé trên dsvn.vn" opens the booking sheet and then the official site
+- [ ] Station detail opens; "Depart from here" / "Arrive here" fill that field on Home
 - [ ] Map shows tiles (not a blank background) with the line and station markers
 - [ ] The whole line fits on first open
-- [ ] Tapping a pin shows the station card and does not clear it immediately
-- [ ] Tapping empty map clears the card
+- [ ] Tapping a pin shows the station sheet and does not clear it immediately
+- [ ] Tapping empty map clears the sheet
 - [ ] "Show on map" from a station animates to it
-- [ ] The card is not hidden behind the attribution button
-- [ ] Switching language relabels the station labels
-- [ ] The language choice persists across an app restart
-- [ ] Airplane mode shows the error view with Retry, and it recovers afterwards
+- [ ] The sheet is not hidden behind the attribution button
+- [ ] Switching language relabels the screens and the station labels; the choice persists across an app restart
+- [ ] Settings -> Giao diện: Tối, Sáng and Hệ thống switch at once and persist; Hệ thống follows `adb shell cmd uimode night yes|no`
+- [ ] Tab labels fit at font scale 1.3
+- [ ] Airplane mode shows the error view (Bol, oops) with Retry, and it recovers afterwards
 
 ## Assistant
 
@@ -225,12 +247,12 @@ With the API running (`pnpm dev`) and the dev build connected (see above):
 
 - [ ] The "Hỏi Bol" / "Ask Bol" tab (the second tab) opens the assistant
 - [ ] Tapping a suggestion streams an answer
-- [ ] A yellow train code (e.g. SE1) opens train detail
-- [ ] On Map, Results, train and station detail and Settings the floating bubble opens and closes the chat window, and the conversation is the same; it is hidden on Home and on the Ask Bol tab
+- [ ] A train code chip (e.g. SE1) in an answer opens train detail
+- [ ] On Map, Results, train and station detail and Settings the floating "Hỏi Bol" button opens and closes the chat window, and the conversation is the same; it is hidden on Home and on the Ask Bol tab
 - [ ] The English toggle gives an English reply
 - [ ] An out-of-scope question (e.g. "thời tiết Huế?") is politely refused
 - [ ] With the LAN API URL, airplane mode shows a network error with Retry; over USB (adb reverse), stop the API (Ctrl+C) or unplug the cable instead
-- [ ] The keyboard does not cover the input in the chat window
+- [ ] The keyboard does not cover the composer, in the Ask Bol tab or in the chat window
 - [ ] With reduce motion on, the track dot stops animating
 
 ## Smoke test
