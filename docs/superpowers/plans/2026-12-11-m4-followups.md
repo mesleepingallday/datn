@@ -102,7 +102,7 @@ Build these with `feat/redesign`'s components. The section "M4 live-status align
 - The banner has no exit animation.
 - A followed run unfollowed while the follows are still loading after a read timeout can come back.
 - Live screens show no error state when the live feed fails; they keep the last data.
-- On train detail, the "here" row can sit in a collapsed section, an incident that is not the run's own can show as a fallback, and the arrival line still shows after the train has passed.
+- On train detail, the "here" row can sit in a collapsed section, and the arrival line still shows after the train has passed.
 - "Cập nhật" times use the phone clock for `updatedAt`, not the server clock.
 - Follows are pruned against the device date (`vnToday()` in `src/state/follows.tsx`), not server time.
 - The notice cursor advances to the heartbeat `now`. That is safe only while all notices are pre-seeded with the scenario; a real feed that back-fills past-dated notices would be skipped.
@@ -110,4 +110,4 @@ Build these with `feat/redesign`'s components. The section "M4 live-status align
 - The incident page retries on INCIDENT_NOT_FOUND, which cannot succeed; its subtitle can wrap at font scale 1.3.
 - Web train markers and incident pins have no tooltip or accessible name.
 - English copy for a not-yet-known arrival may show a station code instead of a name.
-- Smaller code cleanups: the arrival-line logic is duplicated in `track.tsx` and `LiveStatusCard`; `track.noRuns` is unused; LiveProvider persists the cursor on every heartbeat and does not reset the epoch when the API URL changes; no provider render tests.
+- Smaller code cleanups: the arrival-line logic is duplicated in `track.tsx` and `LiveStatusCard`; LiveProvider persists the cursor on every heartbeat and does not reset the epoch when the API URL changes; no provider render tests.
