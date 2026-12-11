@@ -20,6 +20,16 @@ describe('cn', () => {
   it('a later weight family replaces the earlier one', () => {
     expect(cn('font-semibold', 'font-bold')).toBe('font-bold');
   });
+  it('a weight family replaces font-sans, in either order', () => {
+    expect(cn('font-sans text-base', 'font-medium')).toBe('text-base font-medium');
+    expect(cn('font-medium', 'font-sans')).toBe('font-sans');
+    expect(cn('font-sans', 'font-extrabold')).toBe('font-extrabold');
+  });
+  it('the custom radii replace other radii', () => {
+    expect(cn('rounded-control', 'rounded-full')).toBe('rounded-full');
+    expect(cn('rounded-full', 'rounded-card')).toBe('rounded-card');
+    expect(cn('rounded-sheet', 'rounded-control')).toBe('rounded-control');
+  });
   it('border-hairline counts as a colour, so the kit keeps hairline widths in style', () => {
     expect(cn('border-hairline', 'border-go')).toBe('border-go');
   });
