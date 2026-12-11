@@ -142,12 +142,12 @@ describe('GET /trains/:code/live', () => {
     expect(body.incidents.map((i: any) => [i.id, i.stage])).toEqual([['inc-1', 'handling']]);
   });
 
-  it('of two runs on the line picks the one that left first, listing the other', async () => {
+  it('of two runs on the line picks the one that departed most recently, listing the other', async () => {
     const { body } = await at('2026-12-11 14:30', () => get('/trains/SE9/live'));
-    expect(body.serviceDate).toBe('2026-12-10');
-    expect(body.otherLiveDates).toEqual(['2026-12-11']);
-    const newer = await at('2026-12-11 14:30', () => get('/trains/SE9/live?date=2026-12-11'));
-    expect(newer.body).toMatchObject({ serviceDate: '2026-12-11', otherLiveDates: ['2026-12-10'] });
+    expect(body.serviceDate).toBe('2026-12-11');
+    expect(body.otherLiveDates).toEqual(['2026-12-10']);
+    const older = await at('2026-12-11 14:30', () => get('/trains/SE9/live?date=2026-12-10'));
+    expect(older.body).toMatchObject({ serviceDate: '2026-12-10', otherLiveDates: ['2026-12-11'] });
   });
 
   it('else the next departure, else the run that arrived last', async () => {

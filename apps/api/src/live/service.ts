@@ -235,13 +235,13 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
   }
 
   /**
-   * The run shown when no date is given: the run on the line that left first
-   * (so a run stays the default until it arrives), else the next departure,
-   * else the run that arrived last.
+   * The run shown when no date is given: the run on the line that departed
+   * most recently (what a passenger asking about "SE1" means), else the next
+   * departure, else the run that arrived last.
    */
   function defaultRun(runs: RunState[]): RunState | undefined {
     return (
-      runs.find(isOnLine) ??
+      [...runs].reverse().find(isOnLine) ??
       runs.find((r) => r.phase === 'not_started') ??
       [...runs].reverse().find((r) => r.phase === 'arrived')
     );

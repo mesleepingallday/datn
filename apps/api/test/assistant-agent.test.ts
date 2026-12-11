@@ -178,7 +178,7 @@ describe('runAgent', () => {
       { type: 'text', delta: 'SE1 đang chạy giữa Hà Nội và Đà Nẵng (ước tính).' },
       { type: 'done' },
     ]);
-    // 01:30 VN on the 2nd: the default is the run on the line that left first (30 Nov, past Đà Nẵng).
+    // 01:30 VN on the 2nd: the default is the run on the line that departed most recently (1 Dec, before Đà Nẵng).
     expect(llm.requests[1]!.messages[2]!.parts).toEqual([
       {
         type: 'tool_result',
@@ -186,9 +186,9 @@ describe('runAgent', () => {
         name: 'train_status',
         result: expect.objectContaining({
           train: 'SE1',
-          serviceDate: '2026-11-30',
+          serviceDate: '2026-12-01',
           status: 'on_time',
-          section: { prev: 'Đà Nẵng', next: 'Sài Gòn' },
+          section: { prev: 'Hà Nội', next: 'Đà Nẵng' },
           lastReportAt: null,
           note: expect.stringMatching(/simulated/i),
         }),
