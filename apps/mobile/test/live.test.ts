@@ -5,7 +5,8 @@ import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serial
 import { delayText, minutesBetween, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
 import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
 import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/maplibre-style';
-import { alertFor } from '../src/lib/notify';
+import { createI18n } from '../src/lib/i18n';
+import { alertData, alertFor, alertFromData, alertHref } from '../src/lib/notify';
 
 const base = 'http://x:3000';
 const json = (status: number, body: unknown) =>
@@ -174,18 +175,22 @@ describe('follows', () => {
 describe('alertFor', () => {
   const now = new Date('2026-12-11T03:05:00.000Z');
   const follows: Follow[] = [{ trainCode: 'SE3', serviceDate: '2026-12-10', toCode: 'DNA', addedAt: 'a' }];
-  const opts = { lang: 'vi' as const, seen: new Set<string>(), now, stationName: (c: string) => (c === 'DNA' ? 'Đà Nẵng' : c) };
+  const vi = createI18n('vi');
+  const en = createI18n('en');
+  const tVi = (k: string, p: Record<string, string>) => vi.t(k, p);
+  const tEn = (k: string, p: Record<string, string>) => en.t(k, p);
+  const opts = { lang: 'vi' as const, t: tVi, seen: new Set<string>(), now, stationName: (c: string) => (c === 'DNA' ? 'Đà Nẵng' : c) };
 
   it('alerts with the destination estimate', () => {
     const a = alertFor(notice(), follows, opts);
     expect(a).toMatchObject({ id: 'n1', runKey: 'SE3@2026-12-10', title: 'SE3 chậm', trainCode: 'SE3' });
     expect(a?.body).toBe('Chậm 25 phút. Đến Đà Nẵng dự kiến 12:30');
-    expect(alertFor(notice(), follows, { ...opts, lang: 'en' })?.body).toBe('25 min late. Expected at Đà Nẵng 12:30');
+    expect(alertFor(notice(), follows, { ...opts, lang: 'en' as const, t: tEn })?.body).toBe('25 min late. Expected at Đà Nẵng 12:30');
   });
   it('handles unknown estimate and no toCode', () => {
     const hue = [{ ...follows[0]!, toCode: 'HUE' }];
     expect(alertFor(notice(), hue, opts)?.body).toBe('Chậm 25 phút. Đến HUE chưa xác định');
-    expect(alertFor(notice(), hue, { ...opts, lang: 'en' })?.body).toBe('25 min late. Expected at HUE not yet known');
+    expect(alertFor(notice(), hue, { ...opts, lang: 'en' as const, t: tEn })?.body).toBe('25 min late. Arrival at HUE not yet known');
     expect(alertFor(notice(), [{ ...follows[0]!, toCode: undefined }], opts)?.body).toBe('Chậm 25 phút.');
   });
   it('ignores seen, stale, and unfollowed notices', () => {
@@ -201,6 +206,14 @@ describe('alertFor', () => {
     ];
     const n = notice({ affected: [follows[0]!, two[0]!].map((x) => ({ trainCode: x.trainCode, serviceDate: x.serviceDate })) });
     expect(alertFor(n, two, opts)?.trainCode).toBe('SE1');
+  });
+  it('links to the run and round-trips through notification data', () => {
+    const a = alertFor(notice(), follows, opts)!;
+    expect(alertHref(a)).toBe('/train/SE3?service=2026-12-10');
+    expect(alertFromData(alertData(a))).toEqual({ trainCode: 'SE3', serviceDate: '2026-12-10' });
+    expect(alertFromData({ trainCode: 'SE3', serviceDate: 'nope' })).toBeNull();
+    expect(alertFromData(undefined)).toBeNull();
+    expect(alertFromData({ trainCode: 'x/../y', serviceDate: '2026-12-10' })).toBeNull();
   });
 });
 

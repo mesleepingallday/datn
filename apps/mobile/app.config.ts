@@ -32,6 +32,8 @@ const config: ExpoConfig = {
     ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
     // Native map (MapLibre): raster tiles, no API key.
     '@maplibre/maplibre-react-native',
+    // Local notifications for followed runs (channel `train-updates` is created in code).
+    'expo-notifications',
     [
       'expo-splash-screen',
       {

@@ -23,13 +23,14 @@ import { applyLive } from '../../src/lib/live-join';
 import { vnDayMonth, vnTime } from '../../src/lib/live-format';
 import { segmentIndexes, segmentSummary, timelineRows } from '../../src/lib/timeline';
 import { useFollows } from '../../src/state/follows';
+import { askOnFirstFollow } from '../../src/state/notifications';
 import { useLiveStatus } from '../../src/state/live';
 import { useStationIndex, useTrain, useTrainLive, useTrainRuns } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 
 export default function TrainScreen() {
   const { t } = useTranslation();
-  const { lang } = useSettings();
+  const { lang, notifyEnabled } = useSettings();
   const insets = useSafeAreaInsets();
   const compact = useBreakpoint() === 'compact';
   const params = useLocalSearchParams<{ code?: string; from?: string; to?: string; service?: string }>();
@@ -122,11 +123,11 @@ export default function TrainScreen() {
             label={followed ? t('live.following') : t('live.follow')}
             accessibilityLabel={followed ? `${t('live.following')}. ${t('live.unfollow')}` : t('live.follow')}
             accessibilityState={{ selected: followed }}
-            onPress={() =>
-              followed
-                ? unfollow(code, live.serviceDate)
-                : follow({ trainCode: code, serviceDate: live.serviceDate, fromCode: from, toCode: to })
-            }
+            onPress={() => {
+              if (followed) return unfollow(code, live.serviceDate);
+              follow({ trainCode: code, serviceDate: live.serviceDate, fromCode: from, toCode: to });
+              if (notifyEnabled) void askOnFirstFollow(t);
+            }}
           />
         </>
       ) : null}
