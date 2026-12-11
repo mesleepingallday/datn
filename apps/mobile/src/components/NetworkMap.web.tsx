@@ -41,6 +41,30 @@ function TileTone({ dark }: { dark: boolean }) {
   return null;
 }
 
+/**
+ * Leaflet's zoom buttons and attribution are white by default; give them the theme's surface and
+ * ink so they do not glare on the dark map. Scoped to this map's container.
+ */
+function ControlTone() {
+  const map = useMap();
+  const { colors } = useTheme();
+  useEffect(() => {
+    const el = map.getContainer();
+    const style = document.createElement('style');
+    el.dataset.vrMap = '1';
+    style.textContent = `
+      [data-vr-map] .leaflet-bar { border-color: ${colors.hairline}; }
+      [data-vr-map] .leaflet-bar a { background: ${colors.surface}; color: ${colors.ink}; border-bottom-color: ${colors.hairline}; }
+      [data-vr-map] .leaflet-bar a:hover { background: ${colors.surface2}; }
+      [data-vr-map] .leaflet-control-attribution { background: ${colors.surface}cc; color: ${colors.ink2}; }
+      [data-vr-map] .leaflet-control-attribution a { color: ${colors.go}; }
+    `;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, [map, colors]);
+  return null;
+}
+
 function MapClick({ onClick }: { onClick: () => void }) {
   useMapEvent('click', onClick);
   return null;
@@ -54,6 +78,7 @@ export default function NetworkMap({ line, region, selectedCode, onSelect, lang 
       {/* Top right: the selected-station panel sits at the top left on wide web. */}
       <ZoomControl position="topright" />
       <TileTone dark={scheme === 'dark'} />
+      <ControlTone />
       <FitRegion region={region} />
       <MapClick onClick={() => onSelect(null)} />
       <Polyline positions={line.map((s): [number, number] => [s.lat, s.lng])} pathOptions={{ color: colors.go, weight: 4 }} />
