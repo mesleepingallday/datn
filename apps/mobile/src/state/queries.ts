@@ -51,6 +51,13 @@ export function useNetwork() {
   return useQuery({ queryKey: [apiUrl, 'network'], queryFn: () => api.network(), retry: false });
 }
 
+/** `/network` with the OSM track; the polyline rarely changes, so it is kept for the session. */
+export function useNetworkTrack() {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({ queryKey: [apiUrl, 'network-track'], queryFn: () => api.networkWithTrack(), retry: false, staleTime: Infinity });
+}
+
 /** Query-key roots (after the apiUrl) of live data, for invalidation. */
 export const LIVE_QUERY_ROOTS = ['live', 'train-live', 'train-runs', 'incidents', 'incident'] as const;
 

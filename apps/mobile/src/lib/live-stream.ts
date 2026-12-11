@@ -1,8 +1,12 @@
-import type { NoticeDto } from '@vr/core';
+import type { ClockDto, NoticeDto } from '@vr/core';
 import { ApiError, errorEnvelope } from './api';
 import { createSseParser } from './sse';
 
-export type LiveStreamEvent = { type: 'notice'; notice: NoticeDto } | { type: 'heartbeat'; now: string };
+/** `speed`/`epoch` are present when the server sends them (it always does since M4 PR 2). */
+export type LiveStreamEvent =
+  | { type: 'notice'; notice: NoticeDto }
+  | { type: 'heartbeat'; now: string; speed?: number; epoch?: string }
+  | { type: 'clock'; clock: ClockDto };
 
 function toEvent(name: string, raw: string): LiveStreamEvent | null {
   let v: unknown;
@@ -14,12 +18,36 @@ function toEvent(name: string, raw: string): LiveStreamEvent | null {
   if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;
   if (name === 'notice') return typeof o.id === 'string' ? { type: 'notice', notice: v as NoticeDto } : null;
-  if (name === 'heartbeat') return typeof o.now === 'string' ? { type: 'heartbeat', now: o.now } : null;
+  if (name === 'heartbeat') {
+    if (typeof o.now !== 'string') return null;
+    const ev: LiveStreamEvent = { type: 'heartbeat', now: o.now };
+    if (typeof o.speed === 'number') ev.speed = o.speed;
+    if (typeof o.epoch === 'string') ev.epoch = o.epoch;
+    return ev;
+  }
+  if (name === 'clock') {
+    const ok =
+      typeof o.now === 'string' &&
+      typeof o.demo === 'boolean' &&
+      typeof o.speed === 'number' &&
+      typeof o.epoch === 'string';
+    return ok
+      ? {
+          type: 'clock',
+          clock: {
+            now: o.now as string,
+            demo: o.demo as boolean,
+            speed: o.speed as number,
+            epoch: o.epoch as string,
+          },
+        }
+      : null;
+  }
   return null;
 }
 
 /**
- * GET {baseUrl}/live/stream. Yields notices and heartbeats; completes when the
+ * GET {baseUrl}/live/stream. Yields notices, clock events and heartbeats; completes when the
  * body ends or `signal` aborts (the caller reconnects). Throws ApiError when
  * the connection cannot be made or the server answers non-2xx.
  */

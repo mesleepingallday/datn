@@ -1,4 +1,4 @@
-import type { NetworkStation } from '@vr/core';
+import type { IncidentSummaryDto, NetworkStation, RunSummaryDto } from '@vr/core';
 import type { Lang } from '../lib/i18n';
 import type { Region } from '../lib/map-geometry';
 
@@ -6,8 +6,7 @@ import type { Region } from '../lib/map-geometry';
  * Props shared by NetworkMap.native.tsx (MapLibre) and NetworkMap.web.tsx (leaflet). Colours come
  * from the theme inside each implementation, not from props.
  *
- * Extensible: later layers (M4's `track`, `trains`, `incidents`) are added as optional props
- * here, so the existing callers keep compiling.
+ * The live layers are optional props, so callers without live data keep compiling.
  */
 export type NetworkMapProps = {
   /** Stations in north-to-south line order; the line is drawn through them in this order. */
@@ -18,4 +17,16 @@ export type NetworkMapProps = {
   /** A station code when its marker is pressed, null when the map itself is pressed. */
   onSelect(code: string | null): void;
   lang: Lang;
+  /** The OSM railway track as [lng, lat] pairs; the straight station line is drawn when absent. */
+  track?: [number, number][];
+  /** Live runs, drawn as dots coloured by status. */
+  trains?: RunSummaryDto[];
+  /** Active incidents, drawn as pins. */
+  incidents?: IncidentSummaryDto[];
+  /** `runKey` of the selected train. */
+  selectedTrainKey?: string | null;
+  selectedIncidentId?: string | null;
+  /** A run key when a train dot is pressed. */
+  onSelectTrain?(key: string): void;
+  onSelectIncident?(id: string): void;
 };

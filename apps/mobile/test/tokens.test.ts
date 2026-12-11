@@ -94,6 +94,12 @@ describe('contrast', () => {
     ['ink2', 'surface'],
     ['onGo', 'go'],
     ['onBol', 'bol'],
+    ['go', 'goSoft'],
+    ['warn', 'warnSoft'],
+    ['warn', 'surface'],
+    ['danger', 'dangerSoft'],
+    ['danger', 'surface'],
+    ['onWarn', 'warn'],
   ];
   for (const scheme of ['light', 'dark'] as Scheme[]) {
     for (const [fg, bg] of pairs) {

@@ -14,6 +14,7 @@ const KEYS = {
   theme: 'vr.theme',
   onboarded: 'vr.onboarded',
   recents: 'vr.recents',
+  notify: 'vr.notify',
 } as const;
 type Key = keyof typeof KEYS;
 type Stored = Record<Key, string | null>;
@@ -36,12 +37,15 @@ type Settings = {
   /** Recent searches, the raw stored JSON (null when none). */
   recents: string | null;
   setRecents(json: string): void;
+  /** Alerts for followed runs (system notifications on native, the in-app banner everywhere). On unless stored '0'. */
+  notifyEnabled: boolean;
+  setNotifyEnabled(on: boolean): void;
   ready: boolean;
 };
 
 const SettingsContext = createContext<Settings | null>(null);
 
-const NOTHING_STORED: Stored = { lang: null, apiUrl: null, theme: null, onboarded: null, recents: null };
+const NOTHING_STORED: Stored = { lang: null, apiUrl: null, theme: null, onboarded: null, recents: null, notify: null };
 
 /** Every stored setting in one read; a failed or hung read gives the defaults. */
 async function readStored(): Promise<Stored> {
@@ -75,6 +79,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [themePref, setThemePrefState] = useState<ThemePref>('system');
   const [onboarded, setOnboardedState] = useState(false);
   const [recents, setRecentsState] = useState<string | null>(null);
+  const [notifyEnabled, setNotifyState] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,6 +92,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setThemePrefState(parseThemePref(stored.theme));
       setOnboardedState(stored.onboarded === '1');
       setRecentsState(stored.recents);
+      setNotifyState(stored.notify !== '0');
       setI18n(createI18n(initial));
     });
     return () => {
@@ -123,6 +129,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     safeSet(KEYS.recents, json);
   }, []);
 
+  const setNotifyEnabled = useCallback((on: boolean) => {
+    setNotifyState(on);
+    safeSet(KEYS.notify, on ? null : '0');
+  }, []);
+
   const apiUrl = resolveApiUrl(apiUrlOverride, process.env.EXPO_PUBLIC_API_URL);
   const value = useMemo<Settings>(
     () => ({
@@ -137,6 +148,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setOnboarded,
       recents,
       setRecents,
+      notifyEnabled,
+      setNotifyEnabled,
       ready: i18n !== null,
     }),
     [
@@ -151,6 +164,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setOnboarded,
       recents,
       setRecents,
+      notifyEnabled,
+      setNotifyEnabled,
       i18n,
     ],
   );

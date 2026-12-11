@@ -16,6 +16,7 @@ export const assistant: Translations = {
     route: 'Trains from Hanoi to Da Nang tomorrow',
     stops: 'Which stations does SE1 stop at?',
     station: 'Which trains stop at Hue station?',
+    delay: 'Is SE1 running late today?',
   },
   typing: '…',
   tool: {
@@ -24,6 +25,8 @@ export const assistant: Translations = {
     get_train: 'Checking train details…',
     get_station: 'Checking station details…',
     nearest_stations: 'Finding the nearest stations…',
+    train_status: 'Checking the train status…',
+    incidents: 'Checking incidents on the line…',
     booking_link: 'Getting the booking link…',
   },
   error: {

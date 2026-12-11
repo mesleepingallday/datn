@@ -10,7 +10,9 @@ PR 1 (`feat/m4-live-status`) holds:
 
 PR 1 has no screens, no i18n and no native changes. The rest is listed below.
 
-## PR 2: the screens, built on the redesign
+## PR 2: the screens, built on the redesign (done on `feat/m4-live-screens`)
+
+All items below are built. What was left out is under "Deferred from PR 2" at the end. Native code (notifications, MapLibre overlays) has not been run on a device yet: it needs the new EAS dev build and the phone checklist in the README.
 
 Build these with `feat/redesign`'s components. The section "M4 live-status alignment" in its plan lists the slots it leaves for them.
 
@@ -86,6 +88,26 @@ Build these with `feat/redesign`'s components. The section "M4 live-status align
 - Items from the original M4 that stay deferred: trip reminders, `create_trip`/`schedule_reminder` and the pre-departure checklist.
 
 ## Deferred from the PR 1 review
-- The mobile `live-stream.ts` passes on only `notice` and the heartbeat's `now`. PR 2 must also read `clock` events and the `speed` and `epoch` fields.
+- Done in PR 2: the mobile `live-stream.ts` now also reads `clock` events and the `speed` and `epoch` fields.
 - `/notices` checks whether a stop's incident was announced yet at the window's `until` time, not at the stop's own time. The scenario never writes rows that trigger this.
 - The scenario controls are not atomic. Two `next` calls at once can take the same step, and `start` uses no transaction. Running `start` or `reset` again repairs the state.
+
+## Deferred from PR 2
+- Not run on a device: the native notifications, the MapLibre overlays (train dots, incident pins, OSM credit) and the dev build. Run the README live checklist.
+- Notifications left in the tray from before an app restart are not cleared when the epoch changes; only those posted in the current session are.
+- A notification permission denial is silent: scheduling errors are swallowed.
+- The notification toggle in Settings turns notifications on without the pre-prompt.
+- The banner opens a run by train code only; the same train on a different service date counts as "already open". It also ignores the run's service and encoding when checking if you are on that train.
+- The banner can show before onboarding is finished.
+- The banner has no exit animation.
+- A followed run unfollowed while the follows are still loading after a read timeout can come back.
+- Live screens show no error state when the live feed fails; they keep the last data.
+- On train detail, the "here" row can sit in a collapsed section, and the arrival line still shows after the train has passed.
+- "Cập nhật" times use the phone clock for `updatedAt`, not the server clock.
+- Follows are pruned against the device date (`vnToday()` in `src/state/follows.tsx`), not server time.
+- The notice cursor advances to the heartbeat `now`. That is safe only while all notices are pre-seeded with the scenario; a real feed that back-fills past-dated notices would be skipped.
+- The incident page's "Xem trên bản đồ" focuses the previous station, not the incident pin.
+- The incident page retries on INCIDENT_NOT_FOUND, which cannot succeed; its subtitle can wrap at font scale 1.3.
+- Web train markers and incident pins have no tooltip or accessible name.
+- English copy for a not-yet-known arrival may show a station code instead of a name.
+- Smaller code cleanups: the arrival-line logic is duplicated in `track.tsx` and `LiveStatusCard`; LiveProvider persists the cursor on every heartbeat and does not reset the epoch when the API URL changes; no provider render tests.

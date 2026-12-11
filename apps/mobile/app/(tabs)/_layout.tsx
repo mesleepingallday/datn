@@ -1,5 +1,5 @@
 import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
-import { House, Map } from 'lucide-react-native';
+import { House, Map, Radar } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabBarHeightReporter } from '../../src/components/ChatBubble';
@@ -48,6 +48,7 @@ export default function TabsLayout() {
         name="index"
         options={{ title: t('tabs.home'), headerTitle: t('search.title'), tabBarIcon: tabIcon(House) }}
       />
+      <Tabs.Screen name="track" options={{ title: t('tabs.track'), tabBarIcon: tabIcon(Radar) }} />
       <Tabs.Screen
         name="assistant"
         options={{ title: t('tabs.assistant'), headerShown: false, tabBarIcon: tabIcon('bol') }}
