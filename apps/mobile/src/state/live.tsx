@@ -1,19 +1,10 @@
-import { focusManager, useQueryClient } from "@tanstack/react-query";
-import type { ClockDto, NoticeDto } from "@vr/core";
-import { fetch as expoFetch } from "expo/fetch";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { AppState, Platform } from "react-native";
-import { createApi } from "../lib/api";
-import { nextBackoffMs, streamLive } from "../lib/live-stream";
+import { focusManager, useQueryClient } from '@tanstack/react-query';
+import type { ClockDto, NoticeDto } from '@vr/core';
+import { fetch as expoFetch } from 'expo/fetch';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
+import { createApi } from '../lib/api';
+import { nextBackoffMs, streamLive } from '../lib/live-stream';
 import {
   advanceCursor,
   clockSample,
@@ -22,12 +13,12 @@ import {
   syncCursor,
   watchdogExpired,
   type ClockSample,
-} from "../lib/live-sync";
-import { useFollows } from "./follows";
-import { LIVE_QUERY_ROOTS } from "./queries";
-import { useSettings } from "./settings";
+} from '../lib/live-sync';
+import { useFollows } from './follows';
+import { LIVE_QUERY_ROOTS } from './queries';
+import { useSettings } from './settings';
 
-export type LiveConnection = "connecting" | "open" | "reconnecting";
+export type LiveConnection = 'connecting' | 'open' | 'reconnecting';
 export type NoticeListener = (notice: NoticeDto) => void;
 export type EpochListener = (epoch: string, previous: string | null) => void;
 
@@ -48,16 +39,12 @@ const LiveContext = createContext<LiveValue | null>(null);
 
 const WATCHDOG_CHECK_MS = 5000;
 const SEEN_CAP = 500;
-const streamFetch = (
-  Platform.OS === "web" ? fetch : (expoFetch as unknown as typeof fetch)
-) as typeof fetch;
+const streamFetch = (Platform.OS === 'web' ? fetch : (expoFetch as unknown as typeof fetch)) as typeof fetch;
 
 // React Query's React Native pattern: app foreground = window focus. Web keeps its default listener.
-if (Platform.OS !== "web") {
+if (Platform.OS !== 'web') {
   focusManager.setEventListener((setFocused) => {
-    const sub = AppState.addEventListener("change", (s) =>
-      setFocused(s === "active"),
-    );
+    const sub = AppState.addEventListener('change', (s) => setFocused(s === 'active'));
     return () => sub.remove();
   });
 }
@@ -67,10 +54,10 @@ const sleep = (ms: number, signal: AbortSignal) =>
     const t = setTimeout(done, ms);
     function done() {
       clearTimeout(t);
-      signal.removeEventListener("abort", done);
+      signal.removeEventListener('abort', done);
       resolve();
     }
-    signal.addEventListener("abort", done);
+    signal.addEventListener('abort', done);
   });
 
 export function LiveProvider({ children }: { children: ReactNode }) {
@@ -78,7 +65,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const { ready, getCursor, setCursor } = useFollows();
   const qc = useQueryClient();
 
-  const [connection, setConnection] = useState<LiveConnection>("connecting");
+  const [connection, setConnection] = useState<LiveConnection>('connecting');
   const [clock, setClock] = useState<{
     speed: number;
     epoch: string | null;
@@ -113,7 +100,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         predicate: (q) =>
           q.queryKey[0] === apiUrl &&
           ((LIVE_QUERY_ROOTS as readonly unknown[]).includes(q.queryKey[1]) ||
-            (withClock && q.queryKey[1] === "clock")),
+            (withClock && q.queryKey[1] === 'clock')),
       });
     };
 
@@ -125,8 +112,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         if (c) setCursor(advanceCursor(c, n.at));
         for (const fn of noticeSubs.current) fn(n);
       }
-      if (seenRef.current.size > SEEN_CAP)
-        seenRef.current = new Set([...seenRef.current].slice(-SEEN_CAP / 2));
+      if (seenRef.current.size > SEEN_CAP) seenRef.current = new Set([...seenRef.current].slice(-SEEN_CAP / 2));
       return fresh.length;
     };
 
@@ -141,11 +127,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       advance: boolean,
       demo?: boolean,
     ) => {
-      const sample = clockSample(
-        now,
-        speed ?? sampleRef.current?.speed ?? 1,
-        Date.now(),
-      );
+      const sample = clockSample(now, speed ?? sampleRef.current?.speed ?? 1, Date.now());
       if (sample) sampleRef.current = sample;
       setClock((c) => {
         const next = {
@@ -153,11 +135,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           epoch: epoch ?? c.epoch,
           demo: demo ?? c.demo,
         };
-        return next.speed === c.speed &&
-          next.epoch === c.epoch &&
-          next.demo === c.demo
-          ? c
-          : next;
+        return next.speed === c.speed && next.epoch === c.epoch && next.demo === c.demo ? c : next;
       });
       if (!epoch) return;
       const prev = epochRef.current;
@@ -175,7 +153,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       const c = getCursor();
       if (!c) return;
       try {
-        emit(await api.notices(c.since));
+        const list = await api.notices(c.since);
+        if (!life.signal.aborted) emit(list); // unmounted or apiUrl changed meanwhile: drop it
       } catch {
         // the next reconnect or foreground tries again
       }
@@ -185,8 +164,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       if (watchdogExpired(lastEventMs, Date.now())) kickRef.current?.();
     }, WATCHDOG_CHECK_MS);
 
-    const appState = AppState.addEventListener("change", (s) => {
-      if (s === "active") kickRef.current?.();
+    const appState = AppState.addEventListener('change', (s) => {
+      if (s === 'active') kickRef.current?.();
     });
 
     void (async () => {
@@ -196,7 +175,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         const conn = new AbortController();
         const pause = new AbortController();
         const abortConn = () => conn.abort();
-        life.signal.addEventListener("abort", abortConn);
+        life.signal.addEventListener('abort', abortConn);
         // A kick drops the connection, or cuts the backoff wait short.
         kickRef.current = () => {
           conn.abort();
@@ -204,47 +183,49 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         };
         lastEventMs = Date.now();
         caughtUp = false;
-        setConnection(first ? "connecting" : "reconnecting");
+        setConnection(first ? 'connecting' : 'reconnecting');
         try {
           for await (const ev of streamLive(apiUrl, {
             fetchImpl: streamFetch,
             signal: conn.signal,
           })) {
+            // Every await (the stream, the catch-up) can resume after unmount or an apiUrl change.
+            if (life.signal.aborted) break;
             lastEventMs = Date.now();
             attempt = 0;
-            if (ev.type === "clock") {
+            if (ev.type === 'clock') {
               const c: ClockDto = ev.clock;
-              qc.setQueryData([apiUrl, "clock"], c);
+              qc.setQueryData([apiUrl, 'clock'], c);
               onReading(c.now, c.speed, c.epoch, caughtUp, c.demo);
               invalidate(false);
               if (!caughtUp) {
                 caughtUp = true;
-                setConnection("open");
+                setConnection('open');
                 await catchUp();
+                if (life.signal.aborted) break;
                 const cur = getCursor();
                 if (cur) setCursor(advanceCursor(cur, c.now));
               }
-            } else if (ev.type === "heartbeat") {
+            } else if (ev.type === 'heartbeat') {
               onReading(ev.now, ev.speed, ev.epoch, caughtUp);
             } else if (emit([ev.notice]) > 0) invalidate(false);
           }
         } catch {
           // ApiError: fall through to back off
         } finally {
-          life.signal.removeEventListener("abort", abortConn);
+          life.signal.removeEventListener('abort', abortConn);
         }
         if (life.signal.aborted) break;
         first = false;
-        setConnection("reconnecting");
+        setConnection('reconnecting');
         // A kick (foreground / watchdog) after a healthy stream reconnects at once.
-        const wait =
-          conn.signal.aborted && attempt === 0 ? 0 : nextBackoffMs(attempt);
+        const wait = conn.signal.aborted && attempt === 0 ? 0 : nextBackoffMs(attempt);
         attempt++;
         const stop = () => pause.abort();
-        life.signal.addEventListener("abort", stop);
+        life.signal.addEventListener('abort', stop);
         // A kick during the connection already aborted `pause`; only a kick during the wait should cut it.
         if (wait > 0 && !pause.signal.aborted) await sleep(wait, pause.signal);
-        life.signal.removeEventListener("abort", stop);
+        life.signal.removeEventListener('abort', stop);
       }
     })();
 
@@ -284,6 +265,6 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
 export function useLiveStatus(): LiveValue {
   const v = useContext(LiveContext);
-  if (!v) throw new Error("useLiveStatus must be used inside LiveProvider");
+  if (!v) throw new Error('useLiveStatus must be used inside LiveProvider');
   return v;
 }

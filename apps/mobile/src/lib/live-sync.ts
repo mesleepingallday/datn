@@ -1,24 +1,16 @@
-import type { NoticeDto } from "@vr/core";
+import type { NoticeDto } from '@vr/core';
 
 /** No stream event (heartbeats come every 15 s) for this long means the connection is dead. */
 export const WATCHDOG_MS = 30_000;
 
-export function watchdogExpired(
-  lastEventMs: number,
-  nowMs: number,
-  timeoutMs: number = WATCHDOG_MS,
-): boolean {
+export function watchdogExpired(lastEventMs: number, nowMs: number, timeoutMs: number = WATCHDOG_MS): boolean {
   return nowMs - lastEventMs > timeoutMs;
 }
 
 /** A server time reading taken at local time `localMs`; server time runs `speed`× local time. */
 export type ClockSample = { serverMs: number; localMs: number; speed: number };
 
-export function clockSample(
-  serverIso: string,
-  speed: number,
-  localMs: number,
-): ClockSample | null {
+export function clockSample(serverIso: string, speed: number, localMs: number): ClockSample | null {
   const serverMs = Date.parse(serverIso);
   if (Number.isNaN(serverMs)) return null;
   return {
@@ -53,20 +45,14 @@ export function syncCursor(
 }
 
 /** Moves the cursor to `atIso` if that is later; otherwise returns it unchanged. */
-export function advanceCursor(
-  cursor: NoticeCursor,
-  atIso: string,
-): NoticeCursor {
+export function advanceCursor(cursor: NoticeCursor, atIso: string): NoticeCursor {
   const at = Date.parse(atIso);
   if (Number.isNaN(at) || at <= Date.parse(cursor.since)) return cursor;
   return { ...cursor, since: atIso };
 }
 
 /** Notices not in `seen` and not repeated in the list, oldest first. Does not modify `seen`. */
-export function freshNotices(
-  seen: ReadonlySet<string>,
-  notices: readonly NoticeDto[],
-): NoticeDto[] {
+export function freshNotices(seen: ReadonlySet<string>, notices: readonly NoticeDto[]): NoticeDto[] {
   const ids = new Set(seen);
   const out: NoticeDto[] = [];
   for (const x of notices) {

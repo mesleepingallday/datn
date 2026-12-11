@@ -1,12 +1,12 @@
-import type { ClockDto, NoticeDto } from "@vr/core";
-import { ApiError, errorEnvelope } from "./api";
-import { createSseParser } from "./sse";
+import type { ClockDto, NoticeDto } from '@vr/core';
+import { ApiError, errorEnvelope } from './api';
+import { createSseParser } from './sse';
 
 /** `speed`/`epoch` are present when the server sends them (it always does since M4 PR 2). */
 export type LiveStreamEvent =
-  | { type: "notice"; notice: NoticeDto }
-  | { type: "heartbeat"; now: string; speed?: number; epoch?: string }
-  | { type: "clock"; clock: ClockDto };
+  | { type: 'notice'; notice: NoticeDto }
+  | { type: 'heartbeat'; now: string; speed?: number; epoch?: string }
+  | { type: 'clock'; clock: ClockDto };
 
 function toEvent(name: string, raw: string): LiveStreamEvent | null {
   let v: unknown;
@@ -15,28 +15,25 @@ function toEvent(name: string, raw: string): LiveStreamEvent | null {
   } catch {
     return null;
   }
-  if (typeof v !== "object" || v === null) return null;
+  if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;
-  if (name === "notice")
-    return typeof o.id === "string"
-      ? { type: "notice", notice: v as NoticeDto }
-      : null;
-  if (name === "heartbeat") {
-    if (typeof o.now !== "string") return null;
-    const ev: LiveStreamEvent = { type: "heartbeat", now: o.now };
-    if (typeof o.speed === "number") ev.speed = o.speed;
-    if (typeof o.epoch === "string") ev.epoch = o.epoch;
+  if (name === 'notice') return typeof o.id === 'string' ? { type: 'notice', notice: v as NoticeDto } : null;
+  if (name === 'heartbeat') {
+    if (typeof o.now !== 'string') return null;
+    const ev: LiveStreamEvent = { type: 'heartbeat', now: o.now };
+    if (typeof o.speed === 'number') ev.speed = o.speed;
+    if (typeof o.epoch === 'string') ev.epoch = o.epoch;
     return ev;
   }
-  if (name === "clock") {
+  if (name === 'clock') {
     const ok =
-      typeof o.now === "string" &&
-      typeof o.demo === "boolean" &&
-      typeof o.speed === "number" &&
-      typeof o.epoch === "string";
+      typeof o.now === 'string' &&
+      typeof o.demo === 'boolean' &&
+      typeof o.speed === 'number' &&
+      typeof o.epoch === 'string';
     return ok
       ? {
-          type: "clock",
+          type: 'clock',
           clock: {
             now: o.now as string,
             demo: o.demo as boolean,
@@ -61,13 +58,13 @@ export async function* streamLive(
   const { fetchImpl, signal } = opts;
   let res: Response;
   try {
-    res = await fetchImpl(`${baseUrl.replace(/\/+$/, "")}/live/stream`, {
-      headers: { accept: "text/event-stream" },
+    res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/live/stream`, {
+      headers: { accept: 'text/event-stream' },
       signal,
     });
   } catch {
     if (signal?.aborted) return;
-    throw new ApiError(0, "NETWORK", "Network request failed");
+    throw new ApiError(0, 'NETWORK', 'Network request failed');
   }
 
   if (res.status < 200 || res.status >= 300) {
@@ -77,21 +74,10 @@ export async function* streamLive(
     } catch {
       // not JSON
     }
-    if (!envelope)
-      throw new ApiError(
-        res.status,
-        "BAD_RESPONSE",
-        `Unexpected response (HTTP ${res.status})`,
-      );
-    throw new ApiError(
-      res.status,
-      envelope.code,
-      envelope.message,
-      envelope.candidates,
-    );
+    if (!envelope) throw new ApiError(res.status, 'BAD_RESPONSE', `Unexpected response (HTTP ${res.status})`);
+    throw new ApiError(res.status, envelope.code, envelope.message, envelope.candidates);
   }
-  if (!res.body)
-    throw new ApiError(res.status, "BAD_RESPONSE", "Response had no body");
+  if (!res.body) throw new ApiError(res.status, 'BAD_RESPONSE', 'Response had no body');
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -105,9 +91,7 @@ export async function* streamLive(
         return; // dropped or aborted: the caller reconnects
       }
       if (chunk.done) return;
-      for (const m of parser.feed(
-        decoder.decode(chunk.value, { stream: true }),
-      )) {
+      for (const m of parser.feed(decoder.decode(chunk.value, { stream: true }))) {
         const ev = toEvent(m.event, m.data);
         if (ev) yield ev;
       }
