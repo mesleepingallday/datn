@@ -36,7 +36,7 @@ const trains: Train[] = [
   },
 ];
 
-const ctx = { today: '2026-12-02' }; // a Wednesday
+const ctx = { today: '2026-12-02', now: new Date('2026-12-02T05:00:00Z') }; // a Wednesday
 
 let db: Db;
 beforeAll(async () => {
@@ -216,15 +216,17 @@ describe('runTool', () => {
 });
 
 describe('toolDecls', () => {
-  it('declares all five tools', () => {
+  it('declares all seven tools', () => {
     expect(toolDecls().map((d) => d.name)).toEqual([
       'search_trains',
       'get_train',
       'get_station',
       'nearest_stations',
       'booking_link',
+      'train_status',
+      'incidents',
     ]);
-    expect(tools).toHaveLength(5);
+    expect(tools).toHaveLength(7);
   });
 
   it('produces plain Gemini-friendly JSON schemas with required fields', () => {
@@ -242,6 +244,18 @@ describe('toolDecls', () => {
     expect(byName.get_station!.parameters).toMatchObject({ required: ['code_or_name'] });
     expect(byName.nearest_stations!.parameters).toMatchObject({ required: ['lat', 'lng'] });
     expect(byName.booking_link!.parameters).not.toHaveProperty('required');
+    expect(byName.train_status!.parameters).toEqual({
+      type: 'object',
+      properties: {
+        code: { type: 'string', minLength: 1, description: expect.stringMatching(/Train code/) },
+        date: { type: 'string', description: expect.stringMatching(/YYYY-MM-DD/) },
+      },
+      required: ['code'],
+    });
+    expect(byName.incidents!.parameters).toEqual({
+      type: 'object',
+      properties: { active: { type: 'boolean', description: expect.any(String) } },
+    });
     for (const d of toolDecls()) {
       expect(d.description.length).toBeGreaterThan(20);
       const json = JSON.stringify(d.parameters);

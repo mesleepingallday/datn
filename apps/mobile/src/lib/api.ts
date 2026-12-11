@@ -1,4 +1,18 @@
-import type { Journey, LocalDate, NetworkStation, Station, StationCall, Train } from '@vr/core';
+import type {
+  ClockDto,
+  IncidentDetailDto,
+  IncidentSummaryDto,
+  Journey,
+  LiveSnapshotDto,
+  LocalDate,
+  NetworkStation,
+  NoticeDto,
+  RunDetailDto,
+  Station,
+  StationCall,
+  Train,
+  TrainRunsDto,
+} from '@vr/core';
 
 /** A journey as it travels over JSON: instants are ISO strings, not Dates. */
 export type JourneyDto = Omit<Journey, 'departAt' | 'arriveAt'> & { departAt: string; arriveAt: string };
@@ -31,7 +45,18 @@ export type Api = {
   train(code: string): Promise<Train>;
   search(p: { from: string; to: string; date?: LocalDate }): Promise<JourneyDto[]>;
   network(): Promise<NetworkStation[]>;
+  /** `/network` with the optional track polyline ([lng, lat] pairs; absent on an old server). */
+  networkWithTrack(): Promise<NetworkResponse>;
+  clock(): Promise<ClockDto>;
+  live(): Promise<LiveSnapshotDto>;
+  trainRuns(code: string): Promise<TrainRunsDto>;
+  trainLive(code: string, date?: LocalDate): Promise<RunDetailDto>;
+  incidents(active?: boolean): Promise<IncidentSummaryDto[]>;
+  incident(id: string): Promise<IncidentDetailDto>;
+  notices(since: string): Promise<NoticeDto[]>;
 };
+
+export type NetworkResponse = { line: NetworkStation[]; track?: [number, number][] };
 
 function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   try {
@@ -100,6 +125,14 @@ export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, time
     trains: () => request('/trains'),
     train: (code) => request(`/trains/${seg(code)}`),
     search: ({ from, to, date }) => request('/search', { from, to, date }),
-    network: () => request<{ line: NetworkStation[] }>('/network').then((b) => b.line),
+    network: () => request<NetworkResponse>('/network').then((b) => b.line),
+    networkWithTrack: () => request<NetworkResponse>('/network'),
+    clock: () => request('/clock'),
+    live: () => request('/live'),
+    trainRuns: (code) => request(`/trains/${seg(code)}/runs`),
+    trainLive: (code, date) => request(`/trains/${seg(code)}/live`, { date }),
+    incidents: (active) => request('/incidents', { active: active ? '1' : undefined }),
+    incident: (id) => request(`/incidents/${seg(id)}`),
+    notices: (since) => request('/notices', { since }),
   };
 }

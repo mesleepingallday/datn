@@ -12,11 +12,13 @@
     "mobile": "pnpm --filter @vr/mobile start",
     "mobile:web": "pnpm --filter @vr/mobile web",
     "dev": "pnpm --filter @vr/api dev",
+    "demo": "pnpm --silent --filter @vr/api demo",
     "db:seed": "pnpm --filter @vr/db db:seed",
     "db:generate": "pnpm --filter @vr/db db:generate",
     "db:migrate": "pnpm --filter @vr/db db:migrate",
     "data:check": "pnpm --filter @vr/db data:check",
-    "data:convert": "pnpm --filter @vr/scraper data:convert"
+    "data:convert": "pnpm --filter @vr/scraper data:convert",
+    "data:track": "pnpm --filter @vr/scraper data:track"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -108,6 +108,34 @@ function duplicates(codes: string[]): string[] {
   return [...dup];
 }
 
+const trackPointSchema = z.object({
+  lat: z.number().finite().min(8).max(24),
+  lng: z.number().finite().min(102).max(110),
+  km: z.number().finite(),
+});
+
+export type TrackValidationResult = { ok: true; pointCount: number } | { ok: false; errors: string[] };
+
+/** Validates the shape of `data/curated/line-track.json`. */
+export function validateTrack(track: unknown): TrackValidationResult {
+  const points = (track as { points?: unknown } | null)?.points;
+  if (!Array.isArray(points)) return { ok: false, errors: ['track: points must be an array'] };
+  const errors: string[] = [];
+  if (points.length < 2) errors.push('track: needs at least 2 points');
+  let prevKm: number | null = null;
+  for (const [i, raw] of points.entries()) {
+    const r = trackPointSchema.safeParse(raw);
+    if (!r.success) {
+      errors.push(...formatIssues(`track point[${i}]`, r.error));
+      prevKm = null;
+      continue;
+    }
+    if (prevKm !== null && r.data.km <= prevKm) errors.push(`track point[${i}]: km must be strictly increasing`);
+    prevKm = r.data.km;
+  }
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, pointCount: points.length };
+}
+
 export function validateDataset(stationsInput: unknown, trainsInput: unknown): ValidationResult {
   const errors: string[] = [];
   const stations = parseList(stationsInput, stationSchema, 'station', errors);

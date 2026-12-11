@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { LinePoint } from '@vr/core';
 import { createDb, migrate } from './client';
 import { validateDataset } from './dataset';
 import { seedDataset } from './seed';
@@ -13,11 +14,17 @@ if (!result.ok) {
   process.exit(1);
 }
 
+const trackFile = 'line-track.json';
+const track = existsSync(`${dir}${trackFile}`) ? (read(trackFile) as { points: LinePoint[] }).points : undefined;
+
 const db = await createDb();
 try {
   await migrate(db);
-  await seedDataset(db, result.data);
-  console.log(`seeded ${result.data.stations.length} stations, ${result.data.trains.length} trains`);
+  await seedDataset(db, track ? { ...result.data, track } : result.data);
+  console.log(
+    `seeded ${result.data.stations.length} stations, ${result.data.trains.length} trains` +
+      (track ? `, ${track.length} track points` : ''),
+  );
 } finally {
   await db.$client.close();
 }

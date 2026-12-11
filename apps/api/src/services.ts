@@ -33,8 +33,9 @@ export type SearchTripsResult = { from: Station; to: Station; date: string; jour
 export async function searchTrips(
   db: Db,
   input: { from: string; to: string; date?: string | undefined },
+  now: Date = new Date(),
 ): Promise<ServiceResult<SearchTripsResult>> {
-  const date = input.date || vnToday();
+  const date = input.date || vnToday(now);
   if (!isValidLocalDate(date)) return fail('INVALID_DATE', 'date must be a valid YYYY-MM-DD');
   const [from, to] = await Promise.all([resolveOrFail(db, input.from), resolveOrFail(db, input.to)]);
   if (!from.ok) return from;
@@ -49,9 +50,14 @@ export async function searchTrips(
   });
 }
 
+/** "SE 1", "se-1" -> "SE1". */
+export function normalizeTrainCode(code: string): string {
+  return code.replace(/[\s-]+/g, '').toUpperCase();
+}
+
 /** Look up a train by code; "SE 1", "se-1" -> "SE1". */
 export async function trainByCode(db: Db, code: string) {
-  const train = await getTrain(db, code.replace(/[\s-]+/g, '').toUpperCase());
+  const train = await getTrain(db, normalizeTrainCode(code));
   return train ? ok(train) : fail('TRAIN_NOT_FOUND', 'Train not found');
 }
 

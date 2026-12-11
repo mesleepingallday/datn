@@ -108,7 +108,7 @@ export async function* runAgent(input: RunAgentInput): AsyncGenerator<AgentEvent
       for (const c of calls) {
         if (signal?.aborted) return;
         yield { type: 'tool', name: c.name, phase: 'start' };
-        const result = await runTool(db, c.name, c.args, { today });
+        const result = await runTool(db, c.name, c.args, { today, now });
         yield { type: 'tool', name: c.name, phase: 'end' };
         results.push({ type: 'tool_result', id: c.id, name: c.name, result });
       }

@@ -43,6 +43,27 @@ Station codes are the official Vietnam Railways codes (Ha Noi `HNO`, Sai Gon `SG
 
 `from`/`to` accept a code, a Vietnamese or English name, or an alias (`Saigon`, `TP HCM`, `Danang`), ignoring accents, case and spaces; an input matching several stations returns 400 `AMBIGUOUS_STATION` with `error.candidates`. `date` (YYYY-MM-DD) defaults to today in Vietnam time. Each journey has UTC instants (`departAt`/`arriveAt`) plus `boardingDate` and `departLocal`/`arriveLocal` in Vietnam time.
 
+## Live status
+
+Live status shows where a train is, its delay, the expected times ahead, and any incident on the line. Vietnam Railways publishes no live data, so M4 computes all of this from the timetable and a **simulated operations feed** (ADR-0003). The track shape comes from OpenStreetMap: run `pnpm data:track`, or `pnpm data:track --offline` to reuse the committed capture.
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /clock` | Server time, demo flag, speed, scenario epoch |
+| `GET /live` | Every run on the line, plus the active incidents |
+| `GET /trains/:code/runs` | Runs of one train that are on the line or leave next |
+| `GET /trains/:code/live?date=` | One run: position, stops with expected times, incidents |
+| `GET /incidents?active=1` | Incidents and their stage |
+| `GET /incidents/:id` | One incident with its updates and affected runs |
+| `GET /notices?since=` | Significant changes since an ISO time (24 h at most) |
+| `GET /live/stream` | SSE stream of `clock`, `notice` and `heartbeat` events |
+
+### Demo scenario
+1. Set `OPS_KEY` in `apps/api/.env`. Without it, `/ops/*` is turned off.
+2. Run `pnpm demo start`, then `pnpm demo next` for each step. `pnpm demo status` shows where you are, and `pnpm demo reset` puts everything back.
+
+The script for the defense is in `docs/demo/live-incident.md`. Stop the API before `pnpm db:seed`, because PGlite allows only one process at a time.
+
 ## Phone access
 
 1. Connect the phone and laptop to the same Wi-Fi.
@@ -217,7 +238,7 @@ With the API running (`pnpm dev`) and the dev build connected (see above):
 ./scripts/smoke.sh http://localhost:3000    # or the LAN / tunnel URL
 ```
 
-Prints `SMOKE OK` and exits 0, or prints the failure and exits 1.
+It checks search, the network with its track, the clock, the live snapshot, the runs of SE1, the active incidents, and that the live stream opens with a clock event. It prints `SMOKE OK` and exits 0, or prints the failure and exits 1.
 
 ## Tests
 
