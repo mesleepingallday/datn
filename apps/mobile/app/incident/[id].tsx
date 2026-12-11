@@ -132,7 +132,7 @@ export default function IncidentScreen() {
               variant="secondary"
               icon={MapIcon}
               label={t('incident.viewOnMap')}
-              onPress={() => router.navigate({ pathname: '/map', params: { focus: data.prevStationCode, k: String(Date.now()) } })}
+              onPress={() => router.navigate({ pathname: '/map', params: { incident: data.id, k: String(Date.now()) } })}
             />
           </View>
 
