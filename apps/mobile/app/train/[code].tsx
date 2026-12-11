@@ -8,6 +8,7 @@ import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { BookingSheet } from '../../src/components/train/BookingSheet';
 import { Timeline } from '../../src/components/train/Timeline';
 import { TrainHero } from '../../src/components/train/TrainHero';
+import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { ScreenHeader } from '../../src/components/ui/screen-header';
 import { Text } from '../../src/components/ui/text';
@@ -22,6 +23,7 @@ export default function TrainScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
   const insets = useSafeAreaInsets();
+  const compact = useBreakpoint() === 'compact';
   const params = useLocalSearchParams<{ code?: string; from?: string; to?: string; service?: string }>();
   const { code = '', from, to } = params;
   const service = params.service && isValidLocalDate(params.service) ? params.service : undefined;
@@ -81,15 +83,18 @@ export default function TrainScreen() {
         <Text variant="footnote" className="pb-2 text-ink-2">
           {t('train.legend')}
         </Text>
-        <Timeline
-          rows={rows}
-          service={service}
-          lang={lang}
-          nameOf={nameOf}
-          expanded={expanded}
-          onToggle={(side) => setExpanded((e) => ({ ...e, [side]: !e[side] }))}
-          onPressStation={(stationCode) => router.push({ pathname: '/station/[code]', params: { code: stationCode } })}
-        />
+        {/* Phones: keep the km column clear of the floating "Hỏi Bol" button at the bottom right. */}
+        <View style={compact ? { paddingRight: 60 } : undefined}>
+          <Timeline
+            rows={rows}
+            service={service}
+            lang={lang}
+            nameOf={nameOf}
+            expanded={expanded}
+            onToggle={(side) => setExpanded((e) => ({ ...e, [side]: !e[side] }))}
+            onPressStation={(stationCode) => router.push({ pathname: '/station/[code]', params: { code: stationCode } })}
+          />
+        </View>
       </ScrollView>
       <BookingSheet visible={booking} onClose={() => setBooking(false)} trip={trip} />
     </Screen>
