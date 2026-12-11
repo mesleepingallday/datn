@@ -84,3 +84,8 @@ Build these with `feat/redesign`'s components. The section "M4 live-status align
   - a separate check of the Huế–Đà Nẵng (Hải Vân) segment against the km difference
 - Confirm whether the dsvn station km are chainage (lý trình) or fare distance.
 - Items from the original M4 that stay deferred: trip reminders, `create_trip`/`schedule_reminder` and the pre-departure checklist.
+
+## Deferred from the PR 1 review
+- The mobile `live-stream.ts` passes on only `notice` and the heartbeat's `now`. PR 2 must also read `clock` events and the `speed` and `epoch` fields.
+- `/notices` checks whether a stop's incident was announced yet at the window's `until` time, not at the stop's own time. The scenario never writes rows that trigger this.
+- The scenario controls are not atomic. Two `next` calls at once can take the same step, and `start` uses no transaction. Running `start` or `reset` again repairs the state.
