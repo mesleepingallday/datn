@@ -1,10 +1,27 @@
 export const results = {
   title: 'Kết quả',
+  route: '{{from}} → {{to}}',
+  count_other: '{{count}} chuyến',
   empty: 'Không có chuyến tàu nào trong ngày này.',
-  estimateNote: 'Giờ đến là ước tính vì ga đến không công bố giờ tàu đến.',
+  emptyTitle: 'Không có tàu ngày này',
+  emptyHint: 'Thử chọn một ngày khác bên dưới.',
+  estimateNote: 'Giờ đến ước tính: ga đến chỉ công bố giờ đi.',
   dayBadge_other: '+{{count}} ngày',
   duration: '{{hours}} giờ {{minutes}} phút',
+  durationShort: '{{hours}}h {{minutes}}',
   stops_other: '{{count}} ga dừng giữa',
   distance: '{{km}} km',
   invalidDate: 'Ngày không hợp lệ. Vui lòng quay lại và chọn lại ngày đi.',
+  loading: 'Đang tìm chuyến tàu',
+  tag: {
+    fastest: 'Nhanh nhất',
+    overnight: 'Tàu đêm',
+  },
+  a11y: {
+    row: 'Tàu {{train}}, từ {{from}} lúc {{dep}} đến {{to}} lúc {{arr}}{{day}}, đi {{duration}}',
+    approxArr: 'khoảng {{time}}',
+    nextDay_other: ', sau {{count}} ngày',
+    facts: '{{stops}}, {{km}} km',
+    open: 'Mở chi tiết tàu',
+  },
 } as const;

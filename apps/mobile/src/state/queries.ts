@@ -41,6 +41,7 @@ export function useSearch(params: { from: string; to: string; date?: LocalDate; 
     queryFn: () => api.search(params),
     retry: false,
     enabled: params.enabled ?? true,
+    placeholderData: keepPreviousData,
   });
 }
 
