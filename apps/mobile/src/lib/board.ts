@@ -1,5 +1,7 @@
-const WEEKDAY_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-const WEEKDAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+import { WEEKDAY_EN, WEEKDAY_VI } from './dates';
+
+/** The weekday tables now live in `dates.ts`; re-exported until T11 deletes this file. */
+export { WEEKDAY_EN, WEEKDAY_VI };
 const GLYPHS = 'ABCDEFGHKLMNPRSTU0123456789';
 
 const pad = (n: number) => String(n).padStart(2, '0');

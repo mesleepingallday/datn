@@ -9,6 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { fabBottom, fabVisibleFor } from '../lib/chat-fab';
+import { useFabLiftValue } from '../state/fab-lift';
 import { useChat } from '../state/chat';
 import { space, TOUCH } from '../theme';
 import { ChatPanel } from './ChatPanel';
@@ -125,6 +126,7 @@ export function ChatBubble() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDims();
   const keyboardVisible = useKeyboardState((s) => s.isVisible);
+  const lift = useFabLiftValue();
   const barHeight = useSyncExternalStore(subscribeTabBarHeight, readTabBarHeight, readTabBarHeight);
   const visible = fabVisibleFor(pathname);
 
@@ -139,7 +141,7 @@ export function ChatBubble() {
     onTabRoute: segments[0] === '(tabs)',
     tabBarHeight: barHeight,
     insetBottom: insets.bottom,
-  });
+  }) + lift; // raised by an open bottom sheet (useFabLift)
   const windowBottom = bottom + BUTTON + space.sm;
   const windowHeight = Math.min(height * 0.75, height - windowBottom - insets.top - space.sm);
 

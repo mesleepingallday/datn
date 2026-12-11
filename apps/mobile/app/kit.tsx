@@ -45,6 +45,19 @@ import { useBreakpoint } from '../src/hooks/useBreakpoint';
 import { ApiError } from '../src/lib/api';
 import { atLeast } from '../src/lib/breakpoints';
 import { cn } from '../src/lib/utils';
+import { formatKm } from '../src/lib/line-diagram';
+import { LineDiagram } from '../src/components/line/LineDiagram';
+import { LocatorBar } from '../src/components/line/LocatorBar';
+import { RouteLine } from '../src/components/line/RouteLine';
+import { DayDivider, RailRow, type RailDot, type RailSeg } from '../src/components/line/TimelineRail';
+import { Sheet } from '../src/components/ui/sheet';
+import { Skeleton } from '../src/components/ui/skeleton';
+import { Time } from '../src/components/ui/time';
+import { TrainStub } from '../src/components/ui/train-stub';
+import { WeekStrip } from '../src/components/ui/week-strip';
+import { useFabLift } from '../src/state/fab-lift';
+import { useNetwork } from '../src/state/queries';
+import { useSettings } from '../src/state/settings';
 
 const noop = () => {};
 
@@ -454,6 +467,168 @@ function StateSection() {
   );
 }
 
+// ---- Kit B (T4): times, stubs, week strip, skeleton, sheet, the line ----
+
+/** HNO→DNA on SE3 (real timetable): dep 19:20, arr ~10:43 next day, 15 h 23 min. */
+const SE3_STOPS: { code: string; name: string; time: string; day: number }[] = [
+  { code: 'HNO', name: 'Hà Nội', time: '19:20', day: 0 },
+  { code: 'PLY', name: 'Phủ Lý', time: '20:24', day: 0 },
+  { code: 'NDI', name: 'Nam Định', time: '21:00', day: 0 },
+  { code: 'NBI', name: 'Ninh Bình', time: '21:36', day: 0 },
+  { code: 'THO', name: 'Thanh Hóa', time: '22:41', day: 0 },
+  { code: 'VIN', name: 'Vinh', time: '01:00', day: 1 },
+  { code: 'DHO', name: 'Đồng Hới', time: '04:57', day: 1 },
+  { code: 'DHA', name: 'Đông Hà', time: '06:38', day: 1 },
+  { code: 'HUE', name: 'Huế', time: '07:55', day: 1 },
+  { code: 'DNA', name: 'Đà Nẵng', time: '10:43', day: 1 },
+];
+
+function TimeSection() {
+  return (
+    <Section title="Time, TrainStub" note="Fixed slot ≈3.2 em × font scale; ~ has its own gutter, — fits the slot.">
+      <View className="gap-1 self-start">
+        {[
+          { v: '11:11', a: false },
+          { v: '07:05', a: true },
+          { v: null, a: false },
+          { v: '19:20', a: false },
+        ].map((x, i) => (
+          <View key={i} className="flex-row items-center gap-3">
+            <Time value={x.v} approx={x.a} gutter size="timeline" />
+            <Time value={x.v} approx={x.a} gutter size="xl" />
+            <Time value={x.v} approx={x.a} gutter size="footnote" className="text-ink-2" />
+          </View>
+        ))}
+      </View>
+      <View className="flex-row flex-wrap items-center gap-3">
+        <TrainStub code="SE3" />
+        <TrainStub code="SE1" onPress={noop} />
+        <TrainStub code="TN1" size="md" onPress={noop} />
+      </View>
+    </Section>
+  );
+}
+
+function WeekSection() {
+  const [date, setDate] = useState('2026-12-12');
+  return (
+    <Section title="WeekStrip" note="14 days from today; two lines per chip; selected is go-soft.">
+      <WeekStrip start="2026-12-11" value={date} onChange={setDate} />
+      <Label>{date}</Label>
+    </Section>
+  );
+}
+
+function SkeletonSection() {
+  return (
+    <Section title="Skeleton" note="Surface-2 blocks; a gentle pulse unless reduce motion.">
+      <Card className="gap-3">
+        <View className="flex-row justify-between">
+          <Skeleton width={72} height={28} />
+          <Skeleton width={72} height={28} />
+        </View>
+        <Skeleton height={12} />
+        <Skeleton width="45%" height={12} radius="full" />
+      </Card>
+    </Section>
+  );
+}
+
+function SheetSection() {
+  const [open, setOpen] = useState(false);
+  useFabLift(open ? 200 : 0);
+  return (
+    <Section title="Sheet" note="Modal + Reanimated slide (fade with reduce motion); applies the scheme itself.">
+      <Button variant="secondary" className="self-start" label="Mở sheet" onPress={() => setOpen(true)} />
+      <Sheet visible={open} onClose={() => setOpen(false)} title="Đặt vé trên dsvn.vn">
+        <View className="gap-4 pb-2">
+          <Text className="text-ink-2">SE3, Hà Nội → Đà Nẵng, Thứ Sáu 11/12. Đặt và thanh toán trên trang của Đường sắt Việt Nam.</Text>
+          <Button label="Mở dsvn.vn" onPress={() => setOpen(false)} />
+        </View>
+      </Sheet>
+    </Section>
+  );
+}
+
+function RouteLineSection() {
+  return (
+    <Section title="RouteLine" note="dep ● ─ duration ─ ● arr: xl in results, sm in route lists.">
+      <Card className="gap-4">
+        <RouteLine dep="19:20" arr="10:43" arrApprox duration="15h 23m" />
+        <RouteLine dep="06:00" arr={null} duration="32h 10m" />
+        <RouteLine dep="19:20" arr="10:43" arrApprox duration="15h 23m" size="sm" />
+      </Card>
+    </Section>
+  );
+}
+
+function TimelineSection() {
+  // SE3 from HNO: board at PLY, alight at HUE, to show the segment, outside stops and a divider.
+  const from = 1;
+  const to = 8;
+  const seg = (i: number): RailSeg => (i >= from && i < to ? 'go' : 'idle');
+  return (
+    <Section title="TimelineRail" note="RailRow + DayDivider: your segment thick go, the rest hairline.">
+      <Card>
+        {SE3_STOPS.map((s, i) => {
+          const dot: RailDot = i === from ? 'start' : i === to ? 'end' : i > from && i < to ? 'mid' : 'outside';
+          const divider = i > 0 && s.day > SE3_STOPS[i - 1]!.day;
+          return (
+            <View key={s.code}>
+              {divider ? <DayDivider label="Thứ Bảy, 12/12" seg={seg(i - 1)} /> : null}
+              <RailRow above={i === 0 ? 'none' : seg(i - 1)} below={i === SE3_STOPS.length - 1 ? 'none' : seg(i)} dot={dot}>
+                <View className="flex-row items-center gap-3">
+                  <Time value={s.time} approx={i === to} gutter size="timeline" className={dot === 'outside' ? 'text-ink-2' : undefined} />
+                  <Text variant={dot === 'start' || dot === 'end' ? 'headline' : 'body'} className={cn('flex-1', dot === 'outside' && 'text-ink-2')}>
+                    {s.name}
+                  </Text>
+                </View>
+              </RailRow>
+            </View>
+          );
+        })}
+      </Card>
+    </Section>
+  );
+}
+
+function LineSection() {
+  const { lang } = useSettings();
+  const network = useNetwork();
+  const [picked, setPicked] = useState('HUE');
+  const kmOf = new Map((network.data ?? []).map((s) => [s.code, s.km]));
+  const total = Math.max(1, ...kmOf.values());
+  const hueKm = kmOf.get('HUE') ?? 688;
+  return (
+    <Section title="LineDiagram, LocatorBar" note="useNetwork(): every station by km, majors bold, km right; onPick.">
+      <Card>
+        <LocatorBar
+          fraction={hueKm / (network.data ? total : 1726)}
+          startLabel="Hà Nội"
+          endLabel="Sài Gòn"
+          accessibilityLabel={`Huế, km ${formatKm(hueKm, lang)}`}
+        />
+      </Card>
+      <Label>{`Picked: ${picked}`}</Label>
+      <Card className="max-h-[480px] p-2">
+        {network.isLoading ? (
+          <View className="gap-3 p-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} height={20} />
+            ))}
+          </View>
+        ) : network.data ? (
+          <ScrollView nestedScrollEnabled>
+            <LineDiagram stations={network.data} onPick={setPicked} selected={picked} disabled={['HNO']} />
+          </ScrollView>
+        ) : (
+          <ErrorView error={network.error} onRetry={() => network.refetch()} />
+        )}
+      </Card>
+    </Section>
+  );
+}
+
 function Gallery({ scheme }: { scheme: Scheme }) {
   return (
     <View className="gap-10 rounded-sheet border-hairline bg-canvas p-4" style={{ borderWidth: 1 }}>
@@ -471,6 +646,13 @@ function Gallery({ scheme }: { scheme: Scheme }) {
       <MascotSection />
       <ArchSection scheme={scheme} />
       <StateSection />
+      <TimeSection />
+      <WeekSection />
+      <SkeletonSection />
+      <SheetSection />
+      <RouteLineSection />
+      <TimelineSection />
+      <LineSection />
     </View>
   );
 }
