@@ -1,11 +1,15 @@
-import type { LocalDate } from '@vr/core';
+import { formatVnLocal, type IncidentSummaryDto, type LocalDate, type StopEstimateDto } from '@vr/core';
 import { listStations, type Db } from '@vr/db';
+import { createLiveService } from '../live/service';
 import { z } from 'zod';
 import { nearestStations, searchTrips, stationDetail, trainByCode, type Candidate, type ServiceError } from '../services';
 import type { JsonSchema, LlmToolDecl } from './llm';
 
-/** Per-request context; `today` is injected so results are deterministic in tests. */
-export type ToolContext = { today: LocalDate };
+/**
+ * Per-request context; `today` and `now` are injected so results are
+ * deterministic in tests. `now` is the app's clock (the demo clock when set).
+ */
+export type ToolContext = { today: LocalDate; now: Date };
 
 export type ToolErrorCode = 'UNKNOWN_TOOL' | 'INVALID_ARGS' | (string & {});
 /** Expected failures are returned to the model as data, never thrown. */
@@ -188,8 +192,122 @@ const bookingLink = defineTool({
   },
 });
 
+/** An ISO instant as Vietnam local `HH:mm`; null stays null. */
+const vnTime = (iso: string | null): string | null => (iso ? formatVnLocal(new Date(iso)).slice(11, 16) : null);
+
+const LIVE_NOTE =
+  'Simulated operations feed for the demo. Positions are estimates (ước tính) and expected times are ' +
+  'forecasts (dự kiến), not guarantees.';
+
+type NameOf = (code: string | null | undefined) => string | null;
+
+async function stationNamer(db: Db): Promise<NameOf> {
+  const byCode = new Map((await listStations(db)).map((s) => [s.code, s.nameVi]));
+  return (code) => (code ? (byCode.get(code) ?? code) : null);
+}
+
+function incidentBrief(i: IncidentSummaryDto, name: NameOf) {
+  return {
+    id: i.id,
+    kind: i.kind,
+    title: i.titleVi,
+    place: i.placeVi,
+    kmLabel: i.kmLabel,
+    section: { prev: name(i.prevStationCode), next: name(i.nextStationCode) },
+    stage: i.stage,
+    active: i.active,
+    expectedClearAt: vnTime(i.expectedClearAt),
+    affected: i.affected.map((a) => ({ train: a.trainCode, serviceDate: a.serviceDate })),
+  };
+}
+
+const stopBrief = (s: StopEstimateDto, name: NameOf) => ({
+  station: name(s.stationCode),
+  scheduled: vnTime(s.scheduledAt),
+  expected: vnTime(s.expectedAt),
+  ...(s.expectedAt === null && s.notBefore !== null && { notBefore: vnTime(s.notBefore) }),
+  delayMin: s.delayMin,
+});
+
+/** Next stops listed in `train_status`. */
+const NEXT_STOPS = 3;
+
+const trainStatus = defineTool({
+  name: 'train_status',
+  description:
+    'Live status of one train run now: status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
+    'estimated position as a km marker and the section between two stations (or the station it is at), the next ' +
+    'stops with scheduled and expected Vietnam HH:mm, incidents affecting it and the time of the last report. ' +
+    'Use for "where is the train", "is it late", "when will it arrive".',
+  input: z.object({
+    code: z.string().min(1).describe('Train code, e.g. "SE1" (spaces and dashes are ignored, case-insensitive)'),
+    date: z
+      .string()
+      .optional()
+      .describe(
+        'Service date the run left its origin, YYYY-MM-DD in Vietnam local time. Omit to get the run on the line now ' +
+          '(else the next departure).',
+      ),
+  }),
+  async run(db, args, ctx) {
+    const live = createLiveService(db, { now: () => ctx.now });
+    const r = await live.trainLive(args.code, args.date || undefined);
+    if (!r.ok) return toolError(r);
+    const v = r.value;
+    const name = await stationNamer(db);
+    const at = name(v.atStationCode);
+    return {
+      train: v.trainCode,
+      serviceDate: v.serviceDate,
+      from: name(v.originCode),
+      to: name(v.terminusCode),
+      status: v.status,
+      phase: v.phase,
+      delayMin: v.delayMin,
+      kmLabel: v.kmLabel,
+      ...(at ? { atStation: at } : { section: { prev: name(v.prev?.code), next: name(v.next?.code) } }),
+      ...(v.phase === 'stopped' && {
+        stoppedSince: vnTime(v.stoppedSince),
+        expectedResumeAt: vnTime(v.expectedResumeAt),
+      }),
+      nextStops: v.stops
+        .filter((s) => !s.passed)
+        .slice(0, NEXT_STOPS)
+        .map((s) => stopBrief(s, name)),
+      incidents: v.incidents.map((i) => incidentBrief(i, name)),
+      lastReportAt: vnTime(v.lastReportAt),
+      ...(v.otherLiveDates.length > 0 && { otherRunsOnLine: v.otherLiveDates }),
+      note: LIVE_NOTE,
+    };
+  },
+});
+
+const incidentsTool = defineTool({
+  name: 'incidents',
+  description:
+    'Incidents on the line (fallen tree, landslide, flooding, heavy rain, technical): kind, place, km marker, stage ' +
+    '(announced, handling, reopened, normal), expected reopening as Vietnam HH:mm and the train runs they stopped. ' +
+    'Newest first.',
+  input: z.object({
+    active: z
+      .boolean()
+      .optional()
+      .describe('true: only incidents not yet back to normal operations. Defaults to all visible incidents.'),
+  }),
+  async run(db, args, ctx) {
+    const live = createLiveService(db, { now: () => ctx.now });
+    const list = await live.incidents(args.active);
+    const name = await stationNamer(db);
+    return {
+      incidents: list.map((i) => incidentBrief(i, name)),
+      ...(list.length === 0 && { note: 'No incidents reported on the line.' }),
+      source: LIVE_NOTE,
+    };
+  },
+});
+
 /** Every assistant tool, in the order they are declared to the model. */
-export const tools: readonly ToolSpec[] = [searchTrains, getTrain, getStation, nearestStationsTool, bookingLink];
+export const tools: readonly ToolSpec[] = [searchTrains, getTrain, getStation, nearestStationsTool, bookingLink, trainStatus, incidentsTool];
 
 const byName = new Map(tools.map((t) => [t.name, t]));
 
