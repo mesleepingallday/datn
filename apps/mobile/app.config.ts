@@ -1,7 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
 
 const config: ExpoConfig = {
-  name: 'Đường sắt Việt Nam',
+  // The launcher label; the full name is web.name.
+  name: 'Tra cứu Đường sắt',
   slug: 'nguyen-hai',
   scheme: 'vr',
   version: '0.0.0',
@@ -12,7 +13,7 @@ const config: ExpoConfig = {
   android: {
     package: 'vn.datn.vr',
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#0B6B50',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -20,6 +21,8 @@ const config: ExpoConfig = {
   },
   web: {
     output: 'single',
+    name: 'Tra cứu thông tin Đường sắt Việt Nam',
+    themeColor: '#0B6B50',
     favicon: './assets/images/favicon.png',
   },
   plugins: [
@@ -32,9 +35,11 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#208AEF',
+        // bol-soft behind Bol (base pose); black in dark, matching the dark canvas.
+        backgroundColor: '#FCE8EE',
         image: './assets/images/splash-icon.png',
-        imageWidth: 76,
+        imageWidth: 200,
+        dark: { backgroundColor: '#000000' },
       },
     ],
   ],
