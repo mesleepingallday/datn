@@ -7,8 +7,11 @@ export const assistant: Translations = {
   stop: 'Stop',
   newConversation: 'New conversation',
   retry: 'Retry',
-  emptyTitle: 'Ask about your train',
-  boardLabel: 'Suggested questions board',
+  name: 'Bol',
+  subtitle: 'Answers from the official timetable',
+  emptyTitle: 'Ask me anything about North–South trains',
+  emptyBody: 'I look up train times, stops and the trips that suit you.',
+  suggestionsLabel: 'Suggested questions',
   suggestions: {
     route: 'Trains from Hanoi to Da Nang tomorrow',
     stops: 'Which stations does SE1 stop at?',
@@ -16,6 +19,7 @@ export const assistant: Translations = {
   },
   typing: '…',
   tool: {
+    generic: 'Looking that up…',
     search_trains: 'Looking up train schedules…',
     get_train: 'Checking train details…',
     get_station: 'Checking station details…',
@@ -31,6 +35,7 @@ export const assistant: Translations = {
     ASSISTANT_UNAVAILABLE: 'The assistant is not enabled on this server.',
     generic: 'The message was not sent. Try again.',
   },
-  openChat: 'Open assistant',
-  closeChat: 'Close assistant',
+  openTrain: 'open train details',
+  openChat: 'Ask Bol',
+  closeChat: 'Close Bol',
 };

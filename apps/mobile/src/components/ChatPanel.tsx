@@ -1,18 +1,22 @@
-import { RotateCcw } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { SquarePen } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, ScrollView, View } from 'react-native';
+import { FlatList, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView, KeyboardEvents } from 'react-native-keyboard-controller';
+import { useTheme } from '../design/theme';
+import { CONTENT_MAX_WIDTH } from '../lib/breakpoints';
 import { type ChatUiMessage } from '../lib/chat';
 import { useChat } from '../state/chat';
 import { useTrainCodes } from '../state/queries';
-import { chat } from '../theme';
+import { AssistantEmpty } from './chat/AssistantEmpty';
+import { AssistantHeader } from './chat/AssistantHeader';
 import { Composer } from './chat/Composer';
-import { DepartureBoard } from './chat/DepartureBoard';
 import { MessageRow } from './chat/MessageRow';
-import { Button } from './ui/button';
 import { Icon } from './ui/icon';
-import { Text } from './ui/text';
+import { Tap } from './ui/tap';
+
+/** On wide windows the conversation stays a readable column. */
+const COLUMN = { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' } as const;
 
 export { useReduceMotion } from '../hooks/useReduceMotion';
 
@@ -20,14 +24,18 @@ export function ChatPanel({
   onNavigate,
   showNewConversation = true,
   compact = false,
+  composerRef,
 }: {
   onNavigate?: () => void;
   /** The floating window puts this action in its own header. */
   showNewConversation?: boolean;
-  /** Less room (the floating window): no header, no clock line on the board. */
+  /** Less room (the floating window): no header, a smaller empty state. */
   compact?: boolean;
+  /** The composer's text field, so the screen can focus it. */
+  composerRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const { state, send, stop, reset, retry } = useChat();
   const trainCodes = useTrainCodes();
   const codes = useMemo(() => [...trainCodes], [trainCodes]);
@@ -57,35 +65,39 @@ export function ChatPanel({
   const hasMessages = state.messages.length > 0;
 
   return (
-    <KeyboardAvoidingView behavior="padding" enabled={!compact} automaticOffset style={{ flex: 1, backgroundColor: chat.ballast }}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      enabled={!compact}
+      automaticOffset
+      style={{ flex: 1, backgroundColor: compact ? colors.surface : colors.canvas }}
+    >
       {compact ? null : (
-        <View className="border-livery border-b-[3px] bg-sleeper">
-          <View className="min-h-14 flex-row items-center justify-between px-4">
-            <Text className="font-semibold text-ink" style={{ fontSize: 20, lineHeight: 28 }} accessibilityRole="header">
-              {t('assistant.title')}
-            </Text>
-            {showNewConversation && hasMessages ? (
-              <Button variant="ghost" className="gap-2 px-2" onPress={reset} accessibilityRole="button">
-                <Icon as={RotateCcw} size={16} />
-                <Text className="text-sm">{t('assistant.newConversation')}</Text>
-              </Button>
-            ) : null}
-          </View>
-        </View>
+        <AssistantHeader
+          actions={
+            showNewConversation && hasMessages ? (
+              <Tap
+                className="h-12 w-12 items-center justify-center rounded-full web:hover:bg-surface-2 active:opacity-70"
+                onPress={reset}
+                accessibilityRole="button"
+                accessibilityLabel={t('assistant.newConversation')}
+              >
+                <Icon as={SquarePen} size={22} className="text-go" />
+              </Tap>
+            ) : null
+          }
+        />
       )}
 
       {!hasMessages ? (
-        <ScrollView className="flex-1" contentContainerClassName="gap-5 p-4" keyboardShouldPersistTaps="handled">
-          <DepartureBoard compact={compact} onPick={submit} />
-          <Text className="font-semibold text-ink" style={{ fontSize: 20, lineHeight: 28 }}>
-            {t('assistant.emptyTitle')}
-          </Text>
+        <ScrollView className="flex-1" contentContainerClassName="flex-grow" keyboardShouldPersistTaps="handled">
+          <AssistantEmpty compact={compact} onPick={submit} />
         </ScrollView>
       ) : (
         <FlatList
           ref={listRef}
           className="flex-1"
-          contentContainerClassName="gap-6 p-4"
+          contentContainerClassName="gap-6 px-4 py-5"
+          contentContainerStyle={COLUMN}
           data={state.messages}
           keyExtractor={(m) => m.id}
           renderItem={({ item }) => (
@@ -101,13 +113,16 @@ export function ChatPanel({
         />
       )}
 
+      <View style={COLUMN}>
       <Composer
         draft={draft}
         onChangeDraft={setDraft}
         onSend={() => submit(draft)}
         onStop={stop}
         pending={state.pending}
+        inputRef={composerRef}
       />
+      </View>
     </KeyboardAvoidingView>
   );
 }

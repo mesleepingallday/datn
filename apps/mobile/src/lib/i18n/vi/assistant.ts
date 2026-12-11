@@ -5,8 +5,11 @@ export const assistant = {
   stop: 'Dừng',
   newConversation: 'Cuộc trò chuyện mới',
   retry: 'Thử lại',
-  emptyTitle: 'Hỏi về chuyến tàu của bạn',
-  boardLabel: 'Bảng gợi ý câu hỏi',
+  name: 'Bol',
+  subtitle: 'Trả lời từ lịch tàu chính thức',
+  emptyTitle: 'Hỏi mình bất cứ điều gì về tàu Bắc – Nam',
+  emptyBody: 'Mình tra giờ tàu, ga dừng và chuyến phù hợp cho bạn.',
+  suggestionsLabel: 'Câu hỏi gợi ý',
   suggestions: {
     route: 'Tàu Hà Nội → Đà Nẵng ngày mai',
     stops: 'SE1 dừng ở những ga nào?',
@@ -14,6 +17,7 @@ export const assistant = {
   },
   typing: '…',
   tool: {
+    generic: 'Mình đang tra cứu…',
     search_trains: 'Đang tra lịch tàu…',
     get_train: 'Đang xem thông tin tàu…',
     get_station: 'Đang xem thông tin ga…',
@@ -29,6 +33,7 @@ export const assistant = {
     ASSISTANT_UNAVAILABLE: 'Trợ lý chưa được bật trên máy chủ.',
     generic: 'Chưa gửi được tin nhắn. Hãy thử lại.',
   },
-  openChat: 'Mở trợ lý',
-  closeChat: 'Đóng trợ lý',
+  openTrain: 'xem thông tin tàu',
+  openChat: 'Hỏi Bol',
+  closeChat: 'Đóng cửa sổ Bol',
 } as const;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAB_GAP, fabBottom, fabVisibleFor } from '../src/lib/chat-fab';
+import { chatWindowFrame, FAB_GAP, fabBottom, fabVisibleFor } from '../src/lib/chat-fab';
 
 describe('fabVisibleFor', () => {
   it('is hidden on Home and on the Assistant tab, where the chat is already at hand', () => {
@@ -47,5 +47,24 @@ describe('fabBottom', () => {
 
   it('falls back to the safe area when the tab bar is not at the bottom (height 0)', () => {
     expect(fabBottom({ onTabRoute: true, tabBarHeight: 0, insetBottom: 24 })).toBe(24 + FAB_GAP);
+  });
+});
+
+describe('chatWindowFrame', () => {
+  const base = { windowWidth: 1280, windowHeight: 800, bottom: 100, topInset: 0, right: 20 };
+  it('is 400 wide and at most 640 tall, bottom-right, on expanded windows', () => {
+    expect(chatWindowFrame({ ...base, expanded: true })).toEqual({ right: 20, width: 400, height: 640 });
+    expect(chatWindowFrame({ ...base, windowHeight: 600, expanded: true }).height).toBe(600 - 100 - 12);
+  });
+  it('spans the width on phones, at most 75% of the height', () => {
+    expect(chatWindowFrame({ ...base, windowWidth: 390, windowHeight: 844, expanded: false })).toEqual({
+      left: 12,
+      right: 12,
+      height: 844 * 0.75,
+    });
+    expect(chatWindowFrame({ ...base, windowWidth: 390, windowHeight: 400, topInset: 30, expanded: false }).height).toBe(258);
+  });
+  it('never goes negative', () => {
+    expect(chatWindowFrame({ ...base, windowHeight: 50, expanded: true }).height).toBe(0);
   });
 });
