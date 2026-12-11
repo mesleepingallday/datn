@@ -46,9 +46,10 @@ function RootStack() {
           <Stack.Screen name="results" options={{ ...back, title: t('results.title') }} />
           <Stack.Screen name="train/[code]" />
           <Stack.Screen name="station/[code]" />
-          <Stack.Screen name="pick-station" options={back} />
+          <Stack.Screen name="pick-station" options={{ ...back, animation: 'slide_from_bottom' }} />
           <Stack.Screen name="settings/index" options={{ ...back, title: t('settings.title') }} />
           <Stack.Screen name="settings/server" options={{ ...back, title: t('settings.server') }} />
+          <Stack.Screen name="kit" />
         </Stack.Protected>
         <Stack.Protected guard={!onboarded} redirectTo="/">
           <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />

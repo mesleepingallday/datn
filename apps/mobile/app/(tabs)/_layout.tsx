@@ -1,43 +1,47 @@
-import { Tabs } from 'expo-router/js-tabs';
-import { House, Map, MessageSquareText } from 'lucide-react-native';
-import type { LucideIcon } from 'lucide-react-native';
+import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
+import { House, Map } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { type ColorValue, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabBarHeightReporter } from '../../src/components/ChatBubble';
-import { chat } from '../../src/theme';
+import { Sidebar } from '../../src/components/shell/Sidebar';
+import { tabIcon } from '../../src/components/shell/TabIcon';
+import { useTheme } from '../../src/design/theme';
+import { fonts } from '../../src/design/tokens';
+import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 
-function tabIcon(Glyph: LucideIcon) {
-  return function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
-    return (
-      <View style={{ alignItems: 'center' }}>
-        <View
-          style={{
-            width: 20,
-            height: 3,
-            borderRadius: 2,
-            marginBottom: 3,
-            backgroundColor: focused ? chat.liveryYellow : 'transparent',
-          }}
-        />
-        <Glyph size={22} color={color} />
-      </View>
-    );
-  };
-}
+// Pill (32) + gap + label (16) + padding. An explicit height, and labels always below the icon:
+// the stock bar is 49 dp (32 dp with labels beside the icon at tablet widths), which clipped the
+// web labels.
+const BAR_HEIGHT = 70;
 
 export default function TabsLayout() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const expanded = useBreakpoint() === 'expanded';
   return (
     <Tabs
       // Lets the floating chat button clear the tab bar, whatever tabs there are.
       screenLayout={({ children }) => <TabBarHeightReporter>{children}</TabBarHeightReporter>}
+      // Keep the stock bar below expanded: the chat keyboard fix relies on its insets and height context.
+      tabBar={(props) => (expanded ? <Sidebar {...props} /> : <BottomTabBar {...props} />)}
       screenOptions={{
+        tabBarPosition: expanded ? 'left' : 'bottom',
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: chat.railNavy,
-        tabBarInactiveTintColor: chat.platform,
-        tabBarStyle: { backgroundColor: '#FFFFFF' },
-        tabBarLabelStyle: { fontFamily: 'BeVietnamPro_500Medium', fontSize: 12 },
-        headerTitleStyle: { fontFamily: 'BeVietnamPro_600SemiBold', color: chat.ink },
+        tabBarLabelPosition: 'below-icon',
+        tabBarActiveTintColor: colors.go,
+        tabBarInactiveTintColor: colors.ink2,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.hairline,
+          height: BAR_HEIGHT + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom + 10,
+        },
+        tabBarItemStyle: { gap: 2 },
+        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
+        headerStyle: { backgroundColor: colors.surface },
+        headerTitleStyle: { fontFamily: fonts.semibold, color: colors.ink },
       }}
     >
       <Tabs.Screen
@@ -46,7 +50,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="assistant"
-        options={{ title: t('tabs.assistant'), headerShown: false, tabBarIcon: tabIcon(MessageSquareText) }}
+        options={{ title: t('tabs.assistant'), headerShown: false, tabBarIcon: tabIcon('bol') }}
       />
       <Tabs.Screen name="map" options={{ title: t('tabs.map'), tabBarIcon: tabIcon(Map) }} />
     </Tabs>
