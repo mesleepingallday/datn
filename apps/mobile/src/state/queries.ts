@@ -12,7 +12,7 @@ export function useApi(): Api {
 export function useStations(q: string) {
   const { apiUrl } = useSettings();
   const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'stations', q], queryFn: () => api.stations(q), retry: false });
+  return useQuery({ queryKey: [apiUrl, 'stations', q], queryFn: () => api.stations(q), retry: false, placeholderData: keepPreviousData });
 }
 
 export function useStation(code: string) {
