@@ -36,7 +36,7 @@ const fallenTree = {
   section: { prev: 'Huế', next: 'Đà Nẵng' },
   stage: 'handling',
   active: true,
-  expectedClearAt: '10:50',
+  expectedClearAt: '11/12 10:50',
   affected: [{ train: 'SE3', serviceDate: DATE }],
 };
 
@@ -51,17 +51,17 @@ describe('train_status', () => {
       status: 'stopped',
       phase: 'stopped',
       section: { prev: 'Huế', next: 'Đà Nẵng' },
-      stoppedSince: '09:00',
-      expectedResumeAt: '10:50',
+      stoppedSince: '11/12 09:00',
+      expectedResumeAt: '11/12 10:50',
       incidents: [fallenTree],
-      lastReportAt: '09:00',
+      lastReportAt: '11/12 09:00',
       note: expect.stringMatching(/simulated.*ước tính.*dự kiến/is),
     });
     expect(r.kmLabel).toMatch(/^Km \d+\+\d{3}$/);
     expect(r).not.toHaveProperty('atStation');
     const next = r.nextStops as Array<Record<string, unknown>>;
     expect(next.map((s) => s.station)).toEqual(['Đà Nẵng', 'Nha Trang', 'Sài Gòn']);
-    expect(next[0]).toMatchObject({ scheduled: '10:00', expected: expect.stringMatching(/^\d\d:\d\d$/) });
+    expect(next[0]).toMatchObject({ scheduled: '11/12 10:00', expected: expect.stringMatching(/^\d\d\/\d\d \d\d:\d\d$/) });
     expect(JSON.stringify(r)).not.toContain('inc-late');
   });
 

@@ -192,8 +192,15 @@ const bookingLink = defineTool({
   },
 });
 
-/** An ISO instant as Vietnam local `HH:mm`; null stays null. */
-const vnTime = (iso: string | null): string | null => (iso ? formatVnLocal(new Date(iso)).slice(11, 16) : null);
+/**
+ * An ISO instant as Vietnam local `dd/MM HH:mm`; null stays null. The date is
+ * always given: a run's times span several days, so `HH:mm` alone is ambiguous.
+ */
+const vnTime = (iso: string | null): string | null => {
+  if (!iso) return null;
+  const s = formatVnLocal(new Date(iso)); // YYYY-MM-DD HH:mm
+  return `${s.slice(8, 10)}/${s.slice(5, 7)} ${s.slice(11, 16)}`;
+};
 
 const LIVE_NOTE =
   'Simulated operations feed for the demo. Positions are estimates (ước tính) and expected times are ' +
@@ -237,7 +244,7 @@ const trainStatus = defineTool({
   description:
     'Live status of one train run now: status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
     'estimated position as a km marker and the section between two stations (or the station it is at), the next ' +
-    'stops with scheduled and expected Vietnam HH:mm, incidents affecting it and the time of the last report. ' +
+    'stops with scheduled and expected Vietnam local times (dd/MM HH:mm), incidents affecting it and the time of the last report. ' +
     'Use for "where is the train", "is it late", "when will it arrive".',
   input: z.object({
     code: z.string().min(1).describe('Train code, e.g. "SE1" (spaces and dashes are ignored, case-insensitive)'),
@@ -286,7 +293,7 @@ const incidentsTool = defineTool({
   name: 'incidents',
   description:
     'Incidents on the line (fallen tree, landslide, flooding, heavy rain, technical): kind, place, km marker, stage ' +
-    '(announced, handling, reopened, normal), expected reopening as Vietnam HH:mm and the train runs they stopped. ' +
+    '(announced, handling, reopened, normal), expected reopening as Vietnam local dd/MM HH:mm and the train runs they stopped. ' +
     'Newest first.',
   input: z.object({
     active: z
