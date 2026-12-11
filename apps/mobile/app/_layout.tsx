@@ -4,33 +4,84 @@ import {
   BeVietnamPro_500Medium,
   BeVietnamPro_600SemiBold,
   BeVietnamPro_700Bold,
+  BeVietnamPro_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/be-vietnam-pro';
 import { PortalHost } from '@rn-primitives/portal';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { ThemeProvider as NavThemeProvider, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ChatBubble } from '../src/components/ChatBubble';
+import { navThemes } from '../src/design/nav-theme';
+import { ThemeProvider, useTheme } from '../src/design/theme';
 import { ChatProvider } from '../src/state/chat';
-import { SettingsProvider } from '../src/state/settings';
+import { SearchDraftProvider } from '../src/state/search-draft';
+import { GateOverlay } from '../src/components/onboarding/GateOverlay';
+import { GateProvider } from '../src/state/gate';
+import { SettingsProvider, useSettings } from '../src/state/settings';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// The tabs sit under any screen opened directly (e.g. /train/SE1), so Back lands on Home.
+export const unstable_settings = { anchor: '(tabs)' };
+
+/**
+ * Until onboarding is finished only `onboarding` is reachable, and afterwards only the app: a
+ * guarded screen renders a redirect instead of itself, so first run never paints Home, and the
+ * flip drops the other side from the stack (no Back into onboarding). Every app screen is listed
+ * here so it is guarded.
+ */
 function RootStack() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const { onboarded } = useSettings();
+  const back = { headerShown: true, headerBackTitle: t('common.back') };
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen
-          name="results"
-          options={{ headerShown: true, title: t('results.title'), headerBackTitle: t('common.back') }}
-        />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
+        <Stack.Protected guard={onboarded} redirectTo="/onboarding">
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="results" options={{ ...back, title: t('results.title') }} />
+          <Stack.Screen name="train/[code]" />
+          <Stack.Screen name="station/[code]" />
+          <Stack.Screen name="pick-station" options={{ ...back, animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="settings/index" options={{ ...back, title: t('settings.title') }} />
+          <Stack.Screen name="settings/server" options={{ ...back, title: t('settings.server') }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!onboarded} redirectTo="/">
+          <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
+        </Stack.Protected>
       </Stack>
       <ChatBubble />
     </>
+  );
+}
+
+/** The app itself. Mounts once both the fonts and the stored settings are ready, then drops the splash. */
+function ThemedApp({ client }: { client: QueryClient }) {
+  const { scheme } = useTheme();
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  return (
+    <NavThemeProvider value={navThemes[scheme]}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <QueryClientProvider client={client}>
+        <ChatProvider>
+          <SearchDraftProvider>
+            <GateProvider>
+              <RootStack />
+              <GateOverlay />
+            </GateProvider>
+            <PortalHost />
+          </SearchDraftProvider>
+        </ChatProvider>
+      </QueryClientProvider>
+    </NavThemeProvider>
   );
 }
 
@@ -41,23 +92,16 @@ export default function RootLayout() {
     BeVietnamPro_500Medium,
     BeVietnamPro_600SemiBold,
     BeVietnamPro_700Bold,
+    BeVietnamPro_800ExtraBold,
   });
   const fontsReady = fontsLoaded || fontError != null;
-  useEffect(() => {
-    if (fontsReady) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsReady]);
-  if (!fontsReady) return null;
 
+  // Settings are read while the fonts load; SettingsProvider renders nothing until its read is done.
   return (
     <KeyboardProvider>
       <SettingsProvider>
-        <QueryClientProvider client={client}>
-          <ChatProvider>
-            <RootStack />
-          </ChatProvider>
-        </QueryClientProvider>
+        <ThemeProvider>{fontsReady ? <ThemedApp client={client} /> : null}</ThemeProvider>
       </SettingsProvider>
-      <PortalHost />
     </KeyboardProvider>
   );
 }

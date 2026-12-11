@@ -1,34 +1,62 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MapPin } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
-import { formatMinutes } from '../../src/lib/format';
+import { DepartureGroups } from '../../src/components/station/DepartureGroups';
+import { LocatorBar } from '../../src/components/line/LocatorBar';
+import { Button } from '../../src/components/ui/button';
+import { ScreenHeader } from '../../src/components/ui/screen-header';
+import { contentClassName, Screen } from '../../src/components/ui/screen';
+import { Text } from '../../src/components/ui/text';
 import { localName } from '../../src/lib/i18n';
-import { useStation, useStationIndex, useStationTrains } from '../../src/state/queries';
+import { formatKm } from '../../src/lib/line-diagram';
+import { groupCalls, locatorFraction } from '../../src/lib/station-calls';
+import { useNetwork, useStation, useStationIndex, useStationTrains } from '../../src/state/queries';
+import { useSearchDraft } from '../../src/state/search-draft';
 import { useSettings } from '../../src/state/settings';
-import { colors, space, TOUCH } from '../../src/theme';
 
 export default function StationScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
+  const { setStation } = useSearchDraft();
+  const insets = useSafeAreaInsets();
   const { code = '' } = useLocalSearchParams<{ code?: string }>();
   const station = useStation(code);
   const calls = useStationTrains(code);
+  const network = useNetwork();
   const index = useStationIndex();
+
+  const kmByCode = useMemo(() => new Map((network.data ?? []).map((s) => [s.code, s.km])), [network.data]);
+  const ends = useMemo(() => {
+    const line = network.data ?? [];
+    if (line.length === 0) return null;
+    const sorted = [...line].sort((a, b) => a.km - b.km);
+    return { first: sorted[0]!, last: sorted[sorted.length - 1]! };
+  }, [network.data]);
+  const groups = useMemo(
+    () => (calls.data ? groupCalls(calls.data, code, (c) => kmByCode.get(c)) : null),
+    [calls.data, code, kmByCode],
+  );
 
   const nameOf = (stationCode: string) => {
     const s = index.get(stationCode);
     return s ? localName(s, lang) : stationCode;
   };
 
-  const title = station.data ? localName(station.data, lang) : code;
-  const header = <Stack.Screen options={{ headerShown: true, title, headerBackTitle: t('common.back') }} />;
+  // The stack header is off: this screen draws its own back row and large title.
+  const header = <Stack.Screen options={{ headerShown: false, title: station.data ? localName(station.data, lang) : code }} />;
 
   const failed = station.isError ? station : calls.isError ? calls : null;
   if (failed)
     return (
-      <>
+      <Screen>
         {header}
+        <View className={contentClassName()}>
+          <ScreenHeader title={code} back />
+        </View>
         <ErrorView
           error={failed.error}
           onRetry={() => {
@@ -36,113 +64,87 @@ export default function StationScreen() {
             void calls.refetch();
           }}
         />
-      </>
+      </Screen>
     );
   const s = station.data;
-  if (!s || !calls.data)
+  if (!s || !groups)
     return (
-      <>
+      <Screen>
         {header}
+        <View className={contentClassName()}>
+          <ScreenHeader title={code} back />
+        </View>
         <LoadingView />
-      </>
+      </Screen>
     );
-  const trains = calls.data;
-  return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {header}
-      <View style={styles.card}>
-        <Text style={styles.name}>{localName(s, lang)}</Text>
-        <Text style={styles.muted}>
-          {s.code} · {s.province}
-        </Text>
-        {s.facilities.length > 0 ? (
-          <Text style={styles.muted}>
-            {t('station.facilities')}: {s.facilities.join(', ')}
-          </Text>
-        ) : null}
-      </View>
 
-      <View style={styles.actions}>
-        <ActionButton
-          label={t('station.searchFromHere')}
-          onPress={() => router.dismissTo({ pathname: '/search', params: { side: 'from', station: s.code, k: String(Date.now()) } })}
+  const km = kmByCode.get(s.code);
+  const name = localName(s, lang);
+  const total = ends ? ends.last.km : 0;
+  const empty = groups.south.length === 0 && groups.north.length === 0;
+
+  return (
+    <Screen>
+      {header}
+      <ScrollView
+        contentContainerClassName={contentClassName()}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
+      >
+        <ScreenHeader
+          title={name}
+          subtitle={s.province ? t('station.subtitle', { province: s.province, code: s.code }) : s.code}
+          back
         />
-        <ActionButton
-          label={t('station.searchToHere')}
-          onPress={() => router.dismissTo({ pathname: '/search', params: { side: 'to', station: s.code, k: String(Date.now()) } })}
-        />
-        <ActionButton
+
+        {ends && km !== undefined ? (
+          <View className="mt-3 gap-1.5">
+            <Text variant="footnote" className="text-ink-2">
+              {t('common.km', { km: formatKm(km, lang) })}
+            </Text>
+            <LocatorBar
+              fraction={locatorFraction(km, total)}
+              startLabel={localName(ends.first, lang)}
+              endLabel={localName(ends.last, lang)}
+              accessibilityLabel={t('common.locator', { name, km: formatKm(km, lang) })}
+            />
+          </View>
+        ) : null}
+
+        <View className="mt-6 flex-row gap-3">
+          <Button
+            className="flex-1"
+            label={t('station.departFromHere')}
+            onPress={() => {
+              setStation('from', s.code);
+              router.dismissTo('/');
+            }}
+          />
+          <Button
+            className="flex-1"
+            variant="secondary"
+            label={t('station.arriveHere')}
+            onPress={() => {
+              setStation('to', s.code);
+              router.dismissTo('/');
+            }}
+          />
+        </View>
+        <Button
+          className="mt-1 self-start"
+          variant="ghost"
+          icon={MapPin}
           label={t('station.showOnMap')}
           onPress={() => router.navigate({ pathname: '/map', params: { focus: s.code, k: String(Date.now()) } })}
         />
-      </View>
 
-      <Text style={styles.section}>{t('station.trains')}</Text>
-      {trains.length === 0 ? <Text style={styles.muted}>{t('station.noTrains')}</Text> : null}
-      {trains.map((c) => (
-        <Pressable
-          key={c.trainCode}
-          style={styles.call}
-          onPress={() => router.push({ pathname: '/train/[code]', params: { code: c.trainCode } })}
-          accessibilityRole="button"
-        >
-          <Text style={styles.code}>{c.trainCode}</Text>
-          <Text style={styles.route}>
-            {nameOf(c.originCode)} → {nameOf(c.terminusCode)}
-          </Text>
-          <Text style={styles.time}>{formatMinutes(c.depMin ?? c.arrMin)}</Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+        <View className="mt-5">
+          {empty ? (
+            <Text className="text-ink-2">{t('station.noTrains')}</Text>
+          ) : (
+            <DepartureGroups groups={groups} nameOf={nameOf} />
+          )}
+        </View>
+      </ScrollView>
+    </Screen>
   );
 }
-
-function ActionButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable style={styles.action} onPress={onPress} accessibilityRole="button">
-      <Text style={styles.actionText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, gap: space.md },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: space.lg,
-    gap: space.xs,
-  },
-  name: { fontSize: 22, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 14, color: colors.muted },
-  actions: { gap: space.sm },
-  action: {
-    minHeight: TOUCH,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
-  section: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: space.sm },
-  call: {
-    minHeight: TOUCH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.md,
-  },
-  code: { fontSize: 16, fontWeight: '700', color: colors.primary, minWidth: 48 },
-  route: { flex: 1, fontSize: 14, color: colors.text },
-  time: { fontSize: 16, fontWeight: '600', color: colors.text },
-});

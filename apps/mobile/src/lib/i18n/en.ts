@@ -1,125 +1,17 @@
 import type { Translations } from './vi';
+import { tabs } from './en/tabs';
+import { search } from './en/search';
+import { results } from './en/results';
+import { train } from './en/train';
+import { station } from './en/station';
+import { map } from './en/map';
+import { settings } from './en/settings';
+import { assistant } from './en/assistant';
+import { common } from './en/common';
+import { errors } from './en/errors';
+import { home } from './en/home';
+import { picker } from './en/picker';
+import { onboarding } from './en/onboarding';
+import { app } from './en/app';
 
-export const en: Translations = {
-  tabs: { assistant: 'Assistant', search: 'Search', stations: 'Stations', map: 'Map', settings: 'Settings' },
-  search: {
-    title: 'Find a train',
-    from: 'From',
-    to: 'To',
-    date: 'Date',
-    today: 'Today',
-    tomorrow: 'Tomorrow',
-    swap: 'Swap',
-    submit: 'Search',
-    pickStation: 'Choose a station',
-    problems: {
-      missing: 'Please choose both stations.',
-      same: 'The two stations must be different.',
-    },
-  },
-  results: {
-    title: 'Results',
-    empty: 'No trains on this day.',
-    estimateNote: 'Arrival time is an estimate: the destination does not publish arrivals.',
-    dayBadge_one: '+{{count}} day',
-    dayBadge_other: '+{{count}} days',
-    duration: '{{hours}}h {{minutes}}m',
-    stops_one: '{{count}} stop in between',
-    stops_other: '{{count}} stops in between',
-    distance: '{{km}} km',
-    invalidDate: 'Invalid date. Go back and choose the travel date again.',
-  },
-  train: {
-    title: 'Train details',
-    timetable: 'Timetable',
-    station: 'Station',
-    arrive: 'Arr',
-    depart: 'Dep',
-    distance: 'Km',
-    operatingDays: 'Runs',
-    daily: 'Daily',
-    noArrivalNote: 'A — in the arrival time means the operator publishes departures only.',
-  },
-  station: {
-    title: 'Station details',
-    search: 'Search by name or province',
-    empty: 'No matching stations.',
-    facilities: 'Facilities',
-    trains: 'Trains calling here',
-    noTrains: 'No trains call at this station.',
-    arrive: 'Arr',
-    depart: 'Dep',
-    searchFromHere: 'Search from here',
-    searchToHere: 'Search to here',
-    showOnMap: 'Show on map',
-  },
-  map: {
-    title: 'Railway map',
-    focusStation: 'Show station on map',
-    unavailable: 'The map is not available on this device.',
-    km: 'Km {{km}}',
-    details: 'Details',
-  },
-  settings: {
-    title: 'Settings',
-    language: 'Language',
-    vietnamese: 'Tiếng Việt',
-    english: 'English',
-    apiUrl: 'Server address',
-    apiUrlHint: 'Example: http://192.168.1.5:3000',
-    apiUrlInvalid: 'Invalid address. Enter one starting with http:// or https://.',
-    save: 'Save',
-    saved: 'Saved.',
-    reset: 'Reset to default',
-    testConnection: 'Test connection',
-    connected: 'Connected to the server.',
-    notConnected: 'Could not reach the server.',
-  },
-  assistant: {
-    title: 'Assistant',
-    placeholder: 'Ask about trains, stations, times…',
-    send: 'Send',
-    stop: 'Stop',
-    newConversation: 'New conversation',
-    retry: 'Retry',
-    emptyTitle: 'Ask about your train',
-    boardLabel: 'Suggested questions board',
-    suggestions: {
-      route: 'Trains from Hanoi to Da Nang tomorrow',
-      stops: 'Which stations does SE1 stop at?',
-      station: 'Which trains stop at Hue station?',
-    },
-    typing: '…',
-    tool: {
-      search_trains: 'Looking up train schedules…',
-      get_train: 'Checking train details…',
-      get_station: 'Checking station details…',
-      nearest_stations: 'Finding the nearest stations…',
-      booking_link: 'Getting the booking link…',
-    },
-    error: {
-      RATE_LIMITED: 'The assistant is getting too many questions. Wait about a minute, then retry.',
-      UNAVAILABLE: 'The assistant is not responding right now. Try again in a few minutes.',
-      BAD_RESPONSE: 'The assistant sent an answer that could not be read. Try again.',
-      INTERNAL: 'The server hit a problem handling your question. Try again.',
-      NETWORK: 'Lost connection to the server. Check your network, then retry.',
-      ASSISTANT_UNAVAILABLE: 'The assistant is not enabled on this server.',
-      generic: 'The message was not sent. Try again.',
-    },
-    openChat: 'Open assistant',
-    closeChat: 'Close assistant',
-  },
-  common: {
-    retry: 'Retry',
-    loading: 'Loading…',
-    back: 'Back',
-  },
-  errors: {
-    NETWORK: 'Cannot reach the server. Check your network or the server address in Settings.',
-    BAD_RESPONSE: 'The server sent an invalid response. Please try again later.',
-    STATION_NOT_FOUND: 'Station not found.',
-    TRAIN_NOT_FOUND: 'Train not found.',
-    AMBIGUOUS_STATION: 'That station name is ambiguous. Pick one from the list.',
-    fallback: 'Something went wrong. Please try again.',
-  },
-};
+export const en: Translations = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app };

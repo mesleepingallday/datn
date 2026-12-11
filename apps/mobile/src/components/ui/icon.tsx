@@ -14,10 +14,15 @@ cssInterop(IconImpl, {
   className: { target: 'style', nativeStyleToProp: { color: true, opacity: true } },
 });
 
-/** Renders a lucide icon styled with className (e.g. `text-navy`). */
-function Icon({ as: IconComponent, className, size = 14, ...props }: IconProps) {
+/**
+ * A lucide icon coloured by className (`text-go`, `text-ink-2`); inside a Button or other text
+ * context it takes that colour. 20 dp by default. Decorative: the control around it carries the
+ * label.
+ */
+function Icon({ as: IconComponent, className, size = 20, ...props }: IconProps) {
   const textClass = React.useContext(TextClassContext);
-  return <IconImpl as={IconComponent} className={cn('text-foreground', textClass, className)} size={size} {...props} />;
+  return <IconImpl as={IconComponent} className={cn('text-ink', textClass, className)} size={size} {...props} />;
 }
 
 export { Icon };
+export type { IconProps };

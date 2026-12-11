@@ -1,13 +1,25 @@
-import { useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { Station } from '@vr/core';
+import { Search } from 'lucide-react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { localName } from '../lib/i18n';
-import { useStationIndex, useStations } from '../state/queries';
+import { CONTENT_MAX_WIDTH } from '../lib/breakpoints';
+import { MAJOR_STATIONS } from '../lib/line-diagram';
+import { recentStations } from '../lib/recents';
+import { useNetwork, useStationIndex, useStations } from '../state/queries';
+import { useRecents } from '../state/search-draft';
 import { useSettings } from '../state/settings';
-import { colors, space, TOUCH } from '../theme';
-import { EmptyView, ErrorView, LoadingView } from './StateViews';
-
-type Props = { value: string | null; onChange: (code: string) => void; label: string };
+import { LineDiagram } from './line/LineDiagram';
+import { Skeleton } from './ui/skeleton';
+import { Input } from './ui/input';
+import { InsetGroup } from './ui/list';
+import { HAIRLINE } from './ui/divider';
+import { Tap } from './ui/tap';
+import { Text } from './ui/text';
+import { EmptyView, ErrorView } from './StateViews';
 
 function useDebounced(value: string, ms: number): string {
   const [v, setV] = useState(value);
@@ -18,113 +30,143 @@ function useDebounced(value: string, ms: number): string {
   return v;
 }
 
-export function StationPicker({ value, onChange, label }: Props) {
+type StationSearchProps = {
+  onPick(code: string): void;
+  /** The station chosen for the other end of the trip: shown, but not pickable. */
+  otherSide?: string | null;
+  /** Rendered above the search field, inside the same column (the screen header). */
+  header?: ReactNode;
+};
+
+/** One station in a list group: name, then province and code. Disabled for the other end. */
+function StationRow({ station, index, off, onPick }: { station: Station; index: number; off: boolean; onPick(code: string): void }) {
   const { t } = useTranslation();
   const { lang } = useSettings();
-  const index = useStationIndex();
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const q = useDebounced(text, 200);
-  const stations = useStations(open ? q.trim() : '');
-
-  const selected = value ? index.get(value) : undefined;
-  const shown = selected ? localName(selected, lang) : value ?? t('search.pickStation');
-
-  const close = () => {
-    setOpen(false);
-    setText('');
-  };
-
+  const name = localName(station, lang);
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <Pressable
-        style={styles.input}
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${shown}`}
-      >
-        <Text style={value ? styles.value : styles.placeholder}>{shown}</Text>
-      </Pressable>
-      <Modal visible={open} animationType="slide" onRequestClose={close}>
-        <View style={styles.modal}>
-          <View style={styles.header}>
-            <TextInput
-              style={[styles.input, styles.search]}
-              value={text}
-              onChangeText={setText}
-              placeholder={t('station.search')}
-              placeholderTextColor={colors.muted}
-              autoFocus
-              autoCorrect={false}
-            />
-            <Pressable style={styles.close} onPress={close} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-              <Text style={styles.closeText}>✕</Text>
-            </Pressable>
+    <Tap
+      ring="inside"
+      className={`min-h-14 justify-center px-4 py-2.5 ${off ? 'opacity-40' : 'web:hover:bg-surface-2 active:bg-surface-2'}`}
+      onPress={() => onPick(station.code)}
+      disabled={off}
+      accessibilityRole="button"
+      accessibilityLabel={off ? t('picker.otherSide', { name }) : `${name}, ${station.province}`}
+    >
+      {index > 0 ? (
+        <View className="absolute left-4 right-0 top-0 bg-hairline" style={{ height: HAIRLINE }} />
+      ) : null}
+      <Text variant="headline">{name}</Text>
+      <View className="flex-row gap-2">
+        <Text variant="footnote" className="shrink text-ink-2">
+          {station.province}
+        </Text>
+        <Text variant="footnote" className="text-ink-3">
+          {station.code}
+        </Text>
+      </View>
+    </Tap>
+  );
+}
+
+function StationGroup({ title, stations, otherSide, onPick }: { title?: string; stations: Station[]; otherSide?: string | null; onPick(code: string): void }) {
+  if (stations.length === 0) return null;
+  return (
+    <InsetGroup title={title}>
+      {stations.map((s, i) => (
+        <StationRow key={s.code} station={s} index={i} off={s.code === otherSide} onPick={onPick} />
+      ))}
+    </InsetGroup>
+  );
+}
+
+/** Empty query: recent stations, the major stations, then the whole line north to south. */
+function Browse({ otherSide, onPick }: { otherSide?: string | null; onPick(code: string): void }) {
+  const { t } = useTranslation();
+  const index = useStationIndex();
+  const network = useNetwork();
+  const { recents } = useRecents();
+  const pick = (codes: readonly string[]) => codes.map((c) => index.get(c)).filter((s): s is Station => s !== undefined);
+  const recent = pick(recentStations(recents));
+  const major = pick(MAJOR_STATIONS);
+  return (
+    <View className="gap-7">
+      <StationGroup title={t('picker.recent')} stations={recent} otherSide={otherSide} onPick={onPick} />
+      <StationGroup title={t('picker.major')} stations={major} otherSide={otherSide} onPick={onPick} />
+      <View className="gap-2">
+        <Text variant="footnote" className="px-4 text-ink-2" accessibilityRole="header">
+          {t('picker.line')}
+        </Text>
+        {network.isError ? (
+          <ErrorView error={network.error} onRetry={() => void network.refetch()} />
+        ) : network.data ? (
+          <LineDiagram
+            stations={network.data}
+            onPick={onPick}
+            disabled={otherSide ? [otherSide] : []}
+          />
+        ) : (
+          <View className="gap-2">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} height={40} />
+            ))}
           </View>
-          {stations.isPending ? (
-            <LoadingView />
-          ) : stations.isError ? (
-            <ErrorView error={stations.error} onRetry={() => void stations.refetch()} />
-          ) : stations.data.length === 0 ? (
-            <EmptyView message={t('station.empty')} />
-          ) : (
-            <FlatList
-              data={stations.data}
-              keyExtractor={(s) => s.code}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <Pressable
-                  style={styles.row}
-                  onPress={() => {
-                    onChange(item.code);
-                    close();
-                  }}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.rowName}>{localName(item, lang)}</Text>
-                  <Text style={styles.rowMeta}>
-                    {item.code} · {item.province}
-                  </Text>
-                </Pressable>
-              )}
-            />
-          )}
-        </View>
-      </Modal>
+        )}
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  field: { gap: space.xs },
-  label: { fontSize: 14, color: colors.muted, fontWeight: '600' },
-  input: {
-    minHeight: TOUCH,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    backgroundColor: colors.card,
-    paddingHorizontal: space.md,
-    justifyContent: 'center',
-    fontSize: 16,
-    color: colors.text,
-  },
-  value: { fontSize: 16, color: colors.text },
-  placeholder: { fontSize: 16, color: colors.muted },
-  modal: { flex: 1, backgroundColor: colors.bg, paddingTop: space.xl },
-  header: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md },
-  search: { flex: 1 },
-  close: { width: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontSize: 20, color: colors.text },
-  row: {
-    minHeight: TOUCH,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    justifyContent: 'center',
-  },
-  rowName: { fontSize: 16, color: colors.text },
-  rowMeta: { fontSize: 13, color: colors.muted },
-});
+function Results({ q, otherSide, onPick }: { q: string; otherSide?: string | null; onPick(code: string): void }) {
+  const { t } = useTranslation();
+  const stations = useStations(q);
+  if (stations.isError) return <ErrorView error={stations.error} onRetry={() => void stations.refetch()} />;
+  if (!stations.data) {
+    return (
+      <View className="gap-2">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} height={56} />
+        ))}
+      </View>
+    );
+  }
+  if (stations.data.length === 0) return <EmptyView message={t('picker.empty')} />;
+  return <StationGroup stations={stations.data} otherSide={otherSide} onPick={onPick} />;
+}
+
+/** The picker body: a search field over Browse (empty query) or the matching stations. */
+export function StationSearch({ onPick, otherSide, header }: StationSearchProps) {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState('');
+  const q = useDebounced(text, 200).trim();
+  const typing = useMemo(() => text.trim().length > 0, [text]);
+
+  return (
+    <KeyboardAwareScrollView
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={16}
+      // A style, not a className: NativeWind does not map contentContainerClassName on this third-party ScrollView.
+      contentContainerStyle={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: insets.bottom + 32 }}
+    >
+      {header}
+      <Input
+        icon={Search}
+        value={text}
+        onChangeText={setText}
+        onClear={() => setText('')}
+        placeholder={t('picker.search')}
+        accessibilityLabel={t('picker.search')}
+        autoFocus
+        autoCorrect={false}
+        autoCapitalize="none"
+        returnKeyType="search"
+        containerClassName="pb-5 pt-1"
+      />
+      {typing && q ? (
+        <Results q={q} otherSide={otherSide} onPick={onPick} />
+      ) : (
+        <Browse otherSide={otherSide} onPick={onPick} />
+      )}
+    </KeyboardAwareScrollView>
+  );
+}

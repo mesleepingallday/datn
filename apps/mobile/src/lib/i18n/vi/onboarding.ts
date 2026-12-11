@@ -1,0 +1,15 @@
+export const onboarding = {
+  tagline: 'Giờ tàu, ga và lộ trình tuyến Bắc – Nam.',
+  language: 'Ngôn ngữ',
+  langVi: 'Tiếng Việt',
+  langEn: 'English',
+  meetTitle: 'Chào bạn, mình là Bol',
+  askTitle: 'Hỏi bằng lời của bạn',
+  askBody: 'Cứ hỏi như nhắn tin, Bol sẽ tìm chuyến tàu cho bạn.',
+  timesTitle: 'Giờ tàu từ lịch chính thức',
+  timesBody: 'Dấu ~ là giờ ước tính.',
+  bookTitle: 'Đặt vé trên dsvn.vn',
+  bookBody: 'Ứng dụng không bán vé, Bol sẽ dẫn bạn tới trang chính thức.',
+  continue: 'Tiếp tục',
+  getStarted: 'Bắt đầu',
+} as const;

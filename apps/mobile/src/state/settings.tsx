@@ -2,11 +2,24 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { i18n as I18n } from 'i18next';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
+import { parseThemePref, type ThemePref } from '../design/scheme';
 import { resolveApiUrl } from '../lib/config';
+import { deviceLocale } from '../lib/device-locale';
 import { createI18n, type Lang } from '../lib/i18n';
+import { detectLang } from '../lib/locale';
 
-const LANG_KEY = 'vr.lang';
-const API_URL_KEY = 'vr.apiUrl';
+const KEYS = {
+  lang: 'vr.lang',
+  apiUrl: 'vr.apiUrl',
+  theme: 'vr.theme',
+  onboarded: 'vr.onboarded',
+  recents: 'vr.recents',
+} as const;
+type Key = keyof typeof KEYS;
+type Stored = Record<Key, string | null>;
+
+/** A storage read that hangs must not leave the app blank: past this, start with the defaults. */
+const READ_TIMEOUT_MS = 1500;
 
 type Settings = {
   lang: Lang;
@@ -14,16 +27,39 @@ type Settings = {
   apiUrl: string;
   apiUrlOverride: string | null;
   setApiUrlOverride(u: string | null): void;
+  /** Light/dark choice; 'system' follows the OS. Read the rendered scheme from `useTheme()`. */
+  themePref: ThemePref;
+  setThemePref(p: ThemePref): void;
+  /** Whether onboarding has been finished (stored as '1'). */
+  onboarded: boolean;
+  setOnboarded(done: boolean): void;
+  /** Recent searches, the raw stored JSON (null when none). */
+  recents: string | null;
+  setRecents(json: string): void;
   ready: boolean;
 };
 
 const SettingsContext = createContext<Settings | null>(null);
 
-async function safeGet(key: string): Promise<string | null> {
+const NOTHING_STORED: Stored = { lang: null, apiUrl: null, theme: null, onboarded: null, recents: null };
+
+/** Every stored setting in one read; a failed or hung read gives the defaults. */
+async function readStored(): Promise<Stored> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), READ_TIMEOUT_MS);
+  });
   try {
-    return await AsyncStorage.getItem(key);
+    const pairs = await Promise.race([AsyncStorage.multiGet(Object.values(KEYS)), timeout]);
+    if (!pairs) return NOTHING_STORED;
+    const byKey = new Map(pairs);
+    return Object.fromEntries(
+      (Object.keys(KEYS) as Key[]).map((k) => [k, byKey.get(KEYS[k]) ?? null]),
+    ) as Stored;
   } catch {
-    return null;
+    return NOTHING_STORED;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -36,14 +72,21 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [i18n, setI18n] = useState<I18n | null>(null);
   const [lang, setLangState] = useState<Lang>('vi');
   const [apiUrlOverride, setOverrideState] = useState<string | null>(null);
+  const [themePref, setThemePrefState] = useState<ThemePref>('system');
+  const [onboarded, setOnboardedState] = useState(false);
+  const [recents, setRecentsState] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([safeGet(LANG_KEY), safeGet(API_URL_KEY)]).then(([storedLang, storedUrl]) => {
+    void readStored().then((stored) => {
       if (cancelled) return;
-      const initial: Lang = storedLang === 'en' ? 'en' : 'vi';
+      const initial: Lang =
+        stored.lang === 'en' || stored.lang === 'vi' ? stored.lang : detectLang(deviceLocale());
       setLangState(initial);
-      setOverrideState(storedUrl);
+      setOverrideState(stored.apiUrl);
+      setThemePrefState(parseThemePref(stored.theme));
+      setOnboardedState(stored.onboarded === '1');
+      setRecentsState(stored.recents);
       setI18n(createI18n(initial));
     });
     return () => {
@@ -54,7 +97,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback(
     (l: Lang) => {
       setLangState(l);
-      safeSet(LANG_KEY, l);
+      safeSet(KEYS.lang, l);
       void i18n?.changeLanguage(l);
     },
     [i18n],
@@ -62,13 +105,54 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const setApiUrlOverride = useCallback((u: string | null) => {
     setOverrideState(u);
-    safeSet(API_URL_KEY, u);
+    safeSet(KEYS.apiUrl, u);
+  }, []);
+
+  const setThemePref = useCallback((p: ThemePref) => {
+    setThemePrefState(p);
+    safeSet(KEYS.theme, p === 'system' ? null : p);
+  }, []);
+
+  const setOnboarded = useCallback((done: boolean) => {
+    setOnboardedState(done);
+    safeSet(KEYS.onboarded, done ? '1' : null);
+  }, []);
+
+  const setRecents = useCallback((json: string) => {
+    setRecentsState(json);
+    safeSet(KEYS.recents, json);
   }, []);
 
   const apiUrl = resolveApiUrl(apiUrlOverride, process.env.EXPO_PUBLIC_API_URL);
   const value = useMemo<Settings>(
-    () => ({ lang, setLang, apiUrl, apiUrlOverride, setApiUrlOverride, ready: i18n !== null }),
-    [lang, setLang, apiUrl, apiUrlOverride, setApiUrlOverride, i18n],
+    () => ({
+      lang,
+      setLang,
+      apiUrl,
+      apiUrlOverride,
+      setApiUrlOverride,
+      themePref,
+      setThemePref,
+      onboarded,
+      setOnboarded,
+      recents,
+      setRecents,
+      ready: i18n !== null,
+    }),
+    [
+      lang,
+      setLang,
+      apiUrl,
+      apiUrlOverride,
+      setApiUrlOverride,
+      themePref,
+      setThemePref,
+      onboarded,
+      setOnboarded,
+      recents,
+      setRecents,
+      i18n,
+    ],
   );
 
   if (!i18n) return null;

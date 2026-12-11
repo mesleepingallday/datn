@@ -2,23 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Design tokens as RGB triplets, read by tailwind.config.cjs as rgb(var(--x) / <alpha-value>).
+ * Mirrors src/design/tokens.ts exactly (test/tokens.test.ts checks it): change both together.
+ * The scheme switches by the `dark` class only (src/design/theme.tsx), never by media query.
+ */
 @layer base {
   :root {
-    --background: 210 22% 94%;
-    --foreground: 213 39% 13%;
-    --card: 0 0% 100%;
-    --card-foreground: 213 39% 13%;
-    --primary: 213 90% 19%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 210 22% 94%;
-    --secondary-foreground: 213 39% 13%;
-    --muted: 210 22% 94%;
-    --muted-foreground: 213 14% 41%;
-    --accent: 210 22% 94%;
-    --accent-foreground: 213 39% 13%;
-    --destructive: 3 71% 40%;
-    --border: 211 17% 85%;
-    --input: 211 17% 85%;
-    --ring: 213 90% 19%;
+    --canvas: 243 245 244;
+    --surface: 255 255 255;
+    --surface-2: 233 238 236;
+    --hairline: 220 226 223;
+    --ink: 20 32 28;
+    --ink-2: 86 99 94;
+    --ink-3: 138 149 144;
+    --go: 11 107 80;
+    --on-go: 255 255 255;
+    --go-soft: 221 240 232;
+    --bol: 246 186 203;
+    --bol-soft: 252 232 238;
+    --on-bol: 20 32 28;
+    --danger: 192 54 44;
+  }
+
+  .dark:root {
+    --canvas: 0 0 0;
+    --surface: 20 26 24;
+    --surface-2: 30 38 35;
+    --hairline: 42 52 48;
+    --ink: 241 245 243;
+    --ink-2: 166 178 173;
+    --ink-3: 110 122 117;
+    --go: 91 211 164;
+    --on-go: 3 20 14;
+    --go-soft: 18 53 42;
+    --bol: 246 186 203;
+    --bol-soft: 58 37 48;
+    --on-bol: 20 32 28;
+    --danger: 255 138 128;
   }
 }

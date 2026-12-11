@@ -1,24 +1,47 @@
-import { isValidLocalDate } from '@vr/core';
-import { router, useLocalSearchParams } from 'expo-router';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { isValidLocalDate, vnToday, type LocalDate } from '@vr/core';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { JourneyCard } from '../src/components/JourneyCard';
-import { EmptyView, ErrorView, LoadingView } from '../src/components/StateViews';
-import { formatDate } from '../src/lib/format';
+import { FlatList, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DateSwitcher } from '../src/components/results/DateSwitcher';
+import { JourneyRow } from '../src/components/results/JourneyRow';
+import { RouteHeader } from '../src/components/results/RouteHeader';
+import { EmptyView, ErrorView } from '../src/components/StateViews';
+import { Content, contentClassName, Screen } from '../src/components/ui/screen';
+import { Skeleton } from '../src/components/ui/skeleton';
+import { Text } from '../src/components/ui/text';
 import { localName } from '../src/lib/i18n';
+import { journeyTags } from '../src/lib/journey';
 import { searchProblem } from '../src/lib/search-form';
 import { useSearch, useStationIndex } from '../src/state/queries';
 import { useSettings } from '../src/state/settings';
-import { colors, space } from '../src/theme';
+
+function SkeletonRows() {
+  const { t } = useTranslation();
+  return (
+    <View className="gap-3 pt-2" accessible accessibilityRole="progressbar" accessibilityLabel={t('results.loading')}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} className="gap-3 rounded-card bg-surface p-4">
+          <Skeleton width={56} height={24} radius="full" />
+          <Skeleton height={36} />
+          <Skeleton width="60%" height={14} />
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export default function ResultsScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
+  const insets = useSafeAreaInsets();
   const { from = '', to = '', date } = useLocalSearchParams<{ from?: string; to?: string; date?: string }>();
   const index = useStationIndex();
   const problem = searchProblem(from, to);
   const dateInvalid = date !== undefined && !isValidLocalDate(date);
   const search = useSearch({ from, to, date, enabled: problem === null && !dateInvalid });
+  const day: LocalDate = date && !dateInvalid ? date : vnToday();
 
   const nameOf = (code: string) => {
     const s = index.get(code);
@@ -26,48 +49,96 @@ export default function ResultsScreen() {
   };
   const fromName = nameOf(from);
   const toName = nameOf(to);
-  const header = `${fromName} → ${toName}${date ? ` · ${formatDate(date)}` : ''}`;
 
-  if (problem) return <EmptyView message={t(`search.problems.${problem}`)} />;
-  if (dateInvalid) return <EmptyView message={t('results.invalidDate')} />;
-  if (search.isPending) return <LoadingView />;
-  if (search.isError) return <ErrorView error={search.error} onRetry={() => void search.refetch()} />;
-
+  // While a new day loads, the previous day's rows stay (keepPreviousData) but are dimmed.
   const journeys = search.data;
-  return (
-    <View style={styles.screen}>
-      <Text style={styles.header}>{header}</Text>
-      {journeys.length === 0 ? (
-        <EmptyView message={t('results.empty')} />
-      ) : (
-        <FlatList
-          data={journeys}
-          keyExtractor={(j) => `${j.trainCode}-${j.serviceDate}`}
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <JourneyCard
+  const tags = useMemo(() => (journeys ? journeyTags(journeys) : []), [journeys]);
+  const stale = search.isPlaceholderData;
+  const setDate = (d: LocalDate) => router.setParams({ date: d });
+  const switcher = <DateSwitcher value={day} onChange={setDate} />;
+
+  const header = (
+    <View className="gap-3 pb-3">
+      <RouteHeader fromName={fromName} toName={toName} />
+      {switcher}
+      {journeys && journeys.length > 0 && !stale ? (
+        <Text variant="footnote" className="text-ink-2">
+          {t('results.count', { count: journeys.length })}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  let body;
+  if (problem || dateInvalid) {
+    body = <EmptyView pose="oops" message={problem ? t(`search.problems.${problem}`) : t('results.invalidDate')} />;
+  } else if (search.isError) {
+    body = (
+      <>
+        <Content>
+          <RouteHeader fromName={fromName} toName={toName} />
+        </Content>
+        <ErrorView error={search.error} onRetry={() => void search.refetch()} />
+      </>
+    );
+  } else if (!journeys || (stale && search.isFetching && journeys.length === 0)) {
+    body = (
+      <Content className="flex-1">
+        {header}
+        <SkeletonRows />
+      </Content>
+    );
+  } else if (journeys.length === 0) {
+    body = (
+      <>
+        <Content>
+          <RouteHeader fromName={fromName} toName={toName} />
+        </Content>
+        <EmptyView title={t('results.emptyTitle')} message={t('results.emptyHint')}>
+          <DateSwitcher value={day} onChange={setDate} className="w-full grow-0 self-stretch" />
+        </EmptyView>
+      </>
+    );
+  } else {
+    body = (
+      <FlatList
+        data={journeys}
+        keyExtractor={(j) => `${j.trainCode}-${j.serviceDate}`}
+        contentContainerClassName={contentClassName()}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        ListHeaderComponent={header}
+        ItemSeparatorComponent={() => <View className="h-3" />}
+        renderItem={({ item, index: i }) => (
+          <View style={{ opacity: stale ? 0.5 : 1 }}>
+            <JourneyRow
               journey={item}
               fromName={fromName}
               toName={toName}
+              tags={tags[i] ?? []}
               onPress={() =>
-                router.push({ pathname: '/train/[code]', params: { code: item.trainCode, from, to } })
+                router.push({
+                  pathname: '/train/[code]',
+                  params: { code: item.trainCode, from, to, service: item.serviceDate },
+                })
               }
             />
-          )}
-          ListFooterComponent={
-            journeys.some((j) => j.arrivalIsEstimate) ? (
-              <Text style={styles.note}>~ {t('results.estimateNote')}</Text>
-            ) : undefined
-          }
-        />
-      )}
-    </View>
+          </View>
+        )}
+        ListFooterComponent={
+          journeys.some((j) => j.arrivalIsEstimate) ? (
+            <Text variant="footnote" className="pt-4 text-ink-2">
+              ~ {t('results.estimateNote')}
+            </Text>
+          ) : undefined
+        }
+      />
+    );
+  }
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ headerShown: false }} />
+      {body}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { fontSize: 17, fontWeight: '600', color: colors.text, padding: space.lg, paddingBottom: space.sm },
-  list: { padding: space.lg, gap: space.md },
-  note: { fontSize: 13, color: colors.muted, paddingTop: space.sm },
-});

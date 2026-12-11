@@ -1,0 +1,16 @@
+import type { Translations } from '../vi';
+
+export const common: Translations = {
+  retry: 'Retry',
+  loading: 'Loading…',
+  back: 'Back',
+  clear: 'Clear',
+  close: 'Close',
+  km: '{{km}} km',
+  noTime: 'no time',
+  approxTime: 'about {{time}}',
+  routeLine: 'Departs {{dep}}, arrives {{arr}}, {{duration}}',
+  dayDivider: 'Day {{day}}',
+  locator: '{{name}}, km {{km}} on the Hà Nội – Sài Gòn line',
+  pickDate: 'Choose a date',
+};

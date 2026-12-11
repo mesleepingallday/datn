@@ -1,7 +1,7 @@
 import type { NetworkStation } from '@vr/core';
 import { describe, expect, it } from 'vitest';
 import { boundsFor } from '../src/lib/map-geometry';
-import { lineGeoJson, rasterStyle, stationsGeoJson } from '../src/lib/maplibre-style';
+import { DARK_RASTER_PAINT, lineGeoJson, rasterStyle, stationsGeoJson } from '../src/lib/maplibre-style';
 
 const st = (code: string, lat: number, lng: number): NetworkStation => ({
   code,
@@ -38,6 +38,21 @@ describe('rasterStyle', () => {
       'https://b.t.example/{z}/{x}/{y}.png',
       'https://c.t.example/{z}/{x}/{y}.png',
     ]);
+  });
+});
+
+describe('rasterStyle scheme', () => {
+  const src = { url: 'https://{s}.t.example/{z}/{x}/{y}.png', attribution: 'A' };
+  it('defaults to light, byte-identical to an explicit light', () => {
+    expect(JSON.stringify(rasterStyle(src))).toBe(JSON.stringify(rasterStyle(src, 'light')));
+    expect(rasterStyle(src).layers[0]).not.toHaveProperty('paint');
+  });
+  it('dims the raster in dark mode and changes nothing else', () => {
+    const light = rasterStyle(src);
+    const dark = rasterStyle(src, 'dark');
+    expect(dark.layers).toEqual([{ id: 'osm', type: 'raster', source: 'osm', paint: DARK_RASTER_PAINT }]);
+    expect(DARK_RASTER_PAINT['raster-brightness-max']).toBeLessThan(1);
+    expect({ ...dark, layers: [] }).toEqual({ ...light, layers: [] });
   });
 });
 

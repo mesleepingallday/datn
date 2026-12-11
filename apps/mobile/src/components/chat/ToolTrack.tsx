@@ -1,13 +1,17 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
+import { useTheme } from '../../design/theme';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { chat } from '../../theme';
 
 const TRACK_W = 120;
-const DOT = 6;
+const DOT = 8;
 
-/** A hairline track with a navy dot sliding along it: the one ambient motion, shown while a tool runs. */
+/**
+ * A hairline track with a go dot travelling along it, between two small stations: shown while
+ * Bol runs a tool. With reduced motion the dot rests at the start.
+ */
 export function ToolTrack() {
+  const { colors } = useTheme();
   const reduce = useReduceMotion();
   const x = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -18,7 +22,7 @@ export function ToolTrack() {
     const loop = Animated.loop(
       Animated.timing(x, {
         toValue: TRACK_W - DOT,
-        duration: 1200,
+        duration: 1400,
         easing: Easing.inOut(Easing.quad),
         useNativeDriver: true,
       }),
@@ -26,15 +30,18 @@ export function ToolTrack() {
     loop.start();
     return () => loop.stop();
   }, [reduce, x]);
+  const end = { position: 'absolute' as const, top: -2, width: 2, height: 6, backgroundColor: colors.hairline };
   return (
-    <View className="justify-center bg-border" style={{ width: TRACK_W, height: 2, marginVertical: 3 }}>
+    <View style={{ width: TRACK_W, height: 2, marginVertical: 4, justifyContent: 'center', backgroundColor: colors.hairline }}>
+      <View style={[end, { left: 0 }]} />
+      <View style={[end, { right: 0 }]} />
       <Animated.View
         style={{
           position: 'absolute',
           width: DOT,
           height: DOT,
           borderRadius: DOT / 2,
-          backgroundColor: chat.railNavy,
+          backgroundColor: colors.go,
           transform: [{ translateX: x }],
         }}
       />

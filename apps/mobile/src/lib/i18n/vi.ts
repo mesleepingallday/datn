@@ -1,124 +1,19 @@
-export const vi = {
-  tabs: { assistant: 'Trợ lý', search: 'Tìm chuyến', stations: 'Ga tàu', map: 'Bản đồ', settings: 'Cài đặt' },
-  search: {
-    title: 'Tìm chuyến tàu',
-    from: 'Ga đi',
-    to: 'Ga đến',
-    date: 'Ngày đi',
-    today: 'Hôm nay',
-    tomorrow: 'Ngày mai',
-    swap: 'Đổi chiều',
-    submit: 'Tìm chuyến',
-    pickStation: 'Chọn ga',
-    problems: {
-      missing: 'Vui lòng chọn ga đi và ga đến.',
-      same: 'Ga đi và ga đến phải khác nhau.',
-    },
-  },
-  results: {
-    title: 'Kết quả',
-    empty: 'Không có chuyến tàu nào trong ngày này.',
-    estimateNote: 'Giờ đến là ước tính vì ga đến không công bố giờ tàu đến.',
-    dayBadge_other: '+{{count}} ngày',
-    duration: '{{hours}} giờ {{minutes}} phút',
-    stops_other: '{{count}} ga dừng giữa',
-    distance: '{{km}} km',
-    invalidDate: 'Ngày không hợp lệ. Vui lòng quay lại và chọn lại ngày đi.',
-  },
-  train: {
-    title: 'Chi tiết tàu',
-    timetable: 'Lịch trình',
-    station: 'Ga',
-    arrive: 'Đến',
-    depart: 'Đi',
-    distance: 'Km',
-    operatingDays: 'Ngày chạy',
-    daily: 'Hằng ngày',
-    noArrivalNote: 'Dấu — ở giờ đến nghĩa là nhà ga chỉ công bố giờ tàu đi.',
-  },
-  station: {
-    title: 'Chi tiết ga',
-    search: 'Tìm ga theo tên hoặc tỉnh',
-    empty: 'Không tìm thấy ga phù hợp.',
-    facilities: 'Tiện ích',
-    trains: 'Tàu qua ga',
-    noTrains: 'Chưa có tàu nào qua ga này.',
-    arrive: 'Đến',
-    depart: 'Đi',
-    searchFromHere: 'Tìm chuyến từ ga này',
-    searchToHere: 'Tìm chuyến đến ga này',
-    showOnMap: 'Xem trên bản đồ',
-  },
-  map: {
-    title: 'Bản đồ đường sắt',
-    focusStation: 'Xem ga trên bản đồ',
-    unavailable: 'Bản đồ chưa khả dụng trên thiết bị này.',
-    km: 'Km {{km}}',
-    details: 'Chi tiết',
-  },
-  settings: {
-    title: 'Cài đặt',
-    language: 'Ngôn ngữ',
-    vietnamese: 'Tiếng Việt',
-    english: 'English',
-    apiUrl: 'Địa chỉ máy chủ',
-    apiUrlHint: 'Ví dụ: http://192.168.1.5:3000',
-    apiUrlInvalid: 'Địa chỉ không hợp lệ. Hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://.',
-    save: 'Lưu',
-    saved: 'Đã lưu.',
-    reset: 'Đặt lại mặc định',
-    testConnection: 'Kiểm tra kết nối',
-    connected: 'Đã kết nối máy chủ.',
-    notConnected: 'Không kết nối được máy chủ.',
-  },
-  assistant: {
-    title: 'Trợ lý',
-    placeholder: 'Hỏi về tàu, ga, giờ chạy…',
-    send: 'Gửi',
-    stop: 'Dừng',
-    newConversation: 'Cuộc trò chuyện mới',
-    retry: 'Thử lại',
-    emptyTitle: 'Hỏi về chuyến tàu của bạn',
-    boardLabel: 'Bảng gợi ý câu hỏi',
-    suggestions: {
-      route: 'Tàu Hà Nội → Đà Nẵng ngày mai',
-      stops: 'SE1 dừng ở những ga nào?',
-      station: 'Ga Huế có những tàu nào?',
-    },
-    typing: '…',
-    tool: {
-      search_trains: 'Đang tra lịch tàu…',
-      get_train: 'Đang xem thông tin tàu…',
-      get_station: 'Đang xem thông tin ga…',
-      nearest_stations: 'Đang tìm ga gần nhất…',
-      booking_link: 'Đang lấy liên kết đặt vé…',
-    },
-    error: {
-      RATE_LIMITED: 'Trợ lý đang nhận quá nhiều câu hỏi. Đợi khoảng một phút rồi thử lại.',
-      UNAVAILABLE: 'Trợ lý tạm thời không phản hồi. Thử lại sau ít phút.',
-      BAD_RESPONSE: 'Trợ lý trả về câu trả lời không đọc được. Hãy thử lại.',
-      INTERNAL: 'Máy chủ gặp sự cố khi xử lý câu hỏi. Hãy thử lại.',
-      NETWORK: 'Mất kết nối tới máy chủ. Kiểm tra mạng rồi thử lại.',
-      ASSISTANT_UNAVAILABLE: 'Trợ lý chưa được bật trên máy chủ.',
-      generic: 'Chưa gửi được tin nhắn. Hãy thử lại.',
-    },
-    openChat: 'Mở trợ lý',
-    closeChat: 'Đóng trợ lý',
-  },
-  common: {
-    retry: 'Thử lại',
-    loading: 'Đang tải…',
-    back: 'Quay lại',
-  },
-  errors: {
-    NETWORK: 'Không kết nối được máy chủ. Hãy kiểm tra mạng hoặc địa chỉ máy chủ trong Cài đặt.',
-    BAD_RESPONSE: 'Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại sau.',
-    STATION_NOT_FOUND: 'Không tìm thấy ga này.',
-    TRAIN_NOT_FOUND: 'Không tìm thấy tàu này.',
-    AMBIGUOUS_STATION: 'Tên ga chưa rõ ràng. Hãy chọn một ga trong danh sách.',
-    fallback: 'Đã xảy ra lỗi. Vui lòng thử lại.',
-  },
-} as const;
+import { tabs } from './vi/tabs';
+import { search } from './vi/search';
+import { results } from './vi/results';
+import { train } from './vi/train';
+import { station } from './vi/station';
+import { map } from './vi/map';
+import { settings } from './vi/settings';
+import { assistant } from './vi/assistant';
+import { common } from './vi/common';
+import { errors } from './vi/errors';
+import { home } from './vi/home';
+import { picker } from './vi/picker';
+import { onboarding } from './vi/onboarding';
+import { app } from './vi/app';
+
+export const vi = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app } as const;
 
 /** Shape shared by every language; plural forms add `_one`/`_other` keys per language. */
 export type Translations = { [key: string]: string | Translations };

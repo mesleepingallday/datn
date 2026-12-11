@@ -12,7 +12,7 @@ export function useApi(): Api {
 export function useStations(q: string) {
   const { apiUrl } = useSettings();
   const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'stations', q], queryFn: () => api.stations(q), retry: false });
+  return useQuery({ queryKey: [apiUrl, 'stations', q], queryFn: () => api.stations(q), retry: false, placeholderData: keepPreviousData });
 }
 
 export function useStation(code: string) {
@@ -41,6 +41,7 @@ export function useSearch(params: { from: string; to: string; date?: LocalDate; 
     queryFn: () => api.search(params),
     retry: false,
     enabled: params.enabled ?? true,
+    placeholderData: keepPreviousData,
   });
 }
 

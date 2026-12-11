@@ -18,14 +18,28 @@ export type RasterStyle = {
   version: 8;
   glyphs: string;
   sources: { osm: RasterSource };
-  layers: { id: string; type: 'raster'; source: 'osm' }[];
+  layers: { id: string; type: 'raster'; source: 'osm'; paint?: RasterPaint }[];
+};
+
+/** Raster paint used only in dark mode, so the light style stays as it was. */
+export type RasterPaint = {
+  'raster-brightness-max': number;
+  'raster-saturation': number;
+  'raster-contrast': number;
+};
+
+/** Dims the light OSM tiles under the dark theme. */
+export const DARK_RASTER_PAINT: RasterPaint = {
+  'raster-brightness-max': 0.55,
+  'raster-saturation': -0.6,
+  'raster-contrast': -0.1,
 };
 
 export const GLYPHS_URL = 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf';
 /** A font stack served by GLYPHS_URL. */
 export const LABEL_FONT = ['Open Sans Semibold'];
 
-export function rasterStyle(t: TileSource): RasterStyle {
+export function rasterStyle(t: TileSource, scheme: 'light' | 'dark' = 'light'): RasterStyle {
   // MapLibre has no {s} placeholder; expand it into explicit subdomain URLs.
   const tiles = t.url.includes('{s}') ? ['a', 'b', 'c'].map((s) => t.url.replace('{s}', s)) : [t.url];
   return {
@@ -33,7 +47,11 @@ export function rasterStyle(t: TileSource): RasterStyle {
     // Fonts for the station labels; a raster-only style has none of its own.
     glyphs: GLYPHS_URL,
     sources: { osm: { type: 'raster', tiles, tileSize: 256, attribution: t.attribution } },
-    layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
+    layers: [
+      scheme === 'dark'
+        ? { id: 'osm', type: 'raster', source: 'osm', paint: DARK_RASTER_PAINT }
+        : { id: 'osm', type: 'raster', source: 'osm' },
+    ],
   };
 }
 

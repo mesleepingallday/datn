@@ -1,44 +1,68 @@
 const { hairlineWidth } = require('nativewind/theme');
 
+/** A design token (src/design/tokens.ts): its RGB triplet lives in global.css, so `/opacity` modifiers work. */
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  darkMode: 'class', // app is light-only; NativeWind web throws "Cannot manually set color scheme" with 'media'
+  // The token variables switch with `.dark:root` (set by src/design/theme.tsx). NativeWind web
+  // throws "Cannot manually set color scheme" with 'media'. Never write `dark:` variants.
+  darkMode: 'class',
   content: { relative: true, files: ['./app/**/*.{ts,tsx}', './src/**/*.{ts,tsx}'] },
   presets: [require('nativewind/preset')],
   theme: {
     extend: {
       colors: {
-        // Departure-board palette
-        navy: '#0A2E5C',
-        livery: '#F2C230',
-        ballast: '#EEF1F4',
-        sleeper: '#FFFFFF',
-        ink: '#14202E',
-        platform: '#5B6878',
-        signal: '#B3261E',
-        // RNR semantic colors (CSS vars in global.css)
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
-        primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
-        secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
-        destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(0 0% 100%)' },
-        muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
-        accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
-        card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
+        // Design tokens. Note `border-hairline` sets both the hairline width (below) and this colour.
+        canvas: token('canvas'),
+        surface: token('surface'),
+        'surface-2': token('surface-2'),
+        hairline: token('hairline'),
+        ink: token('ink'),
+        'ink-2': token('ink-2'),
+        'ink-3': token('ink-3'),
+        go: token('go'),
+        'on-go': token('on-go'),
+        'go-soft': token('go-soft'),
+        bol: token('bol'),
+        'bol-soft': token('bol-soft'),
+        'on-bol': token('on-bol'),
+        danger: token('danger'),
+        // RNR semantic names, pointed at the tokens.
+        background: token('canvas'),
+        foreground: token('ink'),
+        primary: { DEFAULT: token('go'), foreground: token('on-go') },
+        secondary: { DEFAULT: token('surface-2'), foreground: token('ink') },
+        destructive: { DEFAULT: token('danger'), foreground: '#FFFFFF' },
+        muted: { DEFAULT: token('surface-2'), foreground: token('ink-2') },
+        accent: { DEFAULT: token('go-soft'), foreground: token('ink') },
+        card: { DEFAULT: token('surface'), foreground: token('ink') },
+        border: token('hairline'),
+        input: token('hairline'),
+        ring: token('go'),
       },
       fontFamily: {
         sans: ['BeVietnamPro_400Regular'],
         medium: ['BeVietnamPro_500Medium'],
         semibold: ['BeVietnamPro_600SemiBold'],
         bold: ['BeVietnamPro_700Bold'],
+        extrabold: ['BeVietnamPro_800ExtraBold'],
       },
-      // Family key alone selects the weight; avoid Tailwind adding a synthetic font-weight.
-      // Type scale: 13 / 16 (body, 24) / 20 / 28.
-      fontSize: { sm: ['13px', '18px'], base: ['16px', '24px'], xl: ['20px', '28px'], '3xl': ['28px', '34px'] },
-      fontWeight: { medium: '400', semibold: '400', bold: '400' },
+      // `font-medium` etc. also match fontWeight; pinning those to 400 lets the family alone pick
+      // the weight, so it is never synthesised.
+      fontWeight: { medium: '400', semibold: '400', bold: '400', extrabold: '400' },
+      // Standard size keys only, so tailwind-merge (`cn`) keeps a size and a colour together.
+      // xs caption, sm footnote, base body, lg headline, 2xl title, 3xl Time XL, 4xl large title.
+      fontSize: {
+        xs: ['12px', '16px'],
+        sm: ['13px', '18px'],
+        base: ['16px', '24px'],
+        lg: ['17px', '22px'],
+        '2xl': ['22px', '28px'],
+        '3xl': ['28px', '32px'],
+        '4xl': ['34px', { lineHeight: '41px', letterSpacing: '-0.4px' }],
+      },
+      borderRadius: { sheet: '28px', card: '20px', control: '14px' },
       borderWidth: { hairline: hairlineWidth() },
     },
   },
