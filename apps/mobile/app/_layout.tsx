@@ -20,6 +20,8 @@ import { navThemes } from '../src/design/nav-theme';
 import { ThemeProvider, useTheme } from '../src/design/theme';
 import { ChatProvider } from '../src/state/chat';
 import { SearchDraftProvider } from '../src/state/search-draft';
+import { GateOverlay } from '../src/components/onboarding/GateOverlay';
+import { GateProvider } from '../src/state/gate';
 import { SettingsProvider, useSettings } from '../src/state/settings';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -72,7 +74,10 @@ function ThemedApp({ client }: { client: QueryClient }) {
       <QueryClientProvider client={client}>
         <ChatProvider>
           <SearchDraftProvider>
-            <RootStack />
+            <GateProvider>
+              <RootStack />
+              <GateOverlay />
+            </GateProvider>
             <PortalHost />
           </SearchDraftProvider>
         </ChatProvider>

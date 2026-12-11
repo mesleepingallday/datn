@@ -2,45 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Path } from 'react-native-svg';
 import { useTheme } from '../../design/theme';
-
-/** The curve's default height as a share of the width: the same arch at every size and aspect. */
-const RISE = 0.65;
-
-type ArchOptions = {
-  /**
-   * The curve's height as a share of the width (default 0.65). Below the curve the sides are
-   * straight. At or above height ÷ width the curve takes the whole height: a pure parabola
-   * standing on its base corners, like the HUST gate.
-   */
-  rise?: number;
-  /** Rounds the two base corners; limited by the straight sides (none for a pure parabola). */
-  baseRadius?: number;
-  /** Shrinks the outline evenly on all sides, e.g. by half a stroke so the stroke stays inside. */
-  inset?: number;
-  /** Leaves the base open (∩), for an outline. */
-  open?: boolean;
-};
-
-/**
- * The arch outline for a `width × height` box, as an SVG path: straight sides up to the
- * shoulder, then one quadratic Bézier, which is a parabola, through the apex at the top centre.
- * The control point sits as far above the apex as the apex is above the shoulder line, so the
- * curve's midpoint lands exactly on the top edge. Pure.
- */
-function archPath(width: number, height: number, { rise = RISE, baseRadius = 0, inset = 0, open = false }: ArchOptions = {}): string {
-  const l = inset;
-  const r = width - inset;
-  const t = inset;
-  const b = height - inset;
-  const ys = t + Math.min(Math.max(rise, 0) * (r - l), b - t); // where the sides end and the curve starts
-  const cx = (l + r) / 2;
-  const cy = 2 * t - ys; // B(½) = ¼·ys + ½·cy + ¼·ys = t
-  const rr = open ? 0 : Math.max(0, Math.min(baseRadius, b - ys, (r - l) / 2));
-  const curve = `L${l} ${ys}Q${cx} ${cy} ${r} ${ys}`;
-  if (open) return `M${l} ${b}${curve}L${r} ${b}`;
-  if (rr === 0) return `M${l} ${b}${curve}L${r} ${b}Z`;
-  return `M${l} ${b - rr}${curve}L${r} ${b - rr}A${rr} ${rr} 0 0 1 ${r - rr} ${b}L${l + rr} ${b}A${rr} ${rr} 0 0 1 ${l} ${b - rr}Z`;
-}
+import { archPath, type ArchOptions } from '../../lib/gate';
 
 type ArchShapeProps = Omit<ArchOptions, 'inset'> & {
   width: number;
