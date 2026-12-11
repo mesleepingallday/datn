@@ -68,7 +68,7 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt }: LiveStatusCardProp
       {incident ? (
         <Tap
           className="min-h-12 flex-row items-center gap-2 rounded-control bg-danger-soft px-3 py-2"
-          onPress={() => router.push({ pathname: '/incident/[id]', params: { id: incident.id } } as never)}
+          onPress={() => router.push({ pathname: '/incident/[id]', params: { id: incident.id } })}
           accessibilityRole="link"
           accessibilityLabel={lang === 'vi' ? incident.titleVi : incident.titleEn}
         >
