@@ -40,12 +40,6 @@ module.exports = {
         border: token('hairline'),
         input: token('hairline'),
         ring: token('go'),
-        // Legacy departure-board palette, static (not themed): the chat uses it until it is restyled.
-        navy: '#0A2E5C',
-        livery: '#F2C230',
-        ballast: '#EEF1F4',
-        sleeper: '#FFFFFF',
-        platform: '#5B6878',
       },
       fontFamily: {
         sans: ['BeVietnamPro_400Regular'],
@@ -58,14 +52,12 @@ module.exports = {
       // the weight, so it is never synthesised.
       fontWeight: { medium: '400', semibold: '400', bold: '400', extrabold: '400' },
       // Standard size keys only, so tailwind-merge (`cn`) keeps a size and a colour together.
-      // xs caption, sm footnote, base body, lg headline, 2xl title, 3xl Time XL, 4xl large title;
-      // xl is the legacy chat title until the chat is restyled.
+      // xs caption, sm footnote, base body, lg headline, 2xl title, 3xl Time XL, 4xl large title.
       fontSize: {
         xs: ['12px', '16px'],
         sm: ['13px', '18px'],
         base: ['16px', '24px'],
         lg: ['17px', '22px'],
-        xl: ['20px', '28px'],
         '2xl': ['22px', '28px'],
         '3xl': ['28px', '32px'],
         '4xl': ['34px', { lineHeight: '41px', letterSpacing: '-0.4px' }],
