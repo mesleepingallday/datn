@@ -53,6 +53,7 @@ function RootStack() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="results" options={{ ...back, title: t('results.title') }} />
           <Stack.Screen name="train/[code]" />
+          <Stack.Screen name="incident/[id]" />
           <Stack.Screen name="station/[code]" />
           <Stack.Screen name="pick-station" options={{ ...back, animation: 'slide_from_bottom' }} />
           <Stack.Screen name="settings/index" options={{ ...back, title: t('settings.title') }} />

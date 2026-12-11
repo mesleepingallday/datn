@@ -16,6 +16,7 @@ import { Text } from '../src/components/ui/text';
 import { localName } from '../src/lib/i18n';
 import { journeyTags } from '../src/lib/journey';
 import { liveByRun } from '../src/lib/live-join';
+import { statusLabel as runStatusLabel } from '../src/lib/live-format';
 import { searchProblem } from '../src/lib/search-form';
 import { useServerToday } from '../src/hooks/useServerToday';
 import { useLive, useSearch, useStationIndex } from '../src/state/queries';
@@ -119,9 +120,7 @@ export default function ResultsScreen() {
         renderItem={({ item, index: i }) => {
           const run = liveRuns.get(runKey(item.trainCode, item.serviceDate));
           const statusLabel = run
-            ? run.status === 'delayed'
-              ? t('live.status.delayed', { count: Math.max(1, Math.round(run.delayMin)) })
-              : t(`live.status.${run.status}`)
+            ? runStatusLabel(t, run.status, run.delayMin)
             : undefined;
           return (
             <View style={{ opacity: stale ? 0.5 : 1 }}>

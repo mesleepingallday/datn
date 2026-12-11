@@ -1,7 +1,7 @@
 import type { RunStatus } from '@vr/core';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { statusTone, type Tone } from '../../lib/live-format';
+import { statusLabel, statusTone, type Tone } from '../../lib/live-format';
 import { cn } from '../../lib/utils';
 import { Text } from '../ui/text';
 
@@ -23,10 +23,7 @@ type StatusPillProps = {
 function StatusPill({ status, delayMin = 0, className }: StatusPillProps) {
   const { t } = useTranslation();
   const tone = TONE[statusTone(status)];
-  const label =
-    status === 'delayed'
-      ? t('live.status.delayed', { count: Math.max(1, Math.round(delayMin)) })
-      : t(`live.status.${status}`);
+  const label = statusLabel(t, status, delayMin);
   return (
     <View className={cn('min-h-7 self-start justify-center rounded-full px-3 py-1', tone.box, className)}>
       <Text variant="footnote" className={cn('font-medium', tone.text)}>

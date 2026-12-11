@@ -1,4 +1,5 @@
 import type { RunStatus } from '@vr/core';
+import type { TFunction } from 'i18next';
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'muted';
 
@@ -19,6 +20,13 @@ export function statusTone(status: RunStatus): Tone {
 export function delayText(min: number): string {
   const m = Math.round(min);
   return m > 0 ? `+${m}'` : m < 0 ? `${m}'` : '';
+}
+
+/** Words for a run's status; `delayed` reads "Chậm N phút" with N floored at 1. */
+export function statusLabel(t: TFunction, status: RunStatus, delayMin = 0): string {
+  return status === 'delayed'
+    ? t('live.status.delayed', { count: Math.max(1, Math.round(delayMin)) })
+    : t(`live.status.${status}`);
 }
 
 const VN_OFFSET_MS = 7 * 3_600_000;

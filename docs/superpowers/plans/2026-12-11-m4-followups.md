@@ -104,7 +104,8 @@ Build these with `feat/redesign`'s components. The section "M4 live-status align
 - Live screens show no error state when the live feed fails; they keep the last data.
 - On train detail, the "here" row can sit in a collapsed section, an incident that is not the run's own can show as a fallback, and the arrival line still shows after the train has passed.
 - "Cập nhật" times use the phone clock for `updatedAt`, not the server clock.
-- The status text on results and in StatusPill is computed in two places, so the rounding of the delay can differ by a minute.
+- Follows are pruned against the device date (`vnToday()` in `src/state/follows.tsx`), not server time.
+- The notice cursor advances to the heartbeat `now`. That is safe only while all notices are pre-seeded with the scenario; a real feed that back-fills past-dated notices would be skipped.
 - The incident page's "Xem trên bản đồ" focuses the previous station, not the incident pin.
 - The incident page retries on INCIDENT_NOT_FOUND, which cannot succeed; its subtitle can wrap at font scale 1.3.
 - Web train markers and incident pins have no tooltip or accessible name.

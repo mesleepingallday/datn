@@ -1,8 +1,9 @@
 import type { IncidentSummaryDto, NoticeDto, RunSummaryDto } from '@vr/core';
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { ApiError, createApi } from '../src/lib/api';
 import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serializeFollows, type Follow } from '../src/lib/follows';
-import { delayText, minutesBetween, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
+import { delayText, statusLabel, minutesBetween, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
 import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
 import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/maplibre-style';
 import { createI18n } from '../src/lib/i18n';
@@ -228,6 +229,10 @@ describe('live-format', () => {
     ]);
     expect(delayText(25)).toBe("+25'");
     expect(delayText(0)).toBe('');
+    const t = ((k: string, o?: { count: number }) => (o ? `${k}:${o.count}` : k)) as unknown as TFunction;
+    expect(statusLabel(t, 'delayed', 0.2)).toBe('live.status.delayed:1');
+    expect(statusLabel(t, 'delayed', 24.6)).toBe('live.status.delayed:25');
+    expect(statusLabel(t, 'on_time', 0)).toBe('live.status.on_time');
     expect(vnTime('2026-12-11T17:05:00.000Z')).toBe('00:05');
     expect(vnTime('2026-12-11T03:52:00.000Z')).toBe('10:52');
     expect(vnDayMonth('2026-12-10')).toBe('10/12');

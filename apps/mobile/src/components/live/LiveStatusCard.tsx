@@ -4,7 +4,7 @@ import { ChevronRight, TriangleAlert } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { arrivalStop } from '../../lib/live-join';
-import { statusTone, vnTime } from '../../lib/live-format';
+import { statusLabel, statusTone, vnTime } from '../../lib/live-format';
 import { Icon } from '../ui/icon';
 import { Tap } from '../ui/tap';
 import { Text } from '../ui/text';
@@ -30,7 +30,7 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt }: LiveStatusCardProp
   const tone = statusTone(run.status);
   const onLine = run.phase === 'running' || run.phase === 'stopped';
   const arrival = arrivalStop(run.stops, to);
-  const incident = run.incidents.find((i) => run.incidentIds.includes(i.id)) ?? run.incidents[0];
+  const incident = run.incidents.find((i) => run.incidentIds.includes(i.id));
   const stoppedLate = run.status === 'stopped' && run.delayMin >= DELAYED_FROM_MIN;
 
   let arrivalText: string | null = null;
@@ -47,7 +47,7 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt }: LiveStatusCardProp
         <StatusPill status={run.status} delayMin={run.delayMin} />
         {stoppedLate ? (
           <Text variant="footnote" className="text-ink-2">
-            {t('live.status.delayed', { count: Math.round(run.delayMin) })}
+            {statusLabel(t, 'delayed', run.delayMin)}
           </Text>
         ) : null}
       </View>
