@@ -1,25 +1,43 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { Map as MapIcon, Route } from 'lucide-react-native';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, View } from 'react-native';
 import NetworkMap from '../../src/components/NetworkMap';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
-import { localName } from '../../src/lib/i18n';
+import { LineDiagram } from '../../src/components/line/LineDiagram';
+import { StationSheet } from '../../src/components/station/StationSheet';
+import { contentClassName, Screen } from '../../src/components/ui/screen';
+import { Segmented } from '../../src/components/ui/segmented';
+import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { regionFor } from '../../src/lib/map-geometry';
 import { useNetwork } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
-import { colors, space, TOUCH } from '../../src/theme';
+
+type View_ = 'map' | 'line';
+
+/** Room under the line diagram's last row for the docked station sheet. */
+const SHEET_ROOM = 220;
 
 export default function MapScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
+  const navigation = useNavigation();
+  const wide = useBreakpoint() === 'expanded';
   // `k` is fresh on every "Show on map", so pressing it again for the same station recenters and reselects.
   const { focus, k } = useLocalSearchParams<{ focus?: string; k?: string }>();
   const network = useNetwork();
   const [selectedCode, setSelectedCode] = useState<string | null>(focus ?? null);
+  const [view, setView] = useState<View_>('map');
+
+  // The segmented control takes the header's place.
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: false });
+  }, [navigation]);
 
   useEffect(() => {
     setSelectedCode(focus ?? null);
+    if (focus) setView('map');
   }, [focus, k]);
 
   const line = network.data;
@@ -27,63 +45,86 @@ export default function MapScreen() {
   // k is a dependency on purpose: a new region object makes the map move again.
   const region = useMemo(() => regionFor(line ?? [], focusStation), [line, focusStation, k]);
 
-  if (network.isError) return <ErrorView error={network.error} onRetry={() => void network.refetch()} />;
-  if (!line) return <LoadingView />;
-
-  const selected = line.find((s) => s.code === selectedCode);
-  return (
-    <View style={styles.screen}>
-      <NetworkMap line={line} region={region} selectedCode={selectedCode} onSelect={setSelectedCode} lang={lang} />
-      {selected ? (
-        <View style={styles.card}>
-          <View style={styles.info}>
-            <Text style={styles.name}>{localName(selected, lang)}</Text>
-            <Text style={styles.muted}>
-              {selected.code} · {selected.province} · {t('map.km', { km: selected.km })}
-            </Text>
-          </View>
-          <Pressable
-            style={styles.button}
-            onPress={() => router.push({ pathname: '/station/[code]', params: { code: selected.code } })}
-            accessibilityRole="button"
-          >
-            <Text style={styles.buttonText}>{t('map.details')}</Text>
-          </Pressable>
-        </View>
-      ) : null}
+  const segmented = (
+    <View className={contentClassName()}>
+      <Segmented
+        className="my-2"
+        accessibilityLabel={t('map.viewLabel')}
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'map', label: t('map.viewMap'), icon: MapIcon },
+          { value: 'line', label: t('map.viewLine'), icon: Route },
+        ]}
+      />
     </View>
   );
-}
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  card: {
-    position: 'absolute',
-    left: space.lg,
-    right: space.lg + 56 + space.md, // leaves room for the floating chat button
-    // Clear of the map's attribution (OpenStreetMap on web, the Google logo on Android).
-    bottom: space.xl * 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: colors.card,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: space.lg,
-    // Above the leaflet panes and controls on web.
-    zIndex: 1000,
-  },
-  info: { flex: 1, gap: space.xs },
-  name: { fontSize: 18, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 14, color: colors.muted },
-  button: {
-    minHeight: TOUCH,
-    paddingHorizontal: space.lg,
-    borderRadius: 8,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: { color: colors.onPrimary, fontSize: 16, fontWeight: '600' },
-});
+  if (network.isError)
+    return (
+      <Screen>
+        {segmented}
+        <ErrorView error={network.error} onRetry={() => void network.refetch()} />
+      </Screen>
+    );
+  if (!line)
+    return (
+      <Screen>
+        {segmented}
+        <LoadingView />
+      </Screen>
+    );
+
+  const selected = line.find((s) => s.code === selectedCode);
+
+  if (view === 'line' && wide) {
+    // Wide line view: the panel gets its own column instead of covering the diagram.
+    return (
+      <Screen>
+        {segmented}
+        <View className="flex-1 flex-row">
+          <View className="w-[392px] p-4">
+            {selected ? (
+              <StationSheet station={selected} placement="panel" onClose={() => setSelectedCode(null)} />
+            ) : null}
+          </View>
+          <ScrollView className="flex-1" contentContainerClassName="w-full max-w-[560px] px-5" contentContainerStyle={{ paddingBottom: 96 }}>
+            <LineDiagram stations={line} selected={selectedCode ?? undefined} onPick={setSelectedCode} />
+          </ScrollView>
+        </View>
+      </Screen>
+    );
+  }
+
+  const sheet = selected ? (
+    <View
+      pointerEvents="box-none"
+      style={{ zIndex: 1000 }}
+      className={wide ? 'absolute left-4 top-4 w-[360px]' : 'absolute bottom-0 left-0 right-0'}
+    >
+      <StationSheet station={selected} placement={wide ? 'panel' : 'sheet'} onClose={() => setSelectedCode(null)} />
+    </View>
+  ) : null;
+
+  return (
+    <Screen>
+      {segmented}
+      <View className="flex-1">
+        {view === 'map' ? (
+          // Its own stacking context, so leaflet's high z-index panes stay under the sheet.
+          <View className="flex-1" style={{ zIndex: 0 }}>
+            <NetworkMap line={line} region={region} selectedCode={selectedCode} onSelect={setSelectedCode} lang={lang} />
+          </View>
+        ) : (
+          <ScrollView
+            contentContainerClassName={contentClassName()}
+            contentContainerStyle={{ paddingBottom: selected && !wide ? SHEET_ROOM : 96 }}
+          >
+            <LineDiagram stations={line} selected={selectedCode ?? undefined} onPick={setSelectedCode} />
+          </ScrollView>
+        )}
+        {sheet}
+      </View>
+    </Screen>
+  );
+}

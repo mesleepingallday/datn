@@ -6,4 +6,9 @@ export const map: Translations = {
   unavailable: 'The map is not available on this device.',
   km: 'Km {{km}}',
   details: 'Details',
+  viewLabel: 'View',
+  viewMap: 'Map',
+  viewLine: 'Line',
+  stationDetails: 'Station details',
+  closeStation: 'Clear selection',
 };

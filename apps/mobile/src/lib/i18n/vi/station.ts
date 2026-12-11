@@ -8,4 +8,12 @@ export const station = {
   departFromHere: 'Đi từ ga này',
   arriveHere: 'Đến ga này',
   showOnMap: 'Xem trên bản đồ',
+  subtitle: '{{province}}, mã ga {{code}}',
+  towardSouth: 'Hướng Sài Gòn',
+  towardNorth: 'Hướng Hà Nội',
+  noneThisWay: 'Không có tàu theo hướng này.',
+  toTerminus: '→ {{name}}',
+  terminatesHere: 'Kết thúc tại ga này',
+  rowDeparts: 'Tàu {{code}}, đi lúc {{time}}, đến {{name}}',
+  rowTerminates: 'Tàu {{code}}, đến lúc {{time}}, kết thúc tại ga này',
 } as const;
