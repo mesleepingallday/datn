@@ -1,4 +1,4 @@
-import { runKey } from '@vr/core';
+import { runKey } from "@vr/core";
 
 export type Follow = {
   trainCode: string;
@@ -8,12 +8,20 @@ export type Follow = {
   addedAt: string;
 };
 
-export function followKey(f: Pick<Follow, 'trainCode' | 'serviceDate'>): string {
+export function followKey(
+  f: Pick<Follow, "trainCode" | "serviceDate">,
+): string {
   return runKey(f.trainCode, f.serviceDate);
 }
 
-export function findFollow(list: readonly Follow[], trainCode: string, serviceDate: string): Follow | undefined {
-  return list.find((f) => f.trainCode === trainCode && f.serviceDate === serviceDate);
+export function findFollow(
+  list: readonly Follow[],
+  trainCode: string,
+  serviceDate: string,
+): Follow | undefined {
+  return list.find(
+    (f) => f.trainCode === trainCode && f.serviceDate === serviceDate,
+  );
 }
 
 /** Adds `f`; an existing follow of the same run is replaced in place. */
@@ -26,8 +34,14 @@ export function addFollow(list: readonly Follow[], f: Follow): Follow[] {
   return out;
 }
 
-export function removeFollow(list: readonly Follow[], trainCode: string, serviceDate: string): Follow[] {
-  return list.filter((f) => !(f.trainCode === trainCode && f.serviceDate === serviceDate));
+export function removeFollow(
+  list: readonly Follow[],
+  trainCode: string,
+  serviceDate: string,
+): Follow[] {
+  return list.filter(
+    (f) => !(f.trainCode === trainCode && f.serviceDate === serviceDate),
+  );
 }
 
 const DAY_MS = 86_400_000;
@@ -43,7 +57,7 @@ export function pruneFollows(list: readonly Follow[], today: string): Follow[] {
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 
 /** Never throws; entries that are not valid follows are dropped. */
 export function parseFollows(raw: string | null): Follow[] {
@@ -57,9 +71,15 @@ export function parseFollows(raw: string | null): Follow[] {
   if (!Array.isArray(v)) return [];
   let out: Follow[] = [];
   for (const e of v) {
-    if (typeof e !== 'object' || e === null) continue;
+    if (typeof e !== "object" || e === null) continue;
     const o = e as Record<string, unknown>;
-    if (!str(o.trainCode) || !str(o.serviceDate) || !DATE.test(o.serviceDate) || !str(o.addedAt)) continue;
+    if (
+      !str(o.trainCode) ||
+      !str(o.serviceDate) ||
+      !DATE.test(o.serviceDate) ||
+      !str(o.addedAt)
+    )
+      continue;
     out = addFollow(out, {
       trainCode: o.trainCode,
       serviceDate: o.serviceDate,
@@ -73,4 +93,37 @@ export function parseFollows(raw: string | null): Follow[] {
 
 export function serializeFollows(list: readonly Follow[]): string {
   return JSON.stringify(list);
+}
+
+/** What `vr.follows` holds: the follows plus the notice cursor (so a cold start does not re-alert). */
+export type FollowsStore = {
+  follows: Follow[];
+  cursor: { since: string; epoch: string } | null;
+};
+
+/** Never throws. A bare array (follows only) is accepted. */
+export function parseFollowsStore(raw: string | null): FollowsStore {
+  if (!raw) return { follows: [], cursor: null };
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return { follows: [], cursor: null };
+  }
+  if (Array.isArray(v)) return { follows: parseFollows(raw), cursor: null };
+  if (typeof v !== "object" || v === null) return { follows: [], cursor: null };
+  const o = v as Record<string, unknown>;
+  const follows = Array.isArray(o.follows)
+    ? parseFollows(JSON.stringify(o.follows))
+    : [];
+  const c = o.cursor as Record<string, unknown> | null | undefined;
+  const cursor =
+    typeof c === "object" && c !== null && str(c.since) && str(c.epoch)
+      ? { since: c.since, epoch: c.epoch }
+      : null;
+  return { follows, cursor };
+}
+
+export function serializeFollowsStore(store: FollowsStore): string {
+  return JSON.stringify(store);
 }

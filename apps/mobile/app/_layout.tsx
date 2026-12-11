@@ -1,4 +1,4 @@
-import '../global.css';
+import "../global.css";
 import {
   BeVietnamPro_400Regular,
   BeVietnamPro_500Medium,
@@ -6,28 +6,30 @@ import {
   BeVietnamPro_700Bold,
   BeVietnamPro_800ExtraBold,
   useFonts,
-} from '@expo-google-fonts/be-vietnam-pro';
-import { PortalHost } from '@rn-primitives/portal';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ThemeProvider as NavThemeProvider, Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { ChatBubble } from '../src/components/ChatBubble';
-import { navThemes } from '../src/design/nav-theme';
-import { ThemeProvider, useTheme } from '../src/design/theme';
-import { ChatProvider } from '../src/state/chat';
-import { SearchDraftProvider } from '../src/state/search-draft';
-import { GateOverlay } from '../src/components/onboarding/GateOverlay';
-import { GateProvider } from '../src/state/gate';
-import { SettingsProvider, useSettings } from '../src/state/settings';
+} from "@expo-google-fonts/be-vietnam-pro";
+import { PortalHost } from "@rn-primitives/portal";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider as NavThemeProvider, Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { KeyboardProvider } from "react-native-keyboard-controller";
+import { ChatBubble } from "../src/components/ChatBubble";
+import { navThemes } from "../src/design/nav-theme";
+import { ThemeProvider, useTheme } from "../src/design/theme";
+import { ChatProvider } from "../src/state/chat";
+import { FollowsProvider } from "../src/state/follows";
+import { LiveProvider } from "../src/state/live";
+import { SearchDraftProvider } from "../src/state/search-draft";
+import { GateOverlay } from "../src/components/onboarding/GateOverlay";
+import { GateProvider } from "../src/state/gate";
+import { SettingsProvider, useSettings } from "../src/state/settings";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // The tabs sit under any screen opened directly (e.g. /train/SE1), so Back lands on Home.
-export const unstable_settings = { anchor: '(tabs)' };
+export const unstable_settings = { anchor: "(tabs)" };
 
 /**
  * Until onboarding is finished only `onboarding` is reachable, and afterwards only the app: a
@@ -39,21 +41,41 @@ function RootStack() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { onboarded } = useSettings();
-  const back = { headerShown: true, headerBackTitle: t('common.back') };
+  const back = { headerShown: true, headerBackTitle: t("common.back") };
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.canvas },
+        }}
+      >
         <Stack.Protected guard={onboarded} redirectTo="/onboarding">
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="results" options={{ ...back, title: t('results.title') }} />
+          <Stack.Screen
+            name="results"
+            options={{ ...back, title: t("results.title") }}
+          />
           <Stack.Screen name="train/[code]" />
           <Stack.Screen name="station/[code]" />
-          <Stack.Screen name="pick-station" options={{ ...back, animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="settings/index" options={{ ...back, title: t('settings.title') }} />
-          <Stack.Screen name="settings/server" options={{ ...back, title: t('settings.server') }} />
+          <Stack.Screen
+            name="pick-station"
+            options={{ ...back, animation: "slide_from_bottom" }}
+          />
+          <Stack.Screen
+            name="settings/index"
+            options={{ ...back, title: t("settings.title") }}
+          />
+          <Stack.Screen
+            name="settings/server"
+            options={{ ...back, title: t("settings.server") }}
+          />
         </Stack.Protected>
         <Stack.Protected guard={!onboarded} redirectTo="/">
-          <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen
+            name="onboarding"
+            options={{ animation: "fade", gestureEnabled: false }}
+          />
         </Stack.Protected>
       </Stack>
       <ChatBubble />
@@ -69,24 +91,33 @@ function ThemedApp({ client }: { client: QueryClient }) {
   }, []);
   return (
     <NavThemeProvider value={navThemes[scheme]}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <QueryClientProvider client={client}>
-        <ChatProvider>
-          <SearchDraftProvider>
-            <GateProvider>
-              <RootStack />
-              <GateOverlay />
-            </GateProvider>
-            <PortalHost />
-          </SearchDraftProvider>
-        </ChatProvider>
+        <FollowsProvider>
+          <LiveProvider>
+            <ChatProvider>
+              <SearchDraftProvider>
+                <GateProvider>
+                  <RootStack />
+                  <GateOverlay />
+                </GateProvider>
+                <PortalHost />
+              </SearchDraftProvider>
+            </ChatProvider>
+          </LiveProvider>
+        </FollowsProvider>
       </QueryClientProvider>
     </NavThemeProvider>
   );
 }
 
 export default function RootLayout() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { networkMode: 'always' } } }));
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { networkMode: "always" } },
+      }),
+  );
   const [fontsLoaded, fontError] = useFonts({
     BeVietnamPro_400Regular,
     BeVietnamPro_500Medium,
@@ -100,7 +131,9 @@ export default function RootLayout() {
   return (
     <KeyboardProvider>
       <SettingsProvider>
-        <ThemeProvider>{fontsReady ? <ThemedApp client={client} /> : null}</ThemeProvider>
+        <ThemeProvider>
+          {fontsReady ? <ThemedApp client={client} /> : null}
+        </ThemeProvider>
       </SettingsProvider>
     </KeyboardProvider>
   );
