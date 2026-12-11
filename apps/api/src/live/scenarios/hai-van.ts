@@ -1,0 +1,306 @@
+/**
+ * The Hải Vân scenario (ADR-0003): heavy rain, then a fallen tree on the Hải Vân
+ * pass stops SE1 and two northbound trains. Pure and deterministic: it turns
+ * SE1's service date into the exact feed rows, fitted to the timetable with the
+ * live engine.
+ *
+ * T0 is when SE1, reported 10 min late in the rain, gets to the tree at
+ * Km 765+200 (between Huế Km 688 and Đà Nẵng Km 791), floored to the minute so
+ * it stops just short of it. On the curated timetable, SE1 leaving Hà Nội on
+ * day D, everything happens on D+1 (VN time):
+ *
+ *   T0−22 12:32  SE1 reported 10 min late (speed restriction in heavy rain)
+ *   T0    12:54  fallen tree announced; SE1 stops
+ *   +2    12:56  SE4 (left Đà Nẵng 12:28) stops on the line south of the tree
+ *   +12   13:06  being handled, reopening expected 13:39
+ *   +27   13:21  SE2 held at Đà Nẵng at its departure
+ *   +30   13:24  estimate pushed back 15 min, to 13:54
+ *   +56   13:50  line reopened
+ *   +58   13:52  SE1 moves again (68 min late)
+ *   +60   13:54  SE4 moves again
+ *   +62   13:56  SE2 leaves Đà Nẵng
+ *   +75   14:09  SE1 reported 63 min late: below the 10-min notice gate
+ *   +90   14:24  normal operations
+ */
+import {
+  addDays,
+  isOperating,
+  isValidLocalDate,
+  runState,
+  timeAtKm,
+  toInstant,
+  vnToday,
+  type IncidentStage,
+  type LocalDate,
+  type NetworkStation,
+  type RunEvent,
+  type RunInput,
+  type Train,
+} from '@vr/core';
+import type { IncidentInput, IncidentUpdateInput, RunEventInput } from '@vr/db';
+
+export type ScenarioInput = {
+  /** Every train of the timetable. */
+  trains: Train[];
+  /** The line in km order, as `lineOrder` gives it. */
+  line: NetworkStation[];
+  /** SE1's service date (the VN date it leaves Hà Nội); the scenario plays out the next day. */
+  serviceDate: LocalDate;
+  /** A token unique to this start (letters, digits, `-`): every row id carries it. */
+  nonce: string;
+};
+
+export type ScenarioStep = { at: Date; titleVi: string; titleEn: string };
+
+export type Scenario = {
+  id: 'hai-van';
+  /** `hai-van-<nonce>`: the scenario id of every incident and run event, so a reset deletes by it. */
+  epoch: string;
+  /** Where the frozen demo clock starts, a few minutes before the first step. */
+  clockStart: Date;
+  /** The distinct instants at which rows become visible, in order. */
+  steps: ScenarioStep[];
+  /** Insert incidents first: updates and stop events reference them. */
+  incidents: IncidentInput[];
+  updates: IncidentUpdateInput[];
+  events: RunEventInput[];
+};
+
+const MIN = 60_000;
+
+/** The fallen tree, line km on the Hải Vân pass. */
+export const SITE_KM = 765.2;
+const RAIN_DELAY_MIN = 10;
+/** The rain delay is reported this long before SE1 is due at the site on time. */
+const RAIN_REPORT_BEFORE_DUE_MIN = 12;
+/** SE1 makes up this much after it restarts: less than the 10-min notice gate. */
+const MADE_UP_MIN = 5;
+const CLOCK_LEAD_MIN = 3;
+/** Minutes after T0. */
+const AFTER = {
+  se4Stops: 2,
+  handling: 12,
+  clearFirst: 45,
+  revised: 30,
+  clearRevised: 60,
+  reopened: 56,
+  se1Resumes: 58,
+  se4Resumes: 60,
+  se2Resumes: 62,
+  se1MakesUp: 75,
+  normal: 90,
+} as const;
+
+type Run = { train: Train; serviceDate: LocalDate };
+type Beat = ScenarioStep & { updates?: IncidentUpdateInput[]; events?: RunEventInput[] };
+
+function runOf(trains: Train[], code: string, serviceDate: LocalDate): Run {
+  const train = trains.find((t) => t.code === code);
+  if (!train) throw new RangeError(`hai-van: train ${code} is not in the timetable`);
+  if (!isOperating(train.operatingDays, serviceDate)) throw new RangeError(`hai-van: ${code} does not run on ${serviceDate}`);
+  return { train, serviceDate };
+}
+
+/** The run of `code` that leaves `station` on VN date `day`, and when it is due out. */
+function leaving(trains: Train[], code: string, station: string, day: LocalDate): Run & { departAt: Date } {
+  const stop = trains.find((t) => t.code === code)?.stops.find((s) => s.stationCode === station);
+  if (!stop || stop.depMin === null) throw new RangeError(`hai-van: ${code} does not leave ${station}`);
+  const run = runOf(trains, code, addDays(day, -stop.dayOffset));
+  return { ...run, departAt: toInstant(run.serviceDate, stop.dayOffset, stop.depMin) };
+}
+
+const floorMinute = (d: Date): number => Math.floor(d.getTime() / MIN) * MIN;
+
+export function buildHaiVan({ trains, line, serviceDate, nonce }: ScenarioInput): Scenario {
+  if (!/^[A-Za-z0-9-]{1,40}$/.test(nonce)) throw new RangeError(`hai-van: invalid nonce ${JSON.stringify(nonce)}`);
+  if (!isValidLocalDate(serviceDate)) throw new RangeError(`hai-van: invalid service date ${serviceDate}`);
+  const epoch = `hai-van-${nonce}`;
+  const rowId = (name: string) => `${epoch}-${name}`;
+
+  const se1 = runOf(trains, 'SE1', serviceDate);
+  const se1Input = (events: RunEvent[]): RunInput => ({ ...se1, line, events });
+  const due = timeAtKm(se1Input([]), SITE_KM);
+  if (!due) throw new RangeError(`hai-van: Km ${SITE_KM} is not on SE1's route`);
+  const rain: RunEvent = {
+    kind: 'delay',
+    at: new Date(floorMinute(due) - RAIN_REPORT_BEFORE_DUE_MIN * MIN),
+    delayMin: RAIN_DELAY_MIN,
+  };
+  const t0 = floorMinute(timeAtKm(se1Input([rain]), SITE_KM) as Date);
+  const at = (min: number) => new Date(t0 + min * MIN);
+
+  // Northbound runs on T0's day: SE4 left Đà Nẵng before T0, SE2 is due out after it.
+  const day = vnToday(new Date(t0));
+  const se4 = leaving(trains, 'SE4', 'DNA', day);
+  const se2 = leaving(trains, 'SE2', 'DNA', day);
+
+  const incident: IncidentInput = {
+    id: rowId('tree'),
+    kind: 'fallen_tree',
+    km: SITE_KM,
+    kmEnd: null,
+    titleVi: 'Cây đổ chắn đường',
+    titleEn: 'Fallen tree blocking the line',
+    placeVi: 'đèo Hải Vân',
+    placeEn: 'Hải Vân pass',
+    announcedAt: at(0),
+    scenarioId: epoch,
+  };
+  const update = (name: string, when: Date, stage: IncidentStage, vi: string, en: string, clear: Date | null): IncidentUpdateInput => ({
+    id: rowId(name),
+    incidentId: incident.id,
+    at: new Date(when),
+    stage,
+    messageVi: vi,
+    messageEn: en,
+    expectedClearAt: clear,
+  });
+  const report = (name: string, run: Run, e: RunEvent): RunEventInput => ({
+    id: rowId(name),
+    trainCode: run.train.code,
+    serviceDate: run.serviceDate,
+    at: new Date(e.at),
+    kind: e.kind,
+    delayMin: e.kind === 'delay' ? e.delayMin : null,
+    incidentId: e.kind === 'stop' ? e.incidentId : null,
+    expectedResumeAt: e.kind === 'stop' ? e.expectedResumeAt : null,
+    scenarioId: epoch,
+  });
+  const stop = (when: Date): RunEvent => ({ kind: 'stop', at: when, incidentId: incident.id, expectedResumeAt: null });
+  const resume = (when: Date): RunEvent => ({ kind: 'resume', at: when });
+
+  const se1Stop = stop(at(0));
+  const se1Resume = resume(at(AFTER.se1Resumes));
+  // The delay SE1's resumed notice tells, from the engine; the later report stays under the gate.
+  const resumedDelay = runState(se1Input([rain, se1Stop, se1Resume]), se1Resume.at).delayMin;
+  const madeUp: RunEvent = { kind: 'delay', at: at(AFTER.se1MakesUp), delayMin: resumedDelay - MADE_UP_MIN };
+  const pushedBack = AFTER.clearRevised - AFTER.clearFirst;
+
+  const beats: Beat[] = [
+    {
+      at: rain.at,
+      titleVi: `Mưa lớn: SE1 chậm ${RAIN_DELAY_MIN} phút`,
+      titleEn: `Heavy rain: SE1 ${RAIN_DELAY_MIN} min late`,
+      events: [report('se1-rain', se1, rain)],
+    },
+    {
+      at: at(0),
+      titleVi: 'Cây đổ trên đèo Hải Vân, SE1 dừng',
+      titleEn: 'Fallen tree on the Hải Vân pass, SE1 stops',
+      updates: [
+        update(
+          'announced',
+          at(0),
+          'announced',
+          'Mưa lớn làm cây đổ chắn ngang đường sắt. Các tàu qua khu vực tạm dừng.',
+          'Heavy rain brought a tree down across the track. Trains in the area are stopped.',
+          null,
+        ),
+      ],
+      events: [report('se1-stop', se1, se1Stop)],
+    },
+    {
+      at: at(AFTER.se4Stops),
+      titleVi: 'SE4 dừng giữa đường',
+      titleEn: 'SE4 stops on the line',
+      events: [report('se4-stop', se4, stop(at(AFTER.se4Stops)))],
+    },
+    {
+      at: at(AFTER.handling),
+      titleVi: 'Đang khắc phục, có giờ dự kiến thông tuyến',
+      titleEn: 'Being handled, reopening time estimated',
+      updates: [
+        update(
+          'handling',
+          at(AFTER.handling),
+          'handling',
+          'Đội cầu đường đang cưa và dọn cây.',
+          'Track crews are cutting up and clearing the tree.',
+          at(AFTER.clearFirst),
+        ),
+      ],
+    },
+    {
+      at: se2.departAt,
+      titleVi: 'SE2 bị giữ ở ga Đà Nẵng',
+      titleEn: 'SE2 held at Da Nang',
+      events: [report('se2-hold', se2, stop(se2.departAt))],
+    },
+    {
+      at: at(AFTER.revised),
+      titleVi: `Giờ thông tuyến dự kiến lùi ${pushedBack} phút`,
+      titleEn: `Reopening estimate pushed back ${pushedBack} min`,
+      updates: [
+        update(
+          'revised',
+          at(AFTER.revised),
+          'handling',
+          'Mưa vẫn lớn, việc dọn cây chậm hơn dự kiến.',
+          'The rain is still heavy and clearing is taking longer than expected.',
+          at(AFTER.clearRevised),
+        ),
+      ],
+    },
+    {
+      at: at(AFTER.reopened),
+      titleVi: 'Đã thông tuyến',
+      titleEn: 'Line reopened',
+      updates: [
+        update(
+          'reopened',
+          at(AFTER.reopened),
+          'reopened',
+          'Đã dọn xong cây, tàu qua đèo với tốc độ hạn chế.',
+          'The tree is cleared; trains cross the pass at reduced speed.',
+          null,
+        ),
+      ],
+    },
+    { at: se1Resume.at, titleVi: 'SE1 chạy lại', titleEn: 'SE1 moves again', events: [report('se1-resume', se1, se1Resume)] },
+    {
+      at: at(AFTER.se4Resumes),
+      titleVi: 'SE4 chạy lại',
+      titleEn: 'SE4 moves again',
+      events: [report('se4-resume', se4, resume(at(AFTER.se4Resumes)))],
+    },
+    {
+      at: at(AFTER.se2Resumes),
+      titleVi: 'SE2 rời ga Đà Nẵng',
+      titleEn: 'SE2 leaves Da Nang',
+      events: [report('se2-resume', se2, resume(at(AFTER.se2Resumes)))],
+    },
+    {
+      at: madeUp.at,
+      titleVi: `SE1 gỡ lại ${MADE_UP_MIN} phút (dưới ngưỡng, không thông báo)`,
+      titleEn: `SE1 makes up ${MADE_UP_MIN} min (below the threshold, no notice)`,
+      events: [report('se1-made-up', se1, madeUp)],
+    },
+    {
+      at: at(AFTER.normal),
+      titleVi: 'Chạy tàu bình thường',
+      titleEn: 'Normal operations',
+      updates: [
+        update(
+          'normal',
+          at(AFTER.normal),
+          'normal',
+          'Tốc độ qua đèo đã trở lại bình thường; một số tàu vẫn còn chậm.',
+          'Speed on the pass is back to normal; some trains are still running late.',
+          null,
+        ),
+      ],
+    },
+  ];
+  beats.sort((a, b) => a.at.getTime() - b.at.getTime());
+  const first = Math.min(...beats.map((b) => b.at.getTime()));
+
+  return {
+    id: 'hai-van',
+    epoch,
+    clockStart: new Date(first - CLOCK_LEAD_MIN * MIN),
+    steps: beats.map((b) => ({ at: new Date(b.at), titleVi: b.titleVi, titleEn: b.titleEn })),
+    incidents: [incident],
+    updates: beats.flatMap((b) => b.updates ?? []),
+    events: beats.flatMap((b) => b.events ?? []),
+  };
+}
