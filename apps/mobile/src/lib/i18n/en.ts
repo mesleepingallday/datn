@@ -13,5 +13,9 @@ import { home } from './en/home';
 import { picker } from './en/picker';
 import { onboarding } from './en/onboarding';
 import { app } from './en/app';
+import { live } from './en/live';
+import { track } from './en/track';
+import { incident } from './en/incident';
+import { notify } from './en/notify';
 
-export const en: Translations = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app };
+export const en: Translations = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app, live, track, incident, notify };

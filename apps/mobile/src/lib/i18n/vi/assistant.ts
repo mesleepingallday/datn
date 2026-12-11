@@ -14,6 +14,7 @@ export const assistant = {
     route: 'Tàu Hà Nội → Đà Nẵng ngày mai',
     stops: 'SE1 dừng ở những ga nào?',
     station: 'Ga Huế có những tàu nào?',
+    delay: 'Tàu SE1 hôm nay có bị chậm không?',
   },
   typing: '…',
   tool: {
@@ -22,6 +23,8 @@ export const assistant = {
     get_train: 'Đang xem thông tin tàu…',
     get_station: 'Đang xem thông tin ga…',
     nearest_stations: 'Đang tìm ga gần nhất…',
+    train_status: 'Đang xem tình trạng tàu…',
+    incidents: 'Đang xem sự cố trên tuyến…',
     booking_link: 'Đang lấy liên kết đặt vé…',
   },
   error: {

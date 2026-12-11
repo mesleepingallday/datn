@@ -4,9 +4,9 @@ import { Mascot } from '../mascot/Mascot';
 import { Chip } from '../ui/chip';
 import { Text } from '../ui/text';
 
-const SUGGESTIONS = ['route', 'stops', 'station'] as const;
+const SUGGESTIONS = ['route', 'stops', 'station', 'delay'] as const;
 
-/** Before the first message: Bol waving, a title, and three suggestions that send themselves. */
+/** Before the first message: Bol waving, a title, and four suggestions that send themselves. */
 export function AssistantEmpty({ compact, onPick }: { compact: boolean; onPick: (text: string) => void }) {
   const { t } = useTranslation();
   return (

@@ -28,6 +28,10 @@ module.exports = {
         'bol-soft': token('bol-soft'),
         'on-bol': token('on-bol'),
         danger: token('danger'),
+        warn: token('warn'),
+        'warn-soft': token('warn-soft'),
+        'on-warn': token('on-warn'),
+        'danger-soft': token('danger-soft'),
         // RNR semantic names, pointed at the tokens.
         background: token('canvas'),
         foreground: token('ink'),
