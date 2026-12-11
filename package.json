@@ -12,6 +12,7 @@
     "mobile": "pnpm --filter @vr/mobile start",
     "mobile:web": "pnpm --filter @vr/mobile web",
     "dev": "pnpm --filter @vr/api dev",
+    "demo": "pnpm --silent --filter @vr/api demo",
     "db:seed": "pnpm --filter @vr/db db:seed",
     "db:generate": "pnpm --filter @vr/db db:generate",
     "db:migrate": "pnpm --filter @vr/db db:migrate",
