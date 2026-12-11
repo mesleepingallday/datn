@@ -6,10 +6,11 @@ import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { runAgent } from './assistant/agent';
 import type { LlmClient } from './assistant/llm';
-import type { DemoClock } from './clock';
+import { DemoClock } from './clock';
 import { ApiError, numberParam, parseQuery, unwrap } from './http';
 import { nearestStations, searchTrips, trainByCode } from './services';
 import { LiveBus } from './live/bus';
+import { registerOpsRoutes } from './live/ops';
 import { registerLiveRoutes } from './live/routes';
 import { createLiveService } from './live/service';
 import { filterStations } from './stations';
@@ -59,10 +60,14 @@ export type AppOptions = {
   bus?: LiveBus;
   /** Interval of SSE heartbeats on `/live/stream` (default 15 s). */
   heartbeatMs?: number;
+  /** `OPS_KEY` for `/ops/*` (header `x-ops-key`); unset or empty answers 404 there. */
+  opsKey?: string | null | undefined;
 };
 
 export function createApp(db: Db, opts: AppOptions = {}): Hono {
-  const { llm = null, clock = null, bus = new LiveBus(), heartbeatMs = 15_000 } = opts;
+  const { llm = null, bus = new LiveBus(), heartbeatMs = 15_000, opsKey = null } = opts;
+  // The scenario controls drive a clock: give them one (real time until a start) when none is passed.
+  const clock = opts.clock ?? (opsKey ? new DemoClock() : null);
   const now = opts.now ?? (clock ? () => clock.now() : () => new Date());
   const live = createLiveService(db, { now, clock });
   const app = new Hono();
@@ -113,6 +118,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   });
 
   registerLiveRoutes(app, { live, now, bus, heartbeatMs });
+  if (clock) registerOpsRoutes(app, { db, live, clock, bus, opsKey });
 
   app.post('/chat', async (c) => {
     if (!llm) throw new ApiError(503, 'ASSISTANT_UNAVAILABLE', 'The assistant is not configured');
