@@ -1,5 +1,5 @@
 import type { Incident, IncidentKind, IncidentStage, IncidentUpdate, LinePoint, RunEvent } from '@vr/core';
-import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, lte, max } from 'drizzle-orm';
 import type { Db } from './client';
 import { demoClock, incidentUpdates, incidents, linePoints, runEvents } from './schema';
 
@@ -210,6 +210,21 @@ export async function setDemoClock(db: Db, state: DemoClockState | null): Promis
     .insert(demoClock)
     .values({ id: 1, ...values })
     .onConflictDoUpdate({ target: demoClock.id, set: values });
+}
+
+// ------------------------------------------------------------------- epoch
+
+/**
+ * The scenario id of the feed rows stored, or null when none carries one.
+ * The one read here that ignores `now`: the epoch changes as soon as a
+ * scenario is written, before its first row is visible. At most one scenario
+ * is expected; if several are stored, the greatest id wins.
+ */
+export async function storedScenarioId(db: Db): Promise<string | null> {
+  const [a] = await db.select({ v: max(runEvents.scenarioId) }).from(runEvents).where(isNotNull(runEvents.scenarioId));
+  const [b] = await db.select({ v: max(incidents.scenarioId) }).from(incidents).where(isNotNull(incidents.scenarioId));
+  const ids = [a?.v, b?.v].filter((v): v is string => typeof v === 'string').sort();
+  return ids.at(-1) ?? null;
 }
 
 // ------------------------------------------------------------------- track

@@ -13,6 +13,7 @@ import {
   runEvents,
   seedDataset,
   setDemoClock,
+  storedScenarioId,
   visibleIncidents,
   visibleIncidentUpdates,
   visibleRunEvents,
@@ -170,6 +171,22 @@ describe('deleteScenarioRows', () => {
     expect((await visibleIncidents(db, t('23:00'))).map((i) => i.id)).toEqual(['keep']);
     expect((await db.select().from(incidentUpdates)).map((u) => u.id)).toEqual(['u2']);
     expect((await db.select().from(runEvents)).map((e) => e.id)).toEqual(['e2']);
+  });
+});
+
+describe('storedScenarioId', () => {
+  it('is null without scenario rows and names the stored scenario, future rows included', async () => {
+    await insertRunEvents(db, [{ id: 'plain', trainCode: 'SE3', serviceDate: '2026-12-10', at: t('10:00'), kind: 'resume' }]);
+    expect(await storedScenarioId(db)).toBeNull();
+    await insertIncident(db, incident('s1', { scenarioId: 'hai-van-1', announcedAt: t('23:00') }));
+    expect(await storedScenarioId(db)).toBe('hai-van-1');
+    await insertRunEvents(db, [
+      { id: 'e', trainCode: 'SE3', serviceDate: '2026-12-10', at: t('23:00'), kind: 'resume', scenarioId: 'hai-van-2' },
+    ]);
+    expect(await storedScenarioId(db)).toBe('hai-van-2');
+    await deleteScenarioRows(db, 'hai-van-2');
+    await deleteScenarioRows(db, 'hai-van-1');
+    expect(await storedScenarioId(db)).toBeNull();
   });
 });
 
