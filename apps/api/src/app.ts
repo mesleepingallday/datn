@@ -1,4 +1,4 @@
-import { lineOrder, stationCalls } from '@vr/core';
+import { stationCalls } from '@vr/core';
 import { getStation, listStations, listTrains, type Db } from '@vr/db';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -6,8 +6,12 @@ import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { runAgent } from './assistant/agent';
 import type { LlmClient } from './assistant/llm';
+import type { DemoClock } from './clock';
 import { ApiError, numberParam, parseQuery, unwrap } from './http';
 import { nearestStations, searchTrips, trainByCode } from './services';
+import { LiveBus } from './live/bus';
+import { registerLiveRoutes } from './live/routes';
+import { createLiveService } from './live/service';
 import { filterStations } from './stations';
 
 const nearestQuery = z.object({
@@ -47,12 +51,20 @@ const chatBody = z.object({
 export type AppOptions = {
   /** The assistant's model. Without one, POST /chat answers 503. */
   llm?: LlmClient | null;
-  /** The clock, for tests. */
+  /** The time source of every read; defaults to `clock.now()`, else real time. */
   now?: () => Date;
+  /** The demo clock, for `/clock`'s demo and speed. */
+  clock?: DemoClock | null;
+  /** Live events fanned out to `/live/stream`; a private bus when omitted. */
+  bus?: LiveBus;
+  /** Interval of SSE heartbeats on `/live/stream` (default 15 s). */
+  heartbeatMs?: number;
 };
 
 export function createApp(db: Db, opts: AppOptions = {}): Hono {
-  const { llm = null, now = () => new Date() } = opts;
+  const { llm = null, clock = null, bus = new LiveBus(), heartbeatMs = 15_000 } = opts;
+  const now = opts.now ?? (clock ? () => clock.now() : () => new Date());
+  const live = createLiveService(db, { now, clock });
   const app = new Hono();
 
   app.use('*', cors());
@@ -83,8 +95,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   });
 
   app.get('/network', async (c) => {
-    const [stations, trains] = await Promise.all([listStations(db), listTrains(db)]);
-    return c.json({ line: lineOrder(trains, stations) });
+    return c.json(await live.network());
   });
 
   app.get('/trains', async (c) => {
@@ -98,8 +109,10 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
 
   app.get('/search', async (c) => {
     const q = parseQuery(searchQuery, c.req.query());
-    return c.json(unwrap(await searchTrips(db, q)).journeys);
+    return c.json(unwrap(await searchTrips(db, q, now())).journeys);
   });
+
+  registerLiveRoutes(app, { live, now, bus, heartbeatMs });
 
   app.post('/chat', async (c) => {
     if (!llm) throw new ApiError(503, 'ASSISTANT_UNAVAILABLE', 'The assistant is not configured');
