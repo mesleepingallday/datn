@@ -6,10 +6,10 @@ import { resolveScheme, type Scheme, type ThemePref } from './scheme';
 import { cssVars, palettes, type Palette } from './tokens';
 
 /**
- * Dark mode stays off (everything renders light, whatever the setting or the OS) until every
- * screen is on the tokens: unmigrated screens use static colours and would break in dark.
+ * Dark mode is on: every screen uses the tokens. Set false to render light whatever the setting
+ * or the OS (Settings then hides the Giao diện row).
  */
-export const DARK_ENABLED = false;
+export const DARK_ENABLED = true;
 
 type Theme = {
   /** The stored choice, for the Settings switch. */
@@ -25,7 +25,7 @@ const ThemeContext = createContext<Theme | null>(null);
 
 const isWeb = Platform.OS === 'web';
 
-// While dark mode is off, pin native to light at startup rather than in an effect: NativeWind's
+// If dark mode is switched off, pin native to light at startup rather than in an effect: NativeWind's
 // variables follow the Appearance change event, and this gives it time to arrive before the
 // splash hides, so a phone in dark mode never paints a frame of dark tokens.
 if (!DARK_ENABLED && !isWeb) colorScheme.set('light');
