@@ -1,78 +1,82 @@
-import { router } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Constants from 'expo-constants';
+import { router, Stack } from 'expo-router';
+import { Database, Info, RotateCcw, Server } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { InsetGroup, ListRow } from '../../src/components/ui/list';
+import { contentClassName, Screen } from '../../src/components/ui/screen';
+import { ScreenHeader } from '../../src/components/ui/screen-header';
+import { Segmented } from '../../src/components/ui/segmented';
+import type { ThemePref } from '../../src/design/scheme';
+import { DARK_ENABLED, useTheme } from '../../src/design/theme';
 import type { Lang } from '../../src/lib/i18n';
 import { useSettings } from '../../src/state/settings';
-import { colors, space, TOUCH } from '../../src/theme';
+
+/** The official timetable the data is scraped from. */
+const DATA_SOURCE = 'giotaugiave.dsvn.vn';
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const { lang, setLang, setOnboarded } = useSettings();
+  const { pref, setPref } = useTheme();
+  const insets = useSafeAreaInsets();
+  const version = Constants.expoConfig?.version ?? '-';
 
   const langs: { code: Lang; label: string }[] = [
     { code: 'vi', label: t('settings.vietnamese') },
     { code: 'en', label: t('settings.english') },
   ];
+  const themes: { value: ThemePref; label: string }[] = [
+    { value: 'system', label: t('settings.themeSystem') },
+    { value: 'light', label: t('settings.themeLight') },
+    { value: 'dark', label: t('settings.themeDark') },
+  ];
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.label}>{t('settings.language')}</Text>
-      <View style={styles.segmented}>
-        {langs.map((l) => (
-          <Pressable
-            key={l.code}
-            style={[styles.segment, lang === l.code && styles.segmentActive]}
-            onPress={() => setLang(l.code)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: lang === l.code }}
-          >
-            <Text style={[styles.segmentText, lang === l.code && styles.segmentTextActive]}>{l.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+    <Screen>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ScrollView
+        contentContainerClassName={contentClassName()}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+      >
+        <ScreenHeader variant="back" title={t('settings.title')} />
+        <View className="gap-7 pt-2">
+          <InsetGroup title={t('settings.language')}>
+            {langs.map((l) => (
+              <ListRow key={l.code} title={l.label} selected={lang === l.code} onPress={() => setLang(l.code)} />
+            ))}
+          </InsetGroup>
 
-      <Pressable style={styles.row} onPress={() => router.push('/settings/server')} accessibilityRole="button">
-        <Text style={styles.rowText}>{t('settings.server')}</Text>
-        <ChevronRight size={20} color={colors.muted} />
-      </Pressable>
-      {/* The guard in the root layout swaps the app for onboarding as soon as this flips. */}
-      <Pressable style={styles.row} onPress={() => setOnboarded(false)} accessibilityRole="button">
-        <Text style={styles.rowText}>{t('settings.replayIntro')}</Text>
-      </Pressable>
-    </ScrollView>
+          {DARK_ENABLED ? (
+            <InsetGroup title={t('settings.appearance')}>
+              <View className="p-2">
+                <Segmented options={themes} value={pref} onChange={setPref} accessibilityLabel={t('settings.appearance')} />
+              </View>
+            </InsetGroup>
+          ) : null}
+
+          <InsetGroup>
+            {/* The guard in the root layout swaps the app for onboarding as soon as this flips. */}
+            <ListRow
+              icon={RotateCcw}
+              tone="go"
+              title={t('settings.replayIntro')}
+              chevron={false}
+              onPress={() => setOnboarded(false)}
+            />
+          </InsetGroup>
+
+          <InsetGroup title={t('settings.about')} footer={t('settings.dataSourceNote')}>
+            <ListRow icon={Info} title={t('settings.version')} value={version} />
+            <ListRow icon={Database} title={t('settings.dataSource')} value={DATA_SOURCE} />
+          </InsetGroup>
+
+          <InsetGroup title={t('settings.advanced')}>
+            <ListRow icon={Server} title={t('settings.server')} onPress={() => router.push('/settings/server')} />
+          </InsetGroup>
+        </View>
+      </ScrollView>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, gap: space.md },
-  label: { fontSize: 14, color: colors.muted, fontWeight: '600' },
-  segmented: { flexDirection: 'row', gap: space.sm },
-  segment: {
-    flex: 1,
-    minHeight: TOUCH,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  segmentText: { fontSize: 16, color: colors.text },
-  segmentTextActive: { color: colors.onPrimary, fontWeight: '600' },
-  row: {
-    minHeight: TOUCH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  rowText: { flex: 1, fontSize: 16, color: colors.text },
-});

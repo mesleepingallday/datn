@@ -16,4 +16,13 @@ export const settings: Translations = {
   testConnection: 'Test connection',
   connected: 'Connected to the server.',
   notConnected: 'Could not reach the server.',
+  appearance: 'Appearance',
+  themeSystem: 'System',
+  themeLight: 'Light',
+  themeDark: 'Dark',
+  about: 'About',
+  version: 'Version',
+  dataSource: 'Data source',
+  dataSourceNote: 'Timetables come from the official Vietnam Railways timetable site.',
+  advanced: 'Advanced',
 };

@@ -1,15 +1,24 @@
+import { Stack } from 'expo-router';
+import { CircleCheck, CircleX } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from '../../src/components/ui/button';
+import { Icon } from '../../src/components/ui/icon';
+import { Input } from '../../src/components/ui/input';
+import { contentClassName, Screen } from '../../src/components/ui/screen';
+import { ScreenHeader } from '../../src/components/ui/screen-header';
+import { Text } from '../../src/components/ui/text';
 import { createApi } from '../../src/lib/api';
 import { isValidApiUrl, planConnectionTest } from '../../src/lib/config';
 import { useSettings } from '../../src/state/settings';
-import { colors, space, TOUCH } from '../../src/theme';
 
 type Check = 'idle' | 'checking' | 'ok' | 'failed';
 
 export default function ServerSettingsScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const { apiUrl, apiUrlOverride, setApiUrlOverride } = useSettings();
   const [draft, setDraft] = useState(apiUrlOverride ?? '');
   const [invalid, setInvalid] = useState(false);
@@ -62,82 +71,72 @@ export default function ServerSettingsScreen() {
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.label}>{t('settings.apiUrl')}</Text>
-      <TextInput
-        style={styles.input}
-        value={draft}
-        onChangeText={(v) => {
-          run.current += 1;
-          setDraft(v);
-          setInvalid(false);
-          setSaved(false);
-          setCheck('idle');
-        }}
-        placeholder={apiUrl}
-        placeholderTextColor={colors.muted}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-      />
-      <Text style={styles.hint}>{t('settings.apiUrlHint')}</Text>
-      {invalid ? <Text style={styles.error}>{t('settings.apiUrlInvalid')}</Text> : null}
-      {saved ? <Text style={styles.ok}>{t('settings.saved')}</Text> : null}
-      <View style={styles.buttons}>
-        <Pressable style={styles.primary} onPress={save} accessibilityRole="button">
-          <Text style={styles.primaryText}>{t('settings.save')}</Text>
-        </Pressable>
-        <Pressable style={styles.secondary} onPress={reset} accessibilityRole="button">
-          <Text style={styles.secondaryText}>{t('settings.reset')}</Text>
-        </Pressable>
-      </View>
+    <Screen>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ScrollView
+        contentContainerClassName={contentClassName()}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ScreenHeader variant="back" title={t('settings.server')} />
+        <View className="gap-5 pt-2">
+          <View className="gap-2">
+            <Input
+              label={t('settings.apiUrl')}
+              value={draft}
+              onChangeText={(v) => {
+                run.current += 1;
+                setDraft(v);
+                setInvalid(false);
+                setSaved(false);
+                setCheck('idle');
+              }}
+              placeholder={apiUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              error={invalid ? t('settings.apiUrlInvalid') : undefined}
+            />
+            <Text variant="footnote" className="px-1 text-ink-2">
+              {t('settings.apiUrlHint')}
+            </Text>
+            {saved ? (
+              <View className="flex-row items-center gap-1.5 px-1" accessibilityLiveRegion="polite">
+                <Icon as={CircleCheck} size={16} className="text-go" />
+                <Text variant="footnote" className="text-go">
+                  {t('settings.saved')}
+                </Text>
+              </View>
+            ) : null}
+          </View>
 
-      <Pressable style={styles.secondary} onPress={() => void test()} accessibilityRole="button">
-        <Text style={styles.secondaryText}>{t('settings.testConnection')}</Text>
-      </Pressable>
-      {check === 'checking' ? <Text style={styles.hint}>{t('common.loading')}</Text> : null}
-      {check === 'ok' ? <Text style={styles.ok}>{t('settings.connected')}</Text> : null}
-      {check === 'failed' ? <Text style={styles.error}>{t('settings.notConnected')}</Text> : null}
-    </ScrollView>
+          <View className="flex-row gap-3">
+            <Button className="flex-1" label={t('settings.save')} onPress={save} />
+            <Button className="flex-1" variant="secondary" label={t('settings.reset')} onPress={reset} />
+          </View>
+
+          <View className="gap-2">
+            <Button
+              variant="secondary"
+              label={t('settings.testConnection')}
+              loading={check === 'checking'}
+              onPress={() => void test()}
+            />
+            {check === 'ok' || check === 'failed' ? (
+              <View className="flex-row items-center justify-center gap-1.5" accessibilityLiveRegion="polite">
+                <Icon
+                  as={check === 'ok' ? CircleCheck : CircleX}
+                  size={16}
+                  className={check === 'ok' ? 'text-go' : 'text-danger'}
+                />
+                <Text variant="footnote" className={check === 'ok' ? 'text-go' : 'text-danger'}>
+                  {check === 'ok' ? t('settings.connected') : t('settings.notConnected')}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </ScrollView>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, gap: space.md },
-  label: { fontSize: 14, color: colors.muted, fontWeight: '600' },
-  input: {
-    minHeight: TOUCH,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    backgroundColor: colors.card,
-    paddingHorizontal: space.md,
-    fontSize: 16,
-    color: colors.text,
-  },
-  hint: { fontSize: 13, color: colors.muted },
-  error: { fontSize: 14, color: colors.danger },
-  ok: { fontSize: 14, color: colors.success },
-  buttons: { flexDirection: 'row', gap: space.sm },
-  primary: {
-    flex: 1,
-    minHeight: TOUCH,
-    borderRadius: 8,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryText: { color: colors.onPrimary, fontSize: 16, fontWeight: '600' },
-  secondary: {
-    flex: 1,
-    minHeight: TOUCH,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.md,
-  },
-  secondaryText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
-});

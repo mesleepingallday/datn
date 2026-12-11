@@ -14,4 +14,13 @@ export const settings = {
   testConnection: 'Kiểm tra kết nối',
   connected: 'Đã kết nối máy chủ.',
   notConnected: 'Không kết nối được máy chủ.',
+  appearance: 'Giao diện',
+  themeSystem: 'Hệ thống',
+  themeLight: 'Sáng',
+  themeDark: 'Tối',
+  about: 'Giới thiệu',
+  version: 'Phiên bản',
+  dataSource: 'Nguồn dữ liệu',
+  dataSourceNote: 'Lịch chạy tàu lấy từ trang giờ tàu chính thức của Đường sắt Việt Nam.',
+  advanced: 'Nâng cao',
 } as const;
