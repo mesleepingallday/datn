@@ -1,15 +1,16 @@
 export const search = {
   title: 'Tìm chuyến tàu',
-  from: 'Ga đi',
-  to: 'Ga đến',
+  from: 'Từ',
+  to: 'Đến',
   date: 'Ngày đi',
   today: 'Hôm nay',
-  tomorrow: 'Ngày mai',
-  swap: 'Đổi chiều',
-  submit: 'Tìm chuyến',
+  tomorrow: 'Mai',
+  swap: 'Đổi chiều ga đi và ga đến',
+  submit: 'Tìm tàu',
   pickStation: 'Chọn ga',
+  changeDate: 'Đổi ngày đi',
   problems: {
-    missing: 'Vui lòng chọn ga đi và ga đến.',
-    same: 'Ga đi và ga đến phải khác nhau.',
+    missing: 'Chọn ga đi và ga đến để tìm tàu.',
+    same: 'Ga đi và ga đến đang trùng nhau. Chọn một ga khác.',
   },
 } as const;

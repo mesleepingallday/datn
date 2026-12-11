@@ -7,11 +7,12 @@ export const search: Translations = {
   date: 'Date',
   today: 'Today',
   tomorrow: 'Tomorrow',
-  swap: 'Swap',
-  submit: 'Search',
+  swap: 'Swap departure and arrival',
+  submit: 'Find trains',
   pickStation: 'Choose a station',
+  changeDate: 'Change the travel date',
   problems: {
-    missing: 'Please choose both stations.',
-    same: 'The two stations must be different.',
+    missing: 'Choose both stations to find trains.',
+    same: 'Both ends are the same station. Choose another one.',
   },
 };
