@@ -275,5 +275,10 @@ export type NoticeDto = {
   expected: { stationCode: string; expectedAt: Iso | null }[];
 };
 
-/** SSE events on `GET /live/stream`: `notice` (NoticeDto) and `heartbeat` (this). Fields as in `ClockDto`. */
+/**
+ * SSE events on `GET /live/stream`: `clock` (ClockDto; sent first on connect and
+ * on every clock change, e.g. a scenario start, step or reset), `notice`
+ * (NoticeDto, SSE id = notice id) and `heartbeat` (this, every 15 s). Fields as
+ * in `ClockDto`.
+ */
 export type HeartbeatDto = { now: Iso; speed: number; epoch: string };
