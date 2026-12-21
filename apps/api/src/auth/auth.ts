@@ -45,6 +45,14 @@ const PASSWORD_FIELDS: Record<string, string> = {
 const HIBP_TIMEOUT_MS = 4000;
 /** Paths that check a code someone typed; wrong answers are counted per destination. */
 const PHONE_VERIFY = '/phone-number/verify';
+/** Only these answers mean someone typed a wrong or stale code; other 4xx (weak password, bad body) are not guesses. */
+const OTP_FAILURE_CODES = new Set(['INVALID_OTP', 'OTP_EXPIRED', 'TOO_MANY_ATTEMPTS']);
+/** Which stored code a verify path checks (Better Auth's identifier is `<type>-otp-<email>`). */
+function emailOtpType(path: string, body: Record<string, unknown> | undefined): string | null {
+  if (path === '/email-otp/verify-email') return 'email-verification';
+  if (path === '/email-otp/reset-password') return 'forget-password';
+  return typeof body?.type === 'string' ? body.type : null;
+}
 const EMAIL_VERIFY_PATHS = ['/email-otp/verify-email', '/email-otp/check-verification-otp', '/email-otp/reset-password'];
 
 /** The claims of a Google ID token. Only called on tokens Better Auth has already verified (or just received from Google's token endpoint). */
@@ -78,11 +86,23 @@ async function isBreached(password: string): Promise<boolean> {
   }
 }
 
+/** `AUTH_RATE_LIMIT=off` / `HIBP_CHECK=off` take effect only in local dev or tests. */
+export function safetySwitches(env: Env): { rateLimitOff: boolean; hibpOff: boolean; ignored: string[] } {
+  const allowed = isLocalDev(env) || env.NODE_ENV === 'test';
+  const rateLimitOff = allowed && env.AUTH_RATE_LIMIT === 'off';
+  const hibpOff = allowed && env.HIBP_CHECK === 'off';
+  const ignored = [env.AUTH_RATE_LIMIT === 'off' && !rateLimitOff && 'AUTH_RATE_LIMIT=off', env.HIBP_CHECK === 'off' && !hibpOff && 'HIBP_CHECK=off'].filter((x): x is string => !!x);
+  return { rateLimitOff, hibpOff, ignored };
+}
+
 export function createAuth(db: Db, deps: AuthDeps): Auth {
   const { mailer, sms, env } = deps;
   const dev = isLocalDev(env);
   const secret = env.BETTER_AUTH_SECRET || (dev ? DEV_SECRET : '');
   if (!secret) throw new AuthConfigError('BETTER_AUTH_SECRET is not set: add it to apps/api/.env (openssl rand -base64 32)');
+
+  // Test-only switches: honoured on a developer's machine or under NODE_ENV=test, ignored (server.ts warns) anywhere else.
+  const { rateLimitOff, hibpOff } = safetySwitches(env);
 
   const webOrigins = deps.webOrigins ?? parseWebOrigins(env);
   const port = env.PORT || '3000';
@@ -109,6 +129,8 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
       '/sign-in/phone-number',
       '/phone-number/request-password-reset',
       '/phone-number/reset-password',
+      // Deprecated alias of /email-otp/request-password-reset: it issues a fresh code without passing the send cap.
+      '/forget-password/email-otp',
     ],
     // Google joins an existing account with the same verified address.
     account: { accountLinking: { enabled: true, trustedProviders: ['google'] } },
@@ -166,7 +188,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
 
         const field = PASSWORD_FIELDS[ctx.path];
         const password = field ? body?.[field] : undefined;
-        if (env.HIBP_CHECK !== 'off' && typeof password === 'string' && password.length >= 8 && (await isBreached(password))) {
+        if (!(hibpOff) && typeof password === 'string' && password.length >= 8 && (await isBreached(password))) {
           throw APIError.from('BAD_REQUEST', {
             code: 'PASSWORD_COMPROMISED',
             message: 'This password appears in a known data breach. Choose a different one.',
@@ -177,12 +199,21 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
         const returned = ctx.context.returned;
         if (!(returned instanceof APIError) || returned.statusCode < 400) return;
         if ((returned.body as { code?: string } | undefined)?.code === 'TOO_MANY_FAILED_CODES') return;
+        const failure = (returned.body as { code?: string } | undefined)?.code;
+        if (!failure || !OTP_FAILURE_CODES.has(failure)) return;
         const body = ctx.body as Record<string, unknown> | undefined;
+        // A wrong guess only counts when a code was issued for this destination: expired / exhausted codes prove one
+        // existed; a plain INVALID_OTP is checked against the stored code (kept, with its attempts, after a wrong guess).
+        // Otherwise anyone could lock a victim out by guessing at an address that never asked for a code.
+        const issued = async (identifier: string | null) =>
+          failure !== 'INVALID_OTP' || (!!identifier && !!(await ctx.context.internalAdapter.findVerificationValue(identifier)));
         if (ctx.path === PHONE_VERIFY) {
           const e164 = typeof body?.phoneNumber === 'string' ? normalizeVnPhone(body.phoneNumber) : null;
-          if (e164) await limiter.recordFailure('sms', e164);
+          if (e164 && (await issued(`phone-number-otp-${e164}`))) await limiter.recordFailure('sms', e164);
         } else if (EMAIL_VERIFY_PATHS.includes(ctx.path) && typeof body?.email === 'string') {
-          await limiter.recordFailure('email', body.email.trim().toLowerCase());
+          const email = body.email.trim().toLowerCase();
+          const type = emailOtpType(ctx.path, body);
+          if (await issued(type ? `${type}-otp-${email}` : null)) await limiter.recordFailure('email', email);
         }
       }),
     },
@@ -211,7 +242,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
       },
     },
     rateLimit: {
-      enabled: env.AUTH_RATE_LIMIT !== 'off',
+      enabled: !rateLimitOff,
       storage: 'database',
       window: 60,
       max: 100,

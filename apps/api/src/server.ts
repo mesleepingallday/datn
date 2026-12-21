@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { createDb, migrate } from '@vr/db';
-import { AuthConfigError, createAuth } from './auth/auth';
+import { AuthConfigError, createAuth, safetySwitches } from './auth/auth';
 import { parseWebOrigins } from './auth/env';
 import { mailerFromEnv } from './auth/mailer';
 import { smsFromEnv } from './auth/sms';
@@ -19,6 +19,9 @@ console.log(llm ? `Assistant: Gemini ${process.env.GEMINI_MODEL}` : 'Assistant: 
 
 const env = process.env;
 const webOrigins = parseWebOrigins(env);
+for (const name of safetySwitches(env).ignored) {
+  console.warn(`!!! WARNING: ${name} is IGNORED outside local development / tests (NODE_ENV=${env.NODE_ENV ?? 'unset'}). Remove it from the environment.`);
+}
 let auth: ReturnType<typeof createAuth> | null = null;
 const mailer = mailerFromEnv(env);
 if (!mailer) {

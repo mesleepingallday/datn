@@ -96,15 +96,45 @@ describe('wrong-code lock', () => {
     expect((await post('/api/auth/phone-number/verify', { phoneNumber: other, code: await waitForSms(t.sms!, other) })).status).toBe(200);
   });
 
-  it('email: 10 wrong codes lock verify-email and reset-password for that address', async () => {
+  it('email: 10 wrong codes (against issued codes) lock verify-email and reset-password for that address', async () => {
     const email = 'lockme@example.com';
-    await post('/api/auth/sign-up/email', { name: 'L', email, password: 'correct horse battery' });
-    const right = await waitForCode(t.mailer, email);
-    for (let i = 0; i < FAIL_CAP; i++) await post('/api/auth/email-otp/verify-email', { email, otp: wrongOf(right) });
-    const locked = await post('/api/auth/email-otp/verify-email', { email, otp: right });
+    await signUpAndConfirm(app, t.mailer, email);
+    for (let round = 1; round <= 2; round++) {
+      await post('/api/auth/email-otp/request-password-reset', { email });
+      const otp = await waitForCode(t.mailer, email, round + 1);
+      for (let i = 0; i < 5; i++) await post('/api/auth/email-otp/reset-password', { email, otp: wrongOf(otp), password: 'another long passphrase' });
+    }
+    const locked = await post('/api/auth/email-otp/verify-email', { email, otp: '123456' });
     expect(locked.status).toBe(429);
     expect(await code(locked)).toBe('TOO_MANY_FAILED_CODES');
-    expect((await post('/api/auth/email-otp/reset-password', { email, otp: right, password: 'another long passphrase' })).status).toBe(429);
+    expect((await post('/api/auth/email-otp/reset-password', { email, otp: '123456', password: 'another long passphrase' })).status).toBe(429);
+  });
+});
+
+describe('wrong-code lock: no lockout without a code, only OTP errors count', () => {
+  it('10 wrong codes at an address/number that never got a code do not lock it', async () => {
+    const email = 'nocode@example.com';
+    for (let i = 0; i < FAIL_CAP + 2; i++) await post('/api/auth/email-otp/verify-email', { email, otp: '123456' });
+    await post('/api/auth/sign-up/email', { name: 'N', email, password: 'correct horse battery' });
+    const right = await waitForCode(t.mailer, email);
+    expect((await post('/api/auth/email-otp/verify-email', { email, otp: right })).status).toBe(200);
+    const e164 = '+84971000010';
+    for (let i = 0; i < FAIL_CAP + 2; i++) await post('/api/auth/phone-number/verify', { phoneNumber: e164, code: '123456' });
+    await post('/api/auth/phone-number/send-otp', { phoneNumber: e164 });
+    expect((await post('/api/auth/phone-number/verify', { phoneNumber: e164, code: await waitForSms(t.sms!, e164) })).status).toBe(200);
+  });
+
+  it('a non-OTP failure on reset-password (short password) is not counted', async () => {
+    const email = 'shortpw@example.com';
+    await signUpAndConfirm(app, t.mailer, email);
+    await post('/api/auth/email-otp/request-password-reset', { email });
+    const otp = await waitForCode(t.mailer, email, 2);
+    for (let i = 0; i < FAIL_CAP + 2; i++) expect((await post('/api/auth/email-otp/reset-password', { email, otp, password: 'short' })).status).toBe(400);
+    expect((await post('/api/auth/email-otp/reset-password', { email, otp, password: 'another long passphrase' })).status).toBe(200);
+  });
+
+  it('the deprecated /forget-password/email-otp route is disabled (404)', async () => {
+    expect((await post('/api/auth/forget-password/email-otp', { email: 'x@example.com' })).status).toBe(404);
   });
 });
 
