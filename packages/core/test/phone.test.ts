@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { formatVnPhone, maskEmail, normalizeVnPhone } from '../src/index';
+
+describe('normalizeVnPhone', () => {
+  it.each(['0912345678', '84912345678', '+84912345678', '+84 912 345 678', '0912.345.678', '091-234-5678', ' 0912 345 678 '])(
+    'accepts %s',
+    (input) => expect(normalizeVnPhone(input)).toBe('+84912345678'),
+  );
+  it.each(['0312345678', '0512345678', '0712345678', '0812345678', '0912345678'])('accepts prefix of %s', (input) =>
+    expect(normalizeVnPhone(input)).toMatch(/^\+84[35789]\d{8}$/),
+  );
+  it.each(['', 'abc', '0212345678', '0112345678', '091234567', '09123456789', '+1 415 555 2671', '+8491234567a', '0084912345678', '+840912345678', '912345678'])(
+    'rejects %s',
+    (input) => expect(normalizeVnPhone(input)).toBeNull(),
+  );
+});
+
+describe('formatVnPhone', () => {
+  it('formats E.164 as national', () => expect(formatVnPhone('+84912345678')).toBe('0912 345 678'));
+  it('returns the input unchanged when it is not a +84 mobile number', () => expect(formatVnPhone('+14155552671')).toBe('+14155552671'));
+});
+
+describe('maskEmail', () => {
+  it('keeps two letters and the domain', () => expect(maskEmail('nguyen@gmail.com')).toBe('ng•••@gmail.com'));
+  it('masks short names', () => {
+    expect(maskEmail('a@x.com')).toBe('a•••@x.com');
+    expect(maskEmail('ab@x.com')).toBe('a•••@x.com');
+  });
+  it('returns input without @ unchanged', () => expect(maskEmail('nope')).toBe('nope'));
+});
