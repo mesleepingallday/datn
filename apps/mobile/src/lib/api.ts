@@ -79,8 +79,48 @@ export function errorEnvelope(value: unknown): { code: string; message: string; 
   };
 }
 
-export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, timeoutMs = 10_000): Api {
+/** What the app does to requests that need the signed-in session (today: `/chat`). */
+export type AuthHook = {
+  /** Native: the stored session cookie, sent as a Cookie header. Null on the web, where the browser sends its own. */
+  getCookie(): Promise<string | null>;
+  /** Web: send the browser's cookie with the request. */
+  withCredentials: boolean;
+  /** The server answered 401: the session is gone. */
+  onUnauthorized(): void;
+};
+
+/** Paths that need the session; every other call is a public read and goes out untouched. */
+const SESSION_PATHS = ['/chat'];
+
+function pathOf(input: Parameters<typeof fetch>[0]): string {
+  const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  try {
+    return new URL(raw).pathname.replace(/\/+$/, '');
+  } catch {
+    return raw;
+  }
+}
+
+/** Wraps `fetchImpl` so requests to a session path carry the session, and a 401 reports it. */
+export function withAuth(fetchImpl: typeof fetch, hook: AuthHook): typeof fetch {
+  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    if (!SESSION_PATHS.some((p) => pathOf(input).endsWith(p))) return fetchImpl(input, init);
+    const headers = new Headers(init?.headers);
+    const cookie = await hook.getCookie();
+    if (cookie) headers.set('cookie', cookie);
+    const res = await fetchImpl(input, {
+      ...init,
+      headers,
+      credentials: hook.withCredentials ? 'include' : 'omit',
+    });
+    if (res.status === 401) hook.onUnauthorized();
+    return res;
+  }) as typeof fetch;
+}
+
+export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, timeoutMs = 10_000, auth?: AuthHook): Api {
   const base = baseUrl.replace(/\/+$/, '');
+  if (auth) fetchImpl = withAuth(fetchImpl, auth);
 
   async function request<T>(path: string, params?: Record<string, string | undefined>): Promise<T> {
     const query = new URLSearchParams();

@@ -1,12 +1,38 @@
 import { expoClient } from '@better-auth/expo/client';
 import { createAuthClient } from 'better-auth/react';
 import { emailOTPClient, phoneNumberClient } from 'better-auth/client/plugins';
-import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { Lang } from './i18n';
 
 /** The auth routes live under this path on the API (not `/auth`). */
 export const AUTH_BASE_PATH = '/api/auth';
+
+type Storage = Parameters<typeof expoClient>[0]['storage'];
+
+/** Used only when this build has no SecureStore native module (an older dev client): the app still boots, the session just does not survive a restart. */
+function memoryStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    getItemAsync: async (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    setItemAsync: async (k: string, v: string) => void m.set(k, v),
+  } as Storage;
+}
+
+/** The Keychain / Keystore, loaded when first needed so a build without the module does not fail at start-up. */
+function secureStorage(): Storage {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const store = require('expo-secure-store') as Storage;
+    // Probe: this throws when the native module is missing.
+    store.getItem('vr_probe');
+    return store;
+  } catch {
+    if (__DEV__) console.warn('[auth] expo-secure-store is not in this build; the session is kept in memory only. Rebuild the dev client.');
+    return memoryStorage();
+  }
+}
 
 /** Adds `x-lang` (emails and SMS use it) to every request, reading the language when the request is made. */
 export function withLang(base: typeof fetch, getLang: () => Lang): typeof fetch {
@@ -23,7 +49,7 @@ function makeNative(apiUrl: string, getLang: () => Lang) {
     basePath: AUTH_BASE_PATH,
     plugins: [
       // The session cookie lives in the Keychain / Keystore (SecureStore), never in AsyncStorage.
-      expoClient({ scheme: 'vr', storagePrefix: 'vr', cookiePrefix: 'vr', storage: SecureStore }),
+      expoClient({ scheme: 'vr', storagePrefix: 'vr', cookiePrefix: 'vr', storage: secureStorage() }),
       emailOTPClient(),
       phoneNumberClient(),
     ],
