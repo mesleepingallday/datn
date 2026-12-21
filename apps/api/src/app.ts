@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { runAgent } from './assistant/agent';
 import type { LlmClient } from './assistant/llm';
 import { DemoClock } from './clock';
+import type { Auth } from './auth/auth';
+import { requireSession } from './auth/session';
 import { ApiError, numberParam, parseQuery, unwrap } from './http';
 import { nearestStations, searchTrips, trainByCode } from './services';
 import { LiveBus } from './live/bus';
@@ -62,17 +64,35 @@ export type AppOptions = {
   heartbeatMs?: number;
   /** `OPS_KEY` for `/ops/*` (header `x-ops-key`); unset or empty answers 404 there. */
   opsKey?: string | null | undefined;
+  /** Accounts. Null: `/api/auth/*` answers 503 and `POST /chat` is refused. */
+  auth?: Auth | null | undefined;
+  /** Origins that may send credentialed requests (default: the Expo web dev server). */
+  webOrigins?: string[] | undefined;
 };
 
 export function createApp(db: Db, opts: AppOptions = {}): Hono {
-  const { llm = null, bus = new LiveBus(), heartbeatMs = 15_000, opsKey = null } = opts;
+  const { llm = null, bus = new LiveBus(), heartbeatMs = 15_000, opsKey = null, auth = null, webOrigins = ['http://localhost:8081', 'http://127.0.0.1:8081'] } = opts;
   // The scenario controls drive a clock: give them one (real time until a start) when none is passed.
   const clock = opts.clock ?? (opsKey ? new DemoClock() : null);
   const now = opts.now ?? (clock ? () => clock.now() : () => new Date());
   const live = createLiveService(db, { now, clock });
   const app = new Hono();
 
-  app.use('*', cors());
+  // Public reads work from any origin; only the allowlisted web origins may send credentials (the session cookie).
+  app.use(
+    '*',
+    cors({
+      origin: (origin) => (webOrigins.includes(origin) ? origin : '*'),
+      credentials: true,
+      allowHeaders: ['content-type', 'authorization', 'x-lang', 'x-ops-key', 'expo-origin'],
+      exposeHeaders: ['set-auth-token'],
+    }),
+  );
+
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => {
+    if (!auth) throw new ApiError(503, 'AUTH_NOT_CONFIGURED', 'Accounts are not configured on this server');
+    return auth.handler(c.req.raw);
+  });
 
   app.get('/health', (c) => c.json({ ok: true }));
 
@@ -120,7 +140,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   registerLiveRoutes(app, { live, now, bus, heartbeatMs });
   if (clock) registerOpsRoutes(app, { db, live, clock, bus, opsKey });
 
-  app.post('/chat', async (c) => {
+  app.post('/chat', requireSession(auth), async (c) => {
     if (!llm) throw new ApiError(503, 'ASSISTANT_UNAVAILABLE', 'The assistant is not configured');
     const json: unknown = await c.req.json().catch(() => undefined);
     const parsed = chatBody.safeParse(json);

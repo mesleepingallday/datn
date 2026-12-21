@@ -211,6 +211,20 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 - [ ] Stop the API: the last data stays on screen, then it recovers when the API is back
 - [ ] `pnpm demo reset` at the end; the notification goes away
 
+## Accounts (server)
+
+Email + password accounts run inside the API with [Better Auth](docs/adr/0005-accounts-with-better-auth.md), mounted at `/api/auth/*`. Passwords are hashed with argon2id; sessions last 30 days. `POST /chat` needs a session (401 `UNAUTHENTICATED` otherwise); timetable and live reads stay public.
+
+Flow: `POST /api/auth/sign-up/email`, then `POST /api/auth/email-otp/verify-email` with the 6-digit code (signs in), `POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`. Forgot password: `POST /api/auth/email-otp/request-password-reset`, then `POST /api/auth/email-otp/reset-password`, then sign in. `POST /api/auth/delete-user` removes the account and all its sessions. Send `x-lang: en` for English emails (default Vietnamese).
+
+Set these in `apps/api/.env` (see `.env.example`):
+
+| Variable | Purpose |
+| --- | --- |
+| `BETTER_AUTH_SECRET` | Required. `openssl rand -base64 32`. Without it accounts answer 503 `AUTH_NOT_CONFIGURED` (a fixed dev secret is used only when `NODE_ENV=development`). |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail SMTP for the codes (2-Step Verification on, then an app password). Without them, codes print to the console only when `NODE_ENV=development`; otherwise sending fails with `EMAIL_UNAVAILABLE`. |
+| `BETTER_AUTH_URL`, `WEB_ORIGINS` | Optional: the API's public URL, and the web origins allowed to send cookies. |
+
 ## Assistant
 
 The assistant answers timetable questions in Vietnamese or English. It calls five typed tools backed by the same code as the REST API, so times come from the database, never from the model ([ADR 0002](docs/adr/0002-assistant-llm-provider.md)). The server is stateless: the app sends the conversation with each `POST /chat`.
