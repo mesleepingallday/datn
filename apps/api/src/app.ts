@@ -17,6 +17,7 @@ import { LiveBus } from './live/bus';
 import { registerOpsRoutes } from './live/ops';
 import { registerLiveRoutes } from './live/routes';
 import { createLiveService } from './live/service';
+import { registerShareRoutes } from './share/routes';
 import { filterStations } from './stations';
 
 const nearestQuery = z.object({
@@ -72,6 +73,8 @@ export type AppOptions = {
   webOrigins?: string[] | undefined;
   /** The caller's address; defaults to the socket's. Tests inject one. */
   clientIp?: ((c: Context) => string | undefined) | undefined;
+  /** Public base of share links (`PUBLIC_BASE_URL`); null: the request's own URL. */
+  publicBase?: string | null | undefined;
 };
 
 function socketIp(c: Context): string | undefined {
@@ -155,6 +158,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   });
 
   registerLiveRoutes(app, { live, now, bus, heartbeatMs });
+  registerShareRoutes(app, { db, live, now, publicBase: opts.publicBase ?? null });
   if (clock) registerOpsRoutes(app, { db, live, clock, bus, opsKey });
 
   app.post('/chat', requireSession(auth), async (c) => {

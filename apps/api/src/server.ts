@@ -47,7 +47,7 @@ if (clock.demo) console.log(`Demo clock: ${clock.now().toISOString()} at speed $
 const bus = new LiveBus();
 console.log(process.env.OPS_KEY ? 'Scenario controls: /ops/* enabled' : 'Scenario controls: disabled (set OPS_KEY in apps/api/.env)');
 
-const server = serve({ fetch: createApp(db, { llm, clock, bus, opsKey: process.env.OPS_KEY, auth, webOrigins }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const server = serve({ fetch: createApp(db, { llm, clock, bus, opsKey: process.env.OPS_KEY, auth, webOrigins, publicBase: env.PUBLIC_BASE_URL || env.BETTER_AUTH_URL || null }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 
