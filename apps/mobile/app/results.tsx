@@ -9,6 +9,7 @@ import { JourneyRow } from '../src/components/results/JourneyRow';
 import { RouteHeader } from '../src/components/results/RouteHeader';
 import { DemoClockBadge } from '../src/components/live/DemoClockBadge';
 import { StatusPill } from '../src/components/live/StatusPill';
+import { CachedDataNote } from '../src/components/CachedDataNote';
 import { EmptyView, ErrorView } from '../src/components/StateViews';
 import { Content, contentClassName, Screen } from '../src/components/ui/screen';
 import { Skeleton } from '../src/components/ui/skeleton';
@@ -69,6 +70,7 @@ export default function ResultsScreen() {
     <View className="gap-3 pb-3">
       <RouteHeader fromName={fromName} toName={toName} />
       <DemoClockBadge />
+      <CachedDataNote query={search} />
       {switcher}
       {journeys && journeys.length > 0 && !stale ? (
         <Text variant="footnote" className="text-ink-2">
@@ -81,7 +83,7 @@ export default function ResultsScreen() {
   let body;
   if (problem || dateInvalid) {
     body = <EmptyView pose="oops" message={problem ? t(`search.problems.${problem}`) : t('results.invalidDate')} />;
-  } else if (search.isError) {
+  } else if (search.isError && !search.data) {
     body = (
       <>
         <Content>

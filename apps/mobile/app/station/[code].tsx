@@ -1,3 +1,4 @@
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { MapPin } from 'lucide-react-native';
 import { useMemo } from 'react';
@@ -49,7 +50,8 @@ export default function StationScreen() {
   // The stack header is off: this screen draws its own back row and large title.
   const header = <Stack.Screen options={{ headerShown: false, title: station.data ? localName(station.data, lang) : code }} />;
 
-  const failed = station.isError ? station : calls.isError ? calls : null;
+  // Saved data (offline) still shows, with a note; the error view is only for nothing to show.
+  const failed = station.isError && !station.data ? station : calls.isError && !calls.data ? calls : null;
   if (failed)
     return (
       <Screen>
@@ -95,6 +97,7 @@ export default function StationScreen() {
           subtitle={s.province ? t('station.subtitle', { province: s.province, code: s.code }) : s.code}
           back
         />
+        <CachedDataNote query={station.isError ? station : calls} className="mt-2" />
 
         {ends && km !== undefined ? (
           <View className="mt-3 gap-1.5">

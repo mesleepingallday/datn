@@ -6,6 +6,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoClockBadge } from '../../src/components/live/DemoClockBadge';
 import { LiveStatusCard } from '../../src/components/live/LiveStatusCard';
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { BookingSheet } from '../../src/components/train/BookingSheet';
 import { Timeline } from '../../src/components/train/Timeline';
@@ -68,6 +69,7 @@ export default function TrainScreen() {
       <View className={contentClassName()}>
         <ScreenHeader variant="back" title={t('train.title')} subtitle={service ? formatDate(service) : undefined} />
         <DemoClockBadge className="mb-2" />
+        <CachedDataNote query={train} className="mb-2" />
       </View>
     </>
   );
@@ -79,7 +81,7 @@ export default function TrainScreen() {
         <LoadingView />
       </Screen>
     );
-  if (train.isError)
+  if (train.isError && !train.data)
     return (
       <Screen>
         {header}

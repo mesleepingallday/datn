@@ -8,7 +8,10 @@ import {
   useFonts,
 } from '@expo-google-fonts/be-vietnam-pro';
 import { PortalHost } from '@rn-primitives/portal';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { OFFLINE_MAX_AGE_MS } from '../src/lib/offline-cache';
+import { persistOptions } from '../src/state/offline-cache';
 import { ThemeProvider as NavThemeProvider, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -98,7 +101,7 @@ function ThemedApp({ client }: { client: QueryClient }) {
   return (
     <NavThemeProvider value={navThemes[scheme]}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <QueryClientProvider client={client}>
+      <PersistQueryClientProvider client={client} persistOptions={persistOptions}>
         <FollowsProvider>
           <LiveProvider>
             <ChatProvider>
@@ -112,13 +115,17 @@ function ThemedApp({ client }: { client: QueryClient }) {
             </ChatProvider>
           </LiveProvider>
         </FollowsProvider>
-      </QueryClientProvider>
+      </PersistQueryClientProvider>
     </NavThemeProvider>
   );
 }
 
 export default function RootLayout() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { networkMode: 'always' } } }));
+  const [client] = useState(() => new QueryClient({
+        // gcTime at least the saved cache's max age, or restored queries are dropped after 5 minutes.
+        defaultOptions: { queries: { networkMode: 'always', gcTime: OFFLINE_MAX_AGE_MS } },
+      }),
+  );
   const [fontsLoaded, fontError] = useFonts({
     BeVietnamPro_400Regular,
     BeVietnamPro_500Medium,

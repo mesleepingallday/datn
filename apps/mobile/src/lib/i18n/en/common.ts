@@ -1,6 +1,8 @@
 import type { Translations } from '../vi';
 
 export const common: Translations = {
+  cachedAt: 'Offline: showing data from {{time}}',
+  cachedAtDate: 'Offline: showing data from {{time}} on {{date}}',
   retry: 'Retry',
   loading: 'Loading…',
   back: 'Back',
