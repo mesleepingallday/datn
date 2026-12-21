@@ -1,17 +1,10 @@
 import nodemailer from 'nodemailer';
+import { isLocalDev, type Env } from './env';
 
 export type Mail = { to: string; subject: string; text: string; html: string };
 
 export interface Mailer {
   send(mail: Mail): Promise<void>;
-}
-
-/** Thrown when no way to send mail is configured. */
-export class EmailUnavailableError extends Error {
-  readonly code = 'EMAIL_UNAVAILABLE';
-  constructor() {
-    super('Email sending is not configured: set GMAIL_USER and GMAIL_APP_PASSWORD in apps/api/.env');
-  }
 }
 
 export function gmailMailer(user: string, appPassword: string, fromName = 'Tra cứu Đường sắt'): Mailer {
@@ -50,19 +43,9 @@ export class MemoryMailer implements Mailer {
   }
 }
 
-export function unavailableMailer(): Mailer {
-  return {
-    async send() {
-      throw new EmailUnavailableError();
-    },
-  };
-}
-
-type Env = Record<string, string | undefined>;
-
-/** SMTP when configured, else the console in development, else a mailer that fails every send. */
-export function mailerFromEnv(env: Env): Mailer {
+/** SMTP when configured, else the console on a local dev machine, else null (accounts stay disabled). */
+export function mailerFromEnv(env: Env): Mailer | null {
   if (env.GMAIL_USER && env.GMAIL_APP_PASSWORD) return gmailMailer(env.GMAIL_USER, env.GMAIL_APP_PASSWORD, env.MAIL_FROM_NAME || undefined);
-  if (env.NODE_ENV === 'development') return devConsoleMailer();
-  return unavailableMailer();
+  if (isLocalDev(env)) return devConsoleMailer();
+  return null;
 }

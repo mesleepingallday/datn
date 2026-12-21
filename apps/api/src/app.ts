@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { runAgent } from './assistant/agent';
 import type { LlmClient } from './assistant/llm';
 import { DemoClock } from './clock';
+import { parseWebOrigins } from './auth/env';
 import { CLIENT_IP_HEADER, type Auth } from './auth/auth';
 import { requireSession } from './auth/session';
 import { ApiError, numberParam, parseQuery, unwrap } from './http';
@@ -82,7 +83,7 @@ function socketIp(c: Context): string | undefined {
 }
 
 export function createApp(db: Db, opts: AppOptions = {}): Hono {
-  const { llm = null, bus = new LiveBus(), heartbeatMs = 15_000, opsKey = null, auth = null, webOrigins = ['http://localhost:8081', 'http://127.0.0.1:8081'] } = opts;
+  const { llm = null, bus = new LiveBus(), heartbeatMs = 15_000, opsKey = null, auth = null, webOrigins = parseWebOrigins({}) } = opts;
   // The scenario controls drive a clock: give them one (real time until a start) when none is passed.
   const clock = opts.clock ?? (opsKey ? new DemoClock() : null);
   const now = opts.now ?? (clock ? () => clock.now() : () => new Date());

@@ -4,6 +4,7 @@ import { expo } from '@better-auth/expo';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP } from 'better-auth/plugins';
+import { isLocalDev, parseWebOrigins, type Env } from './env';
 import { codeEmail, existingAccountEmail, langFrom } from './messages';
 import type { Mailer } from './mailer';
 import { hashPassword, verifyPassword } from './password';
@@ -16,7 +17,9 @@ export interface SmsSender {
 export type AuthDeps = {
   mailer: Mailer;
   sms?: SmsSender;
-  env: Record<string, string | undefined>;
+  env: Env;
+  /** Defaults to `parseWebOrigins(env)`. */
+  webOrigins?: string[];
 };
 
 /** Thrown by `createAuth` when the secret is missing outside development. */
@@ -31,14 +34,11 @@ const DAY = 60 * 60 * 24;
 
 export function createAuth(db: Db, deps: AuthDeps) {
   const { mailer, env } = deps;
-  const dev = env.NODE_ENV === 'development';
+  const dev = isLocalDev(env);
   const secret = env.BETTER_AUTH_SECRET || (dev ? DEV_SECRET : '');
   if (!secret) throw new AuthConfigError('BETTER_AUTH_SECRET is not set: add it to apps/api/.env (openssl rand -base64 32)');
 
-  const webOrigins = (env.WEB_ORIGINS || 'http://localhost:8081,http://127.0.0.1:8081')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const webOrigins = deps.webOrigins ?? parseWebOrigins(env);
   const port = env.PORT || '3000';
 
   const langOf = (ctx: { request?: Request | undefined; headers?: Headers | undefined } | null | undefined) =>
@@ -51,6 +51,8 @@ export function createAuth(db: Db, deps: AuthDeps) {
     secret,
     database: drizzleAdapter(db, { provider: 'pg', schema }),
     trustedOrigins: ['vr://', ...webOrigins, ...(dev ? ['exp://**', 'exp+nguyen-hai://**'] : [])],
+    // Not used by the app: block the sign-in-by-code and change-email flows.
+    disabledPaths: ['/sign-in/email-otp', '/email-otp/request-email-change', '/email-otp/change-email'],
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,

@@ -221,8 +221,8 @@ Set these in `apps/api/.env` (see `.env.example`):
 
 | Variable | Purpose |
 | --- | --- |
-| `BETTER_AUTH_SECRET` | Required. `openssl rand -base64 32`. Without it accounts answer 503 `AUTH_NOT_CONFIGURED` (a fixed dev secret is used only when `NODE_ENV=development`). |
-| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail SMTP for the codes (2-Step Verification on, then an app password). Without them, codes print to the console only when `NODE_ENV=development`; otherwise sending fails with `EMAIL_UNAVAILABLE`. |
+| `BETTER_AUTH_SECRET` | Required. `openssl rand -base64 32`. Without it accounts answer 503 `AUTH_NOT_CONFIGURED` (a fixed dev secret is used only with `NODE_ENV=development` and a localhost `BETTER_AUTH_URL`). |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail SMTP for the codes (2-Step Verification on, then an app password). Without them, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else accounts stay disabled (503 `AUTH_NOT_CONFIGURED`) and the startup log says why. |
 | `BETTER_AUTH_URL`, `WEB_ORIGINS` | Optional: the API's public URL, and the web origins allowed to send cookies. |
 
 ## Assistant
