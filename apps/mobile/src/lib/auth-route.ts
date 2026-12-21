@@ -1,0 +1,49 @@
+/**
+ * Which part of the app a person sees, from whether onboarding is done and where sign-in stands.
+ * Pure: the root layout's `Stack.Protected` guards use it.
+ */
+
+export type AuthStatus = 'loading' | 'signed-out' | 'needs-name' | 'signed-in';
+export type AppRoute = 'onboarding' | 'auth' | 'name' | 'app';
+
+/** `loading` counts as signed out: the splash screen covers it, and nothing signed-in is shown early. */
+export function routeFor({ onboarded, status }: { onboarded: boolean; status: AuthStatus }): AppRoute {
+  if (!onboarded) return 'onboarding';
+  if (status === 'signed-in') return 'app';
+  if (status === 'needs-name') return 'name';
+  return 'auth';
+}
+
+/** Where a guard that blocked a screen should send the person. */
+export function homeFor(route: AppRoute): '/onboarding' | '/auth' | '/auth/name' | '/' {
+  switch (route) {
+    case 'onboarding':
+      return '/onboarding';
+    case 'name':
+      return '/auth/name';
+    case 'app':
+      return '/';
+    default:
+      return '/auth';
+  }
+}
+
+/**
+ * A phone account is created with its number as the name; until the person gives a real one it
+ * "needs a name". Email and Google accounts always have one.
+ */
+export function needsName(user: { name?: string | null; phoneNumber?: string | null }): boolean {
+  const phone = user.phoneNumber?.trim();
+  if (!phone) return false;
+  const name = (user.name ?? '').trim();
+  return name === '' || name === phone;
+}
+
+/** Which method an account signs in with, for the account screen. */
+export function methodOf(user: { phoneNumber?: string | null; image?: string | null; email?: string | null }, providers?: string[]): 'google' | 'phone' | 'email' {
+  if (providers?.includes('google')) return 'google';
+  if (providers?.includes('credential')) return 'email';
+  if (user.phoneNumber) return 'phone';
+  if (user.image && /googleusercontent\.com/.test(user.image)) return 'google';
+  return 'email';
+}
