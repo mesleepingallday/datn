@@ -2,13 +2,26 @@ import type { Db } from '@vr/db';
 import type { Hono } from 'hono';
 import { createAuth } from '../src/auth/auth';
 import { MemoryMailer, type Mailer } from '../src/auth/mailer';
+import { MemorySms } from '../src/auth/sms';
 
 export const ORIGIN = 'http://localhost:8081';
-export const TEST_ENV = { NODE_ENV: 'test', BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-123456', AUTH_RATE_LIMIT: 'off' };
+export const TEST_ENV = { NODE_ENV: 'test', BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-123456', AUTH_RATE_LIMIT: 'off', HIBP_CHECK: 'off' };
 
-export function testAuth(db: Db, env: Record<string, string | undefined> = TEST_ENV, mailer: Mailer = new MemoryMailer()) {
-  return { mailer: mailer as MemoryMailer, auth: createAuth(db, { mailer, env }) };
+export function testAuth(db: Db, env: Record<string, string | undefined> = TEST_ENV, mailer: Mailer = new MemoryMailer(), sms: MemorySms | null = new MemorySms()) {
+  return { mailer: mailer as MemoryMailer, sms, auth: createAuth(db, { mailer, ...(sms ? { sms } : {}), env }) };
 }
+
+/** SMS is sent after the response, so wait (briefly) for the code to arrive. */
+export async function waitForSms(sms: MemorySms, to: string, count = 1): Promise<string> {
+  for (let i = 0; i < 100; i++) {
+    const code = sms.lastCode(to);
+    if (code && sms.sent.filter((m) => m.to === to).length >= count) return code;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error(`no SMS sent to ${to}`);
+}
+
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const jsonPost = (app: Hono, path: string, body: unknown, headers: Record<string, string> = {}) =>
   app.request(path, {

@@ -213,9 +213,15 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 
 ## Accounts (server)
 
-Email + password accounts run inside the API with [Better Auth](docs/adr/0005-accounts-with-better-auth.md), mounted at `/api/auth/*`. Passwords are hashed with argon2id; sessions last 30 days. `POST /chat` needs a session (401 `UNAUTHENTICATED` otherwise); timetable and live reads stay public.
+Email + password, Google and phone-code accounts run inside the API with [Better Auth](docs/adr/0005-accounts-with-better-auth.md), mounted at `/api/auth/*`. Passwords are hashed with argon2id; sessions last 30 days. `POST /chat` needs a session (401 `UNAUTHENTICATED` otherwise); timetable and live reads stay public.
 
-Flow: `POST /api/auth/sign-up/email`, then `POST /api/auth/email-otp/verify-email` with the 6-digit code (signs in), `POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`. Forgot password: `POST /api/auth/email-otp/request-password-reset`, then `POST /api/auth/email-otp/reset-password`, then sign in. `POST /api/auth/delete-user` removes the account and all its sessions. Send `x-lang: en` for English emails (default Vietnamese).
+Flow: `POST /api/auth/sign-up/email`, then `POST /api/auth/email-otp/verify-email` with the 6-digit code (signs in), `POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`. Forgot password: `POST /api/auth/email-otp/request-password-reset`, then `POST /api/auth/email-otp/reset-password`, then sign in. `POST /api/auth/delete-user` removes the account and all its sessions. Send `x-lang: en` for English emails and SMS (default Vietnamese).
+
+**Google:** `POST /api/auth/sign-in/social` with `{ "provider": "google", "idToken": { "token": "<Google ID token>" } }` (native apps), or without `idToken` and with `callbackURL` for the web redirect flow. ID tokens whose audience is the web, Android or iOS client are accepted. An existing email account with the same *confirmed* address is joined; an unconfirmed sign-up is never merged (`401 OAUTH_LINK_ERROR`). With no `GOOGLE_WEB_CLIENT_ID` the provider does not exist.
+
+**Phone (+84 mobiles only, no password):** `POST /api/auth/phone-number/send-otp` `{ "phoneNumber": "0912 345 678" }`, then `POST /api/auth/phone-number/verify` `{ "phoneNumber", "code" }`. The first verified code creates the account (name = the number; set a real one with `POST /api/auth/update-user`); later codes sign in. Codes are 6 digits, last 5 minutes, allow 5 wrong tries. Other countries answer `400 INVALID_PHONE_NUMBER`. Without an SMS sender the routes answer `503 SMS_UNAVAILABLE`.
+
+**Limits:** each email address or phone number gets at most 3 codes per 15 minutes and 10 per day (`auth_code_log`, keyed hashes only). Over the cap the request still answers 200 but nothing is sent, so the answer reveals nothing. Passwords found in known breaches (Have I Been Pwned range API, only a 5-character hash prefix is sent) are refused with `400 PASSWORD_COMPROMISED` at sign-up and reset; if that service is down the password is allowed and the failure is logged.
 
 Set these in `apps/api/.env` (see `.env.example`):
 
@@ -224,6 +230,8 @@ Set these in `apps/api/.env` (see `.env.example`):
 | `BETTER_AUTH_SECRET` | Required. `openssl rand -base64 32`. Without it accounts answer 503 `AUTH_NOT_CONFIGURED` (a fixed dev secret is used only with `NODE_ENV=development` and a localhost `BETTER_AUTH_URL`). |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail SMTP for the codes (2-Step Verification on, then an app password). Without them, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else accounts stay disabled (503 `AUTH_NOT_CONFIGURED`) and the startup log says why. |
 | `BETTER_AUTH_URL`, `WEB_ORIGINS` | Optional: the API's public URL, and the web origins allowed to send cookies. |
+| `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID` | Google sign-in. Blank web client ID turns Google off. The secret is only for the web redirect flow. |
+| `SMS_ENDPOINT`, `SMS_TOKEN` | Phone sign-in. The API POSTs `{ "to": "+84...", "text": "..." }` with `Authorization: Bearer <SMS_TOKEN>`; adapt `httpSmsSender` in `apps/api/src/auth/sms.ts` to your provider. Without an endpoint, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else phone sign-in is disabled (503 `SMS_UNAVAILABLE`). |
 
 ## Assistant
 

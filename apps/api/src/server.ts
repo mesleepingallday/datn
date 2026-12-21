@@ -3,6 +3,7 @@ import { createDb, migrate } from '@vr/db';
 import { AuthConfigError, createAuth } from './auth/auth';
 import { parseWebOrigins } from './auth/env';
 import { mailerFromEnv } from './auth/mailer';
+import { smsFromEnv } from './auth/sms';
 import { createApp } from './app';
 import { geminiFromEnv } from './assistant/gemini';
 import { loadClock } from './clock';
@@ -24,8 +25,17 @@ if (!mailer) {
   console.log('Accounts: disabled (no way to send email: set GMAIL_USER and GMAIL_APP_PASSWORD in apps/api/.env). /api/auth/* answers 503 AUTH_NOT_CONFIGURED');
 } else {
   try {
-    auth = createAuth(db, { mailer, env, webOrigins });
+    const sms = smsFromEnv(env);
+    auth = createAuth(db, { mailer, ...(sms ? { sms } : {}), env, webOrigins });
     console.log(env.GMAIL_USER && env.GMAIL_APP_PASSWORD ? 'Accounts: enabled, email via Gmail SMTP' : 'Accounts: enabled, codes printed to the console (DEV ONLY)');
+    console.log(
+      env.SMS_ENDPOINT
+        ? 'Phone sign-in: enabled, SMS via SMS_ENDPOINT'
+        : sms
+          ? 'Phone sign-in: enabled, codes printed to the console (DEV ONLY)'
+          : 'Phone sign-in: disabled (set SMS_ENDPOINT and SMS_TOKEN in apps/api/.env). /api/auth/phone-number/* answers 503 SMS_UNAVAILABLE',
+    );
+    console.log(env.GOOGLE_WEB_CLIENT_ID ? 'Google sign-in: enabled' : 'Google sign-in: disabled (set GOOGLE_WEB_CLIENT_ID in apps/api/.env)');
   } catch (err) {
     if (!(err instanceof AuthConfigError)) throw err;
     console.log(`Accounts: disabled (${err.message})`);
