@@ -56,3 +56,11 @@ describe('authErrorInfo', () => {
     expect(authErrorInfo({ status: 500 }).key).toBe('auth.errors.generic');
   });
 });
+
+describe('synthetic network error', () => {
+  it('maps NETWORK_ERROR (503) to the network message, not generic', () => {
+    const info = authErrorInfo({ status: 503, code: 'NETWORK_ERROR' }, 'sign-up');
+    expect(info.key).toBe('auth.errors.network');
+    expect(info.network).toBe(true);
+  });
+});

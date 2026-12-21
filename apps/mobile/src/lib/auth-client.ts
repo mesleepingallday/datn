@@ -5,6 +5,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 import { clearStoredSession, storagePrefixFor } from './auth-storage';
 import type { Lang } from './i18n';
+import { networkSafeFetch } from './safe-fetch';
 
 /** The auth routes live under this path on the API (not `/auth`). */
 export const AUTH_BASE_PATH = '/api/auth';
@@ -68,7 +69,7 @@ function makeNative(apiUrl: string, getLang: () => Lang) {
       emailOTPClient(),
       phoneNumberClient(),
     ],
-    fetchOptions: { customFetchImpl: withLang(fetch, getLang) },
+    fetchOptions: { customFetchImpl: networkSafeFetch(withLang(fetch, getLang)) },
   });
 }
 
@@ -85,7 +86,7 @@ export function createAppAuthClient(apiUrl: string, getLang: () => Lang): AppAut
     baseURL: base,
     basePath: AUTH_BASE_PATH,
     plugins: [emailOTPClient(), phoneNumberClient()],
-    fetchOptions: { credentials: 'include', customFetchImpl: withLang(fetch, getLang) },
+    fetchOptions: { credentials: 'include', customFetchImpl: networkSafeFetch(withLang(fetch, getLang)) },
   }) as unknown as AppAuthClient;
 }
 

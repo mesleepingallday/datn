@@ -58,6 +58,8 @@ function classify(err: unknown, context: AuthErrorContext): Omit<AuthErrorInfo, 
   const status = statusOf(err);
 
   switch (code) {
+    case 'NETWORK_ERROR':
+      return { key: 'auth.errors.network', network: true };
     case 'AUTH_NOT_CONFIGURED':
       return { key: 'auth.errors.notConfigured', notConfigured: true };
     case 'INVALID_EMAIL_OR_PASSWORD':

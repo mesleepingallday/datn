@@ -13,6 +13,9 @@ export function useBusy() {
     setBusy(true);
     try {
       await action();
+    } catch (e) {
+      // Screens show their own message from `{ error }`; a stray throw must not become an unhandled rejection.
+      console.warn('[busy] action failed', e);
     } finally {
       running.current = false;
       setBusy(false);
