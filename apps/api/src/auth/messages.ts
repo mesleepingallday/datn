@@ -53,3 +53,13 @@ export function existingAccountEmail(lang: Lang) {
   const t = text[lang].existing;
   return { subject: t.subject, text: t.body, html: `<p>${t.body}</p>` };
 }
+
+const sms = {
+  vi: (code: string) => `Ma xac minh Tra cuu Duong sat: ${code}. Het han sau 5 phut.`,
+  en: (code: string) => `Tra cuu Duong sat verification code: ${code}. Expires in 5 minutes.`,
+} as const;
+
+/** ASCII only, so it fits one SMS segment. */
+export function phoneCodeSms(lang: Lang, code: string): string {
+  return sms[lang](code);
+}

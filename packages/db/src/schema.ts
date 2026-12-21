@@ -1,6 +1,7 @@
 import type { IncidentKind, IncidentStage } from '@vr/core';
 import {
   bigint,
+  bigserial,
   boolean,
   doublePrecision,
   index,
@@ -119,6 +120,9 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
+  /** E.164 (+84...) once proven by an SMS code; set only by the phone-number plugin. */
+  phoneNumber: text('phone_number').unique(),
+  phoneNumberVerified: boolean('phone_number_verified').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -183,3 +187,19 @@ export const rateLimit = pgTable('rate_limit', {
   count: integer('count').notNull(),
   lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });
+
+/**
+ * One row per auth code actually sent (email or SMS). Used to cap sends per destination.
+ * `destinationHash` is a keyed hash, so the table holds no email address or phone number.
+ */
+export const authCodeLog = pgTable(
+  'auth_code_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    destinationHash: text('destination_hash').notNull(),
+    channel: text('channel').notNull(),
+    purpose: text('purpose').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('auth_code_log_destination_sent_idx').on(t.destinationHash, t.sentAt)],
+);

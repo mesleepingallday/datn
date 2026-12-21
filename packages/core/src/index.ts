@@ -12,6 +12,7 @@ export type { FeedEnv } from './feed';
 export { noticesFromFeed, runsStoppedBy } from './feed';
 export { searchJourneys } from './search';
 export { normalizeVi } from './text';
+export { formatVnPhone, maskEmail, normalizeVnPhone } from './phone';
 export type {
   ClockDto,
   HeartbeatDto,
