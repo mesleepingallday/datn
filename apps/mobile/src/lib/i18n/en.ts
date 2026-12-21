@@ -17,5 +17,6 @@ import { live } from './en/live';
 import { track } from './en/track';
 import { incident } from './en/incident';
 import { notify } from './en/notify';
+import { auth } from './en/auth';
 
-export const en: Translations = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app, live, track, incident, notify };
+export const en: Translations = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app, live, track, incident, notify, auth };
