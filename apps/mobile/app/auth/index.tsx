@@ -12,12 +12,15 @@ import { Icon } from '../../src/components/ui/icon';
 import { Tap } from '../../src/components/ui/tap';
 import { Text } from '../../src/components/ui/text';
 import { useTheme } from '../../src/design/theme';
+import { isPhoneSignInEnabled } from '../../src/lib/config';
 import { useAuth } from '../../src/state/auth';
+
+const PHONE_SIGNIN = isPhoneSignInEnabled(process.env.EXPO_PUBLIC_PHONE_SIGNIN);
 
 const ARCH_W = 96;
 const ARCH_H = 120;
 
-/** The welcome screen: the three ways in, and the privacy and server links. */
+/** The welcome screen: the ways in (phone only when EXPO_PUBLIC_PHONE_SIGNIN=on), and the privacy and server links. */
 export default function Welcome() {
   const { t } = useTranslation();
   const { scheme } = useTheme();
@@ -55,7 +58,9 @@ export default function Welcome() {
       ) : (
         <View className="gap-3">
           <GoogleButton disabled={busy} onBusy={setBusy} onError={setError} />
-          <Button size="lg" variant="secondary" icon={Phone} label={t('auth.welcome.phone')} disabled={busy} onPress={() => router.push('/auth/phone')} />
+          {PHONE_SIGNIN ? (
+            <Button size="lg" variant="secondary" icon={Phone} label={t('auth.welcome.phone')} disabled={busy} onPress={() => router.push('/auth/phone')} />
+          ) : null}
           <Button size="lg" variant="secondary" icon={Mail} label={t('auth.welcome.email')} disabled={busy} onPress={() => router.push('/auth/email')} />
           <FormError message={error} />
         </View>
