@@ -12,14 +12,19 @@
     "demo": "tsx --env-file-if-exists=.env src/demo-cli.ts"
   },
   "dependencies": {
+    "@better-auth/expo": "^1.7.30",
     "@google/genai": "^3.6.1",
     "@hono/node-server": "^2.1.11",
+    "@node-rs/argon2": "^2.2.2",
     "@vr/core": "workspace:*",
     "@vr/db": "workspace:*",
+    "better-auth": "^1.7.30",
     "hono": "^4.13.21",
+    "nodemailer": "^10.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "tsx": "^4.23.15"
   }
 }

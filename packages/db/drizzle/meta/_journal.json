@@ -22,6 +22,13 @@
       "when": 1796929925373,
       "tag": "0002_fluffy_ender_wiggin",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797816339705,
+      "tag": "0003_accounts",
+      "breakpoints": true
     }
   ]
 }

@@ -279,9 +279,14 @@ describe('GET /stations/:code/trains', () => {
 });
 
 describe('CORS', () => {
-  it('allows any origin', async () => {
-    const res = await app.request('/health', { headers: { Origin: 'http://localhost:8081' } });
+  it('allows any origin for public reads', async () => {
+    const res = await app.request('/health', { headers: { Origin: 'https://example.org' } });
     expect(res.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
+  it('echoes an allowlisted web origin so it can send cookies', async () => {
+    const res = await app.request('/health', { headers: { Origin: 'http://localhost:8081' } });
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
   });
 });
 

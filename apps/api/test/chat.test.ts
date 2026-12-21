@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ScriptedLlm, type ScriptedStep } from '../src/assistant/fake-llm';
 import { LlmError, type LlmEvent } from '../src/assistant/llm';
 import { createApp } from '../src/app';
+import { signUpAndConfirm, testAuth } from './auth-helpers';
 
 const stations: StationInput[] = [
   { code: 'HN', nameVi: 'Hà Nội', nameEn: 'Hanoi', province: 'Hà Nội', lat: 21.0245, lng: 105.8412, facilities: [] },
@@ -27,20 +28,27 @@ const trains: Train[] = [
 const now = () => new Date('2026-12-01T18:30:00Z');
 
 let db: Db;
+let auth: ReturnType<typeof testAuth>['auth'];
+let mailer: ReturnType<typeof testAuth>['mailer'];
+let cookie = '';
 beforeAll(async () => {
   db = await createDb('pglite:memory');
   await migrate(db);
   await seedDataset(db, { stations, trains });
+  const t = testAuth(db);
+  auth = t.auth;
+  mailer = t.mailer;
+  cookie = await signUpAndConfirm(createApp(db, { auth }), mailer, 'chat@example.com');
 }, 30_000);
 
 function appWith(steps: ScriptedStep[]): Hono {
-  return createApp(db, { llm: new ScriptedLlm(steps), now });
+  return createApp(db, { llm: new ScriptedLlm(steps), now, auth });
 }
 
 const post = (app: Hono, body: unknown, raw = false) =>
   app.request('/chat', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'http://localhost:8081' },
+    headers: { 'content-type': 'application/json', origin: 'http://localhost:8081', cookie },
     body: raw ? (body as string) : JSON.stringify(body),
   });
 
@@ -63,7 +71,7 @@ const call = (id: string, name: string, args: Record<string, unknown>): LlmEvent
 describe('POST /chat history truncation', () => {
   it('truncates an over-long assistant message instead of rejecting', async () => {
     const llm = new ScriptedLlm([[{ type: 'text', delta: 'ok' }]]);
-    const app = createApp(db, { llm, now });
+    const app = createApp(db, { llm, now, auth });
     const res = await post(app, {
       messages: [
         { role: 'user', text: 'hi' },
@@ -121,21 +129,27 @@ describe('POST /chat streaming', () => {
 
   it('defaults lang to vi when omitted', async () => {
     const llm = new ScriptedLlm([[{ type: 'text', delta: 'ok' }]]);
-    const res = await post(createApp(db, { llm, now }), { messages: valid.messages });
+    const res = await post(createApp(db, { llm, now, auth }), { messages: valid.messages });
     await res.text();
     expect(llm.requests[0]!.system).toMatch(/Vietnamese/);
   });
 
   it('sends CORS headers on the SSE response', async () => {
     const res = await post(appWith([[{ type: 'text', delta: 'x' }]]), valid);
-    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8081'); // an allowlisted web origin is echoed
+    expect(res.headers.get('access-control-allow-credentials')).toBe('true');
     await res.text();
+  });
+
+  it('answers any other origin with *', async () => {
+    const res = await createApp(db, { auth }).request('/health', { headers: { origin: 'https://example.org' } });
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
   });
 });
 
 describe('POST /chat errors', () => {
   it('503 ASSISTANT_UNAVAILABLE without an llm, before parsing the body', async () => {
-    for (const app of [createApp(db), createApp(db, { llm: null })]) {
+    for (const app of [createApp(db, { auth }), createApp(db, { llm: null, auth })]) {
       const res = await post(app, 'not json', true);
       expect(res.status).toBe(503);
       expect(await res.json()).toEqual({ error: { code: 'ASSISTANT_UNAVAILABLE', message: expect.any(String) } });
@@ -157,7 +171,7 @@ describe('POST /chat errors', () => {
   ];
   it.each(bad)('400 INVALID_BODY: %s', async (_name, body, raw) => {
     const llm = new ScriptedLlm([]);
-    const res = await post(createApp(db, { llm, now }), body, raw);
+    const res = await post(createApp(db, { llm, now, auth }), body, raw);
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: { code: 'INVALID_BODY', message: expect.any(String) } });
     expect(llm.requests).toHaveLength(0);

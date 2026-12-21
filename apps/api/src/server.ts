@@ -1,5 +1,8 @@
 import { serve } from '@hono/node-server';
 import { createDb, migrate } from '@vr/db';
+import { AuthConfigError, createAuth } from './auth/auth';
+import { parseWebOrigins } from './auth/env';
+import { mailerFromEnv } from './auth/mailer';
 import { createApp } from './app';
 import { geminiFromEnv } from './assistant/gemini';
 import { loadClock } from './clock';
@@ -13,12 +16,28 @@ await migrate(db);
 const llm = geminiFromEnv(process.env);
 console.log(llm ? `Assistant: Gemini ${process.env.GEMINI_MODEL}` : 'Assistant: disabled (set GEMINI_API_KEY in apps/api/.env)');
 
+const env = process.env;
+const webOrigins = parseWebOrigins(env);
+let auth: ReturnType<typeof createAuth> | null = null;
+const mailer = mailerFromEnv(env);
+if (!mailer) {
+  console.log('Accounts: disabled (no way to send email: set GMAIL_USER and GMAIL_APP_PASSWORD in apps/api/.env). /api/auth/* answers 503 AUTH_NOT_CONFIGURED');
+} else {
+  try {
+    auth = createAuth(db, { mailer, env, webOrigins });
+    console.log(env.GMAIL_USER && env.GMAIL_APP_PASSWORD ? 'Accounts: enabled, email via Gmail SMTP' : 'Accounts: enabled, codes printed to the console (DEV ONLY)');
+  } catch (err) {
+    if (!(err instanceof AuthConfigError)) throw err;
+    console.log(`Accounts: disabled (${err.message})`);
+  }
+}
+
 const clock = await loadClock(db);
 if (clock.demo) console.log(`Demo clock: ${clock.now().toISOString()} at speed ${clock.speed}`);
 const bus = new LiveBus();
 console.log(process.env.OPS_KEY ? 'Scenario controls: /ops/* enabled' : 'Scenario controls: disabled (set OPS_KEY in apps/api/.env)');
 
-const server = serve({ fetch: createApp(db, { llm, clock, bus, opsKey: process.env.OPS_KEY }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const server = serve({ fetch: createApp(db, { llm, clock, bus, opsKey: process.env.OPS_KEY, auth, webOrigins }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 
