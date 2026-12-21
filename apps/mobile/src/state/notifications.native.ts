@@ -7,7 +7,9 @@ import { alertData, alertFromData, alertHref } from '../lib/notify';
 import { useFollowedAlerts } from './alerts';
 import { useSettings } from './settings';
 
-export type NotifyPermission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
+import { toNotifyPermission, type NotifyPermission } from '../lib/notify-permission';
+
+export type { NotifyPermission };
 
 export const SYSTEM_NOTIFICATIONS = true;
 
@@ -24,14 +26,9 @@ Notifications.setNotificationHandler({
   }),
 });
 
-function toPermission(p: Notifications.NotificationPermissionsStatus): NotifyPermission {
-  if (p.granted) return 'granted';
-  return p.status === 'undetermined' && p.canAskAgain ? 'undetermined' : 'denied';
-}
-
 export async function getNotifyPermission(): Promise<NotifyPermission> {
   try {
-    return toPermission(await Notifications.getPermissionsAsync());
+    return toNotifyPermission(await Notifications.getPermissionsAsync());
   } catch {
     return 'unsupported';
   }
@@ -49,7 +46,7 @@ async function ensureChannel(t: TFunction): Promise<void> {
 export async function requestNotifyPermission(t: TFunction): Promise<NotifyPermission> {
   try {
     await ensureChannel(t);
-    return toPermission(await Notifications.requestPermissionsAsync());
+    return toNotifyPermission(await Notifications.requestPermissionsAsync());
   } catch {
     return 'unsupported';
   }
