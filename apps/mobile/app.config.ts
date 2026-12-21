@@ -48,7 +48,7 @@ const config: ExpoConfig = {
     // Local notifications for followed runs (channel `train-updates` is created in code).
     'expo-notifications',
     // Needs a native rebuild. Only with the iOS URL scheme set (the plugin refuses an empty one).
-    ...(googleIosUrlScheme ? ([['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }]] as const) : []),
+    ...(googleIosUrlScheme ? [['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }] as [string, unknown]] : []),
     [
       'expo-splash-screen',
       {
