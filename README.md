@@ -211,7 +211,21 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 - [ ] Stop the API: the last data stays on screen, then it recovers when the API is back
 - [ ] `pnpm demo reset` at the end; the notification goes away
 
-## Accounts (server)
+## Accounts and sign-in setup
+
+Quick start (a fresh clone):
+
+1. In `apps/api/.env` set `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+   - Gmail app password: Google Account -> Security -> turn on 2-Step Verification, then search "App passwords", create one named for this project and paste the 16 characters (spaces optional). Your normal password does not work.
+   - Without the Gmail keys, codes print in the API console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost. Anywhere else accounts answer 503 `AUTH_NOT_CONFIGURED`.
+2. Optional Google sign-in: fill the `GOOGLE_*` keys in `apps/api/.env` and `EXPO_PUBLIC_GOOGLE_*` in `apps/mobile/.env.local`. With no `GOOGLE_WEB_CLIENT_ID` the Google button is hidden.
+3. Phone/SMS sign-in is built but postponed (no free SMS provider). It stays hidden unless `EXPO_PUBLIC_PHONE_SIGNIN=on` in the app and `SMS_ENDPOINT` / `SMS_TOKEN` in the API are both set. Leave both off for the demo.
+4. Start the API (`pnpm dev`) and check that the startup log does not say accounts are disabled.
+5. Android phone over USB: run `adb reverse tcp:3000 tcp:3000` and `adb reverse tcp:8081 tcp:8081` (see "Pointing the app at the API"), and re-run both after reconnecting the cable. Otherwise the app shows "cannot reach the server".
+
+Never commit `apps/api/.env`; this repo is public. For a walkthrough to show the committee, see [docs/demo-accounts.md](docs/demo-accounts.md).
+
+### Accounts (server)
 
 Email + password, Google and phone-code accounts run inside the API with [Better Auth](docs/adr/0005-accounts-with-better-auth.md), mounted at `/api/auth/*`. Passwords are hashed with argon2id; sessions last 30 days. `POST /chat` needs a session (401 `UNAUTHENTICATED` otherwise); timetable and live reads stay public.
 

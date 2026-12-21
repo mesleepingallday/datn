@@ -100,3 +100,33 @@ _Avoid_: Subscription, saved trip
 A significant change in a run or an incident that passengers are told about: a stop, a restart, a delay change of 10 minutes or more, a revised estimate, or a new incident stage.
 _Avoid_: Alert, notification (the notification is how a notice is shown)
 
+
+### Accounts
+
+**Account** (tài khoản):
+A passenger's identity in the app: a name plus an email address (or, once enabled, a +84 phone number) and a password or Google link. Every passenger needs one to use the assistant.
+_Avoid_: Profile, login, user (in passenger-facing text)
+
+**Session** (phiên đăng nhập):
+The server-side record that a device is signed in. It lasts 30 days, renews daily and can be revoked. The app keeps its token in secure storage, one per server address.
+_Avoid_: Token (it is only how the session is carried), cookie
+
+**Email code / OTP** (mã xác nhận):
+The 6-digit one-time code emailed to confirm an address or reset a password. It expires after 5 minutes. Phone sign-in uses the same kind of code by SMS.
+_Avoid_: PIN, verification link
+
+**Send cap** (giới hạn gửi mã):
+The most codes one email address or phone number can be sent: 3 in 15 minutes and 10 in 24 hours. Over the cap the request looks successful but nothing is sent, so it reveals nothing about the address.
+_Avoid_: Throttle, cooldown
+
+**Fail cap** (giới hạn nhập sai):
+After 10 wrong codes for one address in 24 hours, checking codes for it is refused. It counts only when a code was actually issued, so guessing at an address with no code cannot lock out its real owner.
+_Avoid_: Lockout (for the screen state), ban
+
+**Rate limit** (giới hạn tần suất):
+A per-IP cap on sign-in and code requests, separate from the per-address caps. Behind a proxy it needs `TRUST_PROXY_HOPS` set.
+_Avoid_: Quota (that word is for the Gemini free tier)
+
+**Breached password** (mật khẩu bị lộ):
+A password found in a public breach list (Have I Been Pwned, checked by hash prefix only). It is refused at sign-up and reset.
+_Avoid_: Weak password
