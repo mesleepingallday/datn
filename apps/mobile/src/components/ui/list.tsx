@@ -67,6 +67,8 @@ type ListRowProps = Omit<TapProps, 'children' | 'onPress'> & {
   value?: string;
   /** A leading icon (go, or danger with `tone="danger"`). */
   icon?: LucideIcon;
+  /** A leading 40 dp element (an avatar) instead of an icon. */
+  leading?: React.ReactNode;
   /** Makes the row pressable; it then shows a chevron unless `chevron={false}`. */
   onPress?: TapProps['onPress'];
   chevron?: boolean;
@@ -84,6 +86,7 @@ function ListRow({
   subtitle,
   value,
   icon,
+  leading,
   onPress,
   chevron,
   selected,
@@ -97,7 +100,7 @@ function ListRow({
 }: ListRowProps) {
   const index = React.useContext(RowIndexContext);
   const showChevron = chevron ?? (onPress !== undefined && selected === undefined);
-  const separatorInset = icon ? PAD + ICON + GAP : PAD;
+  const separatorInset = leading ? PAD + 40 + GAP : icon ? PAD + ICON + GAP : PAD;
 
   const body = (
     <>
@@ -109,7 +112,7 @@ function ListRow({
           importantForAccessibility="no"
         />
       ) : null}
-      {icon ? <Icon as={icon} size={ICON} className={ICON_TONE[tone]} /> : null}
+      {leading ?? (icon ? <Icon as={icon} size={ICON} className={ICON_TONE[tone]} /> : null)}
       {/* Title and value share a line while they fit; at large font scales the value moves under
           the title (as iOS does) instead of breaking mid-word. */}
       <View className="flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-0.5">

@@ -100,6 +100,9 @@ export default function ServerSettingsScreen() {
             <Text variant="footnote" className="px-1 text-ink-2">
               {t('settings.apiUrlHint')}
             </Text>
+            <Text variant="footnote" className="px-1 text-ink-2">
+              {t('settings.serverNote')}
+            </Text>
             {saved ? (
               <View className="flex-row items-center gap-1.5 px-1" accessibilityLiveRegion="polite">
                 <Icon as={CircleCheck} size={16} className="text-go" />
