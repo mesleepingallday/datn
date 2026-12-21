@@ -4,10 +4,12 @@ export type NotifyPermission = 'granted' | 'denied' | 'undetermined' | 'unsuppor
 export type PermissionStatusLike = { granted: boolean; status: string; canAskAgain: boolean };
 
 /**
- * Anything the OS still lets us ask about counts as undetermined. On Android 13+ expo reports
- * `denied` before the first ask (notifications are not enabled yet) with `canAskAgain: true`.
+ * On Android 13+ (`runtimePrompt`) expo reports `denied` before the first ask (notifications are
+ * not enabled yet) with `canAskAgain: true`, so that counts as undetermined. Without a runtime
+ * prompt (Android 12 and below) `denied` means notifications are off in system settings.
  */
-export function toNotifyPermission(p: PermissionStatusLike): NotifyPermission {
+export function toNotifyPermission(p: PermissionStatusLike, opts: { runtimePrompt: boolean }): NotifyPermission {
   if (p.granted) return 'granted';
-  return p.canAskAgain ? 'undetermined' : 'denied';
+  if (!p.canAskAgain) return 'denied';
+  return p.status === 'undetermined' || opts.runtimePrompt ? 'undetermined' : 'denied';
 }

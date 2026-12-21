@@ -51,8 +51,8 @@ function RootStack() {
   const home = homeFor(route);
   const inApp = route === 'app';
   const back = { headerShown: true, headerBackTitle: t('common.back') };
-  // Fonts and settings are ready here; a tapped notification waits for onboarding inside the hook.
-  useSystemNotifications();
+  // Fonts and settings are ready here; a tapped notification waits until onboarded and signed in.
+  useSystemNotifications(inApp);
   return (
     <>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>

@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { ApiError, withAuth } from '../lib/api';
 import { chatReducer, initialChatState, streamChat, toRequest, type ChatState } from '../lib/chat';
+import { chatOwnerChanged } from '../lib/chat-reset';
 import { useAuth, useAuthHook } from './auth';
 import { useSettings } from './settings';
 
@@ -29,7 +30,9 @@ const ChatContext = createContext<ChatContextValue | null>(null);
 
 export function ChatProvider({ children }: { children: ReactNode }) {
   const { apiUrl, lang } = useSettings();
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const userId = user?.id ?? null;
+  const ownerRef = useRef<string | null>(null);
   const authHook = useAuthHook();
   const chatFetch = useMemo(() => withAuth(expoFetch as unknown as typeof fetch, authHook), [authHook]);
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
@@ -48,14 +51,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => abort, [abort]);
 
-  // Logging out (or being logged out) clears the in-memory chat: a shared phone keeps nothing.
+  // Logging out, or another user signed in (e.g. after a server change), clears the in-memory chat.
   useEffect(() => {
-    if (status === 'signed-out') {
+    if (chatOwnerChanged(ownerRef.current, status, userId)) {
       abort();
       dispatch({ type: 'reset' });
       setWindowOpen(false);
     }
-  }, [status, abort]);
+    if (status !== 'loading') ownerRef.current = userId;
+  }, [status, userId, abort]);
 
   const run = useCallback(
     (text: string, base: ChatState) => {
