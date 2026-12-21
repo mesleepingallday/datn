@@ -74,3 +74,42 @@ export function parseFollows(raw: string | null): Follow[] {
 export function serializeFollows(list: readonly Follow[]): string {
   return JSON.stringify(list);
 }
+
+/** What `vr.follows` holds: the follows plus the notice cursor (so a cold start does not re-alert). */
+export type FollowsStore = {
+  follows: Follow[];
+  cursor: { since: string; epoch: string } | null;
+};
+
+/** Never throws. A bare array (follows only) is accepted. */
+export function parseFollowsStore(raw: string | null): FollowsStore {
+  if (!raw) return { follows: [], cursor: null };
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return { follows: [], cursor: null };
+  }
+  if (Array.isArray(v)) return { follows: parseFollows(raw), cursor: null };
+  if (typeof v !== 'object' || v === null) return { follows: [], cursor: null };
+  const o = v as Record<string, unknown>;
+  const follows = Array.isArray(o.follows) ? parseFollows(JSON.stringify(o.follows)) : [];
+  const c = o.cursor as Record<string, unknown> | null | undefined;
+  const cursor =
+    typeof c === 'object' && c !== null && str(c.since) && str(c.epoch) ? { since: c.since, epoch: c.epoch } : null;
+  return { follows, cursor };
+}
+
+export function serializeFollowsStore(store: FollowsStore): string {
+  return JSON.stringify(store);
+}
+
+/**
+ * The store once a stored read arrives after the app already ran without it (the read timed out):
+ * stored follows plus any followed since, and the newer cursor if one was set meanwhile.
+ */
+export function mergeLateStore(stored: FollowsStore, current: FollowsStore): FollowsStore {
+  let follows = stored.follows;
+  for (const f of current.follows) follows = addFollow(follows, f);
+  return { follows, cursor: current.cursor ?? stored.cursor };
+}

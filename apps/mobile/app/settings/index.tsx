@@ -1,8 +1,9 @@
 import Constants from 'expo-constants';
 import { router, Stack } from 'expo-router';
-import { Database, Info, RotateCcw, Server } from 'lucide-react-native';
+import { Bell, Database, Info, RotateCcw, Server, Settings2 } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { AppState, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { InsetGroup, ListRow } from '../../src/components/ui/list';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
@@ -11,6 +12,13 @@ import { Segmented } from '../../src/components/ui/segmented';
 import type { ThemePref } from '../../src/design/scheme';
 import { DARK_ENABLED, useTheme } from '../../src/design/theme';
 import type { Lang } from '../../src/lib/i18n';
+import {
+  getNotifyPermission,
+  openNotificationSettings,
+  requestNotifyPermission,
+  SYSTEM_NOTIFICATIONS,
+  type NotifyPermission,
+} from '../../src/state/notifications';
 import { useSettings } from '../../src/state/settings';
 
 /** The official timetable the data is scraped from. */
@@ -18,8 +26,23 @@ const DATA_SOURCE = 'giotaugiave.dsvn.vn';
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
-  const { lang, setLang, setOnboarded } = useSettings();
-  const { pref, setPref } = useTheme();
+  const { lang, setLang, setOnboarded, notifyEnabled, setNotifyEnabled } = useSettings();
+  const { pref, setPref, colors } = useTheme();
+  const [permission, setPermission] = useState<NotifyPermission>('unsupported');
+  const refreshPermission = useCallback(() => {
+    void getNotifyPermission().then(setPermission);
+  }, []);
+  // Re-read on return from the phone's settings.
+  useEffect(() => {
+    refreshPermission();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && refreshPermission());
+    return () => sub.remove();
+  }, [refreshPermission]);
+  const onNotifyChange = (on: boolean) => {
+    setNotifyEnabled(on);
+    if (on && permission === 'undetermined') void requestNotifyPermission(t).then(setPermission);
+  };
+  const blocked = SYSTEM_NOTIFICATIONS && notifyEnabled && permission === 'denied';
   const insets = useSafeAreaInsets();
   const version = Constants.expoConfig?.version ?? '-';
 
@@ -55,6 +78,24 @@ export default function SettingsScreen() {
               </View>
             </InsetGroup>
           ) : null}
+
+          <InsetGroup title={t('notify.title')} footer={blocked ? t('notify.disabled') : undefined}>
+            <ListRow
+              icon={Bell}
+              title={t('notify.toggle')}
+              trailing={
+                <Switch
+                  value={notifyEnabled}
+                  onValueChange={onNotifyChange}
+                  accessibilityLabel={t('notify.toggle')}
+                  trackColor={{ true: colors.go, false: colors.hairline }}
+                />
+              }
+            />
+            {blocked ? (
+              <ListRow icon={Settings2} title={t('notify.openSettings')} onPress={openNotificationSettings} />
+            ) : null}
+          </InsetGroup>
 
           <InsetGroup>
             {/* The guard in the root layout swaps the app for onboarding as soon as this flips. */}

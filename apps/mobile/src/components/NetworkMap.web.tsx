@@ -3,7 +3,10 @@ import type { LatLngBoundsExpression } from 'leaflet';
 import { useEffect } from 'react';
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvent, ZoomControl } from 'react-leaflet';
 import { useTheme } from '../design/theme';
+import { runKey } from '@vr/core';
 import { localName } from '../lib/i18n';
+import { statusTone } from '../lib/live-format';
+import { incidentFill, toneFill, trackCoordinates } from '../lib/map-live';
 import type { Region } from '../lib/map-geometry';
 import { DARK_RASTER_PAINT } from '../lib/maplibre-style';
 import { resolveTiles } from '../lib/tiles';
@@ -70,7 +73,20 @@ function MapClick({ onClick }: { onClick: () => void }) {
   return null;
 }
 
-export default function NetworkMap({ line, region, selectedCode, onSelect, lang }: NetworkMapProps) {
+export default function NetworkMap({
+  line,
+  region,
+  selectedCode,
+  onSelect,
+  lang,
+  track,
+  trains = [],
+  incidents = [],
+  selectedTrainKey = null,
+  selectedIncidentId = null,
+  onSelectTrain,
+  onSelectIncident,
+}: NetworkMapProps) {
   const { colors, scheme } = useTheme();
   return (
     <MapContainer bounds={boundsOf(region)} zoomControl={false} style={{ height: '100%', width: '100%', backgroundColor: colors.canvas }}>
@@ -81,7 +97,7 @@ export default function NetworkMap({ line, region, selectedCode, onSelect, lang 
       <ControlTone />
       <FitRegion region={region} />
       <MapClick onClick={() => onSelect(null)} />
-      <Polyline positions={line.map((s): [number, number] => [s.lat, s.lng])} pathOptions={{ color: colors.go, weight: 4 }} />
+      <Polyline positions={trackCoordinates(track, line).map(([lng, lat]): [number, number] => [lat, lng])} pathOptions={{ color: colors.go, weight: 4 }} />
       {line.map((s) => {
         const selected = s.code === selectedCode;
         return (
@@ -100,6 +116,29 @@ export default function NetworkMap({ line, region, selectedCode, onSelect, lang 
           >
             <Tooltip>{localName(s, lang)}</Tooltip>
           </CircleMarker>
+        );
+      })}
+      {incidents.map((i) => (
+        <CircleMarker
+          key={i.id}
+          center={[i.lat, i.lng]}
+          radius={i.id === selectedIncidentId ? 13 : 10}
+          bubblingMouseEvents={false}
+          pathOptions={{ color: colors.surface, fillColor: incidentFill(colors), fillOpacity: 1, weight: 3 }}
+          eventHandlers={{ click: () => onSelectIncident?.(i.id) }}
+        />
+      ))}
+      {trains.map((r) => {
+        const key = runKey(r.trainCode, r.serviceDate);
+        return (
+          <CircleMarker
+            key={key}
+            center={[r.lat, r.lng]}
+            radius={key === selectedTrainKey ? 11 : 8}
+            bubblingMouseEvents={false}
+            pathOptions={{ color: colors.surface, fillColor: toneFill(statusTone(r.status), colors), fillOpacity: 1, weight: 3 }}
+            eventHandlers={{ click: () => onSelectTrain?.(key) }}
+          />
         );
       })}
     </MapContainer>

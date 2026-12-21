@@ -1,4 +1,4 @@
-import { runKey, type NoticeDto } from '@vr/core';
+import { isValidLocalDate, runKey, type NoticeDto } from '@vr/core';
 import { followKey, type Follow } from './follows';
 import { vnTime } from './live-format';
 
@@ -13,6 +13,8 @@ export type Alert = {
 
 export type AlertOpts = {
   lang: 'vi' | 'en';
+  /** i18n `t`, for the `notify.expectedAt` / `notify.expectedUnknown` lines. */
+  t(key: string, params: Record<string, string>): string;
   seen: ReadonlySet<string>;
   now: Date;
   maxAgeMin?: number;
@@ -21,7 +23,7 @@ export type AlertOpts = {
 
 /** The local notification to show for `notice`, or null when it is not for a followed run, seen, or stale. */
 export function alertFor(notice: NoticeDto, follows: readonly Follow[], opts: AlertOpts): Alert | null {
-  const { lang, seen, now, maxAgeMin = 10, stationName } = opts;
+  const { lang, t, seen, now, maxAgeMin = 10, stationName } = opts;
   if (seen.has(notice.id)) return null;
   const at = Date.parse(notice.at);
   if (Number.isNaN(at) || now.getTime() - at > maxAgeMin * 60_000) return null;
@@ -37,10 +39,9 @@ export function alertFor(notice: NoticeDto, follows: readonly Follow[], opts: Al
     if (exp) {
       const name = stationName(follow.toCode);
       const time = exp.expectedAt ? vnTime(exp.expectedAt) : null;
-      const extra =
-        lang === 'en'
-          ? `Expected at ${name} ${time ?? 'not yet known'}`
-          : `Đến ${name} ${time ? `dự kiến ${time}` : 'chưa xác định'}`;
+      const extra = time
+        ? t('notify.expectedAt', { station: name, time })
+        : t('notify.expectedUnknown', { station: name });
       body = body ? `${body} ${extra}` : extra;
     }
   }
@@ -52,4 +53,25 @@ export function alertFor(notice: NoticeDto, follows: readonly Follow[], opts: Al
     trainCode: follow.trainCode,
     serviceDate: follow.serviceDate,
   };
+}
+
+/** The train detail route for an alert's run. */
+export function alertHref(a: Pick<Alert, 'trainCode' | 'serviceDate'>): `/train/${string}` {
+  return `/train/${encodeURIComponent(a.trainCode)}?service=${a.serviceDate}`;
+}
+
+export type AlertTarget = { trainCode: string; serviceDate: string };
+
+/** What a system notification carries, so a tap can open the run. */
+export function alertData(a: Pick<Alert, 'trainCode' | 'serviceDate'>): Record<string, string> {
+  return { trainCode: a.trainCode, serviceDate: a.serviceDate };
+}
+
+/** Reads a tapped notification's data back; null when it is not one of ours or malformed. */
+export function alertFromData(data: unknown): AlertTarget | null {
+  if (!data || typeof data !== 'object') return null;
+  const { trainCode, serviceDate } = data as Record<string, unknown>;
+  if (typeof trainCode !== 'string' || !/^[A-Za-z0-9]{1,12}$/.test(trainCode)) return null;
+  if (typeof serviceDate !== 'string' || !isValidLocalDate(serviceDate)) return null;
+  return { trainCode, serviceDate };
 }

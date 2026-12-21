@@ -16,9 +16,13 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ChatBubble } from '../src/components/ChatBubble';
+import { LiveBanner } from '../src/components/LiveBanner';
 import { navThemes } from '../src/design/nav-theme';
 import { ThemeProvider, useTheme } from '../src/design/theme';
 import { ChatProvider } from '../src/state/chat';
+import { FollowsProvider } from '../src/state/follows';
+import { LiveProvider } from '../src/state/live';
+import { useSystemNotifications } from '../src/state/notifications';
 import { SearchDraftProvider } from '../src/state/search-draft';
 import { GateOverlay } from '../src/components/onboarding/GateOverlay';
 import { GateProvider } from '../src/state/gate';
@@ -40,6 +44,8 @@ function RootStack() {
   const { colors } = useTheme();
   const { onboarded } = useSettings();
   const back = { headerShown: true, headerBackTitle: t('common.back') };
+  // Fonts and settings are ready here; a tapped notification waits for onboarding inside the hook.
+  useSystemNotifications();
   return (
     <>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
@@ -47,6 +53,7 @@ function RootStack() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="results" options={{ ...back, title: t('results.title') }} />
           <Stack.Screen name="train/[code]" />
+          <Stack.Screen name="incident/[id]" />
           <Stack.Screen name="station/[code]" />
           <Stack.Screen name="pick-station" options={{ ...back, animation: 'slide_from_bottom' }} />
           <Stack.Screen name="settings/index" options={{ ...back, title: t('settings.title') }} />
@@ -57,6 +64,7 @@ function RootStack() {
         </Stack.Protected>
       </Stack>
       <ChatBubble />
+      <LiveBanner />
     </>
   );
 }
@@ -71,15 +79,19 @@ function ThemedApp({ client }: { client: QueryClient }) {
     <NavThemeProvider value={navThemes[scheme]}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <QueryClientProvider client={client}>
-        <ChatProvider>
-          <SearchDraftProvider>
-            <GateProvider>
-              <RootStack />
-              <GateOverlay />
-            </GateProvider>
-            <PortalHost />
-          </SearchDraftProvider>
-        </ChatProvider>
+        <FollowsProvider>
+          <LiveProvider>
+            <ChatProvider>
+              <SearchDraftProvider>
+                <GateProvider>
+                  <RootStack />
+                  <GateOverlay />
+                </GateProvider>
+                <PortalHost />
+              </SearchDraftProvider>
+            </ChatProvider>
+          </LiveProvider>
+        </FollowsProvider>
       </QueryClientProvider>
     </NavThemeProvider>
   );

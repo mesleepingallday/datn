@@ -40,6 +40,14 @@ export type Palette = {
   onBol: string;
   /** Errors, always with an icon. */
   danger: string;
+  /** Delay, estimate caveats: text and icons on `warn-soft` or `surface`. */
+  warn: string;
+  /** Wash behind a delay status. */
+  warnSoft: string;
+  /** Text and icons on a solid `warn` fill. */
+  onWarn: string;
+  /** Wash behind a stopped / incident status. */
+  dangerSoft: string;
 };
 
 export type TokenKey = keyof Palette;
@@ -60,6 +68,10 @@ export const cssName: Record<TokenKey, string> = {
   bolSoft: 'bol-soft',
   onBol: 'on-bol',
   danger: 'danger',
+  warn: 'warn',
+  warnSoft: 'warn-soft',
+  onWarn: 'on-warn',
+  dangerSoft: 'danger-soft',
 };
 
 const light: Palette = {
@@ -77,6 +89,10 @@ const light: Palette = {
   bolSoft: '#FCE8EE',
   onBol: '#14201C',
   danger: '#C0362C',
+  warn: '#9A5B00',
+  warnSoft: '#FBEFD9',
+  onWarn: '#FFFFFF',
+  dangerSoft: '#FBE4E1',
 };
 
 const dark: Palette = {
@@ -94,6 +110,10 @@ const dark: Palette = {
   bolSoft: '#3A2530',
   onBol: '#14201C',
   danger: '#FF8A80',
+  warn: '#F2B45A',
+  warnSoft: '#3A2A10',
+  onWarn: '#1A1000',
+  dangerSoft: '#3A1714',
 };
 
 export const palettes: Record<Scheme, Palette> = { light, dark };

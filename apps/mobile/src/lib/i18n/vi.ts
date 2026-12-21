@@ -12,8 +12,12 @@ import { home } from './vi/home';
 import { picker } from './vi/picker';
 import { onboarding } from './vi/onboarding';
 import { app } from './vi/app';
+import { live } from './vi/live';
+import { track } from './vi/track';
+import { incident } from './vi/incident';
+import { notify } from './vi/notify';
 
-export const vi = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app } as const;
+export const vi = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app, live, track, incident, notify } as const;
 
 /** Shape shared by every language; plural forms add `_one`/`_other` keys per language. */
 export type Translations = { [key: string]: string | Translations };

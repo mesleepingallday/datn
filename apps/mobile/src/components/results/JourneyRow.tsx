@@ -18,6 +18,8 @@ type JourneyRowProps = {
   tags: readonly JourneyTag[];
   /** A live-status chip (M4), shown next to the tags. */
   status?: ReactNode;
+  /** The chip's words, read with the rest of the row (the row is one control). */
+  statusLabel?: string | undefined;
   onPress(): void;
 };
 
@@ -26,7 +28,7 @@ type JourneyRowProps = {
  * station names with "+1 ngày" under the arrival, then stops and distance. One control, read
  * as full sentences.
  */
-function JourneyRow({ journey, fromName, toName, tags, status, onPress }: JourneyRowProps) {
+function JourneyRow({ journey, fromName, toName, tags, status, statusLabel, onPress }: JourneyRowProps) {
   const { t } = useTranslation();
   const dep = splitLocal(journey.departLocal).time;
   const arr = splitLocal(journey.arriveLocal).time;
@@ -48,6 +50,7 @@ function JourneyRow({ journey, fromName, toName, tags, status, onPress }: Journe
     }),
     t('results.a11y.facts', { stops, km: journey.distanceKm }),
     ...tags.map(tagLabel),
+    ...(statusLabel ? [statusLabel] : []),
   ]);
 
   return (

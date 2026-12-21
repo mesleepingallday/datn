@@ -23,6 +23,10 @@
     --bol-soft: 252 232 238;
     --on-bol: 20 32 28;
     --danger: 192 54 44;
+    --warn: 154 91 0;
+    --warn-soft: 251 239 217;
+    --on-warn: 255 255 255;
+    --danger-soft: 251 228 225;
   }
 
   .dark:root {
@@ -40,5 +44,9 @@
     --bol-soft: 58 37 48;
     --on-bol: 20 32 28;
     --danger: 255 138 128;
+    --warn: 242 180 90;
+    --warn-soft: 58 42 16;
+    --on-warn: 26 16 0;
+    --danger-soft: 58 23 20;
   }
 }

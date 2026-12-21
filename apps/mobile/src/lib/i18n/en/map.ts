@@ -10,5 +10,9 @@ export const map: Translations = {
   viewMap: 'Map',
   viewLine: 'Line',
   stationDetails: 'Station details',
+  trainDetails: 'Train details',
+  incidentDetails: 'Incident details',
+  clearSelection: 'Clear selection',
+  osmCredit: '© OpenStreetMap contributors, ODbL',
   closeStation: 'Clear selection',
 };

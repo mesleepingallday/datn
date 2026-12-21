@@ -11,7 +11,7 @@ import { Icon } from './ui/icon';
 import { Text } from './ui/text';
 
 /** Error codes with their own words in the `errors` namespace; anything else gets the fallback. */
-const KNOWN_CODES = ['NETWORK', 'BAD_RESPONSE', 'STATION_NOT_FOUND', 'TRAIN_NOT_FOUND', 'AMBIGUOUS_STATION'] as const;
+const KNOWN_CODES = ['NETWORK', 'BAD_RESPONSE', 'STATION_NOT_FOUND', 'TRAIN_NOT_FOUND', 'AMBIGUOUS_STATION', 'RUN_NOT_FOUND', 'INCIDENT_NOT_FOUND'] as const;
 type KnownCode = (typeof KNOWN_CODES)[number] | 'fallback';
 
 /** Bol in the state views: big enough to read, small enough to leave the words on a short screen. */

@@ -8,5 +8,9 @@ export const map = {
   viewMap: 'Bản đồ',
   viewLine: 'Sơ đồ tuyến',
   stationDetails: 'Xem chi tiết ga',
+  trainDetails: 'Xem chuyến tàu',
+  incidentDetails: 'Xem sự cố',
+  clearSelection: 'Bỏ chọn',
+  osmCredit: '© OpenStreetMap, dữ liệu theo giấy phép ODbL',
   closeStation: 'Bỏ chọn ga',
 } as const;

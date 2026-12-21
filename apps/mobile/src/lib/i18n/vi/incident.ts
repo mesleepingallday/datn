@@ -1,0 +1,26 @@
+export const incident = {
+  title: 'Sự cố',
+  stageLabel: 'Tình trạng',
+  stage: {
+    announced: 'Đã ghi nhận',
+    handling: 'Đang khắc phục',
+    reopened: 'Đã thông tuyến',
+    normal: 'Chạy tàu bình thường',
+  },
+  kind: {
+    heavy_rain: 'Mưa lớn',
+    flooding: 'Ngập lụt',
+    fallen_tree: 'Cây đổ',
+    landslide: 'Sạt lở',
+    technical: 'Sự cố kỹ thuật',
+    other: 'Sự cố khác',
+  },
+  location: 'Tại {{km}}, {{between}}',
+  reopening: 'Dự kiến thông tuyến {{time}}',
+  reopeningUnknown: 'Chưa có giờ thông tuyến dự kiến',
+  affectedTrains: 'Tàu bị ảnh hưởng',
+  affectedCount_other: '{{count}} chuyến bị ảnh hưởng',
+  yourTrain: 'Chuyến của bạn',
+  updates: 'Diễn biến',
+  viewOnMap: 'Xem trên bản đồ',
+} as const;

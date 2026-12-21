@@ -1,17 +1,19 @@
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { runKey } from '@vr/core';
+import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Map as MapIcon, Route } from 'lucide-react-native';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import NetworkMap from '../../src/components/NetworkMap';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { LineDiagram } from '../../src/components/line/LineDiagram';
+import { IncidentSheet, TrainSheet } from '../../src/components/live/MapLiveSheet';
 import { StationSheet } from '../../src/components/station/StationSheet';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { Segmented } from '../../src/components/ui/segmented';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { regionFor } from '../../src/lib/map-geometry';
-import { useNetwork } from '../../src/state/queries';
+import { useIncidents, useLive, useNetwork, useNetworkTrack } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 
 type View_ = 'map' | 'line';
@@ -19,14 +21,36 @@ type View_ = 'map' | 'line';
 /** Room under the line diagram's last row for the docked station sheet. */
 const SHEET_ROOM = 220;
 
+function SheetSlot({ wide, children }: { wide: boolean; children: ReactNode }) {
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ zIndex: 1000 }}
+      className={wide ? 'absolute left-4 top-4 w-[360px]' : 'absolute bottom-0 left-0 right-0'}
+    >
+      {children}
+    </View>
+  );
+}
+
 export default function MapScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
   const navigation = useNavigation();
   const wide = useBreakpoint() === 'expanded';
   // `k` is fresh on every "Show on map", so pressing it again for the same station recenters and reselects.
-  const { focus, k } = useLocalSearchParams<{ focus?: string; k?: string }>();
+  const { focus, k, incident } = useLocalSearchParams<{ focus?: string; k?: string; incident?: string }>();
   const network = useNetwork();
+  // Poll only while this tab is showing; the previous data stays on screen if a refetch fails.
+  const focused = useIsFocused();
+  const poll = focused ? 10_000 : false;
+  const live = useLive({ refetchInterval: poll });
+  const activeIncidents = useIncidents(true, { refetchInterval: poll });
+  const osm = useNetworkTrack();
+  const runs = live.data?.runs;
+  const incidents = activeIncidents.data ?? live.data?.incidents;
+  const [selectedTrain, setSelectedTrain] = useState<string | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<string | null>(incident ?? null);
   const [selectedCode, setSelectedCode] = useState<string | null>(focus ?? null);
   const [view, setView] = useState<View_>('map');
 
@@ -37,11 +61,36 @@ export default function MapScreen() {
 
   useEffect(() => {
     setSelectedCode(focus ?? null);
-    if (focus) setView('map');
-  }, [focus, k]);
+    setSelectedTrain(null);
+    setSelectedIncident(incident ?? null);
+    if (focus || incident) setView('map');
+  }, [focus, k, incident]);
+
+  const selectStation = (code: string | null) => {
+    setSelectedCode(code);
+    if (code) {
+      setSelectedTrain(null);
+      setSelectedIncident(null);
+    }
+  };
+  const selectTrain = (key: string) => {
+    setSelectedTrain(key);
+    setSelectedCode(null);
+    setSelectedIncident(null);
+  };
+  const selectIncident = (id: string) => {
+    setSelectedIncident(id);
+    setSelectedCode(null);
+    setSelectedTrain(null);
+  };
+  const clearAll = () => {
+    setSelectedCode(null);
+    setSelectedTrain(null);
+    setSelectedIncident(null);
+  };
 
   const line = network.data;
-  const focusStation = line?.find((s) => s.code === focus);
+  const focusStation = line?.find((s) => s.code === focus) ?? incidents?.find((i) => i.id === incident);
   // k is a dependency on purpose: a new region object makes the map move again.
   const region = useMemo(() => regionFor(line ?? [], focusStation), [line, focusStation, k]);
 
@@ -96,7 +145,18 @@ export default function MapScreen() {
     );
   }
 
-  const sheet = selected ? (
+  const selectedRun = runs?.find((r) => runKey(r.trainCode, r.serviceDate) === selectedTrain);
+  const selectedInc = incidents?.find((i) => i.id === selectedIncident);
+  const placement = wide ? 'panel' : 'sheet';
+  const sheet = selectedRun ? (
+    <SheetSlot wide={wide}>
+      <TrainSheet run={selectedRun} placement={placement} onClose={() => setSelectedTrain(null)} />
+    </SheetSlot>
+  ) : selectedInc ? (
+    <SheetSlot wide={wide}>
+      <IncidentSheet incident={selectedInc} placement={placement} onClose={() => setSelectedIncident(null)} />
+    </SheetSlot>
+  ) : selected ? (
     <View
       pointerEvents="box-none"
       style={{ zIndex: 1000 }}
@@ -113,7 +173,20 @@ export default function MapScreen() {
         {view === 'map' ? (
           // Its own stacking context, so leaflet's high z-index panes stay under the sheet.
           <View className="flex-1" style={{ zIndex: 0 }}>
-            <NetworkMap line={line} region={region} selectedCode={selectedCode} onSelect={setSelectedCode} lang={lang} />
+            <NetworkMap
+              line={line}
+              region={region}
+              selectedCode={selectedCode}
+              onSelect={(code) => (code ? selectStation(code) : clearAll())}
+              lang={lang}
+              track={osm.data?.track}
+              trains={runs}
+              incidents={incidents}
+              selectedTrainKey={selectedTrain}
+              selectedIncidentId={selectedIncident}
+              onSelectTrain={selectTrain}
+              onSelectIncident={selectIncident}
+            />
           </View>
         ) : (
           <ScrollView

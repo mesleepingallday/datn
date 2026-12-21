@@ -62,6 +62,26 @@ Live status shows where a train is, its delay, the expected times ahead, and any
 1. Set `OPS_KEY` in `apps/api/.env`. Without it, `/ops/*` is turned off.
 2. Run `pnpm demo start`, then `pnpm demo next` for each step. `pnpm demo status` shows where you are, and `pnpm demo reset` puts everything back.
 
+### Live screens in the app
+
+Run `pnpm dev` (API) and `pnpm mobile` or `pnpm mobile:web` (app). The app reads the server clock from `/clock` and listens to `/live/stream`, so everything below follows the demo clock when it is on. A small "Giờ demo 12:54" badge shows in the headers then.
+
+| Where | What you see |
+|---|---|
+| `/track` (tab "Theo dõi") | Look up a train number; followed runs; current incidents |
+| `/train/:code?service=` | A live status card (km, delay, expected times), a run picker, expected, passed and "here" rows on the timeline, and a Follow button |
+| `/results` | A live chip on each journey: on time, late by N minutes, or stopped |
+| `/incident/:id` | Stage, location with km marker, expected reopening, affected runs, updates |
+| `/map` (tab) | The OSM track, train dots and incident pins |
+| Banner and notifications | A banner in the app, and on Android a system notification, when a followed run has a notice. Settings -> "Thông báo" turns it on or off |
+
+To try it with the demo scenario:
+
+1. `pnpm dev`
+2. `pnpm demo reset && pnpm demo start`
+3. Open train SE1 in the app and tap Follow.
+4. `pnpm demo next` for each step. Each step updates the card, the map and the notification.
+
 The script for the defense is in `docs/demo/live-incident.md`. Stop the API before `pnpm db:seed`, because PGlite allows only one process at a time.
 
 ## Phone access
@@ -97,7 +117,9 @@ The app (named "Tra cứu Đường sắt" on the launcher) follows the redesign
 | `/onboarding` | First run: two steps (name and language, then meet Bol) over the day or night arch scene; Get started plays the gate reveal |
 | `/` (tab) | Home: search card (From, To, date strip), Ask Bol pill, recent and popular routes, gear to Settings |
 | `/assistant` (tab) | "Hỏi Bol": the full-screen assistant |
+| `/track` (tab) | Theo dõi: look up a train, followed runs, current incidents |
 | `/map` (tab) | Network map with the line; tapping a station opens the station sheet |
+| `/incident/:id` | Incident: stage, location, expected reopening, affected runs, updates |
 | `/pick-station?side=` | Station picker: search, recents, major stations and the whole line |
 | `/results?from=&to=&date=` | Journeys for a route and day, with a date switcher |
 | `/train/:code` | Train detail: hero with the segment, timeline of stops, booking sheet (links to dsvn.vn) |
@@ -168,6 +190,26 @@ On the phone (also with font scale 1.3 and in dark mode), over LAN and then over
 - [ ] Settings -> Giao diện: Tối, Sáng and Hệ thống switch at once and persist; Hệ thống follows `adb shell cmd uimode night yes|no`
 - [ ] Tab labels fit at font scale 1.3
 - [ ] Airplane mode shows the error view (Bol, oops) with Retry, and it recovers afterwards
+
+### Phone checklist (live status)
+
+Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-cli build --profile development --platform android` from `apps/mobile`. Then:
+
+- [ ] `adb reverse tcp:8081 tcp:8081` and `adb reverse tcp:3000 tcp:3000`; the API runs with `OPS_KEY` set
+- [ ] `pnpm demo reset && pnpm demo start`; the "Giờ demo" badge shows in headers
+- [ ] Results for HNO -> SGO show a live chip on SE1; the chip is text, not only colour
+- [ ] Train SE1: the status card shows the km, the delay and the expected times; the timeline has passed and "here" rows
+- [ ] Follow SE1: the phone asks for notification permission once
+- [ ] Each `pnpm demo next` updates the one SE1 notification in place (no pile of notifications)
+- [ ] With the app open, the banner slides in and goes away after a few seconds; tapping it opens SE1
+- [ ] With the app in the background, tapping the notification opens SE1 (also after a cold start)
+- [ ] Step 2 ("Đang dừng ở Km 765+200"): the card, the map pin and the incident page agree; the incident page shows the stepper and the affected runs
+- [ ] Map: train dots move on `next`; tapping a train or pin shows its code; the OSM credit is visible
+- [ ] Theo dõi tab lists SE1 and the incident; Unfollow removes SE1
+- [ ] Settings -> Thông báo off: no banner, no notification on the next step
+- [ ] Font scale 1.3 and dark mode: the live card and banner stay readable
+- [ ] Stop the API: the last data stays on screen, then it recovers when the API is back
+- [ ] `pnpm demo reset` at the end; the notification goes away
 
 ## Assistant
 
