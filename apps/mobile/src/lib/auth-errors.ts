@@ -8,7 +8,8 @@ export type AuthErrorContext = 'sign-in' | 'sign-up' | 'send-code' | 'verify-cod
 
 export type AuthErrorInfo = {
   key: string;
-  params?: Record<string, string | number>;
+  /** i18n interpolation values (empty when the text has none). */
+  params: Record<string, string | number>;
   /** The email needs a code before sign-in: the app sends a fresh one and goes to the code screen. */
   unverified?: boolean;
   /** The code (or reset) is no longer usable: the person must ask for a new one. */
@@ -47,6 +48,11 @@ const DEFAULT_WAIT_SECONDS = 60;
 
 /** The i18n key (under `auth.errors`) and parameters for a failed auth request. */
 export function authErrorInfo(err: unknown, context: AuthErrorContext = 'other'): AuthErrorInfo {
+  const info = classify(err, context);
+  return { ...info, params: info.params ?? {} };
+}
+
+function classify(err: unknown, context: AuthErrorContext): Omit<AuthErrorInfo, 'params'> & { params?: Record<string, string | number> } {
   if (isNetworkError(err)) return { key: 'auth.errors.network', network: true };
   const code = authErrorCode(err);
   const status = statusOf(err);
@@ -80,6 +86,7 @@ export function authErrorInfo(err: unknown, context: AuthErrorContext = 'other')
     case 'TOO_MANY_FAILED_CODES':
       return { key: 'auth.errors.tooManyTries' };
     case 'SESSION_NOT_FRESH':
+    case 'SESSION_EXPIRED':
       return { key: 'auth.errors.sessionNotFresh' };
     default:
       break;

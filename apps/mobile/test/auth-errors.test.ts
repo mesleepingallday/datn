@@ -46,6 +46,7 @@ describe('authErrorInfo', () => {
   });
   it('a session too old to delete', () => {
     expect(authErrorInfo({ status: 403, code: 'SESSION_NOT_FRESH' }, 'delete').key).toBe('auth.errors.sessionNotFresh');
+    expect(authErrorInfo({ status: 400, code: 'SESSION_EXPIRED' }, 'delete').key).toBe('auth.errors.sessionNotFresh');
   });
   it('unknown errors are generic', () => {
     expect(authErrorInfo({ status: 500 }).key).toBe('auth.errors.generic');
