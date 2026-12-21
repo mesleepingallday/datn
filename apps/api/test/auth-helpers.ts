@@ -1,14 +1,13 @@
 import type { Db } from '@vr/db';
 import type { Hono } from 'hono';
 import { createAuth } from '../src/auth/auth';
-import { MemoryMailer } from '../src/auth/mailer';
+import { MemoryMailer, type Mailer } from '../src/auth/mailer';
 
 export const ORIGIN = 'http://localhost:8081';
-export const TEST_ENV = { NODE_ENV: 'test', BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-123456' };
+export const TEST_ENV = { NODE_ENV: 'test', BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-123456', AUTH_RATE_LIMIT: 'off' };
 
-export function testAuth(db: Db) {
-  const mailer = new MemoryMailer();
-  return { mailer, auth: createAuth(db, { mailer, env: TEST_ENV }) };
+export function testAuth(db: Db, env: Record<string, string | undefined> = TEST_ENV, mailer: Mailer = new MemoryMailer()) {
+  return { mailer: mailer as MemoryMailer, auth: createAuth(db, { mailer, env }) };
 }
 
 export const jsonPost = (app: Hono, path: string, body: unknown, headers: Record<string, string> = {}) =>

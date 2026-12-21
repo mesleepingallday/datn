@@ -1,13 +1,14 @@
 import { stationCalls } from '@vr/core';
 import { getStation, listStations, listTrains, type Db } from '@vr/db';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { getConnInfo } from '@hono/node-server/conninfo';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { runAgent } from './assistant/agent';
 import type { LlmClient } from './assistant/llm';
 import { DemoClock } from './clock';
-import type { Auth } from './auth/auth';
+import { CLIENT_IP_HEADER, type Auth } from './auth/auth';
 import { requireSession } from './auth/session';
 import { ApiError, numberParam, parseQuery, unwrap } from './http';
 import { nearestStations, searchTrips, trainByCode } from './services';
@@ -68,7 +69,17 @@ export type AppOptions = {
   auth?: Auth | null | undefined;
   /** Origins that may send credentialed requests (default: the Expo web dev server). */
   webOrigins?: string[] | undefined;
+  /** The caller's address; defaults to the socket's. Tests inject one. */
+  clientIp?: ((c: Context) => string | undefined) | undefined;
 };
+
+function socketIp(c: Context): string | undefined {
+  try {
+    return getConnInfo(c).remote.address;
+  } catch {
+    return undefined;
+  }
+}
 
 export function createApp(db: Db, opts: AppOptions = {}): Hono {
   const { llm = null, bus = new LiveBus(), heartbeatMs = 15_000, opsKey = null, auth = null, webOrigins = ['http://localhost:8081', 'http://127.0.0.1:8081'] } = opts;
@@ -91,7 +102,12 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
 
   app.on(['GET', 'POST'], '/api/auth/*', (c) => {
     if (!auth) throw new ApiError(503, 'AUTH_NOT_CONFIGURED', 'Accounts are not configured on this server');
-    return auth.handler(c.req.raw);
+    // Overwrite any client-sent value: the rate limiter must key on the socket address, not on X-Forwarded-For.
+    const headers = new Headers(c.req.raw.headers);
+    headers.delete(CLIENT_IP_HEADER);
+    const ip = (opts.clientIp ?? socketIp)(c);
+    if (ip) headers.set(CLIENT_IP_HEADER, ip);
+    return auth.handler(new Request(c.req.raw, { headers }));
   });
 
   app.get('/health', (c) => c.json({ ok: true }));

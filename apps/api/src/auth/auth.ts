@@ -25,6 +25,8 @@ export class AuthConfigError extends Error {
 }
 
 const DEV_SECRET = 'dev-only-secret-do-not-use-in-production-0123456789';
+/** Set by the server from the connection's address; never trusted from the client. */
+export const CLIENT_IP_HEADER = 'x-vr-client-ip';
 const DAY = 60 * 60 * 24;
 
 export function createAuth(db: Db, deps: AuthDeps) {
@@ -64,9 +66,13 @@ export function createAuth(db: Db, deps: AuthDeps) {
     emailVerification: { autoSignInAfterVerification: true, sendOnSignIn: true },
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     user: { deleteUser: { enabled: true } },
-    advanced: { cookiePrefix: 'vr' },
+    advanced: {
+      cookiePrefix: 'vr',
+      // Only the header the server sets from the socket address: X-Forwarded-For is client-controlled.
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+    },
     rateLimit: {
-      enabled: env.NODE_ENV !== 'test',
+      enabled: env.AUTH_RATE_LIMIT !== 'off',
       storage: 'database',
       window: 60,
       max: 100,
@@ -75,7 +81,6 @@ export function createAuth(db: Db, deps: AuthDeps) {
         '/sign-up/email': { window: 60, max: 3 },
         '/email-otp/send-verification-otp': { window: 60, max: 3 },
         '/email-otp/request-password-reset': { window: 60, max: 3 },
-        '/forget-password/email-otp': { window: 60, max: 3 },
         '/email-otp/verify-email': { window: 60, max: 10 },
         '/email-otp/check-verification-otp': { window: 60, max: 10 },
         '/email-otp/reset-password': { window: 60, max: 10 },
