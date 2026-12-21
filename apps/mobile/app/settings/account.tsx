@@ -1,6 +1,6 @@
 import { Stack, router } from 'expo-router';
 import { LogOut, Trash2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { Sheet } from '../../src/components/ui/sheet';
 import { Text } from '../../src/components/ui/text';
 import { useBusy } from '../../src/hooks/useBusy';
 import { authErrorInfo } from '../../src/lib/auth-errors';
-import { methodOf } from '../../src/lib/auth-route';
+import { methodFromAccounts } from '../../src/lib/auth-route';
 import { useAuth } from '../../src/state/auth';
 import { formatVnPhone } from '@vr/core';
 
@@ -21,20 +21,28 @@ import { formatVnPhone } from '@vr/core';
 export default function AccountScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { user, client, signOut } = useAuth();
+  const { user, client, signOut, deleteAccount: removeAccount } = useAuth();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const { busy, run } = useBusy();
+  const [accounts, setAccounts] = useState<{ providerId: string }[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void client.listAccounts().then((r) => live && setAccounts(r.data ?? null)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [client]);
 
   if (!user) return null;
-  const method = methodOf(user);
+  const method = methodFromAccounts(accounts, user);
   const phone = user.phoneNumber ? formatVnPhone(user.phoneNumber) : null;
 
   const deleteAccount = () =>
     run(async () => {
       setError(null);
-      const { error: err } = await client.deleteUser();
+      const err = await removeAccount();
       if (err) {
         const info = authErrorInfo(err, 'delete');
         if (info.key === 'auth.errors.sessionNotFresh') setStale(true);
@@ -42,7 +50,6 @@ export default function AccountScreen() {
         return;
       }
       setConfirming(false);
-      await signOut();
     });
 
   const methodLabel = t(method === 'google' ? 'settings.methodGoogle' : method === 'phone' ? 'settings.methodPhone' : 'settings.methodEmail');

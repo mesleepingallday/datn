@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type { AuthHook } from '../lib/api';
 import { createAppAuthClient, sessionCookie, type AppAuthClient } from '../lib/auth-client';
 import { authErrorInfo } from '../lib/auth-errors';
-import { needsName, type AuthStatus } from '../lib/auth-route';
+import { endedByServer, needsName, type AuthStatus } from '../lib/auth-route';
 import { useSettings } from './settings';
 
 /** How long to wait for the first session answer when nothing is cached, before showing sign-in. */
@@ -31,6 +31,8 @@ type AuthContextValue = {
   signOut(reason?: 'expired'): Promise<void>;
   /** Asks the server for the session again (after sign-in, or when the network returns). */
   refresh(): Promise<void>;
+  /** Deletes the account on the server, then logs out. Returns the server's error, or null. */
+  deleteAccount(): Promise<unknown>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -48,9 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useMemo(() => createAppAuthClient(apiUrl, () => langRef.current), [apiUrl]);
 
   // A new server address: end the old session (this clears the stored cookie even if the old server is unreachable).
+  const deliberate = useRef(false);
+  const hadUser = useRef(false);
   const previous = useRef({ apiUrl, client });
   useEffect(() => {
     if (previous.current.apiUrl === apiUrl) return;
+    // Changing the server is the person's own doing: no "session ended" notice.
+    deliberate.current = true;
     const old = previous.current.client;
     previous.current = { apiUrl, client };
     void Promise.resolve(old.signOut()).catch(() => {});
@@ -62,8 +68,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [notice, setNotice] = useState<'expired' | null>(null);
   const [capped, setCapped] = useState(false);
-  const deliberate = useRef(false);
-  const hadUser = useRef(false);
 
   // Nothing cached and no answer yet: do not hold the splash screen forever on a dead server.
   useEffect(() => {
@@ -80,9 +84,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user) {
       hadUser.current = true;
       deliberate.current = false;
-    } else if (hadUser.current) {
+    } else {
+      if (endedByServer({ hadUser: hadUser.current, hasUser: false, deliberate: deliberate.current })) setNotice('expired');
       hadUser.current = false;
-      if (!deliberate.current) setNotice('expired');
       deliberate.current = false;
     }
   }, [user]);
@@ -100,6 +104,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [client],
   );
+
+  const deleteAccount = useCallback(async () => {
+    deliberate.current = true;
+    const { error } = await client.deleteUser();
+    if (error) {
+      deliberate.current = false;
+      return error;
+    }
+    await signOut();
+    return null;
+  }, [client, signOut]);
 
   const refresh = useCallback(async () => {
     try {
@@ -122,8 +137,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const accountsDisabled = session.error != null && authErrorInfo(session.error).notConfigured === true;
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, client, notice, clearNotice, accountsDisabled, signOut, refresh }),
-    [status, user, client, notice, clearNotice, accountsDisabled, signOut, refresh],
+    () => ({ status, user, client, notice, clearNotice, accountsDisabled, signOut, refresh, deleteAccount }),
+    [status, user, client, notice, clearNotice, accountsDisabled, signOut, refresh, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

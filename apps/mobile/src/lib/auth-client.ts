@@ -1,7 +1,9 @@
 import { expoClient } from '@better-auth/expo/client';
 import { createAuthClient } from 'better-auth/react';
 import { emailOTPClient, phoneNumberClient } from 'better-auth/client/plugins';
+import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
+import { clearStoredSession, storagePrefixFor } from './auth-storage';
 import type { Lang } from './i18n';
 
 /** The auth routes live under this path on the API (not `/auth`). */
@@ -9,7 +11,7 @@ export const AUTH_BASE_PATH = '/api/auth';
 
 type Storage = Parameters<typeof expoClient>[0]['storage'];
 
-/** Used only when this build has no SecureStore native module (an older dev client): the app still boots, the session just does not survive a restart. */
+/** Dev only: used when this dev client has no SecureStore native module, so the app still boots. */
 function memoryStorage(): Storage {
   const m = new Map<string, string>();
   return {
@@ -20,18 +22,31 @@ function memoryStorage(): Storage {
   } as Storage;
 }
 
-/** The Keychain / Keystore, loaded when first needed so a build without the module does not fail at start-up. */
-function secureStorage(): Storage {
-  try {
+let storage: Storage | undefined;
+
+/**
+ * The Keychain / Keystore, one shared instance. A missing native module is only tolerated in
+ * development (in-memory session, with a warning); a release build must have it, so it fails loudly.
+ */
+export function secureStorage(): Storage {
+  if (storage) return storage;
+  // A cheap check: the native module is registered or not, no storage read.
+  const present = requireOptionalNativeModule('ExpoSecureStore') != null;
+  if (present) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const store = require('expo-secure-store') as Storage;
-    // Probe: this throws when the native module is missing.
-    store.getItem('vr_probe');
-    return store;
-  } catch {
-    if (__DEV__) console.warn('[auth] expo-secure-store is not in this build; the session is kept in memory only. Rebuild the dev client.');
-    return memoryStorage();
+    storage = require('expo-secure-store') as Storage;
+  } else if (__DEV__) {
+    console.warn('[auth] expo-secure-store is not in this build; the session is kept in memory only. Rebuild the dev client.');
+    storage = memoryStorage();
+  } else {
+    throw new Error('expo-secure-store is missing from this build: sessions cannot be stored safely.');
   }
+  return storage;
+}
+
+/** Forgets one server's stored session right away (used before the server address changes). */
+export function forgetServerSession(apiUrl: string): void {
+  clearStoredSession(secureStorage(), apiUrl);
 }
 
 /** Adds `x-lang` (emails and SMS use it) to every request, reading the language when the request is made. */
@@ -49,7 +64,7 @@ function makeNative(apiUrl: string, getLang: () => Lang) {
     basePath: AUTH_BASE_PATH,
     plugins: [
       // The session cookie lives in the Keychain / Keystore (SecureStore), never in AsyncStorage.
-      expoClient({ scheme: 'vr', storagePrefix: 'vr', cookiePrefix: 'vr', storage: secureStorage() }),
+      expoClient({ scheme: 'vr', storagePrefix: storagePrefixFor(apiUrl), cookiePrefix: 'vr', storage: secureStorage() }),
       emailOTPClient(),
       phoneNumberClient(),
     ],

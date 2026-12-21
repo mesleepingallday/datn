@@ -108,6 +108,7 @@ export const auth = {
     sessionNotFresh: 'Vì an toàn, hãy đăng nhập lại rồi xóa tài khoản.',
     waitSeconds: 'Bạn vừa yêu cầu mã. Hãy đợi {{seconds}} giây rồi thử lại.',
     tooManyRequests: 'Bạn thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.',
+    originBlocked: 'Máy chủ không cho phép trang web này đăng nhập. Hãy thêm địa chỉ trang vào WEB_ORIGINS của máy chủ.',
     generic: 'Có lỗi xảy ra. Hãy thử lại.',
   },
 } as const;

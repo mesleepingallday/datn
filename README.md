@@ -229,7 +229,7 @@ Set these in `apps/api/.env` (see `.env.example`):
 | --- | --- |
 | `BETTER_AUTH_SECRET` | Required. `openssl rand -base64 32`. Without it accounts answer 503 `AUTH_NOT_CONFIGURED` (a fixed dev secret is used only with `NODE_ENV=development` and a localhost `BETTER_AUTH_URL`). |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail SMTP for the codes (2-Step Verification on, then an app password). Without them, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else accounts stay disabled (503 `AUTH_NOT_CONFIGURED`) and the startup log says why. |
-| `BETTER_AUTH_URL`, `WEB_ORIGINS` | Optional: the API's public URL, and the web origins allowed to send cookies. |
+| `BETTER_AUTH_URL`, `WEB_ORIGINS` | Optional: the API's public URL, and the web origins allowed to send cookies. Sign-in from the web fails with 403 INVALID_ORIGIN unless the page's origin (also the Google callback origin) is listed here. |
 | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID` | Google sign-in. Blank web client ID turns Google off. The secret is only for the web redirect flow. |
 | `SMS_ENDPOINT`, `SMS_TOKEN` | Phone sign-in. The API POSTs `{ "to": "+84...", "text": "..." }` with `Authorization: Bearer <SMS_TOKEN>`; adapt `httpSmsSender` in `apps/api/src/auth/sms.ts` to your provider. Without an endpoint, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else phone sign-in is disabled (503 `SMS_UNAVAILABLE`). |
 

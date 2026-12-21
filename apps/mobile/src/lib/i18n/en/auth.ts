@@ -110,6 +110,7 @@ export const auth: Translations = {
     sessionNotFresh: 'For safety, log in again, then delete your account.',
     waitSeconds: 'You just asked for a code. Wait {{seconds}} seconds and try again.',
     tooManyRequests: 'Too many tries. Wait a moment and try again.',
+    originBlocked: 'The server doesn\'t allow sign-in from this web address. Add the page\'s address to the server\'s WEB_ORIGINS.',
     generic: 'Something went wrong. Please try again.',
   },
 };

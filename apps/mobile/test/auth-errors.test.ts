@@ -48,6 +48,10 @@ describe('authErrorInfo', () => {
     expect(authErrorInfo({ status: 403, code: 'SESSION_NOT_FRESH' }, 'delete').key).toBe('auth.errors.sessionNotFresh');
     expect(authErrorInfo({ status: 400, code: 'SESSION_EXPIRED' }, 'delete').key).toBe('auth.errors.sessionNotFresh');
   });
+  it('a web origin the server does not allow', () => {
+    expect(authErrorInfo({ status: 403, code: 'INVALID_ORIGIN' }).key).toBe('auth.errors.originBlocked');
+    expect(authErrorInfo({ status: 403, code: 'MISSING_OR_NULL_ORIGIN' }).key).toBe('auth.errors.originBlocked');
+  });
   it('unknown errors are generic', () => {
     expect(authErrorInfo({ status: 500 }).key).toBe('auth.errors.generic');
   });

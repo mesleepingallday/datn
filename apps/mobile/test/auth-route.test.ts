@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeFor, methodOf, needsName, routeFor } from '../src/lib/auth-route';
+import { endedByServer, homeFor, methodFromAccounts, methodOf, needsName, routeFor } from '../src/lib/auth-route';
 
 describe('routeFor', () => {
   it('onboarding comes first, whatever the sign-in state', () => {
@@ -38,5 +38,22 @@ describe('methodOf', () => {
     expect(methodOf({ phoneNumber: '+84912345678' })).toBe('phone');
     expect(methodOf({ image: 'https://lh3.googleusercontent.com/a' })).toBe('google');
     expect(methodOf({ email: 'a@b.c' })).toBe('email');
+  });
+});
+
+describe('endedByServer', () => {
+  it('only an unasked-for loss of a session shows the notice', () => {
+    expect(endedByServer({ hadUser: true, hasUser: false, deliberate: false })).toBe(true);
+    expect(endedByServer({ hadUser: true, hasUser: false, deliberate: true })).toBe(false); // log out, delete, change server
+    expect(endedByServer({ hadUser: false, hasUser: false, deliberate: false })).toBe(false);
+    expect(endedByServer({ hadUser: true, hasUser: true, deliberate: false })).toBe(false);
+  });
+});
+
+describe('methodFromAccounts', () => {
+  it('uses the linked accounts when known', () => {
+    expect(methodFromAccounts([{ providerId: 'google' }], {})).toBe('google');
+    expect(methodFromAccounts([{ providerId: 'credential' }], { phoneNumber: '+84912345678' })).toBe('email');
+    expect(methodFromAccounts(null, { phoneNumber: '+84912345678' })).toBe('phone');
   });
 });

@@ -3,6 +3,8 @@ import type { i18n as I18n } from 'i18next';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { parseThemePref, type ThemePref } from '../design/scheme';
+import { Platform } from 'react-native';
+import { forgetServerSession } from '../lib/auth-client';
 import { resolveApiUrl } from '../lib/config';
 import { deviceLocale } from '../lib/device-locale';
 import { createI18n, type Lang } from '../lib/i18n';
@@ -109,10 +111,20 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     [i18n],
   );
 
+  const currentApiUrl = resolveApiUrl(apiUrlOverride, process.env.EXPO_PUBLIC_API_URL);
   const setApiUrlOverride = useCallback((u: string | null) => {
+    // A session belongs to one server: forget it before the new address is in use.
+    const next = resolveApiUrl(u, process.env.EXPO_PUBLIC_API_URL);
+    if (Platform.OS !== 'web' && next !== currentApiUrl) {
+      try {
+        forgetServerSession(currentApiUrl);
+      } catch {
+        // No secure storage in this build: nothing was stored.
+      }
+    }
     setOverrideState(u);
     safeSet(KEYS.apiUrl, u);
-  }, []);
+  }, [currentApiUrl]);
 
   const setThemePref = useCallback((p: ThemePref) => {
     setThemePrefState(p);

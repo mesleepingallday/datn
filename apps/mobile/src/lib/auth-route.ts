@@ -47,3 +47,15 @@ export function methodOf(user: { phoneNumber?: string | null; image?: string | n
   if (user.image && /googleusercontent\.com/.test(user.image)) return 'google';
   return 'email';
 }
+
+/**
+ * Whether a vanished session should show "your session has ended": it did exist, it is gone, and
+ * the person did not ask for it (log out, delete account, change server).
+ */
+export function endedByServer(o: { hadUser: boolean; hasUser: boolean; deliberate: boolean }): boolean {
+  return o.hadUser && !o.hasUser && !o.deliberate;
+}
+
+export function methodFromAccounts(accounts: { providerId: string }[] | null | undefined, user: Parameters<typeof methodOf>[0]): 'google' | 'phone' | 'email' {
+  return methodOf(user, accounts?.map((a) => a.providerId));
+}

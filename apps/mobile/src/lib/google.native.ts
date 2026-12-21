@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 import type { AppAuthClient } from './auth-client';
 
 const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
@@ -14,6 +14,11 @@ let warned = false;
 /** The native module, or null in a build that does not include it (loading it throws there). */
 function load(): GoogleModule | null {
   if (loaded !== undefined) return loaded;
+  // Look for the native module first: importing the package without it throws at load.
+  if (TurboModuleRegistry.get('RNGoogleSignin') == null) {
+    loaded = null;
+    return loaded;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     loaded = require('@react-native-google-signin/google-signin') as GoogleModule;

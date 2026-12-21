@@ -85,6 +85,9 @@ function classify(err: unknown, context: AuthErrorContext): Omit<AuthErrorInfo, 
     case 'TOO_MANY_ATTEMPTS':
     case 'TOO_MANY_FAILED_CODES':
       return { key: 'auth.errors.tooManyTries' };
+    case 'INVALID_ORIGIN':
+    case 'MISSING_OR_NULL_ORIGIN':
+      return { key: 'auth.errors.originBlocked' };
     case 'SESSION_NOT_FRESH':
     case 'SESSION_EXPIRED':
       return { key: 'auth.errors.sessionNotFresh' };
