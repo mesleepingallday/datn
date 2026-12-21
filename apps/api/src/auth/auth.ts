@@ -70,6 +70,10 @@ export function createAuth(db: Db, deps: AuthDeps) {
       cookiePrefix: 'vr',
       // Only the header the server sets from the socket address: X-Forwarded-For is client-controlled.
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+      // Mail goes out after the response, so a real account and an unknown one answer in the same time.
+      backgroundTasks: {
+        handler: (p) => void p.catch((err) => console.error('[auth] background task failed:', err)),
+      },
     },
     rateLimit: {
       enabled: env.AUTH_RATE_LIMIT !== 'off',

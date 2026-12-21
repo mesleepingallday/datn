@@ -30,9 +30,19 @@ export function cookieOf(res: Response): string {
 export async function signUpAndConfirm(app: Hono, mailer: InstanceType<typeof import('../src/auth/mailer').MemoryMailer>, email: string, password = 'correct horse battery', name = 'Test User'): Promise<string> {
   const up = await jsonPost(app, '/api/auth/sign-up/email', { name, email, password });
   if (up.status !== 200) throw new Error(`sign-up failed: ${up.status} ${await up.text()}`);
-  const code = mailer.lastCode(email);
-  if (!code) throw new Error('no code sent');
+  const code = await waitForCode(mailer, email);
   const ok = await jsonPost(app, '/api/auth/email-otp/verify-email', { email, otp: code });
   if (ok.status !== 200) throw new Error(`verify failed: ${ok.status} ${await ok.text()}`);
   return cookieOf(ok);
+}
+
+/** Mail is sent after the response, so wait (briefly) for the code to arrive. */
+export async function waitForCode(mailer: MemoryMailer, email: string, count = 1): Promise<string> {
+  for (let i = 0; i < 100; i++) {
+    const n = mailer.sent.filter((m) => m.to === email).length;
+    const code = mailer.lastCode(email);
+    if (code && n >= count) return code;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error(`no code sent to ${email}`);
 }

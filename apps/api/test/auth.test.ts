@@ -3,7 +3,7 @@ import type { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { hashPassword, verifyPassword } from '../src/auth/password';
-import { cookieOf, jsonPost, signUpAndConfirm, testAuth } from './auth-helpers';
+import { cookieOf, jsonPost, signUpAndConfirm, testAuth, waitForCode } from './auth-helpers';
 
 let db: Db;
 let app: Hono;
@@ -37,7 +37,7 @@ describe('email and password accounts', () => {
     const up = await post('/api/auth/sign-up/email', { name: 'An', email, password: PW });
     expect(up.status).toBe(200);
     expect(cookieOf(up)).toBe(''); // no session before the email is confirmed
-    const code = mailer.lastCode(email)!;
+    const code = await waitForCode(mailer, email);
     expect(code).toMatch(/^\d{6}$/);
 
     // Not confirmed yet: log-in is refused
@@ -45,7 +45,7 @@ describe('email and password accounts', () => {
     expect(early.status).toBe(403);
 
     expect((await post('/api/auth/email-otp/verify-email', { email, otp: '000000' })).status).toBe(400);
-    const ok = await post('/api/auth/email-otp/verify-email', { email, otp: mailer.lastCode(email)! });
+    const ok = await post('/api/auth/email-otp/verify-email', { email, otp: await waitForCode(mailer, email, 2) });
     expect(ok.status).toBe(200);
     const cookie = cookieOf(ok);
     expect(cookie).toContain('vr.session_token');
@@ -72,7 +72,7 @@ describe('email and password accounts', () => {
     const email = 'reset@example.com';
     const oldCookie = await signUpAndConfirm(app, mailer, email);
     expect((await post('/api/auth/email-otp/request-password-reset', { email }, { 'x-lang': 'en' })).status).toBe(200);
-    const code = mailer.lastCode(email)!;
+    const code = await waitForCode(mailer, email, 2);
     expect(mailer.sent.at(-1)!.subject).toBe('Your password reset code');
 
     const NEW = 'a brand new password';
@@ -87,6 +87,7 @@ describe('email and password accounts', () => {
 
   it('sends Vietnamese by default', async () => {
     await post('/api/auth/sign-up/email', { name: 'Vi', email: 'vi@example.com', password: PW });
+    await waitForCode(mailer, 'vi@example.com');
     expect(mailer.sent.at(-1)!.subject).toBe('Mã xác minh email của bạn');
   });
 
@@ -95,13 +96,14 @@ describe('email and password accounts', () => {
     const strip = async (r: Response) => ({ status: r.status, body: await r.json(), setCookie: cookieOf(r) });
 
     const fresh = await strip(await post('/api/auth/sign-up/email', { name: 'X', email: 'fresh@example.com', password: PW }));
+    await waitForCode(mailer, 'fresh@example.com');
     const before = mailer.sent.length;
     const taken = await strip(await post('/api/auth/sign-up/email', { name: 'X', email: 'taken@example.com', password: PW }));
     expect(taken.status).toBe(fresh.status);
     expect(taken.setCookie).toBe(fresh.setCookie);
     expect({ ...(taken.body as object), user: undefined }).toEqual({ ...(fresh.body as object), user: undefined });
     expect(Object.keys((taken.body as { user: object }).user ?? {}).sort()).toEqual(Object.keys((fresh.body as { user: object }).user ?? {}).sort());
-    await vi_tick();
+    await waitForMail(() => mailer.sent.length > before);
     expect(mailer.sent.at(-1)!.to).toBe('taken@example.com'); // the owner gets the notice instead
     expect(mailer.sent.length).toBe(before + 1);
 
@@ -143,4 +145,6 @@ describe('POST /chat requires a session', () => {
   });
 });
 
-const vi_tick = () => new Promise((r) => setTimeout(r, 20));
+async function waitForMail(cond: () => boolean): Promise<void> {
+  for (let i = 0; i < 100 && !cond(); i++) await new Promise((r) => setTimeout(r, 10));
+}
