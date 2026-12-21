@@ -1,5 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
 
+// Google Sign-In on iOS needs the reversed iOS client id as a URL scheme; without it Google is hidden on iOS.
+const googleIosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
+
 const config: ExpoConfig = {
   // The launcher label; the full name is web.name.
   name: 'Tra cứu Đường sắt',
@@ -9,7 +12,17 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
-  platforms: ['android', 'web'],
+  platforms: ['ios', 'android', 'web'],
+  ios: {
+    bundleIdentifier: 'vn.datn.vr',
+    supportsTablet: true,
+    config: { usesNonExemptEncryption: false },
+    infoPlist: {
+      // The demo API is plain http:// on the LAN (ADR-0006).
+      NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+      NSLocalNetworkUsageDescription: 'Ứng dụng kết nối tới máy chủ dữ liệu tàu trong mạng nội bộ khi chạy bản demo.',
+    },
+  },
   android: {
     package: 'vn.datn.vr',
     adaptiveIcon: {
@@ -34,6 +47,8 @@ const config: ExpoConfig = {
     '@maplibre/maplibre-react-native',
     // Local notifications for followed runs (channel `train-updates` is created in code).
     'expo-notifications',
+    // Needs a native rebuild. Only with the iOS URL scheme set (the plugin refuses an empty one).
+    ...(googleIosUrlScheme ? ([['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }]] as const) : []),
     [
       'expo-splash-screen',
       {
