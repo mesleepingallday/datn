@@ -4,4 +4,4 @@ export * from './schema';
 export * from './live-queries';
 export { validateDataset, type ValidationResult } from './dataset';
 export { seedDataset } from './seed';
-export { countAuthCodesSince, logAuthCode } from './auth-code-log';
+export { countAuthFailuresSince, deleteUnverifiedUserByEmail, logAuthFailure, purgeAuthCodesBefore, tryLogAuthCode, VERIFY_FAIL } from './auth-code-log';

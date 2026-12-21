@@ -94,19 +94,27 @@ describe('Google sign-in with an ID token', () => {
     expect((await me(cookieOf(res)))!.user.id).toBe(before.user.id);
   });
 
-  it('does not link onto an unconfirmed email sign-up (pre-hijack guard of Better Auth)', async () => {
-    // Mallory registers the victim's address with a password she knows, but never proves she owns it.
+  it('removes an unconfirmed email sign-up for an address Google has just proven', async () => {
     const email = 'victim@gmail.com';
     const mallory = 'mallory-knows-this-1';
     expect((await jsonPost(app, '/api/auth/sign-up/email', { name: 'Mallory', email, password: mallory })).status).toBe(200);
-    // Google sign-in is refused rather than merged into her account, so her password never gains a verified identity.
     const g = await googleSignIn(idToken({ aud: WEB, email }));
-    expect(g.status).toBe(401);
-    expect(((await g.json()) as { code: string }).code).toBe('OAUTH_LINK_ERROR');
-    expect(cookieOf(g)).toBe('');
+    expect(g.status).toBe(200);
+    const s = (await me(cookieOf(g)))!;
+    expect(s.user.emailVerified).toBe(true);
+    expect(s.user.name).toBe('Google Person');
     const login = await jsonPost(app, '/api/auth/sign-in/email', { email, password: mallory });
-    expect(login.status).toBe(403); // still unconfirmed
+    expect(login.status).toBeGreaterThanOrEqual(400);
     expect(cookieOf(login)).toBe('');
+  });
+
+  it('leaves the unconfirmed sign-up alone when Google does not vouch for the address', async () => {
+    const email = 'unproven@gmail.com';
+    await jsonPost(app, '/api/auth/sign-up/email', { name: 'First', email, password: 'first-password-123' });
+    const g = await googleSignIn(idToken({ aud: WEB, email, email_verified: false }));
+    expect(cookieOf(g)).toBe('');
+    const login = await jsonPost(app, '/api/auth/sign-in/email', { email, password: 'first-password-123' });
+    expect(login.status).toBe(403);
   });
 });
 

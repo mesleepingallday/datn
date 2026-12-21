@@ -1,4 +1,4 @@
-import type { Db } from '@vr/db';
+import { deleteUnverifiedUserByEmail, type Db } from '@vr/db';
 import * as schema from '@vr/db';
 import { expo } from '@better-auth/expo';
 import { betterAuth } from 'better-auth';
@@ -43,11 +43,28 @@ const PASSWORD_FIELDS: Record<string, string> = {
   '/email-otp/reset-password': 'password',
 };
 const HIBP_TIMEOUT_MS = 4000;
+/** Paths that check a code someone typed; wrong answers are counted per destination. */
+const PHONE_VERIFY = '/phone-number/verify';
+const EMAIL_VERIFY_PATHS = ['/email-otp/verify-email', '/email-otp/check-verification-otp', '/email-otp/reset-password'];
+
+/** The claims of a Google ID token. Only called on tokens Better Auth has already verified (or just received from Google's token endpoint). */
+function idTokenClaims(token: string): Record<string, unknown> | null {
+  try {
+    return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Have I Been Pwned range check (k-anonymity: only a 5-character hash prefix leaves the server).
  * Fails open: if the service is unreachable, slow or answers badly, the password is allowed and the failure is logged.
  */
+const lockedError = () =>
+  APIError.from('TOO_MANY_REQUESTS', { code: 'TOO_MANY_FAILED_CODES', message: 'Too many wrong codes. Try again tomorrow.' });
+
+let breachCheckFailures = 0;
+
 async function isBreached(password: string): Promise<boolean> {
   try {
     return await Promise.race([
@@ -55,7 +72,8 @@ async function isBreached(password: string): Promise<boolean> {
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), HIBP_TIMEOUT_MS).unref()),
     ]);
   } catch (err) {
-    console.error('[auth] breached-password check unavailable, allowing the password:', err instanceof Error ? err.message : err);
+    breachCheckFailures++;
+    console.error(`[auth] breached-password check unavailable, allowing the password (fail-open #${breachCheckFailures} since start):`, err instanceof Error ? err.message : err);
     return false;
   }
 }
@@ -97,7 +115,24 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
     // Only when the web client id is set; otherwise /sign-in/social answers PROVIDER_NOT_FOUND.
     // The array is accepted as the ID token audience (web, Android, iOS); the redirect flow uses the first (web).
     socialProviders: env.GOOGLE_WEB_CLIENT_ID
-      ? { google: { clientId: googleIds, clientSecret: env.GOOGLE_CLIENT_SECRET ?? '' } }
+      ? {
+          google: {
+            clientId: googleIds,
+            clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
+            // Same mapping as Better Auth's default, plus one rule: when Google vouches for the address, an unconfirmed
+            // email sign-up for it is removed first, so a squatter cannot keep the real owner out (or merge into their account).
+            getUserInfo: async (token) => {
+              const c = token.idToken ? idTokenClaims(token.idToken) : null;
+              if (!c || typeof c.email !== 'string') return null;
+              const verified = c.email_verified === true || c.email_verified === 'true';
+              if (verified) await deleteUnverifiedUserByEmail(db, c.email);
+              return {
+                user: { name: String(c.name ?? ''), email: c.email, image: typeof c.picture === 'string' ? c.picture : undefined, emailVerified: verified },
+                data: c as never,
+              };
+            },
+          },
+        }
       : {},
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
@@ -108,7 +143,20 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
           // +84 mobiles only (SMS-pumping fraud); stored and compared in E.164 whatever the person typed.
           const e164 = typeof body?.phoneNumber === 'string' ? normalizeVnPhone(body.phoneNumber) : null;
           if (!e164) throw APIError.from('BAD_REQUEST', { code: 'INVALID_PHONE_NUMBER', message: 'Only Vietnamese (+84) mobile numbers are supported' });
+          if (ctx.path === PHONE_VERIFY && (await limiter.isLocked('sms', e164))) throw lockedError();
+          // The cap is checked here, before the endpoint runs: the endpoint issues a fresh code (and resets the
+          // wrong-attempt counter) before it sends, so a capped request that reached it would still reset the guesses.
+          if (ctx.path === '/phone-number/send-otp' && !(await limiter.allow('sms', e164, 'phone-sign-in'))) return ctx.json({ message: 'code sent' });
           return { context: { ...ctx, body: { ...body, phoneNumber: e164 } } };
+        }
+
+        const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null;
+        if (email && EMAIL_VERIFY_PATHS.includes(ctx.path) && (await limiter.isLocked('email', email))) throw lockedError();
+        // Same reason as for phone: the email-OTP endpoints issue a fresh code before they call sendVerificationOTP.
+        // Sign-up and sign-in also send codes but must run; they are counted in sendVerificationOTP below.
+        if (email && (ctx.path === '/email-otp/request-password-reset' || ctx.path === '/email-otp/send-verification-otp')) {
+          const type = ctx.path === '/email-otp/request-password-reset' ? 'forget-password' : String(body?.type ?? '');
+          if ((type === 'email-verification' || type === 'forget-password') && !(await limiter.allow('email', email, type))) return ctx.json({ success: true });
         }
 
         // The placeholder email of phone accounts must not be claimable by email sign-up.
@@ -123,6 +171,18 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
             code: 'PASSWORD_COMPROMISED',
             message: 'This password appears in a known data breach. Choose a different one.',
           });
+        }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        const returned = ctx.context.returned;
+        if (!(returned instanceof APIError) || returned.statusCode < 400) return;
+        if ((returned.body as { code?: string } | undefined)?.code === 'TOO_MANY_FAILED_CODES') return;
+        const body = ctx.body as Record<string, unknown> | undefined;
+        if (ctx.path === PHONE_VERIFY) {
+          const e164 = typeof body?.phoneNumber === 'string' ? normalizeVnPhone(body.phoneNumber) : null;
+          if (e164) await limiter.recordFailure('sms', e164);
+        } else if (EMAIL_VERIFY_PATHS.includes(ctx.path) && typeof body?.email === 'string') {
+          await limiter.recordFailure('email', body.email.trim().toLowerCase());
         }
       }),
     },
@@ -177,8 +237,12 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
         async sendVerificationOTP({ email, otp, type }, ctx) {
           if (type === 'sign-in' || type === 'change-email') return;
           if (email.toLowerCase().endsWith(`@${PHONE_EMAIL_DOMAIN}`)) return;
-          // Over the cap: answer like a success but send nothing.
-          if (!(await limiter.allow('email', email, type))) return;
+          // The email-OTP routes were capped in the before-hook; sign-up and sign-in sends are counted here.
+          // Over the cap: send nothing (the response is already the same).
+          // (Sign-up reaches /email-otp/send-verification-otp internally, without the hooks: compare with the URL requested.)
+          const requested = ctx?.request ? new URL(ctx.request.url).pathname : '';
+          const counted = (ctx?.path === '/email-otp/request-password-reset' || ctx?.path === '/email-otp/send-verification-otp') && requested.endsWith(ctx.path);
+          if (!counted && !(await limiter.allow('email', email, type))) return;
           await mailer.send({ to: email, ...codeEmail(langOf(ctx), type, otp) });
         },
       }),
@@ -189,7 +253,6 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
         phoneNumberValidator: (phone) => normalizeVnPhone(phone) === phone,
         async sendOTP({ phoneNumber: to, code }, ctx) {
           if (!sms) return;
-          if (!(await limiter.allow('sms', to, 'phone-sign-in'))) return;
           await sms.send(to, phoneCodeSms(langOf(ctx), code));
         },
         // Signing in with a new number creates the account; the placeholder email is never shown or mailed.
