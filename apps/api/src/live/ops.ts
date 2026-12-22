@@ -72,12 +72,12 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
     return { trains, line: lineOrder(trains, stations), serviceDate, nonce };
   }
 
-  /** Every distinct stored row instant, ascending. */
+  /** Every distinct instant of the stored scenario rows, ascending. Real news is no step. */
   async function storedInstants(): Promise<number[]> {
     const [incidents, updates, events] = await Promise.all([
-      visibleIncidents(db, ALL),
-      visibleIncidentUpdates(db, ALL),
-      visibleRunEvents(db, ALL),
+      visibleIncidents(db, ALL, { scenarioOnly: true }),
+      visibleIncidentUpdates(db, ALL, { scenarioOnly: true }),
+      visibleRunEvents(db, ALL, { scenarioOnly: true }),
     ]);
     const all = new Set<number>([
       ...incidents.map((i) => i.announcedAt.getTime()),
@@ -90,7 +90,7 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
   /**
    * The stored scenario's steps with titles: the builder is deterministic,
    * so it is rebuilt from the epoch's nonce and the stored service date.
-   * Instants without a title (rows of no scenario) get a generic one.
+   * Instants without a title get a generic one.
    */
   async function storedSteps(epoch: string): Promise<{ at: Date; titleVi: string; titleEn: string }[]> {
     const instants = await storedInstants();
@@ -98,7 +98,7 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
     const scenarioId = SCENARIO_IDS.find((s) => epoch.startsWith(`${s}-`));
     if (scenarioId) {
       const nonce = epoch.slice(scenarioId.length + 1);
-      const events = await visibleRunEvents(db, ALL);
+      const events = await visibleRunEvents(db, ALL, { scenarioOnly: true });
       const serviceDate = events.find((e) => e.id.startsWith(epoch) && e.trainCode === 'SE1')?.serviceDate ?? events[0]?.serviceDate;
       if (serviceDate) {
         try {

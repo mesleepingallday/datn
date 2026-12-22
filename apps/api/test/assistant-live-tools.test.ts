@@ -1,11 +1,11 @@
 import { insertIncident, insertIncidentUpdates, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { runTool } from '../src/assistant/tools';
-import { DATE, insertScript, liveDb, vn } from './live-fixtures';
+import { DATE, insertNews, insertScript, liveDb, vn } from './live-fixtures';
 
 // SE3 of the 10th is stopped by the fallen tree; its 10:05 reopening and 10:10 resume are still ahead.
 const now = vn('2026-12-11 09:40');
-const ctx = { today: '2026-12-11', now };
+const ctx = { today: '2026-12-11', now, demo: false };
 
 let db: Db;
 beforeAll(async () => {
@@ -29,6 +29,7 @@ beforeAll(async () => {
 
 const fallenTree = {
   id: 'inc-1',
+  origin: 'scenario',
   kind: 'fallen_tree',
   title: 'Cây đổ',
   place: 'đèo Hải Vân',
@@ -36,6 +37,7 @@ const fallenTree = {
   section: { prev: 'Huế', next: 'Đà Nẵng' },
   stage: 'handling',
   active: true,
+  stale: false,
   expectedClearAt: '11/12 10:50',
   affected: [{ train: 'SE3', serviceDate: DATE }],
 };
@@ -49,13 +51,14 @@ describe('train_status', () => {
       from: 'Hà Nội',
       to: 'Sài Gòn',
       status: 'stopped',
+      basis: 'reported',
       phase: 'stopped',
       section: { prev: 'Huế', next: 'Đà Nẵng' },
       stoppedSince: '11/12 09:00',
       expectedResumeAt: '11/12 10:50',
       incidents: [fallenTree],
       lastReportAt: '11/12 09:00',
-      note: expect.stringMatching(/simulated.*ước tính.*dự kiến/is),
+      note: expect.stringMatching(/timetable.*ước tính.*dự kiến/is),
     });
     expect(r.kmLabel).toMatch(/^Km \d+\+\d{3}$/);
     expect(r).not.toHaveProperty('atStation');
@@ -90,5 +93,38 @@ describe('incidents', () => {
       incidents: [],
       note: expect.any(String),
     });
+  });
+});
+
+describe('news incidents', () => {
+  let own: Db;
+  beforeAll(async () => {
+    own = await liveDb();
+    await insertScript(own);
+    await insertNews(own);
+  }, 30_000);
+
+  it('name each article once, and the runs that have to pass', async () => {
+    const r = (await runTool(own, 'incidents', { active: true }, ctx)) as { incidents: Record<string, unknown>[] };
+    expect(r.incidents.map((i) => i.id)).toEqual(['news-1', 'inc-1']);
+    expect(r.incidents[0]).toMatchObject({
+      origin: 'news',
+      stale: false,
+      sources: [
+        { outlet: 'Tuổi Trẻ', url: 'https://tuoitre.vn/a', publishedAt: '11/12 08:50' },
+        { outlet: 'VnExpress', url: 'https://vnexpress.net/b', publishedAt: '11/12 09:25' },
+      ],
+      affected: expect.arrayContaining([{ train: 'SE3', serviceDate: DATE }]),
+    });
+    expect(r.incidents[1]).not.toHaveProperty('sources');
+    const status = await runTool(own, 'train_status', { code: 'SE4' }, ctx);
+    expect(status).toMatchObject({ basis: 'timetable', incidents: [{ id: 'news-1', sources: [{ outlet: 'Tuổi Trẻ' }, { outlet: 'VnExpress' }] }] });
+  });
+
+  it('do not exist in a demo', async () => {
+    const demo = { ...ctx, demo: true };
+    expect(await runTool(own, 'incidents', {}, demo)).toMatchObject({ incidents: [{ id: 'inc-1' }], source: expect.stringMatching(/simulated/i) });
+    expect(await runTool(own, 'train_status', { code: 'SE4' }, demo)).toMatchObject({ incidents: [] });
+    expect(JSON.stringify(await runTool(own, 'incidents', {}, demo))).not.toContain('news');
   });
 });

@@ -194,7 +194,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
     return streamSSE(c, async (stream) => {
       const ctrl = new AbortController();
       stream.onAbort(() => ctrl.abort());
-      for await (const { type, ...payload } of runAgent({ llm, db, history: messages, lang, now: now(), signal: ctrl.signal })) {
+      for await (const { type, ...payload } of runAgent({ llm, db, history: messages, lang, now: now(), demo: clock?.demo ?? false, signal: ctrl.signal })) {
         if (ctrl.signal.aborted) break;
         await stream.writeSSE({ event: type, data: JSON.stringify(payload) });
       }

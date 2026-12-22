@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock, loadClock } from '../src/clock';
 import { LiveBus, type BusEvent } from '../src/live/bus';
+import { insertNews } from './live-fixtures';
 
 const dir = fileURLToPath(new URL('../../../data/curated/', import.meta.url));
 const read = (name: string): unknown => JSON.parse(readFileSync(`${dir}${name}`, 'utf8'));
@@ -150,6 +151,31 @@ describe('a full rehearsal', () => {
     expect(rows).toHaveLength(n);
     expect(rows.every((e) => e.id.startsWith(second.body.epoch))).toBe(true);
     expect(await visibleIncidents(db, FAR)).toHaveLength(1);
+  }, 60_000);
+});
+
+describe('with real news stored', () => {
+  it('counts and steps through scenario rows only, and a reset keeps the news', async () => {
+    const own = await curatedDb();
+    await insertNews(own);
+    const app = createApp(own, { opsKey: KEY, clock: new DemoClock() });
+    const idle = await call(app, 'GET', '/ops/scenario/status');
+    expect(idle.body).toMatchObject({ epoch: '', past: [], remaining: [] });
+    expect((await call(app, 'POST', '/ops/scenario/next')).body.error.code).toBe('NO_SCENARIO');
+
+    const start = await call(app, 'POST', '/ops/scenario/start', { id: 'hai-van' });
+    const status = await call(app, 'GET', '/ops/scenario/status');
+    expect([...status.body.past, ...status.body.remaining].map((s: any) => s.at)).toEqual(start.body.steps.map((s: any) => s.at));
+    for (const step of start.body.steps) {
+      const r = await call(app, 'POST', '/ops/scenario/next');
+      expect(r.body.step).toEqual(step);
+      expect(r.body.notices.map(label)).toEqual(KINDS_BY_STEP[hm(step.at)]);
+    }
+    expect((await call(app, 'POST', '/ops/scenario/next')).body.error.code).toBe('SCENARIO_DONE');
+
+    await call(app, 'POST', '/ops/scenario/reset');
+    expect((await visibleIncidents(own, FAR)).map((i) => [i.id, i.updates.length])).toEqual([['news-1', 2]]);
+    expect((await visibleRunEvents(own, FAR)).map((e) => e.id)).toEqual(['news-d']);
   }, 60_000);
 });
 

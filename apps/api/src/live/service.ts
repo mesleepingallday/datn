@@ -7,9 +7,13 @@
  * `announced_at <= now`), so stage, active flag, clear estimates, affected runs
  * and notices never depend on rows written ahead of time. The epoch is the one
  * exception (see `storedScenarioId`).
+ *
+ * While the clock is a demo clock, only the rows of a scenario are read: real
+ * news has real times, which mean nothing on that clock.
  */
 import {
   addDays,
+  affectedRuns,
   candidateServiceDates,
   geoAtKm,
   isOnLine,
@@ -17,7 +21,6 @@ import {
   kmLabel,
   lineOrder,
   noticesFromFeed,
-  runsStoppedBy,
   runState,
   sectionAt,
   trackFromStations,
@@ -26,12 +29,14 @@ import {
   type FeedItem,
   type Incident,
   type IncidentDetailDto,
+  type IncidentStage,
   type IncidentSummaryDto,
   type LinePoint,
   type LiveSnapshotDto,
   type LocalDate,
   type NetworkStation,
   type NoticeDto,
+  type RunBasis,
   type RunDetailDto,
   type RunEvent,
   type RunState,
@@ -58,7 +63,7 @@ export type LiveServiceOptions = {
   /** The single time source of every read. */
   now: () => Date;
   /** For `demo` and `speed`; without one the clock is real time at speed 1. */
-  clock?: DemoClock | null;
+  clock?: Pick<DemoClock, 'demo' | 'speed'> | null;
 };
 
 type Statics = {
@@ -71,10 +76,14 @@ type Statics = {
 /** The feed visible at one instant. */
 type Feed = {
   at: Date;
+  /** Read on the demo clock: scenario rows only. */
+  demo: boolean;
   items: FeedItem[];
   incidents: Incident[];
   incidentsById: Map<string, Incident>;
   eventsByRun: Map<string, RunEvent[]>;
+  /** `affectedRuns` by incident id, filled as it is asked for. */
+  affected: Map<string, IncidentSummaryDto['affected']>;
 };
 
 const ok = <T>(value: T): ServiceResult<T> => ({ ok: true, value });
@@ -88,6 +97,22 @@ function currentClearAt(incident: Incident, stage: string, now: Date): Date | nu
   let clear: Date | null = null;
   for (const u of incident.updates) if (u.expectedClearAt) clear = u.expectedClearAt;
   return clear && clear.getTime() >= now.getTime() ? clear : null;
+}
+
+const stageOf = (incident: Incident): IncidentStage => incident.updates[incident.updates.length - 1]?.stage ?? 'announced';
+const isExpired = (incident: Incident, now: Date): boolean => !!incident.expiresAt && incident.expiresAt.getTime() <= now.getTime();
+/** Not yet reported open. */
+const isBlocking = (stage: IncidentStage): boolean => stage === 'announced' || stage === 'handling';
+const basisOf = (st: RunState): RunBasis => (st.lastReportAt ? 'reported' : 'timetable');
+
+/** Km closer than this are the same place: incidents are stored in whole metres. */
+const HALF_METRE = 0.0005;
+
+/** The stations either side of the point, or of the whole section when there is a `kmEnd`. */
+function stationsAround(line: NetworkStation[], km: number, kmEnd: number | null): { prev: NetworkStation; next: NetworkStation } {
+  if (kmEnd === null) return sectionAt(line, km);
+  const { prev } = sectionAt(line, km + HALF_METRE);
+  return { prev, next: line.find((s) => s.km >= kmEnd - HALF_METRE) ?? sectionAt(line, kmEnd).next };
 }
 
 function stopDto(s: StopEstimate): StopEstimateDto {
@@ -123,11 +148,14 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
     return loading;
   }
 
-  async function loadFeed(at: Date): Promise<Feed> {
+  const isDemo = (): boolean => clock?.demo ?? false;
+
+  async function loadFeed(at: Date, demo: boolean): Promise<Feed> {
+    const scenarioOnly = demo;
     const [events, incidents, updates] = await Promise.all([
-      visibleRunEvents(db, at),
-      visibleIncidents(db, at),
-      visibleIncidentUpdates(db, at),
+      visibleRunEvents(db, at, { scenarioOnly }),
+      visibleIncidents(db, at, { scenarioOnly }),
+      visibleIncidentUpdates(db, at, { scenarioOnly }),
     ]);
     const incidentsById = new Map(incidents.map((i) => [i.id, i]));
     const items: FeedItem[] = [];
@@ -146,8 +174,26 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       const key = runKeyOf(e.trainCode, e.serviceDate);
       eventsByRun.set(key, [...(eventsByRun.get(key) ?? []), event]);
     }
-    return { at, items, incidents, incidentsById, eventsByRun };
+    return { at, demo, items, incidents, incidentsById, eventsByRun, affected: new Map() };
   }
+
+  /** The feed right now. The time and the kind of clock are taken together: a scenario may start meanwhile. */
+  const currentFeed = (): Promise<Feed> => loadFeed(now(), isDemo());
+
+  function affectedBy(s: Statics, feed: Feed, incident: Incident): IncidentSummaryDto['affected'] {
+    let runs = feed.affected.get(incident.id);
+    if (!runs) {
+      runs = affectedRuns(feed.items, incident, { trains: s.byCode, line: s.line }, feed.at);
+      feed.affected.set(incident.id, runs);
+    }
+    return runs;
+  }
+
+  const routeIncidentIds = (s: Statics, feed: Feed, run: RunState): string[] =>
+    feed.incidents
+      .filter((i) => i.origin === 'news' && isBlocking(stageOf(i)) && !isExpired(i, feed.at))
+      .filter((i) => affectedBy(s, feed, i).some((r) => r.trainCode === run.trainCode && r.serviceDate === run.serviceDate))
+      .map((i) => i.id);
 
   const stateOf = (s: Statics, feed: Feed, train: Train, serviceDate: LocalDate): RunState =>
     runState(
@@ -161,7 +207,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       feed.at,
     );
 
-  function summary(s: Statics, train: Train, st: RunState): RunSummaryDto {
+  function summary(s: Statics, feed: Feed, train: Train, st: RunState): RunSummaryDto {
     const { lat, lng } = geoAtKm(s.track, st.km);
     return {
       trainCode: st.trainCode,
@@ -170,6 +216,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       terminusCode: train.stops[train.stops.length - 1]?.stationCode ?? '',
       phase: st.phase,
       status: st.status,
+      basis: basisOf(st),
       delayMin: st.delayMin,
       km: Math.round(st.km * 1000) / 1000,
       kmLabel: kmLabel(st.km),
@@ -182,20 +229,25 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       nextStop: st.nextStop ? stopDto(st.nextStop) : null,
       // From stop events, which loadFeed cleared of incidents not yet announced.
       incidentIds: st.incidentIds,
+      routeIncidentIds: routeIncidentIds(s, feed, st),
     };
   }
 
   function incidentSummary(s: Statics, feed: Feed, incident: Incident): IncidentSummaryDto {
     const last = incident.updates[incident.updates.length - 1];
-    const stage = last?.stage ?? 'announced';
+    const stage = stageOf(incident);
+    const expired = isExpired(incident, feed.at);
+    // A section is shown at its start, the place its km label names.
     const { lat, lng } = geoAtKm(s.track, incident.km);
-    const { prev, next } = sectionAt(s.line, incident.km);
+    const { prev, next } = stationsAround(s.line, incident.km, incident.kmEnd);
     const clear = currentClearAt(incident, stage, feed.at);
     return {
       id: incident.id,
+      origin: incident.origin ?? 'scenario',
       kind: incident.kind,
       stage,
-      active: stage !== 'normal',
+      active: stage !== 'normal' && !expired,
+      stale: expired && isBlocking(stage),
       km: incident.km,
       kmLabel: kmLabel(incident.km),
       kmEnd: incident.kmEnd,
@@ -210,7 +262,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       announcedAt: incident.announcedAt.toISOString(),
       updatedAt: (last?.at ?? incident.announcedAt).toISOString(),
       expectedClearAt: iso(clear),
-      affected: runsStoppedBy(feed.items, incident.id, s.byCode),
+      affected: affectedBy(s, feed, incident),
     };
   }
 
@@ -272,15 +324,15 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
 
     async snapshot(): Promise<LiveSnapshotDto> {
       const s = await loadStatics();
-      const feed = await loadFeed(now());
+      const feed = await currentFeed();
       const runs = s.trains.flatMap((t) =>
         candidates(s, feed, t)
           .filter(isOnLine)
-          .map((st) => summary(s, t, st)),
+          .map((st) => summary(s, feed, t, st)),
       );
       return {
         now: feed.at.toISOString(),
-        demo: clock?.demo ?? false,
+        demo: feed.demo,
         runs,
         incidents: incidentList(s, feed, true),
       };
@@ -290,7 +342,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       const s = await loadStatics();
       const train = s.byCode.get(normalizeTrainCode(code));
       if (!train) return fail('TRAIN_NOT_FOUND', 'Train not found');
-      const feed = await loadFeed(now());
+      const feed = await currentFeed();
       const runs = candidates(s, feed, train);
       const next = runs.find((r) => r.phase === 'not_started');
       return ok({
@@ -301,6 +353,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
             serviceDate: r.serviceDate,
             phase: r.phase,
             status: r.status,
+            basis: basisOf(r),
             delayMin: r.delayMin,
             // Scheduled times: they name the run; status and delay say how it is doing.
             departAt: (r.stops[0]?.scheduledAt ?? feed.at).toISOString(),
@@ -313,7 +366,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       const s = await loadStatics();
       const train = s.byCode.get(normalizeTrainCode(code));
       if (!train) return fail('TRAIN_NOT_FOUND', 'Train not found');
-      const feed = await loadFeed(now());
+      const feed = await currentFeed();
       const runs = candidates(s, feed, train);
       let chosen: RunState | undefined;
       if (date !== undefined) {
@@ -322,13 +375,14 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       } else chosen = defaultRun(runs);
       if (!chosen) return fail('RUN_NOT_FOUND', `${train.code} has no run near now`);
       const picked = chosen;
+      const base = summary(s, feed, train, picked);
       return ok({
-        ...summary(s, train, picked),
+        ...base,
         stops: picked.stops.map(stopDto),
         stoppedSince: iso(picked.stoppedSince),
         expectedResumeAt: iso(picked.expectedResumeAt),
         lastReportAt: iso(picked.lastReportAt),
-        incidents: picked.incidentIds.flatMap((id) => {
+        incidents: [...new Set([...base.incidentIds, ...base.routeIncidentIds])].flatMap((id) => {
           const incident = feed.incidentsById.get(id);
           return incident ? [incidentSummary(s, feed, incident)] : [];
         }),
@@ -338,12 +392,12 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
 
     async incidents(active?: boolean): Promise<IncidentSummaryDto[]> {
       const s = await loadStatics();
-      return incidentList(s, await loadFeed(now()), active);
+      return incidentList(s, await currentFeed(), active);
     },
 
     async incident(id: string): Promise<ServiceResult<IncidentDetailDto>> {
       const s = await loadStatics();
-      const feed = await loadFeed(now());
+      const feed = await currentFeed();
       const incident = feed.incidentsById.get(id);
       if (!incident) return fail('INCIDENT_NOT_FOUND', 'Incident not found');
       const base = incidentSummary(s, feed, incident);
@@ -355,24 +409,21 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
           messageVi: u.messageVi,
           messageEn: u.messageEn,
           expectedClearAt: iso(u.expectedClearAt),
+          source: u.source ? { ...u.source, publishedAt: iso(u.source.publishedAt) } : null,
         })),
         affectedRuns: base.affected.flatMap(({ trainCode, serviceDate }) => {
           const train = s.byCode.get(trainCode);
-          return train ? [summary(s, train, stateOf(s, feed, train, serviceDate))] : [];
+          return train ? [summary(s, feed, train, stateOf(s, feed, train, serviceDate))] : [];
         }),
       });
     },
 
     /** Notices with `since < at <= until`, built over the feed visible at `until`. */
     async notices(since: Date, until: Date = now()): Promise<NoticeDto[]> {
+      const demo = isDemo();
       const s = await loadStatics();
-      const feed = await loadFeed(until);
-      const from = since.getTime();
-      const to = until.getTime();
-      return noticesFromFeed(feed.items, { trains: s.byCode, line: s.line }).filter((n) => {
-        const at = Date.parse(n.at);
-        return at > from && at <= to;
-      });
+      const feed = await loadFeed(until, demo);
+      return noticesFromFeed(feed.items, { trains: s.byCode, line: s.line }, since);
     },
   };
 }

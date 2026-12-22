@@ -1,5 +1,5 @@
 import { formatVnLocal, type IncidentSummaryDto, type LocalDate, type StopEstimateDto } from '@vr/core';
-import { listStations, type Db } from '@vr/db';
+import { listStations, visibleIncidents, type Db } from '@vr/db';
 import { createLiveService } from '../live/service';
 import { z } from 'zod';
 import { nearestStations, searchTrips, stationDetail, trainByCode, type Candidate, type ServiceError } from '../services';
@@ -7,9 +7,10 @@ import type { JsonSchema, LlmToolDecl } from './llm';
 
 /**
  * Per-request context; `today` and `now` are injected so results are
- * deterministic in tests. `now` is the app's clock (the demo clock when set).
+ * deterministic in tests. `now` is the app's clock (the demo clock when set);
+ * with `demo` the live tools read the scenario only, no real news.
  */
-export type ToolContext = { today: LocalDate; now: Date };
+export type ToolContext = { today: LocalDate; now: Date; demo: boolean };
 
 export type ToolErrorCode = 'UNKNOWN_TOOL' | 'INVALID_ARGS' | (string & {});
 /** Expected failures are returned to the model as data, never thrown. */
@@ -202,9 +203,30 @@ const vnTime = (iso: string | null): string | null => {
   return `${s.slice(8, 10)}/${s.slice(5, 7)} ${s.slice(11, 16)}`;
 };
 
-const LIVE_NOTE =
-  'Simulated operations feed for the demo. Positions are estimates (ước tính) and expected times are ' +
-  'forecasts (dự kiến), not guarantees.';
+const ESTIMATES_NOTE = 'Positions are estimates (ước tính) and expected times are forecasts (dự kiến), not guarantees.';
+const liveNote = (ctx: ToolContext): string =>
+  ctx.demo
+    ? `Simulated operations feed for the demo. ${ESTIMATES_NOTE}`
+    : 'Vietnam Railways publishes no live positions: this is computed from the public timetable and the reports ' +
+      `received, such as news articles. ${ESTIMATES_NOTE}`;
+
+const liveService = (db: Db, ctx: ToolContext) => createLiveService(db, { now: () => ctx.now, clock: { demo: ctx.demo, speed: 1 } });
+
+type NewsSource = { outlet: string; url: string; publishedAt: string | null };
+
+/** The articles behind each news incident, oldest first. Scenario incidents have none. */
+async function newsSources(db: Db, ctx: ToolContext): Promise<Map<string, NewsSource[]>> {
+  const incidents = await visibleIncidents(db, ctx.now, { scenarioOnly: ctx.demo });
+  return new Map(
+    incidents.map((i) => {
+      const byUrl = new Map<string, NewsSource>();
+      for (const { source } of i.updates) {
+        if (source) byUrl.set(source.url, { outlet: source.name, url: source.url, publishedAt: vnTime(source.publishedAt?.toISOString() ?? null) });
+      }
+      return [i.id, [...byUrl.values()]];
+    }),
+  );
+}
 
 type NameOf = (code: string | null | undefined) => string | null;
 
@@ -213,9 +235,11 @@ async function stationNamer(db: Db): Promise<NameOf> {
   return (code) => (code ? (byCode.get(code) ?? code) : null);
 }
 
-function incidentBrief(i: IncidentSummaryDto, name: NameOf) {
+function incidentBrief(i: IncidentSummaryDto, name: NameOf, sources: ReadonlyMap<string, NewsSource[]>) {
   return {
     id: i.id,
+    origin: i.origin,
+    ...(i.origin === 'news' && { sources: sources.get(i.id) ?? [] }),
     kind: i.kind,
     title: i.titleVi,
     place: i.placeVi,
@@ -223,6 +247,7 @@ function incidentBrief(i: IncidentSummaryDto, name: NameOf) {
     section: { prev: name(i.prevStationCode), next: name(i.nextStationCode) },
     stage: i.stage,
     active: i.active,
+    stale: i.stale,
     expectedClearAt: vnTime(i.expectedClearAt),
     affected: i.affected.map((a) => ({ train: a.trainCode, serviceDate: a.serviceDate })),
   };
@@ -244,7 +269,9 @@ const trainStatus = defineTool({
   description:
     'Live status of one train run now: status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
     'estimated position as a km marker and the section between two stations (or the station it is at), the next ' +
-    'stops with scheduled and expected Vietnam local times (dd/MM HH:mm), incidents affecting it and the time of the last report. ' +
+    'stops with scheduled and expected Vietnam local times (dd/MM HH:mm), incidents that stopped it or were reported in the news ' +
+    'on its way, and the time of the last report. basis=timetable means nobody reported on this run: status, position and times are ' +
+    'only the schedule. basis=reported means a report about the run is included. ' +
     'Use for "where is the train", "is it late", "when will it arrive".',
   input: z.object({
     code: z.string().min(1).describe('Train code, e.g. "SE1" (spaces and dashes are ignored, case-insensitive)'),
@@ -257,11 +284,11 @@ const trainStatus = defineTool({
       ),
   }),
   async run(db, args, ctx) {
-    const live = createLiveService(db, { now: () => ctx.now });
+    const live = liveService(db, ctx);
     const r = await live.trainLive(args.code, args.date || undefined);
     if (!r.ok) return toolError(r);
     const v = r.value;
-    const name = await stationNamer(db);
+    const [name, sources] = await Promise.all([stationNamer(db), newsSources(db, ctx)]);
     const at = name(v.atStationCode);
     return {
       train: v.trainCode,
@@ -269,6 +296,7 @@ const trainStatus = defineTool({
       from: name(v.originCode),
       to: name(v.terminusCode),
       status: v.status,
+      basis: v.basis,
       phase: v.phase,
       delayMin: v.delayMin,
       kmLabel: v.kmLabel,
@@ -281,10 +309,10 @@ const trainStatus = defineTool({
         .filter((s) => !s.passed)
         .slice(0, NEXT_STOPS)
         .map((s) => stopBrief(s, name)),
-      incidents: v.incidents.map((i) => incidentBrief(i, name)),
+      incidents: v.incidents.map((i) => incidentBrief(i, name, sources)),
       lastReportAt: vnTime(v.lastReportAt),
       ...(v.otherLiveDates.length > 0 && { otherRunsOnLine: v.otherLiveDates }),
-      note: LIVE_NOTE,
+      note: liveNote(ctx),
     };
   },
 });
@@ -293,22 +321,22 @@ const incidentsTool = defineTool({
   name: 'incidents',
   description:
     'Incidents on the line (fallen tree, landslide, flooding, heavy rain, technical): kind, place, km marker, stage ' +
-    '(announced, handling, reopened, normal), expected reopening as Vietnam local dd/MM HH:mm and the train runs they stopped. ' +
-    'Newest first.',
+    '(announced, handling, reopened, normal), expected reopening as Vietnam local dd/MM HH:mm and the affected train runs. ' +
+    'origin=news: taken from the press, with sources (outlet, article url, publication time); its affected runs are those that ' +
+    'have to pass the place, not runs known to have stopped. stale=true: no recent report, so how it ended is not known. Newest first.',
   input: z.object({
     active: z
       .boolean()
       .optional()
-      .describe('true: only incidents not yet back to normal operations. Defaults to all visible incidents.'),
+      .describe('true: only current incidents, not those back to normal or without recent reports. Defaults to all visible incidents.'),
   }),
   async run(db, args, ctx) {
-    const live = createLiveService(db, { now: () => ctx.now });
-    const list = await live.incidents(args.active);
-    const name = await stationNamer(db);
+    const list = await liveService(db, ctx).incidents(args.active);
+    const [name, sources] = await Promise.all([stationNamer(db), newsSources(db, ctx)]);
     return {
-      incidents: list.map((i) => incidentBrief(i, name)),
+      incidents: list.map((i) => incidentBrief(i, name, sources)),
       ...(list.length === 0 && { note: 'No incidents reported on the line.' }),
-      source: LIVE_NOTE,
+      source: liveNote(ctx),
     };
   },
 });

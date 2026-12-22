@@ -24,6 +24,8 @@ export type RunAgentInput = {
   lang: Lang;
   /** The current time; today's date in Vietnam is derived from it. */
   now: Date;
+  /** `now` is the demo clock's: the tools read the scenario only, no real news. */
+  demo: boolean;
   /** Aborting stops the agent quietly: no further LLM calls and no more events. */
   signal?: AbortSignal | undefined;
 };
@@ -54,7 +56,7 @@ function toLlmMessages(history: readonly ChatMessage[]): LlmMessage[] {
  * model must answer. Ends with `done`, or with one `error` event.
  */
 export async function* runAgent(input: RunAgentInput): AsyncGenerator<AgentEvent, void, undefined> {
-  const { llm, db, history, lang, now, signal } = input;
+  const { llm, db, history, lang, now, demo, signal } = input;
   try {
     if (signal?.aborted) return;
     const today = vnToday(now);
@@ -108,7 +110,7 @@ export async function* runAgent(input: RunAgentInput): AsyncGenerator<AgentEvent
       for (const c of calls) {
         if (signal?.aborted) return;
         yield { type: 'tool', name: c.name, phase: 'start' };
-        const result = await runTool(db, c.name, c.args, { today, now });
+        const result = await runTool(db, c.name, c.args, { today, now, demo });
         yield { type: 'tool', name: c.name, phase: 'end' };
         results.push({ type: 'tool_result', id: c.id, name: c.name, result });
       }

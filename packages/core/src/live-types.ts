@@ -55,7 +55,12 @@ export type IncidentUpdate = {
   messageEn: string;
   /** The current estimate for reopening the line, if one was given. */
   expectedClearAt: Date | null;
+  /** The article behind a news update; null or absent for a scenario's. */
+  source?: { name: string; url: string; publishedAt: Date | null } | null;
 };
+
+/** Who reported an incident: a scripted scenario, or the public news. */
+export type IncidentOrigin = 'scenario' | 'news';
 
 export type Incident = {
   id: string;
@@ -72,6 +77,10 @@ export type Incident = {
   announcedAt: Date;
   /** Visible updates in time order (the first is the announcement). */
   updates: IncidentUpdate[];
+  /** Absent: `scenario`. */
+  origin?: IncidentOrigin;
+  /** From this instant on the incident no longer counts as current; null or absent: never. */
+  expiresAt?: Date | null;
 };
 
 export type RunPhase = 'not_started' | 'running' | 'stopped' | 'arrived';
@@ -80,6 +89,9 @@ export type RunPhase = 'not_started' | 'running' | 'stopped' | 'arrived';
 export type RunStatus = 'not_started' | 'on_time' | 'delayed' | 'stopped' | 'arrived';
 
 export const DELAYED_FROM_MIN = 5;
+
+/** What a run's status rests on: only the timetable, or also a report about the run. */
+export type RunBasis = 'timetable' | 'reported';
 
 /** A point of the line geometry, ordered by increasing `km`. */
 export type LinePoint = { lat: number; lng: number; km: number };
@@ -161,6 +173,8 @@ export type RunSummaryDto = {
   terminusCode: string;
   phase: RunPhase;
   status: RunStatus;
+  /** `timetable`: nobody reported on this run, so `on_time` only means "as scheduled". */
+  basis: RunBasis;
   delayMin: number;
   km: number;
   kmLabel: string;
@@ -171,7 +185,10 @@ export type RunSummaryDto = {
   next: StationRef | null;
   atStationCode: string | null;
   nextStop: StopEstimateDto | null;
+  /** Incidents that stopped this run and are not yet at stage `normal`. */
   incidentIds: string[];
+  /** Current news incidents on the run's way (announced or being handled). */
+  routeIncidentIds: string[];
 };
 
 export type IncidentUpdateDto = {
@@ -180,20 +197,25 @@ export type IncidentUpdateDto = {
   messageVi: string;
   messageEn: string;
   expectedClearAt: Iso | null;
+  /** The article behind a news update; null for a scenario's. */
+  source: { name: string; url: string; publishedAt: Iso | null } | null;
 };
 
 export type IncidentSummaryDto = {
   id: string;
+  origin: IncidentOrigin;
   kind: IncidentKind;
   stage: IncidentStage;
-  /** False once the stage is `normal`. */
+  /** False once the stage is `normal`, or the incident has expired. */
   active: boolean;
+  /** Expired while still announced or being handled: how it ended is not known. */
+  stale: boolean;
   km: number;
   kmLabel: string;
   kmEnd: number | null;
   lat: number;
   lng: number;
-  /** The line stations either side of `km`. */
+  /** The line stations either side of `km`, or of the whole section when there is a `kmEnd`. */
   prevStationCode: string;
   nextStationCode: string;
   titleVi: string;
@@ -203,7 +225,7 @@ export type IncidentSummaryDto = {
   announcedAt: Iso;
   updatedAt: Iso;
   expectedClearAt: Iso | null;
-  /** Runs stopped by this incident. */
+  /** Runs stopped by this incident; for news, the runs that have to pass it. */
   affected: { trainCode: string; serviceDate: LocalDate }[];
 };
 
@@ -229,7 +251,7 @@ export type LiveSnapshotDto = {
   now: Iso;
   demo: boolean;
   runs: RunSummaryDto[];
-  /** Incidents not yet at stage `normal`. */
+  /** Active incidents. */
   incidents: IncidentSummaryDto[];
 };
 
@@ -240,6 +262,7 @@ export type TrainRunsDto = {
     serviceDate: LocalDate;
     phase: RunPhase;
     status: RunStatus;
+    basis: RunBasis;
     delayMin: number;
     departAt: Iso;
     arriveAt: Iso;
@@ -265,7 +288,7 @@ export type NoticeDto = {
   incidentId: string | null;
   stage: IncidentStage | null;
   delayMin: number | null;
-  /** Runs this notice is about: the run itself, or every run an incident has stopped. */
+  /** Runs this notice is about: the run itself, or every run the incident concerns (`affectedRuns`). */
   affected: { trainCode: string; serviceDate: LocalDate }[];
   titleVi: string;
   titleEn: string;

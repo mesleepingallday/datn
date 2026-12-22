@@ -1,17 +1,19 @@
 import type { Incident, IncidentKind, IncidentStage, IncidentUpdate, LinePoint, RunEvent } from '@vr/core';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, or } from 'drizzle-orm';
 import type { Db } from './client';
-import { demoClock, incidentUpdates, incidents, linePoints, runEvents } from './schema';
+import { demoClock, incidentUpdates, incidents, linePoints, newsItems, runEvents, sources } from './schema';
 
 /**
  * Every read here takes `now` and never returns rows dated after it: scenario
  * rows are written ahead of time and become visible as the clock passes them.
  * Nor do they return a retracted incident, its updates or its run events.
+ * With `scenarioOnly` they return only the rows of a scenario: a demo runs on
+ * its own clock and must not mix with real news.
  */
 
 export type VisibleRunEvent = { id: string; trainCode: string; serviceDate: string; event: RunEvent };
 
-export type RunEventFilter = { trainCode?: string; serviceDate?: string; since?: Date };
+export type RunEventFilter = { trainCode?: string; serviceDate?: string; since?: Date; scenarioOnly?: boolean };
 
 type RunEventRow = typeof runEvents.$inferSelect;
 
@@ -29,6 +31,7 @@ export async function visibleRunEvents(db: Db, now: Date, filter: RunEventFilter
   if (filter.trainCode !== undefined) where.push(eq(runEvents.trainCode, filter.trainCode));
   if (filter.serviceDate !== undefined) where.push(eq(runEvents.serviceDate, filter.serviceDate));
   if (filter.since !== undefined) where.push(gt(runEvents.at, filter.since));
+  if (filter.scenarioOnly) where.push(isNotNull(runEvents.scenarioId));
   const rows = await db
     .select()
     .from(runEvents)
@@ -37,30 +40,38 @@ export async function visibleRunEvents(db: Db, now: Date, filter: RunEventFilter
   return rows.map((r) => ({ id: r.id, trainCode: r.trainCode, serviceDate: r.serviceDate, event: toRunEvent(r) }));
 }
 
-type UpdateRow = typeof incidentUpdates.$inferSelect;
+/** Updates with the article each came from, if any. */
+const selectUpdates = (db: Db) =>
+  db
+    .select({ u: incidentUpdates, source: { name: sources.name, url: newsItems.url, publishedAt: newsItems.publishedAt } })
+    .from(incidentUpdates)
+    .leftJoin(newsItems, eq(newsItems.id, incidentUpdates.newsItemId))
+    .leftJoin(sources, eq(sources.id, newsItems.sourceId));
 
-function toUpdate(r: UpdateRow): IncidentUpdate {
+type UpdateRow = Awaited<ReturnType<typeof selectUpdates>>[number];
+
+function toUpdate({ u: r, source }: UpdateRow): IncidentUpdate {
   return {
     at: r.at,
     stage: r.stage,
     messageVi: r.messageVi,
     messageEn: r.messageEn,
     expectedClearAt: r.expectedClearAt,
+    source: source?.name != null && source.url != null ? { name: source.name, url: source.url, publishedAt: source.publishedAt } : null,
   };
 }
 
-export async function visibleIncidents(db: Db, now: Date, opts: { id?: string } = {}): Promise<Incident[]> {
+export async function visibleIncidents(db: Db, now: Date, opts: { id?: string; scenarioOnly?: boolean } = {}): Promise<Incident[]> {
   const where = [lte(incidents.announcedAt, now), isNull(incidents.retractedAt)];
   if (opts.id !== undefined) where.push(eq(incidents.id, opts.id));
+  if (opts.scenarioOnly) where.push(isNotNull(incidents.scenarioId));
   const rows = await db
     .select()
     .from(incidents)
     .where(and(...where))
     .orderBy(asc(incidents.announcedAt), asc(incidents.id));
   if (rows.length === 0) return [];
-  const updates = await db
-    .select()
-    .from(incidentUpdates)
+  const updates = await selectUpdates(db)
     .where(
       and(
         inArray(
@@ -72,10 +83,10 @@ export async function visibleIncidents(db: Db, now: Date, opts: { id?: string } 
     )
     .orderBy(asc(incidentUpdates.at), asc(incidentUpdates.id));
   const byIncident = new Map<string, IncidentUpdate[]>();
-  for (const u of updates) {
-    const list = byIncident.get(u.incidentId) ?? [];
-    list.push(toUpdate(u));
-    byIncident.set(u.incidentId, list);
+  for (const row of updates) {
+    const list = byIncident.get(row.u.incidentId) ?? [];
+    list.push(toUpdate(row));
+    byIncident.set(row.u.incidentId, list);
   }
   return rows.map((r) => ({
     id: r.id,
@@ -88,23 +99,24 @@ export async function visibleIncidents(db: Db, now: Date, opts: { id?: string } 
     placeEn: r.placeEn,
     announcedAt: r.announcedAt,
     updates: byIncident.get(r.id) ?? [],
+    origin: r.origin,
+    expiresAt: r.expiresAt,
   }));
 }
 
 export async function visibleIncidentUpdates(
   db: Db,
   now: Date,
-  since?: Date,
+  opts: { since?: Date; scenarioOnly?: boolean } = {},
 ): Promise<{ id: string; incidentId: string; update: IncidentUpdate }[]> {
   const where = [lte(incidentUpdates.at, now), lte(incidents.announcedAt, now), isNull(incidents.retractedAt)];
-  if (since !== undefined) where.push(gt(incidentUpdates.at, since));
-  const rows = await db
-    .select({ u: incidentUpdates })
-    .from(incidentUpdates)
+  if (opts.since !== undefined) where.push(gt(incidentUpdates.at, opts.since));
+  if (opts.scenarioOnly) where.push(isNotNull(incidents.scenarioId));
+  const rows = await selectUpdates(db)
     .innerJoin(incidents, eq(incidents.id, incidentUpdates.incidentId))
     .where(and(...where))
     .orderBy(asc(incidentUpdates.at), asc(incidentUpdates.id));
-  return rows.map(({ u }) => ({ id: u.id, incidentId: u.incidentId, update: toUpdate(u) }));
+  return rows.map((row) => ({ id: row.u.id, incidentId: row.u.incidentId, update: toUpdate(row) }));
 }
 
 // ------------------------------------------------------------------ writes

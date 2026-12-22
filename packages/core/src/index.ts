@@ -9,7 +9,8 @@ export { candidateServiceDates, isOnLine, runState, timeAtKm } from './live';
 export type { FeedItem, NoticeContext } from './notices';
 export { buildNotices, compareFeedItems } from './notices';
 export type { FeedEnv } from './feed';
-export { noticesFromFeed, runsStoppedBy } from './feed';
+export { noticesFromFeed } from './feed';
+export { affectedRuns, facesIncident, runsStoppedBy } from './route-impact';
 export { searchJourneys } from './search';
 export { normalizeVi } from './text';
 export type { StopChange, TimetableDiff } from './timetable-diff';
@@ -21,6 +22,7 @@ export type {
   Incident,
   IncidentDetailDto,
   IncidentKind,
+  IncidentOrigin,
   IncidentStage,
   IncidentSummaryDto,
   IncidentUpdate,
@@ -30,6 +32,7 @@ export type {
   LiveSnapshotDto,
   NoticeDto,
   NoticeKind,
+  RunBasis,
   RunDetailDto,
   RunEvent,
   RunKey,
