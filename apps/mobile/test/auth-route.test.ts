@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endedByServer, homeFor, methodFromAccounts, methodOf, needsName, routeFor } from '../src/lib/auth-route';
+import { endedByServer, homeFor, methodFromAccounts, methodOf, needsName, routeFor, pastGate } from '../src/lib/auth-route';
 
 describe('routeFor', () => {
   it('onboarding comes first, whatever the sign-in state', () => {
@@ -55,5 +55,21 @@ describe('methodFromAccounts', () => {
     expect(methodFromAccounts([{ providerId: 'google' }], {})).toBe('google');
     expect(methodFromAccounts([{ providerId: 'credential' }], { phoneNumber: '+84912345678' })).toBe('email');
     expect(methodFromAccounts(null, { phoneNumber: '+84912345678' })).toBe('phone');
+  });
+});
+
+describe('pastGate', () => {
+  it('is true once signed in and off the sign-in and onboarding screens', () => {
+    expect(pastGate('app', '/')).toBe(true);
+    expect(pastGate('app', '/train/SE1')).toBe(true);
+  });
+  it('is false while the guard is still moving the person into the app', () => {
+    expect(pastGate('app', '/auth')).toBe(false);
+    expect(pastGate('app', '/auth/verify')).toBe(false);
+    expect(pastGate('app', '/onboarding')).toBe(false);
+  });
+  it('is false when not signed in', () => {
+    expect(pastGate('auth', '/')).toBe(false);
+    expect(pastGate('onboarding', '/')).toBe(false);
   });
 });

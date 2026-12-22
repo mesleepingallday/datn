@@ -9,14 +9,14 @@ import {
 } from '@expo-google-fonts/be-vietnam-pro';
 import { PortalHost } from '@rn-primitives/portal';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ThemeProvider as NavThemeProvider, Stack } from 'expo-router';
+import { ThemeProvider as NavThemeProvider, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AuthProvider, useAuth } from '../src/state/auth';
-import { homeFor, routeFor } from '../src/lib/auth-route';
+import { homeFor, pastGate, routeFor } from '../src/lib/auth-route';
 import { ChatBubble } from '../src/components/ChatBubble';
 import { LiveBanner } from '../src/components/LiveBanner';
 import { navThemes } from '../src/design/nav-theme';
@@ -51,8 +51,8 @@ function RootStack() {
   const home = homeFor(route);
   const inApp = route === 'app';
   const back = { headerShown: true, headerBackTitle: t('common.back') };
-  // Fonts and settings are ready here; a tapped notification waits until onboarded and signed in.
-  useSystemNotifications(inApp);
+  // Fonts and settings are ready here; a tapped notification waits until the app itself is on screen.
+  useSystemNotifications(pastGate(route, usePathname()));
   return (
     <>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
@@ -91,6 +91,10 @@ function RootStack() {
 function ThemedApp({ client }: { client: QueryClient }) {
   const { scheme } = useTheme();
   const { status } = useAuth();
+  // No screens until the session is known: a guard would send a cold-start link (or a tapped
+  // notification) to sign-in and then Home. Latched, so a later re-check never unmounts the app.
+  const [sessionKnown, setSessionKnown] = useState(status !== 'loading');
+  if (!sessionKnown && status !== 'loading') setSessionKnown(true);
   // The splash stays up until the session is known (the cached one, offline, comes back at once).
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => {});
@@ -104,7 +108,7 @@ function ThemedApp({ client }: { client: QueryClient }) {
             <ChatProvider>
               <SearchDraftProvider>
                 <GateProvider>
-                  <RootStack />
+                  {sessionKnown ? <RootStack /> : null}
                   <GateOverlay />
                 </GateProvider>
                 <PortalHost />
