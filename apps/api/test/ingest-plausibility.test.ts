@@ -47,7 +47,17 @@ describe('implausibility', () => {
     expect(implausibility(current, [train(['A', 'F'], 600)])).toBe('SE1 too few stops');
   });
 
-  it('only checks the speed of a train that is new', () => {
+  it('refuses two stops in a row at the same time, the day counted', () => {
+    const stuck = train(route, 600);
+    stuck.stops[2]!.depMin = stuck.stops[1]!.depMin;
+    expect(implausibility([], [stuck])).toBe('SE1 no time between B and C');
+    // The same clock time a day later is not the same time: 600 km in 24 hours.
+    const nextDay = train(['A', 'B'], 1440);
+    nextDay.stops[1]!.km = 600;
+    expect(implausibility([], [nextDay])).toBeNull();
+  });
+
+  it('only checks a new train for what needs no earlier timetable', () => {
     expect(implausibility(current, [train(['X', 'Y'], 60, 'SE3')])).toBeNull();
   });
 });

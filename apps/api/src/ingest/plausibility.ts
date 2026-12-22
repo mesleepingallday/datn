@@ -16,6 +16,18 @@ function averageKmh(t: Train): number {
   return ((last.km - first.km) / minutes) * 60;
 }
 
+/** The first leg that takes no time: its two station codes. */
+function zeroLeg(t: Train): [string, string] | null {
+  for (const [i, to] of t.stops.entries()) {
+    const from = t.stops[i - 1];
+    if (!from) continue;
+    const left = from.dayOffset * 1440 + (from.depMin ?? from.arrMin!);
+    const reached = to.dayOffset * 1440 + (to.arrMin ?? to.depMin!);
+    if (left === reached) return [from.stationCode, to.stationCode];
+  }
+  return null;
+}
+
 function problem(next: Train, old: Train | undefined): string | null {
   if (old) {
     if (next.stops[0]!.stationCode !== old.stops[0]!.stationCode) return 'origin changed';
@@ -23,7 +35,9 @@ function problem(next: Train, old: Train | undefined): string | null {
     if (next.stops.length * 2 < old.stops.length) return 'too few stops';
   }
   const speed = averageKmh(next);
-  return speed >= MIN_KMH && speed <= MAX_KMH ? null : 'speed';
+  if (speed < MIN_KMH || speed > MAX_KMH) return 'speed';
+  const leg = zeroLeg(next);
+  return leg ? `no time between ${leg[0]} and ${leg[1]}` : null;
 }
 
 /**

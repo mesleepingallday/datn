@@ -188,6 +188,7 @@ describe('syncTimetable', () => {
     ['only the first and last row', both((t) => (t.rows = [t.rows[0]!, t.rows.at(-1)!])), /^implausible:SE\d+ too few stops$/],
     ['cut off rows', both((t) => (t.rows = t.rows.slice(0, t.rows.length - 3))), /^implausible:SE\d+ terminus changed$/],
     ['every time 00:00', both((t) => times(t).forEach((x) => Object.assign(x, { gioDi: '00:00:00', ngaySo: 0 }))), /^implausible:SE\d+ speed$/],
+    ['every time 00:00 on the right days', both((t) => times(t).forEach((x) => (x.gioDi = '00:00:00'))), /^implausible:SE\d+ no time between [A-Z]+ and [A-Z]+$/],
     ['a last stop nine days later', both((t) => Object.values(t.rows.at(-1)!.gioTaus).forEach((x) => (x.ngaySo = 9))), /^bad_format$/],
   ];
 
