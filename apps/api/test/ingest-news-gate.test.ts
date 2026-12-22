@@ -296,6 +296,34 @@ describe('gate, what the sentences around the quotes say', () => {
     expect(only('Khu gian ga Huế - ga Hương Thủy có nguy cơ sạt lở')).toEqual(rejected('not_incident'));
   });
 
+  it('refuses a forecast after the quote, unless a disruption comes before it', () => {
+    const quote = 'khu gian ga Huế - ga Hương Thủy';
+    expect(only(`Mưa to, ${quote} có nguy cơ sạt lở`, quote)).toEqual(rejected('not_incident'));
+    expect(only(`Đường sắt thông suốt, ${quote} có nguy cơ sạt lở`, quote)).toEqual(rejected('not_incident'));
+    expect(only('Sạt lở gần ga Huế, dự kiến 18h thông tuyến', 'gần ga Huế', { stage: 'handling' })).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    'Sạt lở tại ga Huế, dự kiến ngày 24/12 thông tuyến',
+    'Sạt lở tại ga Huế, dự kiến thông tuyến vào ngày 24/12/2026',
+    'Sạt lở tại ga Huế, đường sắt sẽ hoạt động trở lại sáng 23/12',
+    'Lớn nhất so với năm 2020, sạt lở tại ga Huế, dự kiến ngày 24 tháng 12 thông tuyến',
+  ])('accepts the future day of an expected reopening: "%s"', (text) => {
+    expect(only(text, text, { stage: 'handling' })).toMatchObject({ ok: true });
+    expect(only(text, 'tại ga Huế', { stage: 'handling' })).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    'Sạt lở tại ga Huế ngày 24/12',
+    'Sạt lở tại ga Huế ngày 24/12, dự kiến 18h thông tuyến',
+    'Sạt lở tại ga Huế, dự kiến ngày 24/12 phong tỏa đường sắt',
+    'Sạt lở tại ga Huế, ngày 24/12 thông tuyến',
+    'Sạt lở tại ga Huế, ngày 12/11 dự kiến thông tuyến',
+    'Tại ga Huế, dự kiến ngày 24/12 thông tuyến sau sạt lở',
+  ])('refuses a day in any other role: "%s"', (text) => {
+    expect(only(text, 'ga Huế', { stage: 'handling' })).toMatchObject({ ok: false });
+  });
+
   it('refuses an old event whose date or retrospect the quotes leave out', () => {
     expect(only('Ngày 12/11, sạt lở tại ga Huế', 'tại ga Huế')).toEqual(rejected('stale'));
     const body = 'Ngày 12/4/2024, hầm sập tại Km 1168+300, gần ga Tuy Hòa. Tàu dừng chạy.';

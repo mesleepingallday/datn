@@ -47,10 +47,13 @@ export const isNotLive = (text: string): boolean => NOT_LIVE.test(lower(text));
 const DISRUPTION = phrase(
   'sạt', 'sạt lở', 'sụt', 'trật bánh', 'trật ray', 'lật', 'ngập', 'lũ', 'mưa lớn', 'bão', 'sập', 'đổ', 'đá rơi', 'vùi lấp', 'cuốn trôi', 'xói lở',
   'tê liệt', 'phong tỏa', 'ách tắc', 'tắc', 'kẹt', 'dừng', 'chậm', 'trễ', 'va chạm', 'tông', 'đâm', 'tai nạn', 'gặp nạn', 'hư hỏng', 'hỏng', 'đứt',
-  'sự cố', 'cháy', 'gián đoạn', REOPENED,
+  'sự cố', 'cháy', 'gián đoạn',
 );
 
-export const namesDisruption = (text: string): boolean => DISRUPTION.test(lower(text));
+const REOPENING = phrase(REOPENED);
+
+/** Whether `text` names a disruption or its end. */
+export const namesDisruption = (text: string): boolean => DISRUPTION.test(lower(text)) || REOPENING.test(lower(text));
 
 const FORECAST = new RegExp(phrase('dự báo', 'nguy cơ', 'cảnh báo', 'có thể', 'dự kiến', 'kế hoạch', 'sẽ').source, 'gu');
 const TITLE_FORECAST = phrase('dự báo', 'nguy cơ', 'cảnh báo');
@@ -58,13 +61,14 @@ const PLACE = new RegExp(`${phrase('ga', 'khu gian', 'khu đoạn').source}|km ?
 
 /**
  * Whether the event is only forecast or planned: such a word stands before the
- * quote, or in it before its place or before any event. After the event it is
- * about what comes next: "Sạt lở gần ga Huế, dự kiến 18h thông tuyến".
+ * quote, before the place in it, or before any disruption in the sentence. After
+ * the disruption it is about what comes next: "Sạt lở gần ga Huế, dự kiến 18h
+ * thông tuyến".
  */
 export function isForecast({ text, start, end }: Passage): boolean {
   const s = lowerVi(text);
   const lastPlace = Math.max(-1, ...[...s.slice(start, end).matchAll(PLACE)].map((m) => start + m.index));
-  return [...s.slice(0, end).matchAll(FORECAST)].some(({ index }) => index < start || index < lastPlace || !DISRUPTION.test(s.slice(0, index)));
+  return [...s.matchAll(FORECAST)].some(({ index }) => index < start || index < lastPlace || !DISRUPTION.test(s.slice(0, index)));
 }
 
 /** Whether a title warns of an event instead of reporting one. */
@@ -111,21 +115,38 @@ function nearest(d: string, m: string, today: LocalDate): LocalDate | null {
   return dates.sort((a, b) => away(a) - away(b))[0] ?? null;
 }
 
-/** Whether `text` names a day more than two days ago or still to come, or a month or year of an earlier year. */
+const EXPECTED = phrase('dự kiến', 'dự tính', 'ước tính', 'phấn đấu', 'kế hoạch', 'sẽ');
+
+/**
+ * Whether the day at `at` in `s` is when the line is expected to reopen: its
+ * clause says so, and a disruption is named before that clause.
+ */
+function isExpectedReopening(s: string, at: number): boolean {
+  const from = Math.max(...[',', ';', '('].map((c) => s.lastIndexOf(c, at))) + 1;
+  const clause = s.slice(from).split(/[,;)]/, 1)[0]!;
+  return DISRUPTION.test(s.slice(0, from)) && EXPECTED.test(clause) && REOPENING.test(clause) && !DISRUPTION.test(clause);
+}
+
+/**
+ * Whether `text` names a day more than two days ago, a day to come (other than
+ * that of the expected reopening), or a month or year of an earlier year.
+ */
 export function namesOtherDay(text: string, today: LocalDate): boolean {
+  const s = lower(text);
   let other = false;
-  /** Days are taken out once judged: 31/12 of last year may be yesterday. */
-  const judge = (whole: string, date: LocalDate | null): string => {
+  // What has been judged is blanked, so that positions stay those in `s`.
+  const blank = (whole: string) => ' '.repeat(whole.length);
+  /** Judged as a day, not by its year: 31/12 of last year may be yesterday. */
+  const judge = (whole: string, date: LocalDate | null, at: number): string => {
     if (!date) return whole;
-    if (isOtherDay(date, today)) other = true;
-    return ' ';
+    if (isOtherDay(date, today) && !(date > today && isExpectedReopening(s, at))) other = true;
+    return blank(whole);
   };
-  const rest = lower(text)
-    .replace(COMPARED, ' ')
-    .replace(FULL_DATE, (whole, d: string, m1: string | undefined, m2: string | undefined, y: string) => judge(whole, localDate(y, (m1 ?? m2)!, d)))
-    .replace(DAY_MONTH, (whole, d1: string | undefined, m1: string | undefined, d2: string | undefined, m2: string | undefined) =>
-      judge(whole, nearest((d1 ?? d2)!, (m1 ?? m2)!, today)),
-    );
+  type Part = string | undefined;
+  const rest = s
+    .replace(COMPARED, blank)
+    .replace(FULL_DATE, (whole, d: string, m1: Part, m2: Part, y: string, at: number) => judge(whole, localDate(y, (m1 ?? m2)!, d), at))
+    .replace(DAY_MONTH, (whole, d1: Part, m1: Part, d2: Part, m2: Part, at: number) => judge(whole, nearest((d1 ?? d2)!, (m1 ?? m2)!, today), at));
   return other || [...rest.matchAll(YEAR)].some((m) => m[1]! < today.slice(0, 4));
 }
 
