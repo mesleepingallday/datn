@@ -205,23 +205,33 @@ function ownText(el: HTMLElement): string {
   return collapse(texts.map((n) => (n instanceof TextNode ? n.text : '')).join(''));
 }
 
+/** A container that only ever holds a story's body, unlike a bare <article>, which may be a card. */
+const isBodyContainer = (el: HTMLElement) =>
+  el.getAttribute('itemprop') === 'articleBody' || CONTAINER_CLASSES.some((name) => el.classList.contains(name));
+
 /** Removes noise and related boxes, rebuilding each child list once. */
 function prune(root: HTMLElement): void {
-  const headline = elements(root).find((el) => tagOf(el) === 'h1');
-  const aroundHeadline = new Set<HTMLElement>();
-  for (let el: HTMLElement | null | undefined = headline; el; el = el.parentNode) aroundHeadline.add(el);
+  const all = elements(root);
+  // The headline, the body containers and all that wraps them stay, whatever their names say.
+  const kept = new Set<HTMLElement>();
+  for (const found of [all.find((el) => tagOf(el) === 'h1'), ...all.filter(isBodyContainer)]) {
+    for (let el: HTMLElement | null | undefined = found; el && !kept.has(el); el = el.parentNode) kept.add(el);
+  }
   const related = (el: HTMLElement) =>
-    !aroundHeadline.has(el) &&
-    (/^related/i.test(el.getAttribute('type') ?? '') || RELATED_CLASS.test(el.getAttribute('class') ?? ''));
+    /^related/i.test(el.getAttribute('type') ?? '') || RELATED_CLASS.test(el.getAttribute('class') ?? '');
 
   const stack = [root];
   while (stack.length) {
     const el = stack.pop()!;
     let cut = false; // set by a "Tin liên quan" heading: what follows it belongs to that box
     el.childNodes = el.childNodes.filter((child) => {
-      if (cut) return false;
-      if (!(child instanceof HTMLElement)) return true;
-      if (NOISE.has(tagOf(child)) || related(child)) return false;
+      if (!(child instanceof HTMLElement)) return !cut;
+      if (NOISE.has(tagOf(child))) return false;
+      if (kept.has(child)) {
+        stack.push(child);
+        return true;
+      }
+      if (cut || related(child)) return false;
       if (/^(?:h[2-6]|p)$/.test(tagOf(child))) {
         const words = ownText(child);
         if (RELATED_HEADING.test(words)) {
@@ -235,10 +245,7 @@ function prune(root: HTMLElement): void {
   }
 }
 
-const isContainer = (el: HTMLElement) =>
-  tagOf(el) === 'article' ||
-  el.getAttribute('itemprop') === 'articleBody' ||
-  CONTAINER_CLASSES.some((name) => el.classList.contains(name));
+const isContainer = (el: HTMLElement) => tagOf(el) === 'article' || isBodyContainer(el);
 
 /** The outermost paragraphs and sub-headings; a card nested as its own <article> is left out. */
 function paragraphs(container: HTMLElement): HTMLElement[] {
@@ -265,7 +272,9 @@ function bodyOf(all: HTMLElement[], headline: HTMLElement | undefined): HTMLElem
     const at = all.indexOf(headline);
     const holding = found.filter((c) => elements(c.el).includes(headline));
     if (holding.length) return longest(holding.map((c) => c.ps));
-    const following = found.find((c) => c.at > at);
+    // A bare <article> between the headline and the body may be an author box.
+    const after = found.filter((c) => c.at > at);
+    const following = after.find((c) => isBodyContainer(c.el)) ?? after[0];
     if (following) return following.ps;
   }
   if (found.length) return longest(found.map((c) => c.ps));

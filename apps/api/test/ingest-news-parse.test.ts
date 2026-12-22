@@ -245,3 +245,25 @@ describe('parseRss leaves alone', () => {
     expect(one('https://example.vn/a?q=a%20b+c&utm_source=x&d=%2F&flag').url).toBe('https://example.vn/a?q=a%20b+c&d=%2F&flag');
   });
 });
+
+describe('parseArticle with wrappers named like related boxes', () => {
+  const body = '<p>Thân bài.</p>';
+
+  it.each([
+    ['a wrapper of the body', `<h1>T</h1><div class="content has-related"><div class="detail-content">${body}</div></div>`],
+    ['the body itself', `<h1>T</h1><div class="detail-content no-related">${body}</div>`],
+    ['a wrapper of an articleBody', `<h1>T</h1><div type="RelatedNews"><div itemprop="articleBody">${body}</div></div>`],
+  ])('keeps %s', (_, html) => {
+    expect(parseArticle(html).text).toBe('Thân bài.');
+  });
+
+  it('still drops a related box that holds only bare cards', () => {
+    const html = `<h1>T</h1><div class="detail-content">${body}<div class="related"><article><p>Thẻ khác.</p></article></div></div>`;
+    expect(parseArticle(html).text).toBe('Thân bài.');
+  });
+
+  it('prefers a content container after the headline to a bare <article>', () => {
+    const html = `<h1>T</h1><article><p>Tác giả A</p></article><div class="detail-content">${body}</div>`;
+    expect(parseArticle(html).text).toBe('Thân bài.');
+  });
+});
