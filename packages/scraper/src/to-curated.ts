@@ -3,6 +3,13 @@ import type { StationInput } from '@vr/db';
 
 export type RawStop = { maGa: string; tenGa: string; km: number; gioDi: string; ngaySo: number };
 export type RawTrain = { source: string; train: string; chieu: 'L' | 'C'; stops: RawStop[] };
+/** One row of the official table: a station and the trains that stop there. */
+export type RawRow = {
+  maGa: string;
+  tenGa: string;
+  km: number;
+  gioTaus: Record<string, Pick<RawStop, 'gioDi' | 'ngaySo'>>;
+};
 export type StationCoord = {
   code: string;
   nameVi: string;
@@ -32,6 +39,22 @@ export function minutes(hhmmss: string): number {
   const m = /^(\d{2}):(\d{2}):00$/.exec(hhmmss);
   if (!m) throw new Error(`invalid time "${hhmmss}" (seconds must be 00)`);
   return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/** Splits one direction of the official table into its trains. */
+export function rawTrainsOf(
+  table: { chieu: 'L' | 'C'; macTaus: string[]; rows: RawRow[] },
+  source: string,
+): RawTrain[] {
+  return table.macTaus.map((train) => ({
+    source,
+    train,
+    chieu: table.chieu,
+    stops: table.rows.flatMap((row) => {
+      const time = row.gioTaus[train];
+      return time ? [{ maGa: row.maGa, tenGa: row.tenGa, km: row.km, ...time }] : [];
+    }),
+  }));
 }
 
 export function convertGiotaugiave(
