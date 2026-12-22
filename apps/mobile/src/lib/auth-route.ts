@@ -29,6 +29,14 @@ export function homeFor(route: AppRoute): '/onboarding' | '/auth' | '/auth/name'
 }
 
 /**
+ * Signed in and already off the sign-in and onboarding screens. The moment sign-in completes the
+ * guard still has to redirect to Home, which would replace anything opened before it.
+ */
+export function pastGate(route: AppRoute, pathname: string): boolean {
+  return route === 'app' && !/^\/(auth|onboarding)(\/|$)/.test(pathname);
+}
+
+/**
  * A phone account is created with its number as the name; until the person gives a real one it
  * "needs a name". Email and Google accounts always have one.
  */

@@ -20,7 +20,7 @@ export const train: Translations = {
   after_one: '{{count}} later stop',
   after_other: '{{count}} later stops',
   collapse: 'Collapse',
-  here: 'Train is here · km {{km}}',
+  here: 'Train is here · {{km}}',
   openStation: 'Open {{name}} station',
   bookingTitle: 'Book on the official site',
   bookingBody: "You'll finish booking on dsvn.vn: choose {{from}} → {{to}}, {{date}}, train {{code}}.",

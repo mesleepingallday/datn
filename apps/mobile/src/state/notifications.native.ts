@@ -70,8 +70,6 @@ export function openNotificationSettings(): void {
 /** Mount once inside the root stack: posts alerts, clears them on epoch change, opens tapped runs. */
 /** `inApp`: onboarded and signed in; a tapped run waits for it so the sign-in guard cannot drop it. */
 export function useSystemNotifications(inApp: boolean): void {
-  const shown = useRef(new Set<string>());
-
   useFollowedAlerts(
     (alert) => {
       // One notification per run: the run key as identifier replaces the previous one in place.
@@ -79,14 +77,10 @@ export function useSystemNotifications(inApp: boolean): void {
         identifier: alert.runKey,
         content: { title: alert.title, body: alert.body, data: alertData(alert) },
         trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
-      })
-        .then(() => shown.current.add(alert.runKey))
-        .catch(() => {});
+      }).catch(() => {});
     },
-    () => {
-      for (const id of shown.current) Notifications.dismissNotificationAsync(id).catch(() => {});
-      shown.current.clear();
-    },
+    // Every notification this app posts is a run alert, including ones from before a restart.
+    () => void Notifications.dismissAllNotificationsAsync().catch(() => {}),
   );
 
   // A tap (also the one that cold-started the app) opens the run, once onboarded and signed in.
