@@ -31,3 +31,5 @@ export const SOURCES: readonly Source[] = [
   { id: 'baochinhphu', name: 'Báo Chính phủ', kind: 'rss', url: 'https://baochinhphu.vn/rss', hosts: withWww('baochinhphu.vn'), everyMs: RSS_EVERY },
   { id: 'vr', name: 'Đường sắt Việt Nam', kind: 'html', url: 'https://vr.com.vn/', hosts: withWww('vr.com.vn'), everyMs: 30 * MINUTE },
 ];
+
+export const TIMETABLE_SOURCE = SOURCES.find((s) => s.kind === 'timetable')!;

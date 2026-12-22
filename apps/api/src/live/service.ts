@@ -2,8 +2,8 @@
  * Live status read model (docs/adr/0003-live-status-simulated-feed.md).
  *
  * Static data (stations, trains, the line and its track) is loaded once per
- * service. Every answer is computed from the operations feed visible at
- * `now()`: only rows with `at <= now` (incidents: `announced_at <= now`), so
+ * service, and again after `reloadStatics`. Every answer is computed from the
+ * operations feed visible at `now()`: only rows with `at <= now` (incidents: `announced_at <= now`), so
  * stage, active flag, clear estimates, affected runs and notices never depend
  * on rows written ahead of time. The epoch is the one exception (see
  * `storedScenarioId`).
@@ -109,16 +109,18 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
 
   let statics: Promise<Statics> | null = null;
   function loadStatics(): Promise<Statics> {
-    statics ??= (async () => {
+    if (statics) return statics;
+    const loading = (async () => {
       const [stations, trains, points] = await Promise.all([listStations(db), listTrains(db), listLinePoints(db)]);
       const line = lineOrder(trains, stations);
       const track = points.length >= 2 ? points : trackFromStations(line);
       return { trains, byCode: new Map(trains.map((t) => [t.code, t])), line, track };
     })().catch((err: unknown) => {
-      statics = null; // retry on the next request
+      if (statics === loading) statics = null; // retry on the next request
       throw err;
     });
-    return statics;
+    statics = loading;
+    return loading;
   }
 
   async function loadFeed(at: Date): Promise<Feed> {
@@ -253,6 +255,11 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
 
   return {
     epoch,
+
+    /** Call after the timetable changed: the next read loads it again. A load in progress serves only its own readers. */
+    reloadStatics(): void {
+      statics = null;
+    },
 
     async clock(): Promise<ClockDto> {
       return { now: now().toISOString(), demo: clock?.demo ?? false, speed: clock?.speed ?? 1, epoch: await epoch() };

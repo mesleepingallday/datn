@@ -1,11 +1,11 @@
 import type { Train } from '@vr/core';
-import { and, eq } from 'drizzle-orm';
-import type { Tx } from './client';
+import { and, desc, eq } from 'drizzle-orm';
+import type { Db, Tx } from './client';
 import { listStations, type StationInput } from './queries';
 import { timetableVersions } from './schema';
 import { seedInTransaction } from './seed';
 
-// Everything here takes a transaction: a version may only change together with the data it describes.
+// Every write takes a transaction: a version may only change together with the data it describes.
 
 export type TimetableVersion = typeof timetableVersions.$inferSelect;
 
@@ -19,6 +19,18 @@ export async function findVersion(
     .select()
     .from(timetableVersions)
     .where(and(eq(timetableVersions.sourceId, sourceId), eq(timetableVersions.status, status)));
+  return rows[0] ?? null;
+}
+
+/** The version last seen with this status, without the raw data. For reports. */
+export async function latestVersion(db: Db, sourceId: string, status: TimetableVersion['status']) {
+  const { id, diff, rejectReason, fetchedAt, lastSeenAt } = timetableVersions;
+  const rows = await db
+    .select({ id, status: timetableVersions.status, diff, rejectReason, fetchedAt, lastSeenAt })
+    .from(timetableVersions)
+    .where(and(eq(timetableVersions.sourceId, sourceId), eq(timetableVersions.status, status)))
+    .orderBy(desc(lastSeenAt))
+    .limit(1);
   return rows[0] ?? null;
 }
 
