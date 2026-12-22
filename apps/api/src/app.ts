@@ -180,7 +180,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   registerDataStatusRoute(app, db);
   if (clock) {
     registerOpsRoutes(app, { db, live, clock, bus, opsKey }); // checks the key for all of /ops/*
-    registerIngestOpsRoutes(app, { db, ingest: opts.ingest });
+    registerIngestOpsRoutes(app, { db, ingest: opts.ingest, live, bus });
   }
 
   app.post('/chat', requireSession(auth), async (c) => {

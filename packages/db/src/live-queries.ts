@@ -1,11 +1,12 @@
 import type { Incident, IncidentKind, IncidentStage, IncidentUpdate, LinePoint, RunEvent } from '@vr/core';
-import { and, asc, eq, gt, inArray, isNotNull, lte, max } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, or } from 'drizzle-orm';
 import type { Db } from './client';
 import { demoClock, incidentUpdates, incidents, linePoints, runEvents } from './schema';
 
 /**
  * Every read here takes `now` and never returns rows dated after it: scenario
  * rows are written ahead of time and become visible as the clock passes them.
+ * Nor do they return a retracted incident, its updates or its run events.
  */
 
 export type VisibleRunEvent = { id: string; trainCode: string; serviceDate: string; event: RunEvent };
@@ -23,7 +24,8 @@ function toRunEvent(r: RunEventRow): RunEvent {
 }
 
 export async function visibleRunEvents(db: Db, now: Date, filter: RunEventFilter = {}): Promise<VisibleRunEvent[]> {
-  const where = [lte(runEvents.at, now)];
+  const retracted = db.select({ id: incidents.id }).from(incidents).where(isNotNull(incidents.retractedAt));
+  const where = [lte(runEvents.at, now), or(isNull(runEvents.incidentId), notInArray(runEvents.incidentId, retracted))];
   if (filter.trainCode !== undefined) where.push(eq(runEvents.trainCode, filter.trainCode));
   if (filter.serviceDate !== undefined) where.push(eq(runEvents.serviceDate, filter.serviceDate));
   if (filter.since !== undefined) where.push(gt(runEvents.at, filter.since));
@@ -48,7 +50,7 @@ function toUpdate(r: UpdateRow): IncidentUpdate {
 }
 
 export async function visibleIncidents(db: Db, now: Date, opts: { id?: string } = {}): Promise<Incident[]> {
-  const where = [lte(incidents.announcedAt, now)];
+  const where = [lte(incidents.announcedAt, now), isNull(incidents.retractedAt)];
   if (opts.id !== undefined) where.push(eq(incidents.id, opts.id));
   const rows = await db
     .select()
@@ -94,7 +96,7 @@ export async function visibleIncidentUpdates(
   now: Date,
   since?: Date,
 ): Promise<{ id: string; incidentId: string; update: IncidentUpdate }[]> {
-  const where = [lte(incidentUpdates.at, now), lte(incidents.announcedAt, now)];
+  const where = [lte(incidentUpdates.at, now), lte(incidents.announcedAt, now), isNull(incidents.retractedAt)];
   if (since !== undefined) where.push(gt(incidentUpdates.at, since));
   const rows = await db
     .select({ u: incidentUpdates })

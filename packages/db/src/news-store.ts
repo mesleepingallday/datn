@@ -1,0 +1,295 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { INCIDENT_STAGES, type Incident, type IncidentKind, type IncidentStage, type LocalDate, type RunEvent } from '@vr/core';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import type { Db, Tx } from './client';
+import { incidents, incidentUpdates, newsItems, runEvents, sources } from './schema';
+
+/** News articles and the incidents published from them, with no human review. */
+
+export type NewsItem = typeof newsItems.$inferSelect;
+
+/** What an article says about an incident, as the checks accepted it. */
+export type NewsDraft = Pick<Incident, 'kind' | 'km' | 'kmEnd' | 'placeVi' | 'placeEn'> & { stage: IncidentStage };
+
+export type NewsDelay = { trainCode: string; serviceDate: LocalDate; delayMin: number };
+
+/** Why an accepted article changed nothing. */
+export type IgnoredWhy = 'retracted' | 'older' | 'earlier_stage' | 'already_over' | 'repeat';
+
+export type PublishResult =
+  | { action: 'created' | 'updated'; incidentId: string }
+  /** `incidentId`: the incident that made it so, if there is one. */
+  | { action: 'ignored'; incidentId: string | null; why: IgnoredWhy };
+
+/** The kinds as the app names them (`incident.kind` in its i18n files). */
+export const KIND_NAMES: Record<IncidentKind, { vi: string; en: string }> = {
+  heavy_rain: { vi: 'Mưa lớn', en: 'Heavy rain' },
+  flooding: { vi: 'Ngập lụt', en: 'Flooding' },
+  fallen_tree: { vi: 'Cây đổ', en: 'Fallen tree' },
+  landslide: { vi: 'Sạt lở', en: 'Landslide' },
+  technical: { vi: 'Sự cố kỹ thuật', en: 'Technical fault' },
+  other: { vi: 'Sự cố khác', en: 'Other incident' },
+};
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** Reports at most this far apart are about one incident. */
+const MERGE_M = 5_000;
+/** Once the line has been open this long, news of a blockage is a new incident. */
+const REOPENED_MS = 6 * HOUR;
+
+const hash8 = (...parts: unknown[]): string => createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 8);
+
+// --------------------------------------------------------------- articles
+
+/**
+ * Stores an article to be processed. A known one goes back to pending when its
+ * content changed, unless its incident was retracted: an edit must not undo that.
+ */
+export async function upsertNewsItem(
+  db: Db,
+  item: Pick<NewsItem, 'id' | 'sourceId' | 'url' | 'title' | 'publishedAt' | 'dateOnly' | 'contentHash' | 'firstSeenAt'>,
+): Promise<void> {
+  const { title, publishedAt, contentHash } = item;
+  await db
+    .insert(newsItems)
+    .values({ ...item, status: 'pending' })
+    .onConflictDoUpdate({
+      target: newsItems.id,
+      set: { title, publishedAt, contentHash, status: 'pending', attempts: 0, reason: null, extraction: null, processedAt: null },
+      setWhere: sql`${newsItems.contentHash} is distinct from ${contentHash} and not exists (
+        select 1 from ${incidents} where ${incidents.id} = ${newsItems.incidentId} and ${incidents.retractedAt} is not null
+      )`,
+    });
+}
+
+/** The source's articles that still have to be processed, oldest first. */
+export async function pendingNews(db: Db, sourceId: string): Promise<NewsItem[]> {
+  return db
+    .select()
+    .from(newsItems)
+    .where(and(eq(newsItems.sourceId, sourceId), eq(newsItems.status, 'pending')))
+    .orderBy(asc(sql`coalesce(${newsItems.publishedAt}, ${newsItems.firstSeenAt})`), asc(newsItems.id));
+}
+
+export async function updateNewsItem(
+  db: Db,
+  id: string,
+  patch: Partial<Pick<NewsItem, 'status' | 'reason' | 'extraction' | 'attempts' | 'publishedAt' | 'processedAt'>>,
+): Promise<void> {
+  await db.update(newsItems).set(patch).where(eq(newsItems.id, id));
+}
+
+/** The `limit` articles handled last, and every article behind an incident still shown. Newest first. */
+export async function recentNews(db: Db, limit: number, now: Date) {
+  const { id, title, status, reason, incidentId, publishedAt, firstSeenAt } = newsItems;
+  const handledAt = sql`coalesce(${newsItems.processedAt}, ${firstSeenAt})`;
+  const latest = await db.select({ id }).from(newsItems).orderBy(desc(handledAt), desc(id)).limit(limit);
+  return db
+    .select({ id, source: sources.name, title, status, reason, incidentId, publishedAt, firstSeenAt })
+    .from(newsItems)
+    .innerJoin(sources, eq(sources.id, newsItems.sourceId))
+    .leftJoin(incidents, eq(incidents.id, incidentId))
+    .where(or(inArray(id, latest.map((n) => n.id)), and(isNull(incidents.retractedAt), gt(incidents.expiresAt, now))))
+    .orderBy(desc(handledAt), desc(id));
+}
+
+// -------------------------------------------------------------- incidents
+
+/** A point or section of the line, in metres. */
+type Section = { kmM: number; kmEndM: number | null };
+
+/** Metres between two sections; 0 when they touch or overlap. */
+function gapM(a: Section, b: Section): number {
+  return Math.max(0, a.kmM - (b.kmEndM ?? b.kmM), b.kmM - (a.kmEndM ?? a.kmM));
+}
+
+const rank = (stage: IncidentStage): number => INCIDENT_STAGES.indexOf(stage);
+
+type Match = {
+  id: string;
+  gap: number;
+  announcedAt: Date;
+  stage: IncidentStage;
+  /** When the line was first reported open. */
+  reopenedAt: Date | null;
+  /** When the newest other article attached to it was published. */
+  latestArticleAt: Date | null;
+};
+
+/** The news incidents at the place of `section` that have not expired, nearest first, then newest. */
+async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date): Promise<Match[]> {
+  const rows = await tx
+    .select()
+    .from(incidents)
+    .where(and(eq(incidents.origin, 'news'), isNull(incidents.retractedAt), gt(incidents.expiresAt, now)));
+  const near = rows.filter((r) => gapM(r, section) <= MERGE_M);
+  const matches: Match[] = [];
+  for (const { id, kmM, kmEndM, announcedAt } of near) {
+    const updates = await tx.select().from(incidentUpdates).where(eq(incidentUpdates.incidentId, id)).orderBy(asc(incidentUpdates.at));
+    const articles = await tx
+      .select({ publishedAt: newsItems.publishedAt })
+      .from(newsItems)
+      .where(and(eq(newsItems.incidentId, id), ne(newsItems.id, newsItemId), isNotNull(newsItems.publishedAt)))
+      .orderBy(desc(newsItems.publishedAt))
+      .limit(1);
+    matches.push({
+      id,
+      gap: gapM({ kmM, kmEndM }, section),
+      announcedAt,
+      // Stages only move forward, so the furthest is the current one.
+      stage: INCIDENT_STAGES[Math.max(0, ...updates.map((u) => rank(u.stage)))]!,
+      reopenedAt: updates.find((u) => rank(u.stage) >= rank('reopened'))?.at ?? null,
+      latestArticleAt: articles[0]?.publishedAt ?? null,
+    });
+  }
+  return matches.sort((a, b) => a.gap - b.gap || b.announcedAt.getTime() - a.announcedAt.getTime());
+}
+
+/** The incident whose retraction forbids publishing this article, if any. */
+async function retractedFor(tx: Tx, section: Section, incidentId: string | null, now: Date) {
+  const rows = await tx.select().from(incidents).where(and(eq(incidents.origin, 'news'), isNotNull(incidents.retractedAt)));
+  return {
+    own: rows.find((r) => r.id === incidentId)?.id ?? null,
+    near: rows.find((r) => now.getTime() - r.retractedAt!.getTime() < DAY && gapM(r, section) <= MERGE_M)?.id ?? null,
+  };
+}
+
+/** The runs whose last reported delay is not already the one given. */
+async function newDelays(tx: Tx, runs: readonly NewsDelay[]): Promise<NewsDelay[]> {
+  const fresh: NewsDelay[] = [];
+  for (const run of runs) {
+    const [last] = await tx
+      .select({ delayMin: runEvents.delayMin })
+      .from(runEvents)
+      .where(
+        and(
+          isNotNull(runEvents.newsItemId),
+          eq(runEvents.kind, 'delay'),
+          eq(runEvents.trainCode, run.trainCode),
+          eq(runEvents.serviceDate, run.serviceDate),
+        ),
+      )
+      .orderBy(desc(runEvents.at))
+      .limit(1);
+    if (last?.delayMin !== run.delayMin) fresh.push(run);
+  }
+  return fresh;
+}
+
+/**
+ * Publishes what a stored article says: a new incident, or an update of the
+ * one already reported at that place. Its texts come from fixed templates, the
+ * source's name and the article's title. Everything is dated `now`, when the
+ * system learned it. Writes all or nothing; when it ignores the article it
+ * writes nothing.
+ */
+export async function publishNews(
+  db: Db,
+  input: { newsItemId: string; draft: NewsDraft; runs: readonly NewsDelay[]; publishedAt: Date; now: Date },
+): Promise<PublishResult> {
+  const { newsItemId, draft, publishedAt, now } = input;
+  const section: Section = { kmM: Math.round(draft.km * 1000), kmEndM: draft.kmEnd === null ? null : Math.round(draft.kmEnd * 1000) };
+  const ignored = (why: IgnoredWhy, incidentId: string | null): PublishResult => ({ action: 'ignored', incidentId, why });
+
+  return db.transaction(async (tx): Promise<PublishResult> => {
+    const [article] = await tx
+      .select({ title: newsItems.title, source: sources.name, incidentId: newsItems.incidentId })
+      .from(newsItems)
+      .innerJoin(sources, eq(sources.id, newsItems.sourceId))
+      .where(eq(newsItems.id, newsItemId));
+    if (!article) throw new Error(`Unknown news item: ${newsItemId}`);
+
+    const retracted = await retractedFor(tx, section, article.incidentId, now);
+    if (retracted.own) return ignored('retracted', retracted.own);
+
+    const isEarlier = (m: Match) => rank(draft.stage) < rank(m.stage);
+    /** Finished, so that this article must be about something new. */
+    const isOver = (m: Match) =>
+      m.stage === 'normal' || (isEarlier(m) && m.reopenedAt !== null && now.getTime() - m.reopenedAt.getTime() > REOPENED_MS);
+    const matches = await matchesAt(tx, section, newsItemId, now);
+    const match = matches.find((m) => !isOver(m));
+
+    const older = (match ? [match] : matches).find((m) => m.latestArticleAt !== null && publishedAt < m.latestArticleAt);
+    if (older) return ignored('older', older.id);
+    if (match && isEarlier(match)) return ignored('earlier_stage', match.id);
+    if (!match && retracted.near) return ignored('retracted', retracted.near);
+    if (!match && rank(draft.stage) >= rank('reopened')) return ignored('already_over', matches[0]?.id ?? null);
+
+    const incidentId = match?.id ?? `news-${randomUUID().slice(0, 8)}`;
+    const updateId = `news-${newsItemId}-${hash8(incidentId, draft.stage, article.title)}`;
+    const [known] = await tx.select({ id: incidentUpdates.id }).from(incidentUpdates).where(eq(incidentUpdates.id, updateId));
+    const delays = await newDelays(tx, input.runs);
+    if (known && delays.length === 0) return ignored('repeat', incidentId);
+
+    const expiresAt = new Date(now.getTime() + DAY);
+    if (match) await tx.update(incidents).set({ expiresAt }).where(eq(incidents.id, incidentId));
+    else {
+      const kind = KIND_NAMES[draft.kind];
+      await tx.insert(incidents).values({
+        id: incidentId,
+        kind: draft.kind,
+        ...section,
+        titleVi: `${kind.vi}, ${draft.placeVi}`,
+        titleEn: `${kind.en}, ${draft.placeEn}`,
+        placeVi: draft.placeVi,
+        placeEn: draft.placeEn,
+        announcedAt: now,
+        origin: 'news',
+        expiresAt,
+      });
+    }
+    if (!known) {
+      await tx.insert(incidentUpdates).values({
+        id: updateId,
+        incidentId,
+        at: now,
+        stage: draft.stage,
+        messageVi: `Theo ${article.source}: ${article.title}`,
+        messageEn: `According to ${article.source} (in Vietnamese): ${article.title}`,
+        newsItemId,
+      });
+    }
+    for (const { trainCode, serviceDate, delayMin } of delays) {
+      await tx.insert(runEvents).values({
+        id: `news-${newsItemId}-${hash8(trainCode, serviceDate, delayMin, now)}`,
+        trainCode,
+        serviceDate,
+        at: now,
+        kind: 'delay',
+        delayMin,
+        incidentId,
+        newsItemId,
+      });
+    }
+    await tx
+      .update(newsItems)
+      .set({ status: 'published', reason: null, incidentId, publishedAt, processedAt: now })
+      .where(eq(newsItems.id, newsItemId));
+    return { action: match ? 'updated' : 'created', incidentId };
+  });
+}
+
+/** Withdraws a news incident and the delays reported with it. False when there is none with this id to withdraw. */
+export async function retractIncident(db: Db, incidentId: string, now: Date): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(incidents)
+      .set({ retractedAt: now })
+      .where(and(eq(incidents.id, incidentId), eq(incidents.origin, 'news'), isNull(incidents.retractedAt)))
+      .returning({ id: incidents.id });
+    if (rows.length === 0) return false;
+    await tx.delete(runEvents).where(eq(runEvents.incidentId, incidentId));
+    return true;
+  });
+}
+
+/** The delays that news reported for a train up to `now`, without the rows of a scenario. */
+export async function newsRunEvents(db: Db, trainCode: string, now: Date): Promise<{ serviceDate: LocalDate; event: RunEvent }[]> {
+  const rows = await db
+    .select()
+    .from(runEvents)
+    .where(and(isNotNull(runEvents.newsItemId), eq(runEvents.kind, 'delay'), eq(runEvents.trainCode, trainCode), lte(runEvents.at, now)))
+    .orderBy(asc(runEvents.at));
+  return rows.map((r) => ({ serviceDate: r.serviceDate, event: { kind: 'delay', at: r.at, delayMin: r.delayMin ?? 0 } }));
+}

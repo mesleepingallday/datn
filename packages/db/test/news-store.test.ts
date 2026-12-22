@@ -1,0 +1,309 @@
+import { eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  createDb,
+  incidents,
+  incidentUpdates,
+  insertIncident,
+  insertRunEvents,
+  KIND_NAMES,
+  migrate,
+  newsItems,
+  newsRunEvents,
+  pendingNews,
+  publishNews,
+  recentNews,
+  retractIncident,
+  runEvents,
+  updateNewsItem,
+  upsertNewsItem,
+  upsertSource,
+  visibleIncidents,
+  visibleIncidentUpdates,
+  visibleRunEvents,
+  type Db,
+  type NewsDraft,
+} from '../src/index';
+
+const MIN = 60_000;
+const t0 = new Date('2026-12-22T03:00:00Z');
+/** `min` minutes after the first report. */
+const at = (min: number) => new Date(t0.getTime() + min * MIN);
+
+const draft = (over: Partial<NewsDraft> = {}): NewsDraft => ({
+  kind: 'landslide',
+  stage: 'handling',
+  km: 765.2,
+  kmEnd: null,
+  placeVi: 'khu vực ga Lăng Cô',
+  placeEn: 'near Lăng Cô station',
+  ...over,
+});
+
+let db: Db;
+
+const item = (id: string, over: Partial<Parameters<typeof upsertNewsItem>[1]> = {}) =>
+  upsertNewsItem(db, {
+    id,
+    sourceId: 'tuoitre',
+    url: `https://tuoitre.vn/${id}`,
+    title: `Bài ${id}`,
+    publishedAt: t0,
+    dateOnly: false,
+    contentHash: `hash ${id}`,
+    firstSeenAt: t0,
+    ...over,
+  });
+
+type Input = Parameters<typeof publishNews>[1];
+/** Publishes item `id` `min` minutes after the first report; the article is 5 minutes older. */
+const publish = (id: string, min: number, over: Partial<NewsDraft> = {}, input: Partial<Input> = {}) =>
+  publishNews(db, { newsItemId: id, draft: draft(over), runs: [], publishedAt: at(min - 5), now: at(min), ...input });
+
+const rows = async () => ({
+  incidents: await db.select().from(incidents),
+  updates: await db.select().from(incidentUpdates).orderBy(incidentUpdates.at),
+  events: await db.select().from(runEvents).orderBy(runEvents.at),
+});
+
+beforeEach(async () => {
+  db = await createDb('pglite:memory');
+  await migrate(db);
+  await upsertSource(db, { id: 'tuoitre', name: 'Tuổi Trẻ', kind: 'rss', url: 'https://tuoitre.vn/rss' });
+  await upsertSource(db, { id: 'vnexpress', name: 'VnExpress', kind: 'rss', url: 'https://vnexpress.net/rss' });
+  for (const id of ['a', 'b', 'c', 'd']) await item(id, id === 'b' ? { sourceId: 'vnexpress' } : {});
+}, 30_000);
+
+describe('publishNews', () => {
+  it('creates an incident with fixed texts, dated when the system learned it', async () => {
+    const r = await publish('a', 0);
+    expect(r).toEqual({ action: 'created', incidentId: expect.stringMatching(/^news-/) });
+    const { incidents: [incident], updates } = await rows();
+    expect(incident).toMatchObject({
+      id: r.incidentId,
+      origin: 'news',
+      scenarioId: null,
+      kmM: 765200,
+      kmEndM: null,
+      titleVi: 'Sạt lở, khu vực ga Lăng Cô',
+      titleEn: 'Landslide, near Lăng Cô station',
+      announcedAt: t0,
+      expiresAt: at(24 * 60),
+      retractedAt: null,
+    });
+    expect(updates).toEqual([
+      {
+        id: expect.stringMatching(/^news-a-[0-9a-f]{8}$/),
+        incidentId: r.incidentId,
+        at: t0,
+        stage: 'handling',
+        messageVi: 'Theo Tuổi Trẻ: Bài a',
+        messageEn: 'According to Tuổi Trẻ (in Vietnamese): Bài a',
+        expectedClearAt: null,
+        newsItemId: 'a',
+      },
+    ]);
+    const [news] = await db.select().from(newsItems).where(eq(newsItems.id, 'a'));
+    expect(news).toMatchObject({ status: 'published', incidentId: r.incidentId, publishedAt: at(-5), processedAt: t0 });
+  });
+
+  it('merges two outlets within 5 km into one incident', async () => {
+    const first = await publish('a', 0);
+    expect(await publish('b', 30, { km: 767, placeVi: 'Km 767+000' })).toEqual({ action: 'updated', incidentId: first.incidentId });
+    const r = await rows();
+    expect(r.incidents).toHaveLength(1);
+    expect(r.incidents[0]).toMatchObject({ kmM: 765200, titleVi: 'Sạt lở, khu vực ga Lăng Cô', expiresAt: at(30 + 24 * 60) });
+    expect(r.updates.map((u) => u.messageVi)).toEqual(['Theo Tuổi Trẻ: Bài a', 'Theo VnExpress: Bài b']);
+  });
+
+  it('measures the gap between sections: 5 km merges, a metre more does not', async () => {
+    const first = await publish('a', 0, { km: 700, kmEnd: 710 });
+    expect(await publish('b', 10, { km: 715, kmEnd: 720 })).toMatchObject({ action: 'updated', incidentId: first.incidentId });
+    expect(await publish('c', 20, { km: 715.001 })).toMatchObject({ action: 'created' });
+    expect(await publish('d', 30, { km: 705 })).toMatchObject({ action: 'updated', incidentId: first.incidentId });
+  });
+
+  it('merges into the nearest of several, then the newest', async () => {
+    const south = await publish('a', 0, { km: 706 });
+    const north = await publish('b', 10, { km: 700 });
+    expect(await publish('c', 20, { km: 704 })).toMatchObject({ incidentId: south.incidentId });
+    expect(await publish('d', 30, { km: 703 })).toMatchObject({ incidentId: north.incidentId });
+  });
+
+  it('only moves the stage forward', async () => {
+    await publish('a', 0, { stage: 'handling' });
+    await publish('b', 60, { stage: 'reopened' });
+    expect(await publish('c', 70)).toEqual({ action: 'ignored', incidentId: expect.any(String), why: 'earlier_stage' });
+    expect((await rows()).updates).toHaveLength(2);
+  });
+
+  it('starts a new incident when the line has been open for more than 6 hours', async () => {
+    const first = await publish('a', 0, { stage: 'handling' });
+    await publish('b', 60, { stage: 'reopened' });
+    expect(await publish('c', 60 + 360)).toMatchObject({ action: 'ignored' });
+    const second = await publish('c', 60 + 420, { km: 766 });
+    expect(second.action).toBe('created');
+    expect(second.incidentId).not.toBe(first.incidentId);
+    // The first is nearer, but over: this belongs to the second, and is not a third.
+    expect(await publish('d', 60 + 430)).toEqual({ action: 'updated', incidentId: second.incidentId });
+  });
+
+  it('ignores an article older than the newest one attached', async () => {
+    const first = await publish('a', 60);
+    expect(await publish('b', 70, { stage: 'reopened' }, { publishedAt: at(54) })).toEqual({
+      action: 'ignored',
+      incidentId: first.incidentId,
+      why: 'older',
+    });
+    expect(await publish('b', 70, {}, { publishedAt: at(55) })).toMatchObject({ action: 'updated' });
+  });
+
+  it('does not let an older article bring back an incident that is over', async () => {
+    await publish('a', 0);
+    await publish('b', 60, { stage: 'normal' });
+    expect(await publish('c', 70, {}, { publishedAt: at(50) })).toMatchObject({ action: 'ignored', why: 'older' });
+    expect(await publish('d', 80)).toMatchObject({ action: 'created' });
+  });
+
+  it('adds nothing for the same article and content', async () => {
+    await publish('a', 0, {}, { runs: [{ trainCode: 'SE1', serviceDate: '2026-12-21', delayMin: 45 }] });
+    const before = await rows();
+    expect(await publish('a', 10, {}, { runs: [{ trainCode: 'SE1', serviceDate: '2026-12-21', delayMin: 45 }] })).toMatchObject({
+      action: 'ignored',
+      why: 'repeat',
+    });
+    expect(await rows()).toEqual(before);
+  });
+
+  it('adds an update when the article got a new title', async () => {
+    await publish('a', 0);
+    await item('a', { title: 'Bài a (cập nhật)', contentHash: 'new' });
+    expect(await publish('a', 10)).toMatchObject({ action: 'updated' });
+    expect((await rows()).updates.map((u) => u.messageVi)).toEqual(['Theo Tuổi Trẻ: Bài a', 'Theo Tuổi Trẻ: Bài a (cập nhật)']);
+  });
+
+  it.each(['reopened', 'normal'] as const)('does not create an incident that is already %s', async (stage) => {
+    expect(await publish('a', 0, { stage })).toEqual({ action: 'ignored', incidentId: null, why: 'already_over' });
+    expect((await rows()).incidents).toEqual([]);
+  });
+
+  it('leaves expired and scenario incidents alone', async () => {
+    await insertIncident(db, { ...draft(), id: 's', titleVi: '', titleEn: '', announcedAt: t0, scenarioId: 'x' });
+    const first = await publish('a', 0);
+    expect(first.action).toBe('created');
+    expect(await publish('b', 24 * 60)).toMatchObject({ action: 'created' });
+  });
+
+  it('writes a delay once, and again when it changes', async () => {
+    const run = (delayMin: number) => ({ runs: [{ trainCode: 'SE1', serviceDate: '2026-12-21', delayMin }] });
+    const { incidentId } = await publish('a', 0, {}, run(45));
+    await publish('b', 10, {}, run(45));
+    await publish('c', 20, {}, run(60));
+    const { events } = await rows();
+    expect(events).toMatchObject([
+      { trainCode: 'SE1', serviceDate: '2026-12-21', kind: 'delay', delayMin: 45, at: t0, incidentId, newsItemId: 'a', scenarioId: null },
+      { delayMin: 60, at: at(20), incidentId, newsItemId: 'c' },
+    ]);
+    expect(await newsRunEvents(db, 'SE1', at(10))).toEqual([{ serviceDate: '2026-12-21', event: { kind: 'delay', at: t0, delayMin: 45 } }]);
+  });
+
+  it('adds the delay that an edited article gained, without a second update', async () => {
+    await publish('a', 0);
+    const runs = [{ trainCode: 'SE1', serviceDate: '2026-12-21', delayMin: 45 }];
+    expect(await publish('a', 10, {}, { runs })).toMatchObject({ action: 'updated' });
+    const r = await rows();
+    expect([r.updates.length, r.events.length]).toEqual([1, 1]);
+  });
+
+  it('writes nothing when one part fails', async () => {
+    const runs = [{ trainCode: 'SE1', serviceDate: '2026-12-21', delayMin: Number.NaN }];
+    await expect(publish('a', 0, {}, { runs })).rejects.toThrow();
+    const r = await rows();
+    expect([r.incidents, r.updates, r.events]).toEqual([[], [], []]);
+    expect(await pendingNews(db, 'tuoitre')).toHaveLength(3);
+  });
+
+  it('names the kinds as the app does', async () => {
+    const kinds = async (lang: string) => {
+      const url = new URL(`../../../apps/mobile/src/lib/i18n/${lang}/incident.ts`, import.meta.url).href;
+      return ((await import(/* @vite-ignore */ url)) as { incident: { kind: Record<string, string> } }).incident.kind;
+    };
+    const [vi, en] = [await kinds('vi'), await kinds('en')];
+    expect(KIND_NAMES).toEqual(Object.fromEntries(Object.keys(vi).map((k) => [k, { vi: vi[k], en: en[k] }])));
+  });
+});
+
+describe('retractIncident', () => {
+  const runs = [{ trainCode: 'SE1', serviceDate: '2026-12-21', delayMin: 45 }];
+
+  it('hides the incident and removes its delays, and keeps the article', async () => {
+    const { incidentId } = await publish('a', 0, {}, { runs });
+    expect(await retractIncident(db, incidentId!, at(5))).toBe(true);
+    expect(await visibleIncidents(db, at(10))).toEqual([]);
+    expect(await visibleIncidents(db, at(10), { id: incidentId! })).toEqual([]);
+    expect(await visibleIncidentUpdates(db, at(10))).toEqual([]);
+    expect((await rows()).events).toEqual([]);
+    const [news] = await db.select().from(newsItems).where(eq(newsItems.id, 'a'));
+    expect(news).toMatchObject({ status: 'published', incidentId });
+  });
+
+  it('hides run events that name a retracted incident', async () => {
+    const { incidentId } = await publish('a', 0);
+    await insertRunEvents(db, [
+      { id: 'x', trainCode: 'SE1', serviceDate: '2026-12-21', at: t0, kind: 'delay', delayMin: 9, incidentId: null },
+    ]);
+    await retractIncident(db, incidentId!, at(5));
+    await insertRunEvents(db, [{ id: 'y', trainCode: 'SE1', serviceDate: '2026-12-21', at: t0, kind: 'delay', delayMin: 9, incidentId }]);
+    expect((await visibleRunEvents(db, at(10))).map((e) => e.id)).toEqual(['x']);
+  });
+
+  it('refuses an unknown, a retracted and a scenario incident', async () => {
+    await insertIncident(db, { ...draft(), id: 's', titleVi: '', titleEn: '', announcedAt: t0, scenarioId: 'x' });
+    const { incidentId } = await publish('a', 0);
+    await retractIncident(db, incidentId!, at(5));
+    for (const id of ['nope', incidentId!, 's']) expect(await retractIncident(db, id, at(6))).toBe(false);
+    expect((await visibleIncidents(db, at(10))).map((i) => i.id)).toEqual(['s']);
+  });
+
+  it('is not undone by an edit of the article, nor by another one within 24 hours', async () => {
+    const { incidentId } = await publish('a', 0);
+    await retractIncident(db, incidentId!, at(5));
+    await item('a', { title: 'Tiêu đề mới', contentHash: 'new' });
+    const [news] = await db.select().from(newsItems).where(eq(newsItems.id, 'a'));
+    expect(news).toMatchObject({ title: 'Bài a', status: 'published' });
+
+    const ignored = { action: 'ignored', incidentId, why: 'retracted' };
+    expect(await publish('a', 10, { km: 900 })).toEqual(ignored);
+    expect(await publish('b', 10, { km: 770 })).toEqual(ignored);
+    expect(await publish('b', 10, { km: 771 })).toMatchObject({ action: 'created' });
+    expect(await publish('c', 5 + 24 * 60)).toMatchObject({ action: 'created' });
+  });
+});
+
+describe('news items', () => {
+  it('goes back to pending only when the content changed', async () => {
+    await updateNewsItem(db, 'a', { status: 'rejected', reason: 'stale', attempts: 3, processedAt: t0, extraction: { x: 1 } });
+    await item('a');
+    expect((await pendingNews(db, 'tuoitre')).map((n) => n.id)).not.toContain('a');
+    await item('a', { contentHash: 'new', title: 'Mới', firstSeenAt: at(9), publishedAt: at(8) });
+    expect((await pendingNews(db, 'tuoitre')).find((n) => n.id === 'a')).toMatchObject({
+      title: 'Mới', attempts: 0, reason: null, processedAt: null, extraction: null, publishedAt: at(8), firstSeenAt: t0,
+    });
+  });
+
+  it('lists the latest, and always those behind an incident still shown', async () => {
+    const { incidentId } = await publish('a', 0);
+    for (const [i, id] of ['b', 'c', 'd'].entries()) {
+      await updateNewsItem(db, id, { status: 'rejected', reason: 'stale', processedAt: at(10 + i) });
+    }
+    const list = await recentNews(db, 2, at(20));
+    expect(list.map((n) => [n.source, n.status, n.reason, n.incidentId, n.title])).toEqual([
+      ['Tuổi Trẻ', 'rejected', 'stale', null, 'Bài d'],
+      ['Tuổi Trẻ', 'rejected', 'stale', null, 'Bài c'],
+      ['Tuổi Trẻ', 'published', null, incidentId, 'Bài a'],
+    ]);
+    await retractIncident(db, incidentId!, at(21));
+    expect(await recentNews(db, 2, at(22))).toHaveLength(2);
+  });
+});
+

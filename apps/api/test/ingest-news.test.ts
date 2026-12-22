@@ -1,0 +1,406 @@
+// The news sync, its job and the operator's retraction, on a small timetable and scripted answers.
+import { lineOrder, type NetworkStation } from '@vr/core';
+import {
+  incidents,
+  incidentUpdates,
+  insertRunEvents,
+  listStations,
+  newsItems,
+  runEvents,
+  upsertSource,
+  type Db,
+} from '@vr/db';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app';
+import { ScriptedLlm, type ScriptedStep } from '../src/assistant/fake-llm';
+import { LlmError } from '../src/assistant/llm';
+import { DemoClock } from '../src/clock';
+import { IngestHttpError, type FetchText } from '../src/ingest/http';
+import { newsJob, parseNewsMode } from '../src/ingest/jobs';
+import { syncNews, vrPublishedAt } from '../src/ingest/news';
+import { createIngestRunner } from '../src/ingest/runner';
+import { SOURCES, type Source } from '../src/ingest/sources';
+import { LiveBus, type BusEvent } from '../src/live/bus';
+import { createLiveService } from '../src/live/service';
+import { printable } from '../src/printable';
+import { liveDb, trains, vn } from './live-fixtures';
+import { extraction } from './news-fixtures';
+
+const source = (id: string): Source => SOURCES.find((s) => s.id === id)!;
+const tuoitre = source('tuoitre');
+const vnexpress = source('vnexpress');
+const vr = source('vr');
+const MIN = 60_000;
+
+/** 22 Dec, 09:00: one run of SE3 (that of the 21st) is on the line, between Huế and Đà Nẵng. */
+const NOW = vn('2026-12-22 09:00');
+
+const BODY = 'Sáng 22-12, sạt lở tại Km 750+200, đoạn ga Huế - ga Đà Nẵng. Tàu SE3 chậm 45 phút. Lực lượng chức năng đang khắc phục.';
+const found = { ...extraction, trains: [{ code: 'SE3', delayQuote: 'Tàu SE3 chậm 45 phút' }] };
+const report = (over: Partial<typeof found> = {}): ScriptedStep => [
+  { type: 'tool_call', id: '1', name: 'report_incident', args: { ...found, ...over } },
+];
+const limited = () => new LlmError('RATE_LIMITED', 'quota');
+
+type Entry = { slug: string; title?: string; summary?: string; at?: Date | null };
+const TITLE = 'Sạt lở, đường sắt Bắc - Nam ách tắc';
+const urlOf = (src: Source, slug: string) => new URL(`/tin-tuc/${slug}`, src.url).href;
+const rss = (src: Source, entries: Entry[]) =>
+  `<rss><channel>${entries
+    .map(
+      ({ slug, title = TITLE, summary = '', at = new Date(+NOW - 10 * MIN) }) =>
+        `<item><title>${title}</title><link>${urlOf(src, slug)}</link><description>${summary}</description>` +
+        `${at ? `<pubDate>${at.toUTCString()}</pubDate>` : ''}</item>`,
+    )
+    .join('')}</channel></rss>`;
+const page = (body = BODY, date = '') => `<article><h1>${TITLE}</h1><span>${date}</span><p>${body}</p></article>`;
+
+let db: Db;
+let line: NetworkStation[];
+let pages: Map<string, string | Error>;
+let fetched: string[];
+let clockNow: Date;
+const fetchText: FetchText = async (url) => {
+  fetched.push(url);
+  const answer = pages.get(url) ?? new IngestHttpError('STATUS', `HTTP 404 from ${url}`);
+  if (answer instanceof Error) throw answer;
+  return answer;
+};
+/** Serves a feed with these entries, and a page for each. */
+function serve(src: Source, entries: Entry[], body?: string): void {
+  pages.set(src.url, rss(src, entries));
+  for (const e of entries) pages.set(urlOf(src, e.slug), page(body));
+}
+const sync = (llm: ScriptedLlm, src = tuoitre, mode: 'shadow' | 'on' = 'on') =>
+  syncNews({ db, source: src, fetchText, llm, mode, now: () => clockNow, line, trains });
+const items = async () => (await db.select().from(newsItems)).sort((a, b) => a.url.localeCompare(b.url));
+
+beforeEach(async () => {
+  db = await liveDb();
+  line = lineOrder(trains, await listStations(db));
+  for (const s of SOURCES) await upsertSource(db, s);
+  pages = new Map();
+  fetched = [];
+  clockNow = NOW;
+}, 30_000);
+
+describe('syncNews', () => {
+  it('publishes an article: the incident, its update and the delay of the one run on the line', async () => {
+    serve(tuoitre, [{ slug: 'a' }, { slug: 'khac', title: 'Giá vàng hôm nay' }]);
+    const llm = new ScriptedLlm([report()]);
+    const r = await sync(llm);
+    expect(r).toEqual({ publishedAt: [NOW], counts: { published: 1 } });
+    expect(fetched).toEqual([tuoitre.url, urlOf(tuoitre, 'a')]);
+    expect(await db.select().from(incidents)).toMatchObject([
+      { origin: 'news', kmM: 750200, titleVi: 'Sạt lở, đoạn ga Huế – ga Đà Nẵng', announcedAt: NOW },
+    ]);
+    expect(await db.select().from(incidentUpdates)).toMatchObject([{ stage: 'handling', messageVi: `Theo Tuổi Trẻ: ${TITLE}` }]);
+    expect(await db.select().from(runEvents)).toMatchObject([{ trainCode: 'SE3', serviceDate: '2026-12-21', kind: 'delay', delayMin: 45 }]);
+    const [item, ...rest] = await items();
+    expect(rest).toEqual([]);
+    expect(item).toMatchObject({
+      sourceId: 'tuoitre',
+      status: 'published',
+      reason: null,
+      publishedAt: new Date(+NOW - 10 * MIN),
+      extraction: { kind: 'landslide', locationQuote: found.locationQuote, draft: { km: 750.2, stage: 'handling' } },
+    });
+  });
+
+  it('reports no delay for a train with two runs on the line', async () => {
+    clockNow = vn('2026-12-22 15:00'); // SE9 of the 21st and of the 22nd
+    serve(tuoitre, [{ slug: 'a', at: new Date(+clockNow - MIN) }], BODY.replaceAll('SE3', 'SE9'));
+    const llm = new ScriptedLlm([report({ trains: [{ code: 'SE9', delayQuote: 'Tàu SE9 chậm 45 phút' }] })]);
+    expect((await sync(llm)).counts).toEqual({ published: 1 });
+    expect(await db.select().from(runEvents)).toEqual([]);
+  });
+
+  it('counts a run that an earlier report keeps on the line, but not a scenario row', async () => {
+    clockNow = vn('2026-12-22 03:45'); // SE9 of the 20th was due at 03:30; that of the 21st is on the line
+    const entry = (slug: string, min: number) => ({ slug, at: new Date(+clockNow - min * MIN) });
+    const body = BODY.replaceAll('SE3', 'SE9');
+    const nine = () => report({ trains: [{ code: 'SE9', delayQuote: 'Tàu SE9 chậm 45 phút' }] });
+    const late = { trainCode: 'SE9', serviceDate: '2026-12-20', at: vn('2026-12-22 01:00'), kind: 'delay', delayMin: 60 } as const;
+
+    await insertRunEvents(db, [{ ...late, id: 'demo', scenarioId: 'x' }]);
+    serve(tuoitre, [entry('a', 9)], body);
+    await sync(new ScriptedLlm([nine()]));
+    const [real] = (await db.select().from(runEvents)).filter((e) => e.newsItemId);
+    expect(real).toMatchObject({ serviceDate: '2026-12-21', delayMin: 45 });
+
+    await db.update(runEvents).set({ serviceDate: '2026-12-20', at: late.at, delayMin: 60 });
+    serve(vnexpress, [entry('b', 8)], body);
+    expect((await sync(new ScriptedLlm([nine()]), vnexpress)).counts).toEqual({ published: 1 });
+    expect((await db.select().from(runEvents)).filter((e) => e.newsItemId)).toHaveLength(1);
+  });
+
+  it('in shadow mode keeps the draft and publishes nothing', async () => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    expect(await sync(new ScriptedLlm([report()]), tuoitre, 'shadow')).toEqual({ publishedAt: [], counts: { shadow: 1 } });
+    expect(await items()).toMatchObject([
+      { status: 'shadow', incidentId: null, processedAt: NOW, extraction: { draft: { km: 750.2, delays: [{ trainCode: 'SE3', delayMin: 45 }] } } },
+    ]);
+    expect(await db.select().from(incidents)).toEqual([]);
+    expect(await db.select().from(runEvents)).toEqual([]);
+  });
+
+  it('asks the model again only when the title or the summary changed', async () => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    const llm = new ScriptedLlm([report({ isCurrentIncident: false }), report({ isCurrentIncident: false }), report()]);
+    await sync(llm);
+    expect(await items()).toMatchObject([{ status: 'rejected', reason: 'not_incident' }]);
+    expect((await sync(llm)).counts).toEqual({});
+    expect(llm.requests).toHaveLength(1);
+    serve(tuoitre, [{ slug: 'a', summary: 'Tóm tắt mới' }]);
+    await sync(llm);
+    expect(llm.requests).toHaveLength(2);
+    serve(tuoitre, [{ slug: 'a', summary: 'Tóm tắt mới', title: `${TITLE} (cập nhật)` }]);
+    expect((await sync(llm)).counts).toEqual({ published: 1 });
+  });
+
+  it('stops calling the model after a rate limit, and gives up on an article at the 5th failure', async () => {
+    serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
+    const llm = new ScriptedLlm([limited(), limited(), limited(), limited(), limited(), report()]);
+    for (let attempts = 1; attempts <= 4; attempts++) {
+      expect((await sync(llm)).counts).toEqual({ pending: 2 });
+      expect(await items()).toMatchObject([
+        { status: 'pending', attempts, reason: 'llm:RATE_LIMITED' },
+        { status: 'pending', attempts: 0 },
+      ]);
+    }
+    expect((await sync(llm)).counts).toEqual({ failed: 1, pending: 1 });
+    expect((await items())[0]).toMatchObject({ status: 'failed', attempts: 5 });
+    expect(llm.requests).toHaveLength(5);
+    expect((await sync(llm)).counts).toEqual({ published: 1 });
+  });
+
+  it('retries an article that could not be fetched, and goes on with the others', async () => {
+    const at = (min: number) => new Date(+NOW - min * MIN);
+    serve(tuoitre, [{ slug: 'a', at: at(30) }, { slug: 'b', at: at(20) }, { slug: 'c', at: at(10) }]);
+    pages.set(urlOf(tuoitre, 'a'), new IngestHttpError('TIMEOUT', 'slow'));
+    pages.set(urlOf(tuoitre, 'b'), new TypeError('odd\u0007 trouble'));
+    expect((await sync(new ScriptedLlm([report()]))).counts).toEqual({ pending: 2, published: 1 });
+    expect(await items()).toMatchObject([
+      { status: 'pending', attempts: 1, reason: 'fetch:TIMEOUT' },
+      { status: 'pending', attempts: 1, reason: 'error: odd trouble' },
+      { status: 'published' },
+    ]);
+  });
+
+  it('rejects an old or undated article without fetching it', async () => {
+    serve(tuoitre, [
+      { slug: 'a', at: new Date(+NOW - 12 * 60 * MIN - 1000) },
+      { slug: 'b', at: null },
+    ]);
+    const llm = new ScriptedLlm([]);
+    expect((await sync(llm)).counts).toEqual({ rejected: 2 });
+    expect(fetched).toEqual([tuoitre.url]);
+    expect((await items()).map((i) => i.reason)).toEqual(['stale', 'no_date']);
+  });
+
+  it('asks at most 10 times per sync, about the oldest first', async () => {
+    const entries = Array.from({ length: 12 }, (_, i) => ({ slug: `n${String(i).padStart(2, '0')}`, at: new Date(+NOW - (i + 1) * MIN) }));
+    serve(tuoitre, entries);
+    const llm = new ScriptedLlm(entries.map(() => report({ isCurrentIncident: false })));
+    expect((await sync(llm)).counts).toEqual({ rejected: 10, pending: 2 });
+    expect(fetched[1]).toBe(urlOf(tuoitre, 'n11'));
+    expect((await items()).filter((i) => i.status === 'pending').map((i) => i.url)).toEqual([urlOf(tuoitre, 'n00'), urlOf(tuoitre, 'n01')]);
+    pages.set(tuoitre.url, rss(tuoitre, [])); // gone from the feed, still processed
+    expect((await sync(llm)).counts).toEqual({ rejected: 2 });
+  });
+
+  it('gives each published article its own instant', async () => {
+    serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
+    expect((await sync(new ScriptedLlm([report(), report()]))).publishedAt).toEqual([NOW, new Date(+NOW + 1)]);
+  });
+
+  it('says why an accepted article changed nothing', async () => {
+    const reopened = 'Đến 8 giờ, đường sắt đã thông tuyến.';
+    serve(tuoitre, [{ slug: 'a' }], `${BODY} ${reopened}`);
+    const r = await sync(new ScriptedLlm([report({ stage: 'reopened', stageQuote: 'đường sắt đã thông tuyến' })]));
+    expect(r).toEqual({ publishedAt: [], counts: { rejected: 1 } });
+    expect(await items()).toMatchObject([{ status: 'rejected', reason: 'merged_ignored:already_over', incidentId: null }]);
+  });
+
+  it('never stores more than short quotes', async () => {
+    const long = 'x'.repeat(250);
+    serve(tuoitre, [{ slug: 'a', title: `${TITLE} ${long.repeat(9)}` }]);
+    await sync(new ScriptedLlm([report({ locationQuote: long, trains: Array(15).fill({ code: 'SE3', delayQuote: long }) })]));
+    const [item] = await items();
+    expect(item).toMatchObject({ status: 'rejected' });
+    expect(item!.title.length).toBeLessThanOrEqual(300);
+    const { locationQuote, trains: quoted } = item!.extraction as typeof found;
+    expect(locationQuote.length).toBeLessThanOrEqual(200);
+    expect(quoted).toHaveLength(10);
+    expect(quoted[0]!.delayQuote.length).toBeLessThanOrEqual(200);
+    expect(JSON.stringify(item)).not.toContain('Lực lượng chức năng đang khắc phục.');
+  });
+
+  it.each([
+    ['cannot be fetched', new IngestHttpError('TIMEOUT', 'slow')],
+    ['is not RSS', '<html></html>'],
+  ])('throws when the feed %s', async (_, answer) => {
+    pages.set(tuoitre.url, answer);
+    await expect(sync(new ScriptedLlm([]))).rejects.toThrow();
+  });
+});
+
+describe('vr.com.vn', () => {
+  const home = (...slugs: string[]) => slugs.map((s) => `<a href="/tin-tuc/${s}">${TITLE}</a>`).join('');
+
+  it('reads the date from the article, a day without a time', async () => {
+    pages.set(vr.url, home('a', 'b', 'c'));
+    pages.set('https://vr.com.vn/tin-tuc/a', page(BODY, '22/12/2026'));
+    pages.set('https://vr.com.vn/tin-tuc/b', page(BODY, '21/12/2026'));
+    pages.set('https://vr.com.vn/tin-tuc/c', page(BODY));
+    expect((await sync(new ScriptedLlm([report(), report()]), vr)).counts).toEqual({ published: 2, rejected: 1 });
+    expect(await items()).toMatchObject([
+      { status: 'published', dateOnly: true, publishedAt: NOW },
+      { status: 'published', dateOnly: true, publishedAt: vn('2026-12-21 23:59') },
+      { status: 'rejected', reason: 'no_date', dateOnly: true },
+    ]);
+    expect(await db.select().from(runEvents)).toEqual([]); // no time of day: no delays
+  });
+
+  it('gives an instant for a date', () => {
+    expect(vrPublishedAt('22/12/2026', NOW)).toEqual(NOW);
+    expect(vrPublishedAt('21/12/2026', NOW)).toEqual(vn('2026-12-21 23:59'));
+    expect([null, '31/02/2026', 'x'].map((d) => vrPublishedAt(d, NOW))).toEqual([null, null, null]);
+  });
+
+  it('rejects an old article without asking the model', async () => {
+    pages.set(vr.url, home('a'));
+    pages.set('https://vr.com.vn/tin-tuc/a', page(BODY, '20/12/2026'));
+    expect((await sync(new ScriptedLlm([]), vr)).counts).toEqual({ rejected: 1 });
+    expect(await items()).toMatchObject([{ reason: 'stale', publishedAt: vn('2026-12-20 23:59') }]);
+  });
+
+  it('fails when the home page has no news links', async () => {
+    pages.set(vr.url, '<html>Bảo trì</html>');
+    await expect(sync(new ScriptedLlm([]), vr)).rejects.toThrow('no news links');
+  });
+});
+
+describe('news job and operator routes', () => {
+  const KEY = 'k';
+  let clock: DemoClock;
+  let bus: LiveBus;
+  let events: BusEvent[];
+
+  beforeEach(() => {
+    clock = new DemoClock(null, () => clockNow);
+    bus = new LiveBus();
+    events = [];
+    bus.subscribe((e) => events.push(e));
+  });
+
+  function setup(llm: ScriptedLlm, ...sources: Source[]) {
+    const live = createLiveService(db, { now: () => clock.now(), clock });
+    const now = () => clockNow;
+    const jobs = sources.map((s) => newsJob({ source: s, db, fetchText, llm, mode: 'on', now, clock, live, bus }));
+    const ingest = createIngestRunner({ db, jobs, now });
+    const app = createApp(db, { clock, live, bus, ingest, opsKey: KEY });
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await app.request(path, {
+        method,
+        headers: { 'content-type': 'application/json', 'x-ops-key': KEY },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return { status: res.status, body: (await res.json()) as any };
+    };
+    return { app, call };
+  }
+
+  it('takes a feed to one incident, a notice on the live stream and the name of the outlet', async () => {
+    serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }]);
+    serve(vnexpress, [{ slug: 'b' }]);
+    const { app, call } = setup(new ScriptedLlm([report(), report()]), tuoitre, vnexpress);
+    const res = await app.request('/live/stream');
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let text = (await reader.read()).value!;
+
+    expect(await call('POST', '/ops/ingest/run', { source: 'tuoitre' })).toMatchObject({ status: 200, body: { detail: '1 published' } });
+    while (!text.includes('event: notice')) text += (await reader.read()).value!;
+    await reader.cancel();
+    expect(text).toContain(`Theo Tuổi Trẻ: ${TITLE}`);
+
+    clockNow = new Date(+NOW + 10 * MIN);
+    await call('POST', '/ops/ingest/run', { source: 'vnexpress' });
+    const list = (await call('GET', '/incidents?active=1')).body;
+    expect(list).toHaveLength(1);
+    const detail = (await call('GET', `/incidents/${list[0].id}`)).body;
+    expect(detail.updates.map((u: any) => u.messageVi)).toEqual([`Theo Tuổi Trẻ: ${TITLE}`, `Theo VnExpress: ${TITLE}`]);
+    // The second outlet told nothing new.
+    expect(events.map((e) => e.type === 'notice' && e.notice.kind).sort()).toEqual(['delay', 'incident_stage']);
+  });
+
+  it('sends each notice once when articles are published at the same time', async () => {
+    serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }], `${BODY} Đường sắt đã thông tuyến.`);
+    const { call } = setup(new ScriptedLlm([report(), report({ stage: 'reopened', stageQuote: 'Đường sắt đã thông tuyến' })]), tuoitre);
+    await call('POST', '/ops/ingest/run', { source: 'tuoitre' });
+    const ids = events.map((e) => (e.type === 'notice' ? e.notice.id : ''));
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('goes on during a demo, without notices', async () => {
+    clock.set(vn('2026-12-22 08:00'), 0);
+    serve(tuoitre, [{ slug: 'a' }]);
+    const { call } = setup(new ScriptedLlm([report()]), tuoitre);
+    expect((await call('POST', '/ops/ingest/run', { source: 'tuoitre' })).body.detail).toBe('1 published');
+    expect(events).toEqual([]);
+    expect(await db.select().from(incidents)).toMatchObject([{ announcedAt: NOW }]);
+  });
+
+  it('says so when nothing is new, and fails when the feed cannot be read', async () => {
+    serve(tuoitre, []);
+    const { call } = setup(new ScriptedLlm([]), tuoitre);
+    expect((await call('POST', '/ops/ingest/run', { source: 'tuoitre' })).body.detail).toBe('nothing new');
+    pages.delete(tuoitre.url);
+    expect(await call('POST', '/ops/ingest/run', { source: 'tuoitre' })).toMatchObject({ status: 502, body: { error: { code: 'INGEST_FAILED' } } });
+  });
+
+  it('retracts an incident and tells open apps to read again', async () => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    const { call } = setup(new ScriptedLlm([report()]), tuoitre);
+    await call('POST', '/ops/ingest/run', { source: 'tuoitre' });
+    const { news } = (await call('GET', '/ops/ingest/status')).body;
+    expect(news).toMatchObject([{ source: 'Tuổi Trẻ', status: 'published', title: TITLE, incidentId: expect.any(String) }]);
+    events.length = 0;
+
+    const { incidentId } = news[0];
+    expect(await call('POST', '/ops/ingest/retract', { incidentId })).toEqual({ status: 200, body: { incidentId, retracted: true } });
+    expect(events).toMatchObject([{ type: 'clock', clock: { demo: false } }]);
+    expect((await call('GET', '/incidents')).body).toEqual([]);
+    expect((await call('GET', '/trains/SE3/live')).body).toMatchObject({ delayMin: 0 });
+
+    events.length = 0;
+    for (const id of [incidentId, 'nope']) {
+      expect(await call('POST', '/ops/ingest/retract', { incidentId: id })).toMatchObject({
+        status: 404,
+        body: { error: { code: 'INCIDENT_NOT_FOUND' } },
+      });
+    }
+    for (const body of [undefined, {}, { incidentId: '' }]) {
+      expect(await call('POST', '/ops/ingest/retract', body)).toMatchObject({ status: 400, body: { error: { code: 'INVALID_BODY' } } });
+    }
+    expect(events).toEqual([]);
+  });
+});
+
+describe('parseNewsMode', () => {
+  it('is off unless told otherwise, and warns about anything unknown', () => {
+    const warn = vi.fn();
+    expect([undefined, '', 'off', 'shadow', ' on '].map((v) => parseNewsMode(v, warn))).toEqual(['off', 'off', 'off', 'shadow', 'on']);
+    expect(warn).not.toHaveBeenCalled();
+    expect(parseNewsMode('true', warn)).toBe('off');
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('printable', () => {
+  it('removes what could steer a terminal', () => {
+    expect(printable('Sạt lở\u001b[2J\u009b1m\r\nga\u202e Huế')).toBe('Sạt lở [2J 1m ga Huế');
+  });
+});
+

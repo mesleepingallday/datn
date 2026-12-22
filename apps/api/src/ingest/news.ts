@@ -1,0 +1,217 @@
+import { createHash } from 'node:crypto';
+import {
+  candidateServiceDates,
+  isOnLine,
+  isValidLocalDate,
+  runState,
+  toInstant,
+  vnToday,
+  type NetworkStation,
+  type Train,
+} from '@vr/core';
+import {
+  newsRunEvents,
+  pendingNews,
+  publishNews,
+  updateNewsItem,
+  upsertNewsItem,
+  type Db,
+  type NewsDelay,
+  type NewsItem,
+} from '@vr/db';
+import { LlmError, type LlmClient } from '../assistant/llm';
+import { printable } from '../printable';
+import { IngestHttpError, type FetchText } from './http';
+import { extractIncident } from './news-extract';
+import { gate, type IncidentDraft } from './news-gate';
+import { isRailCandidate, parseArticle, parseRss, parseVrHome, type NewsEntry } from './news-parse';
+import type { Source } from './sources';
+
+export type NewsMode = 'shadow' | 'on';
+
+export type NewsSyncDeps = {
+  db: Db;
+  source: Source;
+  fetchText: FetchText;
+  llm: LlmClient;
+  mode: NewsMode;
+  /** Real time, never the demo clock. */
+  now: () => Date;
+  /** The stations of the line, ordered by km. */
+  line: NetworkStation[];
+  trains: Train[];
+};
+
+type Status = NewsItem['status'];
+
+export type NewsSyncResult = {
+  /** When each published article was published here: distinct, ascending. */
+  publishedAt: Date[];
+  /** How many of the articles that were waiting ended up in each status. */
+  counts: Partial<Record<Status, number>>;
+};
+
+const MAX_AGE_MS = 12 * 3_600_000;
+const MAX_LLM_CALLS = 10;
+const MAX_ATTEMPTS = 5;
+const MAX_TITLE = 300;
+const MAX_REASON = 200;
+/** For every text and list that the model gave. No article text is stored. */
+const MAX_QUOTE = 200;
+const MAX_LIST = 10;
+
+const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex');
+const idOf = (url: string): string => sha256(url).slice(0, 12);
+
+/** At most `max` characters of `s`, in a form that the database takes. */
+const short = (s: string, max: number): string => [...printable(s)].slice(0, max).join('');
+
+/** `value` with long texts and lists cut. */
+function bounded(value: unknown): unknown {
+  if (typeof value === 'string') return short(value, MAX_QUOTE);
+  if (Array.isArray(value)) return value.slice(0, MAX_LIST).map(bounded);
+  if (typeof value === 'object' && value !== null) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, bounded(v)]));
+  return value;
+}
+
+function reasonOf(err: unknown): string {
+  if (err instanceof LlmError) return `llm:${err.code}`;
+  if (err instanceof IngestHttpError) return `fetch:${err.code}`;
+  return short(`error: ${err instanceof Error ? err.message : String(err)}`, MAX_REASON);
+}
+
+/** The instant for a `DD/MM/YYYY` date without a time: now when it is today, else the end of that day. */
+export function vrPublishedAt(date: string | null, now: Date): Date | null {
+  const day = date?.split('/').reverse().join('-') ?? '';
+  if (!isValidLocalDate(day)) return null;
+  return day === vnToday(now) ? now : toInstant(day, 0, 23 * 60 + 59);
+}
+
+function readEntries(source: Source, text: string): NewsEntry[] {
+  if (source.kind !== 'html') return parseRss(text);
+  const entries = parseVrHome(text);
+  if (entries.length === 0) throw new Error(`${source.id}: no news links on the page`);
+  return entries;
+}
+
+/** The delays of trains with exactly one run on the line: only then is it clear which run the article means. */
+async function runsFor(deps: NewsSyncDeps, delays: IncidentDraft['delays'], now: Date): Promise<NewsDelay[]> {
+  const runs: NewsDelay[] = [];
+  for (const { trainCode, delayMin } of delays) {
+    const train = deps.trains.find((t) => t.code === trainCode);
+    if (!train) continue;
+    const reports = await newsRunEvents(deps.db, trainCode, now);
+    const onLine = candidateServiceDates(train, now).filter((serviceDate) => {
+      const events = reports.filter((r) => r.serviceDate === serviceDate).map((r) => r.event);
+      return isOnLine(runState({ train, serviceDate, line: deps.line, events }, now));
+    });
+    if (onLine.length === 1) runs.push({ trainCode, serviceDate: onLine[0]!, delayMin });
+  }
+  return runs;
+}
+
+/**
+ * Reads the source, stores its railway articles and processes those that wait,
+ * oldest first. An article that fails is tried again by the next syncs; it
+ * never stops the others. Throws when the source itself cannot be read.
+ */
+export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
+  const { db, source, fetchText, llm, mode, now, line, trains } = deps;
+  const dateOnly = source.kind === 'html';
+  const trainCodes = new Set(trains.map((t) => t.code));
+
+  const entries = readEntries(source, await fetchText(source.url, source.hosts)).filter(isRailCandidate);
+  for (const { url, title, summary, publishedAt } of entries) {
+    await upsertNewsItem(db, {
+      id: idOf(url),
+      sourceId: source.id,
+      url,
+      title: short(title, MAX_TITLE),
+      publishedAt,
+      dateOnly,
+      contentHash: sha256(`${title}\n${summary}`),
+      firstSeenAt: now(),
+    });
+  }
+
+  const publishedAt: Date[] = [];
+  let calls = 0;
+  let rateLimited = false;
+
+  /** Gives the item's new status, or `pending` when it was not its turn. Throws when it has to be tried again. */
+  async function handle(item: NewsItem): Promise<Status> {
+    const finish = async (status: Status, reason: string | null, published: Date | null, extraction?: unknown): Promise<Status> => {
+      const processedAt = now();
+      await updateNewsItem(db, item.id, { status, reason, publishedAt: published, processedAt, ...(extraction ? { extraction } : {}) });
+      return status;
+    };
+    const isOld = (published: Date) => now().getTime() - published.getTime() > MAX_AGE_MS;
+
+    if (!dateOnly) {
+      if (!item.publishedAt) return finish('rejected', 'no_date', null);
+      if (isOld(item.publishedAt)) return finish('rejected', 'stale', item.publishedAt);
+    }
+    if (rateLimited || calls >= MAX_LLM_CALLS) return 'pending';
+
+    const article = parseArticle(await fetchText(item.url, source.hosts));
+    const published = dateOnly ? vrPublishedAt(article.date, now()) : item.publishedAt;
+    if (!published) return finish('rejected', 'no_date', null);
+    if (isOld(published)) return finish('rejected', 'stale', published);
+
+    calls++;
+    const extraction = await extractIncident(llm, { title: item.title, text: article.text, publishedAt: published });
+    const verdict = gate({
+      extraction,
+      articleText: `${item.title}\n${article.text}`,
+      publishedAt: published,
+      dateOnly,
+      now: now(),
+      line,
+      trainCodes,
+    });
+    const kept = bounded(verdict.ok ? { ...extraction, draft: verdict.draft } : extraction);
+    if (!verdict.ok) return finish('rejected', verdict.reason, published, kept);
+    if (mode === 'shadow') return finish('shadow', null, published, kept);
+
+    // Two articles at one instant would share their notices.
+    const at = new Date(Math.max(now().getTime(), (publishedAt.at(-1)?.getTime() ?? 0) + 1));
+    const runs = await runsFor(deps, verdict.draft.delays, at);
+    // Before publishing: afterwards nothing may fail, or the article would be handled twice.
+    await updateNewsItem(db, item.id, { extraction: kept });
+    const result = await publishNews(db, { newsItemId: item.id, draft: verdict.draft, runs, publishedAt: published, now: at });
+    if (result.action === 'ignored') return finish('rejected', `merged_ignored:${result.why}`, published);
+    publishedAt.push(at);
+    return 'published';
+  }
+
+  async function retryLater(item: NewsItem, err: unknown): Promise<Status> {
+    const attempts = item.attempts + 1;
+    const status = attempts >= MAX_ATTEMPTS ? 'failed' : 'pending';
+    try {
+      await updateNewsItem(db, item.id, { status, attempts, reason: reasonOf(err), processedAt: now() });
+    } catch (cause) {
+      console.error(`Ingestion: could not store the failure of news item ${item.id}`, cause);
+    }
+    return status;
+  }
+
+  // Articles without a time tie: the page lists the newest first.
+  const position = new Map(entries.map((e, i) => [idOf(e.url), i]));
+  const timeOf = (item: NewsItem) => (item.publishedAt ?? item.firstSeenAt).getTime();
+  const waiting = (await pendingNews(db, source.id)).sort(
+    (a, b) => (dateOnly ? 0 : timeOf(a) - timeOf(b)) || (position.get(b.id) ?? Infinity) - (position.get(a.id) ?? Infinity) || 0,
+  );
+
+  const counts: NewsSyncResult['counts'] = {};
+  for (const item of waiting) {
+    let status: Status;
+    try {
+      status = await handle(item);
+    } catch (err) {
+      if (err instanceof LlmError && err.code === 'RATE_LIMITED') rateLimited = true;
+      status = await retryLater(item, err);
+    }
+    counts[status] = (counts[status] ?? 0) + 1;
+  }
+  return { publishedAt, counts };
+}

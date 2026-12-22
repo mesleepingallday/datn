@@ -53,10 +53,12 @@ The API can keep its timetable in sync with the official one ([ADR 0007](docs/ad
 
 | Command | What it does |
 | --- | --- |
-| `pnpm ingest status` | Each source with its last attempt, error and next run, and the timetable versions |
+| `pnpm ingest status` | Each source with its last attempt, error and next run, the timetable versions, and the latest news articles with what became of them |
 | `pnpm ingest run giotaugiave` | Fetches the timetable now and prints the outcome |
+| `pnpm ingest run tuoitre` | Reads one news source now (also `vnexpress`, `baochinhphu`, `vr`) |
+| `pnpm ingest retract <id>` | Withdraws a news incident and the delays reported with it |
 
-The API must be running: the commands go through `/ops/ingest/*`. The outcomes are:
+The API must be running: the commands go through `/ops/ingest/*`. The outcomes for the timetable are:
 
 - **unchanged**: the official timetable is the one in use.
 - **candidate**: it differs. Nothing changes yet: it is fetched again after 10 minutes and applied only if that gives the same timetable. Running the command again also confirms it.
@@ -67,7 +69,17 @@ After `pnpm db:seed` with the sync on, run `pnpm ingest run giotaugiave` twice: 
 
 Rehearse and present the demo scenario with `INGEST_TIMETABLE=off`, after `pnpm db:seed`.
 
-`GET /data/status` is public: when each source was last read, and when the timetable was last seen and changed. Incident news is not read yet; it will also be off by default.
+### Incident news
+
+The API can also turn railway news from Tuổi Trẻ, VnExpress, Báo Chính phủ and `vr.com.vn` into incidents. Gemini reads the articles, so `GEMINI_API_KEY` and `GEMINI_MODEL` must be set. `INGEST_NEWS` in `apps/api/.env` is one of:
+
+- **off** (default): no news site is contacted.
+- **shadow**: articles are read and checked, but nothing is published. `pnpm ingest status` shows what would have been.
+- **on**: incidents that pass the checks are published automatically, **with no human review**.
+
+To withdraw a wrong incident, find its id (`news-…`) in `pnpm ingest status` and run `pnpm ingest retract <id>`. Edits of the article do not bring it back, and for 24 hours no other article can report an incident within 5 km of it. Article text is never stored, only the title, the link and short quotes.
+
+`GET /data/status` is public: when each source was last read, and when the timetable was last seen and changed.
 
 ## Live status
 

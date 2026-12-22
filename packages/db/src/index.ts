@@ -3,6 +3,21 @@ export { getStation, getTrain, listStations, listTrains, loadTrainsServing, type
 export * from './schema';
 export * from './live-queries';
 export { listSourceStates, recordAttempt, upsertSource, type SourceState } from './source-state';
+export {
+  KIND_NAMES,
+  newsRunEvents,
+  pendingNews,
+  publishNews,
+  recentNews,
+  retractIncident,
+  updateNewsItem,
+  upsertNewsItem,
+  type IgnoredWhy,
+  type NewsDelay,
+  type NewsDraft,
+  type NewsItem,
+  type PublishResult,
+} from './news-store';
 export { validateDataset, type ValidationResult } from './dataset';
 export { seedDataset } from './seed';
 export { applyTimetable, findRejection, findVersion, insertVersion, latestVersion, updateVersion, type TimetableVersion } from './timetable-store';

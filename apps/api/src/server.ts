@@ -8,8 +8,9 @@ import { createApp } from './app';
 import { geminiFromEnv } from './assistant/gemini';
 import { loadClock } from './clock';
 import { createFetchText } from './ingest/http';
-import { parseSwitch, timetableJob } from './ingest/jobs';
+import { newsJob, parseNewsMode, parseSwitch, timetableJob } from './ingest/jobs';
 import { createIngestRunner, type Job } from './ingest/runner';
+import { SOURCES } from './ingest/sources';
 import { LiveBus } from './live/bus';
 import { createLiveService } from './live/service';
 import { parsePort } from './port';
@@ -56,19 +57,30 @@ console.log(process.env.OPS_KEY ? 'Scenario controls: /ops/* enabled' : 'Scenari
 
 const live = createLiveService(db, { now: () => clock.now(), clock });
 const realNow = () => new Date();
+const fetchText = createFetchText();
 const jobs: Job[] = [];
 if (parseSwitch('INGEST_TIMETABLE', env.INGEST_TIMETABLE)) {
-  jobs.push(timetableJob({ db, fetchText: createFetchText(), now: realNow, clock, live }));
+  jobs.push(timetableJob({ db, fetchText, now: realNow, clock, live }));
+  console.log('Timetable sync: enabled');
+} else console.log('Timetable sync: disabled (set INGEST_TIMETABLE=on in apps/api/.env)');
+
+const newsMode = parseNewsMode(env.INGEST_NEWS);
+if (newsMode === 'off') console.log('Incident news: disabled (set INGEST_NEWS=shadow or on in apps/api/.env)');
+else if (!llm) console.log(`Incident news: disabled (INGEST_NEWS=${newsMode} needs GEMINI_API_KEY in apps/api/.env to read the articles)`);
+else {
+  for (const source of SOURCES) {
+    if (source.kind !== 'timetable') jobs.push(newsJob({ source, db, fetchText, llm, mode: newsMode, now: realNow, clock, live, bus }));
+  }
+  console.log(newsMode === 'on' ? 'Incident news: enabled, published automatically' : 'Incident news: shadow (nothing is published)');
 }
 const ingest = createIngestRunner({ db, jobs, now: realNow });
-console.log(jobs.length > 0 ? 'Timetable sync: enabled' : 'Timetable sync: disabled (set INGEST_TIMETABLE=on in apps/api/.env)');
 ingest.start();
 
 const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, bus, opsKey: process.env.OPS_KEY, auth, webOrigins }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 
-/** `tsx watch` kills the process after 5 s. A job still fetching by then has written nothing, so it can be cut off. */
+/** `tsx watch` kills the process after 5 s. A job still running by then can be cut off: each of its writes is complete in itself. */
 const STOP_MS = 4_000;
 
 // PGlite is single-process and file-backed: close it cleanly so the data dir is not left locked or torn.
