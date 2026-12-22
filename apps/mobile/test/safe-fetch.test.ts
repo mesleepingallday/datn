@@ -25,4 +25,22 @@ describe('networkSafeFetch', () => {
     }) as typeof fetch);
     await expect(f('http://x')).rejects.toBe(abort);
   });
+  it('gives up on a server that never answers, and reads it as a network error', async () => {
+    const hangs = ((_url: string, init?: RequestInit) =>
+      new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      })) as unknown as typeof fetch;
+    const res = await networkSafeFetch(hangs, 20)('http://x');
+    expect(((await res.json()) as { code: string }).code).toBe(NETWORK_ERROR_CODE);
+  }, 1000);
+  it('still passes on an abort from the caller while waiting', async () => {
+    const hangs = ((_url: string, init?: RequestInit) =>
+      new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      })) as unknown as typeof fetch;
+    const caller = new AbortController();
+    const pending = networkSafeFetch(hangs, 5000)('http://x', { signal: caller.signal });
+    caller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  }, 1000);
 });
