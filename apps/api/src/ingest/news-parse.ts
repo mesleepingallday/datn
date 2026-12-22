@@ -11,9 +11,9 @@ const MAX_TEXT = 8000;
 const MAX_FIELD = 20_000;
 /**
  * This runs inside the API process and node-html-parser is quadratic on unclosed tags,
- * so markup is bounded before parsing. The largest real page seen has about 3,200 `<`.
+ * so markup is bounded before parsing (about 0.5 s at worst). The largest real page seen has about 3,200 `<`.
  */
-const MAX_TAGS = 8000;
+const MAX_TAGS = 6000;
 const MAX_DEPTH = 500;
 
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -191,163 +191,104 @@ export function parseVrHome(html: string): NewsEntry[] {
 // ---- article page ----
 
 const NOISE = new Set(['script', 'style', 'noscript', 'template', 'nav', 'footer', 'aside', 'figure', 'figcaption', 'form']);
-/** Boxes pointing at other stories: VCCorp marks them by `type`, others by class. `relative` is not one. */
-const RELATED_CLASS = /related|lien-?quan|(?:^|[\s_-])relate(?:$|[\s_-])/i;
-const RELATED_HEADING = /^tin liên quan\s*(?::|$)/i;
-const CONTAINER_CLASSES = ['detail-content', 'fck_detail', 'entry-content', 'article-content'];
-const LEAD_CLASS = /sapo|description/i;
-/** Containers beyond this many are not compared. */
-const MAX_CONTAINERS = 30;
 
-/** The element's own words and those of its direct children: enough for a heading or a date line. */
+/** Removes what is never read, rebuilding each child list once. */
+function prune(root: HTMLElement): void {
+  const stack = [root];
+  while (stack.length) {
+    const el = stack.pop()!;
+    el.childNodes = el.childNodes.filter((child) => !(child instanceof HTMLElement && NOISE.has(tagOf(child))));
+    for (const child of el.childNodes) if (child instanceof HTMLElement) stack.push(child);
+  }
+}
+
+type Match = (el: HTMLElement) => boolean;
+
+/**
+ * Where one outlet puts its story. Only what is named here is read, so a box inserted into the
+ * body, or a redesign of the site, can never pass another story's words off as this one's.
+ */
+type Outlet = {
+  body: Match;
+  /** The story's paragraphs, in order. */
+  blocks: (body: HTMLElement) => HTMLElement[];
+  /** The lead, when `blocks` may not hold it. */
+  lead?: Match;
+  /** The printed date, for the outlet whose list has none. */
+  date?: (body: HTMLElement) => HTMLElement[];
+};
+
+const children = (el: HTMLElement) => el.childNodes.filter((n): n is HTMLElement => n instanceof HTMLElement);
+const has = (el: HTMLElement, name: string) => el.classList.contains(name);
+const isText: Match = (el) => /^(?:p|h2|h3)$/.test(tagOf(el));
+const textBlocks = (body: HTMLElement) => children(body).filter(isText);
+const sapo: Match = (el) => has(el, 'detail-sapo');
+
+const OUTLETS: readonly Outlet[] = [
+  // Tuổi Trẻ
+  { body: (el) => has(el, 'detail-content') && el.getAttribute('itemprop') === 'articleBody', blocks: textBlocks, lead: sapo },
+  // Báo Chính phủ
+  { body: (el) => has(el, 'detail-content') && el.getAttribute('data-role') === 'content', blocks: textBlocks, lead: sapo },
+  // VnExpress. A photo story keeps its text in the captions of the slides, each written twice.
+  {
+    body: (el) => tagOf(el) === 'article' && has(el, 'fck_detail'),
+    blocks: (body) =>
+      children(body).flatMap((el) => {
+        if (!has(el, 'item_slide_show')) return isText(el) ? [el] : [];
+        const caption = elements(el).find((c) => has(c, 'desc_cation'));
+        return caption ? textBlocks(caption) : [];
+      }),
+    lead: (el) => tagOf(el) === 'p' && has(el, 'description'),
+  },
+  // vr.com.vn: the lead and the rest are two `prose` blocks with the date line between them.
+  {
+    body: (el) => tagOf(el) === 'article' && has(el, 'max-w-3xl'),
+    blocks: (body) => children(body).filter((el) => has(el, 'prose')).flatMap(textBlocks),
+    date: (body) => children(body).filter((el) => has(el, 'border-y')).flatMap((el) => elements(el)),
+  },
+];
+
+const DATE_LINE = /^(\d{1,2})([/-])(\d{1,2})\2(\d{4})(?:[ ,|-]+\d{1,2}:\d{2}(?: ?GMT ?\+ ?\d)?)?$/i;
+
+/** The element's own words and those of its direct children: enough for a date line. */
 function ownText(el: HTMLElement): string {
   const texts = el.childNodes.flatMap((n) => (n instanceof HTMLElement ? n.childNodes : [n]));
   return collapse(texts.map((n) => (n instanceof TextNode ? n.text : '')).join(''));
 }
 
-/** A container that only ever holds a story's body, unlike a bare <article>, which may be a card. */
-const isBodyContainer = (el: HTMLElement) =>
-  el.getAttribute('itemprop') === 'articleBody' || CONTAINER_CLASSES.some((name) => el.classList.contains(name));
-
-/** Removes noise and related boxes, rebuilding each child list once. */
-function prune(root: HTMLElement): void {
-  const all = elements(root);
-  // The headline, the body containers and all that wraps them stay, whatever their names say.
-  const kept = new Set<HTMLElement>();
-  for (const found of [all.find((el) => tagOf(el) === 'h1'), ...all.filter(isBodyContainer)]) {
-    for (let el: HTMLElement | null | undefined = found; el && !kept.has(el); el = el.parentNode) kept.add(el);
-  }
-  const related = (el: HTMLElement) =>
-    /^related/i.test(el.getAttribute('type') ?? '') || RELATED_CLASS.test(el.getAttribute('class') ?? '');
-
-  const stack = [root];
-  while (stack.length) {
-    const el = stack.pop()!;
-    let cut = false; // set by a "Tin liên quan" heading: what follows it belongs to that box
-    el.childNodes = el.childNodes.filter((child) => {
-      if (!(child instanceof HTMLElement)) return !cut;
-      if (NOISE.has(tagOf(child))) return false;
-      if (kept.has(child)) {
-        stack.push(child);
-        return true;
-      }
-      if (cut || related(child)) return false;
-      if (/^(?:h[2-6]|p)$/.test(tagOf(child))) {
-        const words = ownText(child);
-        if (RELATED_HEADING.test(words)) {
-          cut = !words.includes(':') || words.endsWith(':');
-          return false;
-        }
-      }
-      stack.push(child);
-      return true;
-    });
-  }
-}
-
-const isContainer = (el: HTMLElement) => tagOf(el) === 'article' || isBodyContainer(el);
-
-/** The outermost paragraphs and sub-headings; a card nested as its own <article> is left out. */
-function paragraphs(container: HTMLElement): HTMLElement[] {
-  const isParagraph = (el: HTMLElement) => /^(?:p|h2|h3)$/.test(tagOf(el));
-  return elements(container, (el) => tagOf(el) === 'article' || isParagraph(el)).filter(isParagraph);
-}
-
-const textLength = (ps: HTMLElement[]) => ps.reduce((n, p) => n + collapse(p.text).length, 0);
-const longest = (groups: HTMLElement[][]) =>
-  groups.map((ps) => ({ ps, length: textLength(ps) })).sort((a, b) => b.length - a.length)[0]?.ps ?? [];
-
-/**
- * The paragraphs of the content container that holds the headline, else of the first one after it
- * (a longer related card must not win), else of the fullest one. With no known container: the
- * parent with the most text in `<p>`.
- */
-function bodyOf(all: HTMLElement[], headline: HTMLElement | undefined): HTMLElement[] {
-  const found = all
-    .flatMap((el, at) => (isContainer(el) ? [{ el, at }] : []))
-    .slice(0, MAX_CONTAINERS)
-    .map((c) => ({ ...c, ps: paragraphs(c.el) }))
-    .filter((c) => textLength(c.ps) > 0);
-  if (headline) {
-    const at = all.indexOf(headline);
-    const holding = found.filter((c) => elements(c.el).includes(headline));
-    if (holding.length) return longest(holding.map((c) => c.ps));
-    // A bare <article> between the headline and the body may be an author box.
-    const after = found.filter((c) => c.at > at);
-    const following = after.find((c) => isBodyContainer(c.el)) ?? after[0];
-    if (following) return following.ps;
-  }
-  if (found.length) return longest(found.map((c) => c.ps));
-
-  const byParent = new Map<HTMLElement, HTMLElement[]>();
-  for (const p of all) {
-    if (tagOf(p) !== 'p') continue;
-    const group = byParent.get(p.parentNode!);
-    if (group) group.push(p);
-    else byParent.set(p.parentNode!, [p]);
-  }
-  return longest([...byParent.values()]);
-}
-
-/** Some outlets put the lead beside the headline, outside the content container. */
-function leadOf(all: HTMLElement[], headline: HTMLElement, body: HTMLElement[]): HTMLElement[] {
-  const from = all.indexOf(headline);
-  const to = all.indexOf(body[0]!);
-  return (headline.parentNode?.childNodes ?? []).filter((n): n is HTMLElement => {
-    if (!(n instanceof HTMLElement) || !['p', 'h2'].includes(tagOf(n)) || body.includes(n)) return false;
-    const at = all.indexOf(n);
-    return (at > from && at < to) || LEAD_CLASS.test(n.getAttribute('class') ?? '');
-  });
-}
-
-const DATE = String.raw`(?<!\d)(\d{1,2})([/-])(\d{1,2})\2(\d{4})(?!\d)`;
-/** An element that only says when: a date, maybe with a time. */
-const DATE_LINE = new RegExp(String.raw`^${DATE}(?:[ ,|-]+\d{1,2}:\d{2}(?: ?GMT ?\+ ?\d)?)?$`, 'i');
-
-/** dd/mm/yyyy, or null when there is no such day. */
-function toDate(match: RegExpExecArray | null): string | null {
+/** dd/mm/yyyy, or null when the line is not a date or there is no such day. */
+function toDate(line: string): string | null {
+  const match = DATE_LINE.exec(line);
   if (!match) return null;
   const [, d, , m, y] = match;
   if (!instant(Number(y), Number(m), Number(d), 0, 0, 0, 0)) return null;
   return `${d!.padStart(2, '0')}/${m!.padStart(2, '0')}/${y}`;
 }
 
-/**
- * The date printed by the headline: a line of its own near it, else a date written between the
- * headline and the first paragraph. Dates further down are usually about the event, not the news.
- */
-function dateNear(headline: HTMLElement, body: HTMLElement[]): string | null {
-  const scope = elements(headline.parentNode ?? headline);
-  // The lead may count as the first paragraph, so the date line may come just after it.
-  const end = body[1] ? scope.indexOf(body[1]) : -1;
-  for (const el of end < 0 ? scope : scope.slice(0, end)) {
-    if (!['time', 'span', 'div', 'p'].includes(tagOf(el))) continue;
-    const date = toDate(DATE_LINE.exec(ownText(el)));
-    if (date) return date;
-  }
-  const first = body[0] ? scope.indexOf(body[0]) : -1;
-  const from = scope.indexOf(headline);
-  if (from < 0 || first < 0) return null;
-  for (const el of scope.slice(from + 1, first)) {
-    const date = toDate(new RegExp(DATE).exec(ownText(el)));
-    if (date) return date;
-  }
-  return null;
-}
+const notFound = () => new Error('article body not found');
 
+/** Throws unless the page has exactly one story body of a known outlet, with paragraphs in it. */
 export function parseArticle(html: string): { text: string; date: string | null } {
   const root = load(html);
   prune(root);
   const all = elements(root);
-  const headline = all.find((el) => tagOf(el) === 'h1');
-  const body = bodyOf(all, headline);
-  const lead = headline && body.length ? leadOf(all, headline, body) : [];
-  const text = [...lead, ...body]
-    .map((p) => collapse(p.text))
-    .filter(Boolean)
-    .join('\n')
-    .slice(0, MAX_TEXT);
-  return { text, date: headline ? dateNear(headline, body) : null };
+  for (const outlet of OUTLETS) {
+    const [body, second] = all.filter(outlet.body);
+    if (!body) continue;
+    if (second) throw notFound();
+    const blocks = outlet.blocks(body).filter((el) => collapse(el.text));
+    if (!blocks.some((el) => tagOf(el) === 'p' && !outlet.lead?.(el))) throw notFound();
+    const leads = outlet.lead ? all.filter(outlet.lead) : [];
+    const lead = leads.length === 1 && !blocks.includes(leads[0]!) ? leads : [];
+    const text = [...lead, ...blocks]
+      .map((el) => collapse(el.text))
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, MAX_TEXT);
+    const date = outlet.date?.(body).map((el) => toDate(ownText(el))).find(Boolean) ?? null;
+    return { text, date };
+  }
+  throw notFound();
 }
 
 // ---- recall filter ----

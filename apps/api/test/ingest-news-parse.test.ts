@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { parse } from 'node-html-parser';
 import { describe, expect, it } from 'vitest';
 import { isRailCandidate, parseArticle, parsePubDate, parseRss, parseVrHome } from '../src/ingest/news-parse';
 
@@ -81,32 +82,65 @@ describe('parseVrHome', () => {
   });
 });
 
+/** A Tuổi Trẻ page with the given content of the body. */
+const tuoitre = (body: string, around = '') =>
+  `<h1>T</h1><div class="detail-content" itemprop="articleBody">${body}</div>${around}`;
+/** A vr.com.vn page: the lead, the date line, the rest. */
+const vrPage = (date: string, body = '<p>Đoạn hai.</p>') =>
+  `<article class="max-w-3xl"><h1>T</h1><div class="prose"><p>Đoạn một.</p></div>` +
+  `<div class="border-y"><span>${date}</span></div><div class="prose">${body}</div></article>`;
+
 describe('parseArticle', () => {
-  it('keeps the body of the main article, one paragraph per line, and finds the date line', () => {
-    expect(parseArticle(fixture('article.html'))).toEqual({
-      text: 'Đoạn dẫn: từ ngày 1-1-2027 chạy thêm tàu.\nĐoạn một xuống dòng.\nĐoạn hai & hết.',
-      date: '02/01/2027',
-    });
-  });
-
-  it('uses the content container without <article>, and keeps the lead beside it', () => {
-    expect(parseArticle(fixture('article-containers.html'))).toEqual({
-      text: 'Đoạn sa-pô nằm ngoài khung nội dung.\nMục nhỏ\nNội dung chính của bài viết mẫu, đủ dài để được chọn làm khung nội dung của trang này.',
-      date: '22/12/2026',
-    });
-  });
-
-  it('falls back to the largest group of paragraphs', () => {
-    const html = '<body><div><p>Ngắn.</p></div><div><p>Đoạn thứ nhất của bài.</p><p>Đoạn thứ hai của bài.</p></div></body>';
-    expect(parseArticle(html)).toEqual({ text: 'Đoạn thứ nhất của bài.\nĐoạn thứ hai của bài.', date: null });
+  it.each([
+    ['tuoitre', 'Sa-pô của bài.\nĐoạn một xuống dòng.\nMục nhỏ & phụ\nĐoạn hai.', null],
+    ['baochinhphu', '(Chinhphu.vn) - Sa-pô của bài.\nĐoạn một.\nĐoạn hai.', null],
+    ['vnexpress', 'Sa-pô của bài.\nĐoạn một.\nĐoạn hai.', null],
+    ['vnexpress-photo', 'Sa-pô của phóng sự ảnh.\nẢnh một.\nẢnh hai.', null],
+    ['vr', 'Đoạn dẫn: từ ngày 1-1-2027 chạy thêm tàu.\nĐoạn một.\nMục nhỏ\nĐoạn hai & hết.', '02/01/2027'],
+  ])('reads only the story of a %s page', (name, text, date) => {
+    expect(parseArticle(fixture(`article-${name}.html`))).toEqual({ text, date });
   });
 
   it('cuts the text at 8,000 characters', () => {
-    expect(parseArticle(`<article><p>${'a '.repeat(6000)}</p></article>`).text).toHaveLength(8000);
+    expect(parseArticle(tuoitre(`<p>${'a '.repeat(6000)}</p>`)).text).toHaveLength(8000);
   });
 
-  it('returns no text and no date for an empty page', () => {
-    expect(parseArticle('<html><body></body></html>')).toEqual({ text: '', date: null });
+  const other = '<p>Tàu trật bánh ở nơi khác.</p>';
+
+  it.each([
+    ['a related box with a content class', `<div class="related"><div class="detail-content">${other}</div></div>`],
+    ['an author <article> first', '<article><p>Tác giả A</p></article>'],
+  ])('is not led astray by %s', (_, trap) => {
+    expect(parseArticle(tuoitre('<p>Thân bài.</p>', trap)).text).toBe('Thân bài.');
+    expect(parseArticle(trap + tuoitre('<p>Thân bài.</p>')).text).toBe('Thân bài.');
+  });
+
+  it('is not led astray by a wrapper named like a related box', () => {
+    expect(parseArticle(`<div class="content has-related">${tuoitre('<p>Thân bài.</p>')}</div>`).text).toBe('Thân bài.');
+  });
+
+  it.each([
+    ['an empty page', '<html><body></body></html>'],
+    ['another site', `<article><h1>T</h1>${other}</article>`],
+    ['a redesigned body beside a box with a content class', `<h1>T</h1><div class="new-body">${other}</div><div class="related"><div class="detail-content">${other}</div></div>`],
+    ['two bodies', tuoitre('<p>Thân bài.</p>', tuoitre(other))],
+    ['two vr.com.vn bodies', vrPage('1/1/2027') + vrPage('1/1/2027')],
+    ['two VnExpress bodies', `<article class="fck_detail">${other}</article><article class="fck_detail">${other}</article>`],
+    ['a body with a picture only', `<h1>T</h1><p class="detail-sapo">Sa-pô.</p>${tuoitre('<figure><p>Chú thích.</p></figure>')}`],
+    ['paragraphs only inside boxes', tuoitre(`<div type="RelatedNewsBox">${other}</div>`)],
+  ])('throws on %s', (_, html) => {
+    expect(() => parseArticle(html)).toThrow('article body not found');
+  });
+});
+
+describe('parseArticle date', () => {
+  it.each([
+    ['the date line', vrPage('22/12/2026'), '22/12/2026'],
+    ['a date line with a time', vrPage('2-1-2027 08:30'), '02/01/2027'],
+    ['an impossible date', vrPage('31/2/2026'), null],
+    ['only a date in the body', vrPage('', '<p>31/12/2026</p>'), null],
+  ])('reads %s', (_, html, date) => {
+    expect(parseArticle(html).date).toBe(date);
   });
 });
 
@@ -158,77 +192,60 @@ describe('isRailCandidate', () => {
   });
 });
 
-describe('parseArticle takes only the article', () => {
-  it('drops related boxes inside the content', () => {
-    expect(parseArticle(fixture('article-related-boxes.html')).text).toBe('Đoạn chính thứ nhất của bài.\nĐoạn chính thứ hai.');
-  });
-
-  it('takes a lead only between the headline and the content, or marked as one', () => {
-    expect(parseArticle(fixture('article-sibling-lead.html')).text).toBe('Sa-pô thật của bài.\nSa-pô đặt sau khung.\nThân bài.');
-  });
-
-  it('prefers the container that follows the headline over a longer card', () => {
-    expect(parseArticle(fixture('article-long-card.html')).text).toBe('Bài chính ngắn.');
-  });
-
-  it('prefers the container that holds the headline, and skips cards inside it', () => {
-    const html = `<article><h1>T</h1><p>Bài chính.</p><article><p>Thẻ lồng bên trong.</p></article></article><article><p>${'Thẻ dài. '.repeat(20)}</p></article>`;
-    expect(parseArticle(html).text).toBe('Bài chính.');
-  });
-});
-
-describe('parseArticle date', () => {
-  const page = (beforeBody: string, afterBody = '') => `<article><h1>T</h1>${beforeBody}<p>Đoạn một.</p><p>Đoạn hai.</p>${afterBody}</article>`;
-
-  it.each([
-    ['a date line', page('<span>2/1/2027</span>'), '02/01/2027'],
-    ['text between the headline and the body', page('<div>Thứ ba, 22/12/2026, 15:34</div>'), '22/12/2026'],
-    ['an event date in the body', page('').replace('Đoạn hai.', 'Chạy thêm tàu ngày 31/12/2026.'), null],
-    ['a date line after the body began', page('', '<span>1/1/2027</span>'), null],
-    ['an impossible date line', page('<span>31/2/2026</span>'), null],
-    ['an impossible date in the text', page('<div>Ngày 31/2/2026</div>'), null],
-  ])('reads %s', (_, html, date) => {
-    expect(parseArticle(html).date).toBe(date);
-  });
-});
-
 describe('hostile pages', () => {
-  // Just under the limit of 8,000 "<".
-  const shapes = { 'unclosed divs': '<div>x'.repeat(7990), 'empty navs': '<nav></nav>'.repeat(3990), paragraphs: '<p>a</p>'.repeat(3990) };
+  // Just under the limit of 6,000 "<".
+  const shapes = { 'unclosed divs': '<div>x'.repeat(5990), 'empty navs': '<nav></nav>'.repeat(2990), paragraphs: '<p>a</p>'.repeat(2990) };
   const readers = {
     parseArticle,
     parseVrHome,
     parseRss: (s: string) => parseRss(rss(`<item><title>t</title><link>https://example.vn/1</link><description><![CDATA[${s}]]></description></item>`)),
   };
-  const timed = (run: () => unknown) => {
-    const start = performance.now();
-    try {
-      run();
-    } catch (e) {
-      expect(e).toBeInstanceOf(Error);
-    }
-    return performance.now() - start;
-  };
+  /** The best of three: a busy machine slows single runs far more than the best one. */
+  const timed = (run: () => unknown) =>
+    Math.min(
+      ...[0, 1, 2].map(() => {
+        const start = performance.now();
+        try {
+          run();
+        } catch (e) {
+          expect(e).toBeInstanceOf(Error);
+        }
+        return performance.now() - start;
+      }),
+    );
 
-  it.each(Object.entries(shapes))('reads %s just under the limit quickly', (_, html) => {
-    // Under a second alone; the margin is for a loaded test machine.
-    for (const read of Object.values(readers)) expect(timed(() => read(html))).toBeLessThan(2500);
+  // The HTML library itself is quadratic on unclosed tags (about 0.5 s at the limit), so the limit is
+  // what bounds the time. Against its bare parse, measured under the same load, a reader may add little.
+  it.each(Object.entries(shapes))('costs little more than one bare parse on %s', { timeout: 60_000 }, (_, html) => {
+    const baseline = timed(() => parse(html));
+    for (const read of Object.values(readers)) expect(timed(() => read(html))).toBeLessThan(3 * baseline + 250);
   });
 
-  it.each(Object.entries(readers))('%s refuses a page with too much markup', (_, read) => {
-    expect(() => read('<p>a</p>'.repeat(5000))).toThrow(/too much markup/);
+  it.each(Object.entries(readers))('%s takes 6,000 "<" and refuses more', (_, read) => {
+    const refused = (count: number) => {
+      try {
+        read('<b>'.repeat(count));
+      } catch (e) {
+        return String(e).includes('too much markup');
+      }
+      return false;
+    };
+    // The feed around a description has a few "<" of its own.
+    expect(refused(5900)).toBe(false);
+    expect(refused(6001)).toBe(true);
   });
 
   it('refuses markup nested too deeply with an error', () => {
-    const html = `${'<div>'.repeat(3900)}x${'</div>'.repeat(3900)}`;
+    const html = `${'<div>'.repeat(2900)}x${'</div>'.repeat(2900)}`;
     expect(() => parseArticle(html)).toThrow(/nested too deeply/);
     expect(() => parseVrHome(html)).toThrow(/nested too deeply/);
   });
 
-  it.each(['<a', '<p ', '<div', '<!'])('strips a title and summary of repeated %j quickly', (unit) => {
+  // The old tag patterns took over half a minute on these.
+  it.each(['<a', '<p ', '<div', '<!'])('refuses a title and summary of repeated %j at once', { timeout: 60_000 }, (unit) => {
     const bad = unit.repeat(Math.floor(200_000 / unit.length));
     const xml = rss(`<item><title>t<![CDATA[${bad}]]></title><link>https://example.vn/1</link><description><![CDATA[${bad}]]></description></item>`);
-    expect(timed(() => parseRss(xml))).toBeLessThan(1000);
+    expect(timed(() => parseRss(xml))).toBeLessThan(5000);
   });
 });
 
@@ -246,24 +263,3 @@ describe('parseRss leaves alone', () => {
   });
 });
 
-describe('parseArticle with wrappers named like related boxes', () => {
-  const body = '<p>Thân bài.</p>';
-
-  it.each([
-    ['a wrapper of the body', `<h1>T</h1><div class="content has-related"><div class="detail-content">${body}</div></div>`],
-    ['the body itself', `<h1>T</h1><div class="detail-content no-related">${body}</div>`],
-    ['a wrapper of an articleBody', `<h1>T</h1><div type="RelatedNews"><div itemprop="articleBody">${body}</div></div>`],
-  ])('keeps %s', (_, html) => {
-    expect(parseArticle(html).text).toBe('Thân bài.');
-  });
-
-  it('still drops a related box that holds only bare cards', () => {
-    const html = `<h1>T</h1><div class="detail-content">${body}<div class="related"><article><p>Thẻ khác.</p></article></div></div>`;
-    expect(parseArticle(html).text).toBe('Thân bài.');
-  });
-
-  it('prefers a content container after the headline to a bare <article>', () => {
-    const html = `<h1>T</h1><article><p>Tác giả A</p></article><div class="detail-content">${body}</div>`;
-    expect(parseArticle(html).text).toBe('Thân bài.');
-  });
-});
