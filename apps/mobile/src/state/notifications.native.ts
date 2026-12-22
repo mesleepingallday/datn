@@ -5,14 +5,18 @@ import { useEffect, useRef } from 'react';
 import { Alert as RNAlert, Linking, Platform } from 'react-native';
 import { alertData, alertFromData, alertHref } from '../lib/notify';
 import { useFollowedAlerts } from './alerts';
-import { useSettings } from './settings';
 
-export type NotifyPermission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
+import { toNotifyPermission, type NotifyPermission } from '../lib/notify-permission';
+
+export type { NotifyPermission };
 
 export const SYSTEM_NOTIFICATIONS = true;
 
 /** The one Android channel for run alerts. */
 const CHANNEL_ID = 'train-updates';
+
+/** iOS always prompts; Android only from 13 (API 33). */
+const RUNTIME_PROMPT = Platform.OS !== 'android' || Number(Platform.Version) >= 33;
 
 // In the foreground the in-app LiveBanner shows the alert; the system one only goes to the tray.
 Notifications.setNotificationHandler({
@@ -24,14 +28,9 @@ Notifications.setNotificationHandler({
   }),
 });
 
-function toPermission(p: Notifications.NotificationPermissionsStatus): NotifyPermission {
-  if (p.granted) return 'granted';
-  return p.status === 'undetermined' && p.canAskAgain ? 'undetermined' : 'denied';
-}
-
 export async function getNotifyPermission(): Promise<NotifyPermission> {
   try {
-    return toPermission(await Notifications.getPermissionsAsync());
+    return toNotifyPermission(await Notifications.getPermissionsAsync(), { runtimePrompt: RUNTIME_PROMPT });
   } catch {
     return 'unsupported';
   }
@@ -49,7 +48,7 @@ async function ensureChannel(t: TFunction): Promise<void> {
 export async function requestNotifyPermission(t: TFunction): Promise<NotifyPermission> {
   try {
     await ensureChannel(t);
-    return toPermission(await Notifications.requestPermissionsAsync());
+    return toNotifyPermission(await Notifications.requestPermissionsAsync(), { runtimePrompt: RUNTIME_PROMPT });
   } catch {
     return 'unsupported';
   }
@@ -69,10 +68,8 @@ export function openNotificationSettings(): void {
 }
 
 /** Mount once inside the root stack: posts alerts, clears them on epoch change, opens tapped runs. */
-export function useSystemNotifications(): void {
-  const { onboarded } = useSettings();
-  const shown = useRef(new Set<string>());
-
+/** `inApp`: onboarded and signed in; a tapped run waits for it so the sign-in guard cannot drop it. */
+export function useSystemNotifications(inApp: boolean): void {
   useFollowedAlerts(
     (alert) => {
       // One notification per run: the run key as identifier replaces the previous one in place.
@@ -80,21 +77,17 @@ export function useSystemNotifications(): void {
         identifier: alert.runKey,
         content: { title: alert.title, body: alert.body, data: alertData(alert) },
         trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
-      })
-        .then(() => shown.current.add(alert.runKey))
-        .catch(() => {});
+      }).catch(() => {});
     },
-    () => {
-      for (const id of shown.current) Notifications.dismissNotificationAsync(id).catch(() => {});
-      shown.current.clear();
-    },
+    // Every notification this app posts is a run alert, including ones from before a restart.
+    () => void Notifications.dismissAllNotificationsAsync().catch(() => {}),
   );
 
-  // A tap (also the one that cold-started the app) opens the run, once onboarding is done.
+  // A tap (also the one that cold-started the app) opens the run, once onboarded and signed in.
   const response = Notifications.useLastNotificationResponse();
   const handled = useRef<string | null>(null);
   useEffect(() => {
-    if (!response || !onboarded) return;
+    if (!response || !inApp) return;
     if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const req = response.notification.request;
     const key = `${req.identifier}|${response.notification.date}`;
@@ -104,5 +97,5 @@ export function useSystemNotifications(): void {
     if (!target) return;
     router.push(alertHref(target));
     Notifications.clearLastNotificationResponse();
-  }, [response, onboarded]);
+  }, [response, inApp]);
 }

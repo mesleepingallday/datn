@@ -44,6 +44,21 @@ export function syncCursor(
   };
 }
 
+/**
+ * What a server reading's epoch means: null when it carries none. An empty epoch is a real one (no
+ * scenario), so a demo reset counts as a change and the alerts shown so far are cleared.
+ */
+export function epochStep(
+  epoch: string | undefined,
+  prev: string | null,
+  cursor: NoticeCursor | null,
+  serverNowIso: string,
+): { cursor: NoticeCursor; changed: boolean } | null {
+  if (epoch === undefined) return null;
+  const s = syncCursor(cursor, epoch, serverNowIso);
+  return { cursor: s.cursor, changed: s.epochChanged || (prev !== null && prev !== epoch) };
+}
+
 /** Moves the cursor to `atIso` if that is later; otherwise returns it unchanged. */
 export function advanceCursor(cursor: NoticeCursor, atIso: string): NoticeCursor {
   const at = Date.parse(atIso);

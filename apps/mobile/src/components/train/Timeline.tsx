@@ -1,3 +1,4 @@
+import { kmLabel } from '@vr/core';
 import { ChevronDown, ChevronUp, TrainFront } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -81,7 +82,7 @@ export function Timeline({ rows, service, lang, nameOf, onPressStation, onToggle
               <View className="flex-row items-center gap-2">
                 <Icon as={TrainFront} size={18} className="text-go" />
                 <Text variant="footnote" className="font-semibold text-go">
-                  {t('train.here', { km: row.km })}
+                  {t('train.here', { km: kmLabel(row.km) })}
                 </Text>
               </View>
             </RailRow>

@@ -211,7 +211,21 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 - [ ] Stop the API: the last data stays on screen, then it recovers when the API is back
 - [ ] `pnpm demo reset` at the end; the notification goes away
 
-## Accounts (server)
+## Accounts and sign-in setup
+
+Quick start (a fresh clone):
+
+1. In `apps/api/.env` set `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+   - Gmail app password: Google Account -> Security -> turn on 2-Step Verification, then search "App passwords", create one named for this project and paste the 16 characters (spaces optional). Your normal password does not work.
+   - Without the Gmail keys, codes print in the API console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost. Anywhere else accounts answer 503 `AUTH_NOT_CONFIGURED`.
+2. Optional Google sign-in: fill the `GOOGLE_*` keys in `apps/api/.env` and `EXPO_PUBLIC_GOOGLE_*` in `apps/mobile/.env.local`. With no `GOOGLE_WEB_CLIENT_ID` the Google button is hidden.
+3. Phone/SMS sign-in is built but postponed (no free SMS provider). It stays hidden unless `EXPO_PUBLIC_PHONE_SIGNIN=on` in the app and `SMS_ENDPOINT` / `SMS_TOKEN` in the API are both set. Leave both off for the demo.
+4. Start the API (`pnpm dev`) and check that the startup log does not say accounts are disabled.
+5. Android phone over USB: run `adb reverse tcp:3000 tcp:3000` and `adb reverse tcp:8081 tcp:8081` (see "Pointing the app at the API"), and re-run both after reconnecting the cable. Otherwise the app shows "cannot reach the server".
+
+Never commit `apps/api/.env`; this repo is public. For a walkthrough to show the committee, see [docs/demo-accounts.md](docs/demo-accounts.md).
+
+### Accounts (server)
 
 Email + password, Google and phone-code accounts run inside the API with [Better Auth](docs/adr/0005-accounts-with-better-auth.md), mounted at `/api/auth/*`. Passwords are hashed with argon2id; sessions last 30 days. `POST /chat` needs a session (401 `UNAUTHENTICATED` otherwise); timetable and live reads stay public.
 
@@ -219,7 +233,7 @@ Flow: `POST /api/auth/sign-up/email`, then `POST /api/auth/email-otp/verify-emai
 
 **Google:** `POST /api/auth/sign-in/social` with `{ "provider": "google", "idToken": { "token": "<Google ID token>" } }` (native apps), or without `idToken` and with `callbackURL` for the web redirect flow. ID tokens whose audience is the web, Android or iOS client are accepted. An existing email account with the same *confirmed* address is joined; an unconfirmed sign-up for that address is deleted, never merged. With no `GOOGLE_WEB_CLIENT_ID` the provider does not exist.
 
-**Phone (+84 mobiles only, no password):** `POST /api/auth/phone-number/send-otp` `{ "phoneNumber": "0912 345 678" }`, then `POST /api/auth/phone-number/verify` `{ "phoneNumber", "code" }`. The first verified code creates the account (name = the number; set a real one with `POST /api/auth/update-user`); later codes sign in. Codes are 6 digits, last 5 minutes, allow 5 wrong tries. Other countries answer `400 INVALID_PHONE_NUMBER`. Without an SMS sender the routes answer `503 SMS_UNAVAILABLE`.
+**Phone (+84 mobiles only, no password):** `POST /api/auth/phone-number/send-otp` `{ "phoneNumber": "0912 345 678" }`, then `POST /api/auth/phone-number/verify` `{ "phoneNumber", "code" }`. The first verified code creates the account (name = the number; set a real one with `POST /api/auth/update-user`); later codes sign in. Codes are 6 digits, last 5 minutes, allow 5 wrong tries. Other countries answer `400 INVALID_PHONE_NUMBER`. Without an SMS sender the routes answer `503 SMS_UNAVAILABLE`. The app hides its phone button unless `EXPO_PUBLIC_PHONE_SIGNIN=on` is set in `apps/mobile/.env`; phone sign-in is postponed until an SMS provider is chosen.
 
 **Limits:** each email address or phone number gets at most 3 codes per 15 minutes and 10 per day (`auth_code_log`, keyed hashes only). Over the cap the request still answers 200 but nothing is sent, so the answer reveals nothing (the check runs before Better Auth issues a new code, so a capped request cannot reset the wrong-guess counter). Both windows are rolling (last 15 minutes, last 24 hours). After 10 wrong codes for one address or number in 24 hours, verifying is refused for it (`429 TOO_MANY_FAILED_CODES`). When Google proves an address, an unconfirmed email sign-up for it is deleted first. Passwords found in known breaches (Have I Been Pwned range API, only a 5-character hash prefix is sent) are refused with `400 PASSWORD_COMPROMISED` at sign-up and reset; if that service is down the password is allowed and the failure is logged.
 
@@ -229,7 +243,7 @@ Set these in `apps/api/.env` (see `.env.example`):
 | --- | --- |
 | `BETTER_AUTH_SECRET` | Required. `openssl rand -base64 32`. Without it accounts answer 503 `AUTH_NOT_CONFIGURED` (a fixed dev secret is used only with `NODE_ENV=development` and a localhost `BETTER_AUTH_URL`). |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail SMTP for the codes (2-Step Verification on, then an app password). Without them, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else accounts stay disabled (503 `AUTH_NOT_CONFIGURED`) and the startup log says why. |
-| `BETTER_AUTH_URL`, `WEB_ORIGINS` | Optional: the API's public URL, and the web origins allowed to send cookies. |
+| `BETTER_AUTH_URL`, `WEB_ORIGINS` | Optional: the API's public URL, and the web origins allowed to send cookies. Sign-in from the web fails with 403 INVALID_ORIGIN unless the page's origin (also the Google callback origin) is listed here. |
 | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID` | Google sign-in. Blank web client ID turns Google off. The secret is only for the web redirect flow. |
 | `SMS_ENDPOINT`, `SMS_TOKEN` | Phone sign-in. The API POSTs `{ "to": "+84...", "text": "..." }` with `Authorization: Bearer <SMS_TOKEN>`; adapt `httpSmsSender` in `apps/api/src/auth/sms.ts` to your provider. Without an endpoint, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else phone sign-in is disabled (503 `SMS_UNAVAILABLE`). |
 

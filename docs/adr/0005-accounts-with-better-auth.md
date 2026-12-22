@@ -4,7 +4,7 @@ Date: 2026-12-18
 
 ## Status
 
-Accepted.
+Accepted. Email and Google are live; phone sign-in is postponed (see "Update 2026-12-21" below).
 
 This decision overturns the MVP spec's "no full user accounts" and the pain-point analysis's T15 and W3.
 
@@ -82,3 +82,19 @@ The LAN demo uses plain http, so credentials cross the local network unencrypted
 **Personal data**
 
 The app now holds personal data (a name and an email or phone number), so it must honour Law 91/2025/QH15. It provides a privacy page and account deletion.
+
+## Update 2026-12-21: what shipped
+
+**Status:** Accepted, with phone sign-in postponed.
+
+- **Live now:** email + password with 6-digit email codes (Gmail SMTP) and Google sign-in (active only when the `GOOGLE_*` keys are set). Both are enforced: `POST /chat` needs a session.
+- **Postponed:** phone/SMS sign-in. It is built and tested, but no free SMS provider exists for Vietnamese numbers (decided 2026-12-21). The app hides it unless `EXPO_PUBLIC_PHONE_SIGNIN=on`, and the API needs `SMS_ENDPOINT` and `SMS_TOKEN`. Decision 3 stays the design for when a provider is chosen. This also means the "no more mockups" rule is met by hiding the feature, not by faking it.
+- **Hono kept over Firebase.** Firebase Auth was reconsidered once the SMS problem appeared and rejected again: it would not fix SMS (phone auth still needs the Blaze plan and a card), would move user data out of our PGlite database, and would hide the server-side work the thesis needs to show.
+- **Security as built:** argon2id; breached-password check (fail open if the service is down); per-IP rate limits (`TRUST_PROXY_HOPS` is opt-in, so spoofed `X-Forwarded-For` is ignored by default); per-address send caps (3 per 15 min, 10 per 24 h); a fail cap of 10 wrong codes per 24 h that counts only when a code was issued. `AUTH_RATE_LIMIT=off` and `HIBP_CHECK=off` are honoured only in development or test. The legacy reset route is disabled.
+- **App side:** the session lives in SecureStore, one per server address; an unreachable server shows a network message, not a sign-out.
+
+**Added consequences**
+
+- Gmail sends at most about 500 messages a day, which is enough for a demo and not for production.
+- The owner must keep `apps/api/.env` out of git (the repo is public). Setup steps are in the README, "Accounts and sign-in setup".
+- Sign-in stays required, so first-time users still meet the friction described above. Phone sign-in would have lowered it.

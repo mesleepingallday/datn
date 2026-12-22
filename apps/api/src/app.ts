@@ -72,7 +72,22 @@ export type AppOptions = {
   webOrigins?: string[] | undefined;
   /** The caller's address; defaults to the socket's. Tests inject one. */
   clientIp?: ((c: Context) => string | undefined) | undefined;
+  /** Reverse proxies in front of the server (`TRUST_PROXY_HOPS`); 0 (default) ignores X-Forwarded-For. */
+  trustProxyHops?: number | undefined;
 };
+
+/** `TRUST_PROXY_HOPS` as a non-negative integer; anything else is 0 (off). */
+export function parseTrustProxyHops(raw: string | undefined): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+/** The n-th entry from the right of X-Forwarded-For (each trusted proxy appends the address it saw), else the socket's. */
+export function forwardedClientIp(xff: string | null | undefined, hops: number, socket: string | undefined): string | undefined {
+  if (hops <= 0) return socket;
+  const parts = (xff ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return parts[parts.length - hops] ?? socket;
+}
 
 function socketIp(c: Context): string | undefined {
   try {
@@ -89,6 +104,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   const now = opts.now ?? (clock ? () => clock.now() : () => new Date());
   const live = createLiveService(db, { now, clock });
   const app = new Hono();
+  const hops = opts.trustProxyHops ?? parseTrustProxyHops(process.env.TRUST_PROXY_HOPS);
 
   // Public reads work from any origin; only the allowlisted web origins may send credentials (the session cookie).
   app.use(
@@ -106,7 +122,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
     // Overwrite any client-sent value: the rate limiter must key on the socket address, not on X-Forwarded-For.
     const headers = new Headers(c.req.raw.headers);
     headers.delete(CLIENT_IP_HEADER);
-    const ip = (opts.clientIp ?? socketIp)(c);
+    const ip = opts.clientIp ? opts.clientIp(c) : forwardedClientIp(c.req.header('x-forwarded-for'), hops, socketIp(c));
     if (ip) headers.set(CLIENT_IP_HEADER, ip);
     return auth.handler(new Request(c.req.raw, { headers }));
   });

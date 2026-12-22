@@ -96,7 +96,7 @@ export function parseFollowsStore(raw: string | null): FollowsStore {
   const follows = Array.isArray(o.follows) ? parseFollows(JSON.stringify(o.follows)) : [];
   const c = o.cursor as Record<string, unknown> | null | undefined;
   const cursor =
-    typeof c === 'object' && c !== null && str(c.since) && str(c.epoch) ? { since: c.since, epoch: c.epoch } : null;
+    typeof c === 'object' && c !== null && str(c.since) && typeof c.epoch === 'string' ? { since: c.since, epoch: c.epoch } : null;
   return { follows, cursor };
 }
 

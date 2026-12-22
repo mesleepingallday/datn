@@ -16,8 +16,9 @@ import { live } from './vi/live';
 import { track } from './vi/track';
 import { incident } from './vi/incident';
 import { notify } from './vi/notify';
+import { auth } from './vi/auth';
 
-export const vi = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app, live, track, incident, notify } as const;
+export const vi = { tabs, search, results, train, station, map, settings, assistant, common, errors, home, picker, onboarding, app, live, track, incident, notify, auth } as const;
 
 /** Shape shared by every language; plural forms add `_one`/`_other` keys per language. */
 export type Translations = { [key: string]: string | Translations };

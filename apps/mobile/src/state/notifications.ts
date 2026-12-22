@@ -24,4 +24,4 @@ export async function askOnFirstFollow(_t: TFunction): Promise<void> {}
 export function openNotificationSettings(): void {}
 
 /** Mount once inside the root stack: posts alerts, clears them on epoch change, opens tapped runs. */
-export function useSystemNotifications(): void {}
+export function useSystemNotifications(_inApp: boolean): void {}

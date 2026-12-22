@@ -4,6 +4,7 @@ import { mergeLateStore, parseFollowsStore, serializeFollowsStore, type Follow }
 import {
   advanceCursor,
   clockSample,
+  epochStep,
   freshNotices,
   serverNowMs,
   syncCursor,
@@ -119,5 +120,29 @@ describe('mergeLateStore', () => {
     const out = mergeLateStore({ follows: [f('SE1')], cursor: c('old') }, { follows: [f('SE3')], cursor: c('new') });
     expect(out.follows.map((x) => x.trainCode)).toEqual(['SE1', 'SE3']);
     expect(out.cursor?.since).toBe('new');
+  });
+});
+
+describe('epochStep', () => {
+  const now = '2026-12-22T06:00:00.000Z';
+  const cursor = { since: '2026-12-22T05:00:00.000Z', epoch: 'hai-van-1' };
+  it('does nothing when the reading has no epoch', () => {
+    expect(epochStep(undefined, 'hai-van-1', cursor, now)).toBeNull();
+  });
+  it('is not a change while the scenario stays the same', () => {
+    expect(epochStep('hai-van-1', 'hai-van-1', cursor, now)).toEqual({ cursor, changed: false });
+  });
+  it('counts a demo reset (an empty epoch) as a change', () => {
+    expect(epochStep('', 'hai-van-1', cursor, now)).toEqual({ cursor: { since: now, epoch: '' }, changed: true });
+  });
+  it('sees a reset that happened while the app was closed', () => {
+    expect(epochStep('', null, cursor, now)?.changed).toBe(true);
+  });
+  it('is not a change on the very first reading', () => {
+    expect(epochStep('', null, null, now)).toEqual({ cursor: { since: now, epoch: '' }, changed: false });
+  });
+  it('a cursor with an empty epoch survives a restart', () => {
+    const c = { since: now, epoch: '' };
+    expect(parseFollowsStore(serializeFollowsStore({ follows: [], cursor: c })).cursor).toEqual(c);
   });
 });

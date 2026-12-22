@@ -17,6 +17,10 @@ type InputProps = React.ComponentProps<typeof TextInput> & {
   onClear?: () => void;
   /** An error under the field (danger, with an icon); also marks the field invalid. */
   error?: string;
+  /** Fixed text before the value, inside the field (e.g. "+84"). */
+  prefix?: string;
+  /** A control after the text (e.g. a show-password toggle), 48 dp square at most. */
+  trailing?: React.ReactNode;
   /** Classes for the outer wrapper (label + field + error); `className` styles the TextInput. */
   containerClassName?: string;
 };
@@ -30,6 +34,8 @@ function Input({
   label,
   icon,
   onClear,
+  trailing,
+  prefix,
   error,
   containerClassName,
   className,
@@ -57,11 +63,12 @@ function Input({
           'min-h-12 flex-row items-center rounded-control border-2 bg-surface-2',
           edge,
           icon ? 'pl-3' : 'pl-4',
-          showClear ? 'pr-0' : 'pr-4',
+          showClear || trailing ? 'pr-0' : 'pr-4',
           editable === false && 'opacity-40',
         )}
       >
         {icon ? <Icon as={icon} size={20} className="mr-2 text-ink-2" /> : null}
+        {prefix ? <Text className="mr-2 text-ink-2">{prefix}</Text> : null}
         <TextInput
           className={cn('min-h-11 flex-1 py-2.5 font-sans text-base text-ink web:outline-none', className)}
           placeholderTextColor={colors.ink3}
@@ -91,6 +98,7 @@ function Input({
             <Icon as={X} size={18} className="text-ink-2" />
           </Tap>
         ) : null}
+        {trailing}
       </View>
       {error ? (
         <View className="flex-row items-start gap-1.5 px-1" accessibilityLiveRegion="polite">

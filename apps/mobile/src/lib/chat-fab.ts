@@ -3,10 +3,10 @@ export const FAB_GAP = 16;
 
 /**
  * Routes without the floating chat button: Home has its own way to ask, the Assistant tab is the
- * chat itself, and onboarding and the station picker are focused tasks.
+ * chat itself, and onboarding, sign-in (`/auth`) and the station picker are focused tasks.
  */
 const HIDDEN = new Set(['/', '/assistant', '/pick-station']);
-const HIDDEN_SECTIONS = ['/onboarding'];
+const HIDDEN_SECTIONS = ['/onboarding', '/auth'];
 
 /** Whether the floating chat button shows on `pathname` (from `usePathname()`). */
 export function fabVisibleFor(pathname: string): boolean {

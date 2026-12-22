@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidApiUrl, planConnectionTest, resolveApiUrl } from '../src/lib/config';
+import { isPhoneSignInEnabled, isValidApiUrl, planConnectionTest, resolveApiUrl } from '../src/lib/config';
 
 describe('resolveApiUrl', () => {
   it('trims whitespace and trailing slashes', () => {
@@ -35,5 +35,16 @@ describe('planConnectionTest', () => {
   it('an empty draft clears the override and tests the default', () => {
     expect(planConnectionTest('  ', 'http://e')).toEqual({ valid: true, override: null, url: 'http://e' });
     expect(planConnectionTest('', undefined)).toEqual({ valid: true, override: null, url: 'http://localhost:3000' });
+  });
+});
+
+describe('isPhoneSignInEnabled', () => {
+  it('is off unless the env flag is exactly "on"', () => {
+    expect(isPhoneSignInEnabled(undefined)).toBe(false);
+    expect(isPhoneSignInEnabled('')).toBe(false);
+    expect(isPhoneSignInEnabled('off')).toBe(false);
+    expect(isPhoneSignInEnabled('true')).toBe(false);
+    expect(isPhoneSignInEnabled('on')).toBe(true);
+    expect(isPhoneSignInEnabled(' ON ')).toBe(true);
   });
 });

@@ -35,3 +35,12 @@ export function planConnectionTest(draft: string, env: string | undefined): Conn
   if (!isValidApiUrl(value)) return { valid: false };
   return { valid: true, override: value, url: resolveApiUrl(value, env) };
 }
+
+/**
+ * Whether the welcome screen offers phone sign-in. Off by default: phone codes need an
+ * SMS provider on the server (SMS_ENDPOINT), and the owner has not chosen one yet.
+ * Set EXPO_PUBLIC_PHONE_SIGNIN=on once the server can send SMS.
+ */
+export function isPhoneSignInEnabled(env: string | undefined): boolean {
+  return env?.trim().toLowerCase() === 'on';
+}
