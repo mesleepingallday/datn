@@ -80,7 +80,7 @@ function hasRoadKm(sentence: string): boolean {
 }
 
 /** Words that say a sentence without a station is about a railway. */
-const ON_RAILS = phrase('đường sắt', 'tàu', 'đường ray');
+const ON_RAILS = phrase('đường sắt', 'tàu', 'đường ray', 'khu gian', 'khu đoạn');
 
 // Names are read as runs of capitalised words, so "ga Vinh Lộc" does not name Vinh.
 const WORD = '(?![Kk][Mm](?!\\p{L}))\\p{Lu}\\p{L}*(?![\\p{L}\\d])';

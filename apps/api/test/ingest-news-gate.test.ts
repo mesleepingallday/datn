@@ -159,6 +159,11 @@ describe('gate, old dates in the text', () => {
     'Sạt lở ngày 12/11',
     'Sạt lở ngày 12 tháng 11',
     'Sạt lở đêm 24/12',
+    'Sạt lở hôm 12/11',
+    'Sạt lở vào 12/11',
+    'Sạt lở hồi 12/11',
+    'Sạt lở hồi tháng 10',
+    'Sạt lở trong tháng 11 vừa qua',
     'Vụ sập hầm ngày 12-04-2024',
     'Vụ sập hầm ngày 12 tháng 4 năm 2024',
     'Vụ sập hầm tháng 4/2024',
@@ -170,7 +175,7 @@ describe('gate, old dates in the text', () => {
     expect(titled(title.normalize('NFD'))).toEqual(rejected('stale'));
   });
 
-  it.each(['Sạt lở ngày 20/12/2026', 'Sạt lở ngày 22 tháng 12 năm 2026', 'Mưa lũ năm 2026', 'Sạt lở lớn nhất kể từ năm 2020', 'Lũ lớn so với năm 2020', 'Sạt lở sáng 21/12, 1/3 toa tàu hỏng', 'Dọn 2000 m3 đất đá', 'Sạt lở tại Km 750+200'])(
+  it.each(['Sạt lở ngày 20/12/2026', 'Sạt lở ngày 22 tháng 12 năm 2026', 'Mưa lũ năm 2026', 'Lũ trong tháng 12 vừa qua', 'Sạt lở hôm 21/12', 'Sạt lở lớn nhất kể từ năm 2020', 'Lũ lớn so với năm 2020', 'Sạt lở sáng 21/12, 1/3 toa tàu hỏng', 'Dọn 2000 m3 đất đá', 'Sạt lở tại Km 750+200'])(
     'accepts the title "%s"',
     (title) => {
       expect(titled(title)).toMatchObject({ ok: true });
@@ -243,6 +248,13 @@ describe('gate, a stage that says trains may pass', () => {
     'Tuyến sẽ hoạt động trở lại',
     'Công nhân đang khôi phục đường',
     'Đường sắt đã thông tuyến?',
+    'Đường sắt đã thông tuyến một chiều',
+    'Đã khôi phục 80% đường sắt',
+    'Mục tiêu là đường sắt đã thông tuyến trong hôm nay',
+    'Đã khôi phục hiện trường vụ tàu trật bánh',
+    'Đường sắt vừa thông tuyến tiếp tục bị phong tỏa',
+    'Đường sắt đã khôi phục một đoạn, đoạn khác đang được sửa',
+    'Đã khôi phục đường ray, tàu chờ lệnh',
   ])('refuses "%s" as reopened and as normal', (quote) => {
     expect(says('reopened', quote)).toEqual(rejected('ungrounded'));
     expect(says('normal', quote)).toEqual(rejected('ungrounded'));
@@ -287,6 +299,15 @@ describe('gate, what the sentences around the quotes say', () => {
     ['Cách đây 3 năm, sạt lở gần ga Huế', 'gần ga Huế'],
     ['Diễn tập cứu nạn tàu trật bánh tại ga Huế', 'tại ga Huế'],
     ['Khánh thành nhà ga Huế', 'nhà ga Huế'],
+    ['Cáo trạng vụ tàu trật bánh tại ga Huế', 'tại ga Huế'],
+    ['Xét xử vụ tàu tông xe tại ga Huế', 'tại ga Huế'],
+    ['Khởi tố vụ tàu tông xe tại ga Huế', 'tại ga Huế'],
+    ['Ký ức trận lũ tại ga Huế', 'tại ga Huế'],
+    ['Sạt lở không xảy ra tại ga Huế', 'tại ga Huế'],
+    ['Đề phòng sạt lở tại ga Huế', 'tại ga Huế'],
+    ['Đường sắt ứng phó sạt lở tại ga Huế', 'tại ga Huế'],
+    ['Phong tỏa đường sắt tại ga Huế vào sáng mai', 'tại ga Huế'],
+    ['Ngày mai tàu dừng tại ga Huế', 'tại ga Huế'],
   ])('refuses "%s" as not a live incident', (text, quote) => {
     expect(only(text)).toEqual(rejected('not_incident'));
     expect(only(text, quote)).toEqual(rejected('not_incident'));
@@ -307,6 +328,8 @@ describe('gate, what the sentences around the quotes say', () => {
     'Sạt lở tại ga Huế, dự kiến ngày 24/12 thông tuyến',
     'Sạt lở tại ga Huế, dự kiến thông tuyến vào ngày 24/12/2026',
     'Sạt lở tại ga Huế, đường sắt sẽ hoạt động trở lại sáng 23/12',
+    'Sạt lở tại ga Huế, dự kiến sáng mai thông tuyến',
+    'Sạt lở tại ga Huế, đêm mai thông tuyến',
     'Lớn nhất so với năm 2020, sạt lở tại ga Huế, dự kiến ngày 24 tháng 12 thông tuyến',
   ])('accepts the future day of an expected reopening: "%s"', (text) => {
     expect(only(text, text, { stage: 'handling' })).toMatchObject({ ok: true });
@@ -351,9 +374,35 @@ describe('gate, what the sentences around the quotes say', () => {
     ['Tàu metro số 1 dừng tại ga Bến Thành, cách ga Sài Gòn 2 km', 'cách ga Sài Gòn 2 km', 'Sài Gòn'],
     ['Tàu trật bánh tại Km 120 ở Trung Quốc', 'Km 120', null],
     ['Tàu trật bánh tại Km 120 ở Lào', 'Km 120', null],
+    ['Tàu trật bánh tại Km 60 gần Kép', 'Km 60', null],
+    ['Tàu trật bánh tại Km 60 gần ga Lưu Xá', 'Km 60', null],
+    ['Tàu dừng tại Km 80 gần ga Trại Mát', 'Km 80', null],
+    ['Tàu dừng tại Km 80 đi Đà Lạt', 'Km 80', null],
   ])('refuses another line: "%s"', (text, quote, stationFrom) => {
     expect(only(text, text, { stationFrom })).toEqual(rejected('other_line'));
     expect(only(text, quote, { stationFrom })).toEqual(rejected('other_line'));
+  });
+
+  it.each([
+    'Sạt lở gần ga Huế, đường sắt không ảnh hưởng',
+    'Sạt lở gần ga Huế không ảnh hưởng đến chạy tàu',
+    'Cháy gần ga Huế, các tàu không bị chậm',
+    'Cháy gần ga Huế, tàu SE1 chạy đúng giờ',
+    'Cháy gần ga Huế, SE1 không bị ảnh hưởng',
+  ])('refuses "%s": trains run as usual', (text) => {
+    expect(only(text)).toEqual(rejected('no_disruption'));
+  });
+
+  it.each(['Tàu trật bánh gần ga Huế, hành khách không ảnh hưởng', 'Tàu trật bánh gần ga Huế không ảnh hưởng đến tính mạng hành khách', 'Tàu trật bánh gần ga Huế, không xảy ra thương vong'])(
+    'accepts "%s"',
+    (text) => {
+      expect(only(text)).toMatchObject({ ok: true });
+    },
+  );
+
+  it('takes "khu gian" as a railway word for a km', () => {
+    const quote = 'Tại Km 755+200, khu gian Lăng Cô - Hải Vân Bắc, đất đá sạt lở';
+    expect(only(quote, quote, { stationFrom: 'Lăng Cô', stationTo: 'Hải Vân Bắc' })).toMatchObject({ ok: true, draft: { km: 755.2, placeVi: 'Km 755+200' } });
   });
 
   it('refuses the km of a road named elsewhere in the sentence, or of nothing on rails', () => {
@@ -445,6 +494,11 @@ describe('gate, delays', () => {
     'Tin đồn SE1 chậm 2 giờ',
     'Tuần trước SE1 chậm 2 giờ',
     'Ngày 12/11, SE1 chậm 2 giờ',
+    'SE1 chậm 2 giờ hôm 3/11',
+    'Hôm qua SE1 chậm 2 giờ',
+    'Sáng mai SE1 chậm 2 giờ',
+    'Đêm qua SE1 chậm 2 giờ',
+    'Sáng 21/12 SE1 chậm 2 giờ',
   ])('drops the delay in "%s"', (sentence) => {
     expect(delays(saying({ trains: [se1('SE1 chậm 2 giờ')] }, `${sentence}.`))).toEqual([]);
   });

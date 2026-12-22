@@ -1,7 +1,7 @@
 import { vnToday, type IncidentKind, type IncidentStage, type LocalDate, type NetworkStation } from '@vr/core';
 import { hasLocationConflict, resolveLocation } from './location';
 import {
-  isDoubtfulDelay, isForecast, isNotLive, isOtherDay, isWarning, namesDisruption, namesOtherDay, namesOtherLine, saysReopened,
+  isDoubtfulDelay, isForecast, isForTomorrow, isNotLive, isOtherDay, isWarning, namesDisruption, namesOtherDay, namesOtherLine, saysReopened, saysUnaffected,
 } from './news-claims';
 import { MAX_QUOTE_LENGTH, MAX_TRAINS, type Extraction } from './news-extract';
 import { cleanText, passagesOf, type Passage } from './news-text';
@@ -28,7 +28,9 @@ export type RejectReason =
   | 'stale'
   | 'ungrounded'
   | 'no_location'
-  | 'location_conflict';
+  | 'location_conflict'
+  /** The second reading (news-verify.ts) did not confirm the draft. The gate itself never gives this. */
+  | 'not_confirmed';
 
 export type GateInput = {
   extraction: Extraction;
@@ -101,7 +103,7 @@ const find = (quote: string, article: string): Passage[] => (quote.length > MAX_
 function isFirmDelay({ text, start, end }: Passage, today: LocalDate): boolean {
   const s = text.toLowerCase();
   if (MORE_TIME.test(s.slice(end)) || RANGE_BEFORE.test(s.slice(0, start))) return false;
-  return !NOT_LATE.test(s) && !isDoubtfulDelay(text) && !namesOtherDay(text, today);
+  return !NOT_LATE.test(s) && !isDoubtfulDelay(text) && !namesOtherDay(text, today, true);
 }
 
 /** The delays that may be published. A train reported twice is kept only if all its reports hold and agree. */
@@ -147,9 +149,10 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   const places = find(e.locationQuote, articleText);
   const stages = find(e.stageQuote, articleText);
   const texts = [title, ...places.map((p) => p.text), ...stages.map((p) => p.text)];
-  if (texts.some(isNotLive) || isWarning(title) || places.some(isForecast)) return reject('not_incident');
+  if (texts.some(isNotLive) || texts.some(isForTomorrow) || isWarning(title) || places.some(isForecast)) return reject('not_incident');
   // Repairs come with plans, and the reopened stages have a stricter check below.
   if (e.stage === 'announced' && stages.some(isForecast)) return reject('not_incident');
+  if (texts.some(saysUnaffected)) return reject('no_disruption');
   if (namesOtherLine(title) || places.some((p) => namesOtherLine(p.text))) return reject('other_line');
 
   if (isOldArticle(publishedAt, now)) return reject('stale');

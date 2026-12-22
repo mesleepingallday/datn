@@ -17,6 +17,7 @@ const CLOSED_AGAIN = 'lại (?:bị )?(?:sạt|tê liệt|tắc|ách tắc|ngậ
 const NOT_OPEN = phrase(
   'chưa', 'không thể', 'nhưng', 'quốc lộ', 'ql ?\\d+\\p{L}?', 'tỉnh lộ', 'cao tốc', 'đường bộ', 'điện lưới', CLOSED_AGAIN,
   'vẫn', 'còn', 'dự kiến', 'sẽ', 'nếu', 'một phần', '(?:1|một) trong',
+  'một chiều', 'mục tiêu', 'hiện trường', 'tiếp tục bị', 'đang được', 'chờ',
 );
 const TITLE_NOT_OPEN = phrase('chưa', 'không thể', CLOSED_AGAIN, 'dự kiến', 'sẽ', 'nếu');
 
@@ -28,7 +29,7 @@ const TITLE_NOT_OPEN = phrase('chưa', 'không thể', CLOSED_AGAIN, 'dự kiế
 export function saysReopened(sentence: string, title: string, regular: boolean): boolean {
   const s = lower(sentence);
   return (
-    HAS_REOPENED.test(s) && RAILWAY.test(s) && (!regular || REGULAR.test(s)) && !s.includes('?') && !NOT_OPEN.test(s) && !TITLE_NOT_OPEN.test(lower(title))
+    HAS_REOPENED.test(s) && RAILWAY.test(s) && (!regular || REGULAR.test(s)) && !/[?%]/.test(s) && !NOT_OPEN.test(s) && !TITLE_NOT_OPEN.test(lower(title))
   );
 }
 
@@ -38,11 +39,24 @@ const SOME = '(?:\\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|vài
 const NOT_LIVE = phrase(
   'bác tin', 'bác bỏ', 'tin giả', 'tin đồn', 'sai sự thật', 'không có chuyện', 'diễn tập', 'giả định',
   'nhìn lại', 'năm ngoái', 'năm trước', 'tháng trước', 'tuần trước', `${SOME} ngày trước`,
+  'cáo trạng', 'xét xử', 'khởi tố', 'ký ức', 'không xảy ra(?! thương vong| thiệt hại)', 'đề phòng', 'ứng phó',
   `cách đây (?:khoảng |hơn |gần )?${SOME} (?:ngày|tuần|tháng|năm)`,
 );
 
 /** Whether `text` denies the event, or tells of a drill or of the past. "Cách đây 2 giờ" is live. */
 export const isNotLive = (text: string): boolean => NOT_LIVE.test(lower(text));
+
+/** A clause about trains or the railway: by word, or by a code such as "SE1". */
+const OF_TRAINS = phrase('đường sắt', 'tàu', 'đường ray', '(?:se|tn|spt|sp|na|qb) ?\\d{1,3}');
+const UNAFFECTED = phrase(
+  'không bị chậm', 'chạy đúng giờ', 'không (?:bị |gây )?ảnh hưởng(?! (?:đến |tới )?(?:tính mạng|sức khỏe|hành khách|khách|người))',
+);
+
+/** Whether a clause of `text` says that trains or the railway run as usual. */
+export const saysUnaffected = (text: string): boolean =>
+  lower(text)
+    .split(/[,;]/)
+    .some((clause) => UNAFFECTED.test(clause) && OF_TRAINS.test(clause));
 
 const DISRUPTION = phrase(
   'sạt', 'sạt lở', 'sụt', 'trật bánh', 'trật ray', 'lật', 'ngập', 'lũ', 'mưa lớn', 'bão', 'sập', 'đổ', 'đá rơi', 'vùi lấp', 'cuốn trôi', 'xói lở',
@@ -96,7 +110,7 @@ const MAX_DAYS_SINCE = 2;
 const COMPARED = /(?<!\p{L})(?:kể từ|từ năm|so với)[^.,;]{0,30}?\d{4}(?!\d)/gu;
 const FULL_DATE = /(?<!\d)(\d{1,2})(?:\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*|\s+tháng\s+(\d{1,2})(?:\s+năm\s+|\s*[,/-]\s*))(\d{4})(?!\d)/gu;
 /** Needs a word for a day, so that "1/3 toa tàu" is not a date. */
-const DAY_MONTH = /(?<!\p{L})(?:(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua)\s*\(?\s*(\d{1,2})\s*\/\s*(\d{1,2})|ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2}))(?![\d/])/gu;
+const DAY_MONTH = /(?<!\p{L})(?:(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm|vào|hồi)\s*\(?\s*(\d{1,2})\s*\/\s*(\d{1,2})|ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2}))(?![\d/])/gu;
 const YEAR = /(?:(?<!\p{L})năm\s+|(?<!\d)\d{1,2}\s*[/-]\s*)(\d{4})(?!\d)/gu;
 
 /** Whether `date` is too long ago for a live event, or after `today`. */
@@ -115,7 +129,12 @@ function nearest(d: string, m: string, today: LocalDate): LocalDate | null {
   return dates.sort((a, b) => away(a) - away(b))[0] ?? null;
 }
 
-const EXPECTED = phrase('dự kiến', 'dự tính', 'ước tính', 'phấn đấu', 'kế hoạch', 'sẽ');
+const TOMORROW = '(?:ngày|sáng|trưa|chiều|tối|đêm) mai';
+const TOMORROWS = new RegExp(phrase(TOMORROW).source, 'gu');
+const NOT_TODAY = phrase(TOMORROW, 'hôm qua', 'hôm kia', 'đêm qua', 'tối qua', 'chiều qua');
+/** A month by its number, told as past: "hồi tháng 4", "tháng 11 vừa qua". */
+const PAST_MONTH = /(?<!\p{L})(?:hồi tháng (\d{1,2})|tháng (\d{1,2}) vừa (?:qua|rồi))(?![\p{L}\d])/gu;
+const EXPECTED = phrase(TOMORROW, 'dự kiến', 'dự tính', 'ước tính', 'phấn đấu', 'kế hoạch', 'sẽ');
 
 /**
  * Whether the day at `at` in `s` is when the line is expected to reopen: its
@@ -127,19 +146,27 @@ function isExpectedReopening(s: string, at: number): boolean {
   return DISRUPTION.test(s.slice(0, from)) && EXPECTED.test(clause) && REOPENING.test(clause) && !DISRUPTION.test(clause);
 }
 
+/** Whether `text` speaks of tomorrow, other than as the time of the expected reopening. */
+export function isForTomorrow(text: string): boolean {
+  const s = lower(text);
+  return [...s.matchAll(TOMORROWS)].some((m) => !isExpectedReopening(s, m.index));
+}
+
 /**
  * Whether `text` names a day more than two days ago, a day to come (other than
- * that of the expected reopening), or a month or year of an earlier year.
+ * that of the expected reopening), a past month, or a month or year of an
+ * earlier year. With `todayOnly`, any day but today counts.
  */
-export function namesOtherDay(text: string, today: LocalDate): boolean {
+export function namesOtherDay(text: string, today: LocalDate, todayOnly = false): boolean {
   const s = lower(text);
-  let other = false;
+  let other = (todayOnly && NOT_TODAY.test(s)) || [...s.matchAll(PAST_MONTH)].some((m) => Number(m[1] ?? m[2]) !== Number(today.slice(5, 7)));
   // What has been judged is blanked, so that positions stay those in `s`.
   const blank = (whole: string) => ' '.repeat(whole.length);
   /** Judged as a day, not by its year: 31/12 of last year may be yesterday. */
   const judge = (whole: string, date: LocalDate | null, at: number): string => {
     if (!date) return whole;
-    if (isOtherDay(date, today) && !(date > today && isExpectedReopening(s, at))) other = true;
+    const isOther = todayOnly ? date !== today : isOtherDay(date, today) && !(date > today && isExpectedReopening(s, at));
+    if (isOther) other = true;
     return blank(whole);
   };
   type Part = string | undefined;
@@ -152,9 +179,11 @@ export function namesOtherDay(text: string, today: LocalDate): boolean {
 
 // ---- another railway ----
 
+/** Kép station; in lower case the word means "double". */
+const KEP = /(?<!\p{L})Kép(?!\p{L})/u;
 const OTHER_LINE = phrase(
   'metro', 'tàu điện', 'đường sắt đô thị', 'nhổn', 'bến thành', 'suối tiên', 'cát linh',
-  'hải phòng', 'lào cai', 'yên bái', 'yên viên', 'đồng đăng', 'lạng sơn', 'hạ long', 'thái nguyên', 'quán triều',
+  'hải phòng', 'lào cai', 'yên bái', 'yên viên', 'đồng đăng', 'lạng sơn', 'hạ long', 'thái nguyên', 'quán triều', 'lưu xá', 'trại mát', 'đà lạt',
   'trung quốc', 'đài loan', 'ấn độ', 'nhật bản', 'hàn quốc', 'triều tiên', 'thái lan', 'campuchia', 'indonesia', 'malaysia', 'myanmar', 'philippines',
   'pakistan', 'bangladesh', 'sri lanka', 'nepal', 'iran', 'thổ nhĩ kỳ', 'ai cập', 'ukraine', 'ba lan', 'hy lạp', 'tây ban nha', 'bồ đào nha', 'italy',
   'canada', 'mexico', 'argentina', 'brazil', 'australia',
@@ -163,4 +192,4 @@ const OTHER_LINE = phrase(
 const SHORT_COUNTRY = /(?<!\p{L})(?:[Ởở]|[Tt]ại|[Nn]ước)\s+(?:Mỹ|Lào|Anh|Đức|Pháp|Ý|Nga|Áo|Séc|Úc)(?!\p{L}|\s+\p{Lu})/u;
 
 /** Whether `text` names a metro, another railway line or a place abroad. */
-export const namesOtherLine = (text: string): boolean => OTHER_LINE.test(lower(text)) || SHORT_COUNTRY.test(cleanText(text));
+export const namesOtherLine = (text: string): boolean => OTHER_LINE.test(lower(text)) || KEP.test(cleanText(text)) || SHORT_COUNTRY.test(cleanText(text));
