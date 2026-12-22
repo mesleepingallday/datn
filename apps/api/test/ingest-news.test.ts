@@ -18,6 +18,7 @@ import { DemoClock } from '../src/clock';
 import { IngestHttpError, type FetchText } from '../src/ingest/http';
 import { newsJob, parseNewsMode } from '../src/ingest/jobs';
 import { syncNews, vrPublishedAt } from '../src/ingest/news';
+import * as newsParse from '../src/ingest/news-parse';
 import { createIngestRunner } from '../src/ingest/runner';
 import { SOURCES, type Source } from '../src/ingest/sources';
 import { LiveBus, type BusEvent } from '../src/live/bus';
@@ -53,15 +54,18 @@ const rss = (src: Source, entries: Entry[]) =>
         `${at ? `<pubDate>${at.toUTCString()}</pubDate>` : ''}</item>`,
     )
     .join('')}</channel></rss>`;
-const page = (body = BODY, date = '') => `<article><h1>${TITLE}</h1><span>${date}</span><p>${body}</p></article>`;
+const page = (body = BODY, date = '') => 
+  `<article class="max-w-3xl"><h1>${TITLE}</h1><div class="border-y"><span>${date}</span></div><div class="prose"><p>${body}</p></div></article>`;
 
 let db: Db;
 let line: NetworkStation[];
 let pages: Map<string, string | Error>;
 let fetched: string[];
 let clockNow: Date;
+let onFetch: (url: string) => Promise<void>;
 const fetchText: FetchText = async (url) => {
   fetched.push(url);
+  await onFetch(url);
   const answer = pages.get(url) ?? new IngestHttpError('STATUS', `HTTP 404 from ${url}`);
   if (answer instanceof Error) throw answer;
   return answer;
@@ -81,6 +85,7 @@ beforeEach(async () => {
   for (const s of SOURCES) await upsertSource(db, s);
   pages = new Map();
   fetched = [];
+  onFetch = async () => {};
   clockNow = NOW;
 }, 30_000);
 
@@ -115,23 +120,33 @@ describe('syncNews', () => {
     expect(await db.select().from(runEvents)).toEqual([]);
   });
 
-  it('counts a run that an earlier report keeps on the line, but not a scenario row', async () => {
-    clockNow = vn('2026-12-22 03:45'); // SE9 of the 20th was due at 03:30; that of the 21st is on the line
-    const entry = (slug: string, min: number) => ({ slug, at: new Date(+clockNow - min * MIN) });
-    const body = BODY.replaceAll('SE3', 'SE9');
-    const nine = () => report({ trains: [{ code: 'SE9', delayQuote: 'Tàu SE9 chậm 45 phút' }] });
-    const late = { trainCode: 'SE9', serviceDate: '2026-12-20', at: vn('2026-12-22 01:00'), kind: 'delay', delayMin: 60 } as const;
+  describe('a delay when SE9 of the 20th was due at 03:30 and that of the 21st is on the line', () => {
+    const late = { trainCode: 'SE9', serviceDate: '2026-12-20', at: vn('2026-12-22 01:00'), kind: 'delay', delayMin: 90 } as const;
+    /** The service dates that get the reported 45 minutes. */
+    async function reported(): Promise<string[]> {
+      serve(tuoitre, [{ slug: 'a', at: new Date(+clockNow - 9 * MIN) }], BODY.replaceAll('SE3', 'SE9'));
+      const llm = new ScriptedLlm([report({ trains: [{ code: 'SE9', delayQuote: 'Tàu SE9 chậm 45 phút' }] })]);
+      expect((await sync(llm)).counts).toEqual({ published: 1 });
+      return (await db.select().from(runEvents)).filter((e) => e.delayMin === 45).map((e) => e.serviceDate);
+    }
 
-    await insertRunEvents(db, [{ ...late, id: 'demo', scenarioId: 'x' }]);
-    serve(tuoitre, [entry('a', 9)], body);
-    await sync(new ScriptedLlm([nine()]));
-    const [real] = (await db.select().from(runEvents)).filter((e) => e.newsItemId);
-    expect(real).toMatchObject({ serviceDate: '2026-12-21', delayMin: 45 });
+    it('is dropped while the first may still be under way with it', async () => {
+      clockNow = vn('2026-12-22 04:15');
+      expect(await reported()).toEqual([]);
+    });
 
-    await db.update(runEvents).set({ serviceDate: '2026-12-20', at: late.at, delayMin: 60 });
-    serve(vnexpress, [entry('b', 8)], body);
-    expect((await sync(new ScriptedLlm([nine()]), vnexpress)).counts).toEqual({ published: 1 });
-    expect((await db.select().from(runEvents)).filter((e) => e.newsItemId)).toHaveLength(1);
+    it('goes to the second after that, whatever a scenario says', async () => {
+      clockNow = vn('2026-12-22 04:16');
+      await insertRunEvents(db, [{ ...late, id: 'demo', scenarioId: 'x' }]);
+      expect(await reported()).toEqual(['2026-12-21']);
+    });
+
+    it('is dropped when an earlier report keeps the first on the line', async () => {
+      clockNow = vn('2026-12-22 04:16');
+      await db.insert(newsItems).values({ id: 'old', sourceId: 'vnexpress', url: 'u', title: 't', status: 'published', firstSeenAt: NOW });
+      await db.insert(runEvents).values({ ...late, id: 'news', newsItemId: 'old' });
+      expect(await reported()).toEqual([]);
+    });
   });
 
   it('in shadow mode keeps the draft and publishes nothing', async () => {
@@ -158,20 +173,93 @@ describe('syncNews', () => {
     expect((await sync(llm)).counts).toEqual({ published: 1 });
   });
 
-  it('stops calling the model after a rate limit, and gives up on an article at the 5th failure', async () => {
+  it.each(['RATE_LIMITED', 'UNAVAILABLE'] as const)('stops calling the model after %s, which counts against no article', async (code) => {
     serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
-    const llm = new ScriptedLlm([limited(), limited(), limited(), limited(), limited(), report()]);
-    for (let attempts = 1; attempts <= 4; attempts++) {
+    const failing = Array.from({ length: 6 }, () => new LlmError(code, 'x'));
+    const llm = new ScriptedLlm([...failing, report(), report()]);
+    for (let i = 1; i <= 6; i++) {
       expect((await sync(llm)).counts).toEqual({ pending: 2 });
-      expect(await items()).toMatchObject([
-        { status: 'pending', attempts, reason: 'llm:RATE_LIMITED' },
-        { status: 'pending', attempts: 0 },
-      ]);
+      expect(llm.requests).toHaveLength(i);
     }
-    expect((await sync(llm)).counts).toEqual({ failed: 1, pending: 1 });
-    expect((await items())[0]).toMatchObject({ status: 'failed', attempts: 5 });
-    expect(llm.requests).toHaveLength(5);
-    expect((await sync(llm)).counts).toEqual({ published: 1 });
+    expect(await items()).toMatchObject([
+      { status: 'pending', attempts: 0, reason: `llm:${code}` },
+      { status: 'pending', attempts: 0, reason: null },
+    ]);
+    expect((await sync(llm)).counts).toEqual({ published: 2 });
+  });
+
+  it('gives up on an article at the 5th bad answer', async () => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    const llm = new ScriptedLlm(Array.from({ length: 5 }, () => new LlmError('BAD_RESPONSE', 'x')));
+    for (let attempts = 1; attempts <= 4; attempts++) {
+      expect((await sync(llm)).counts).toEqual({ pending: 1 });
+      expect(await items()).toMatchObject([{ attempts, reason: 'llm:BAD_RESPONSE' }]);
+    }
+    expect((await sync(llm)).counts).toEqual({ failed: 1 });
+    expect((await sync(llm)).counts).toEqual({});
+  });
+
+  it('gives up on an article that waited for 12 hours', async () => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    pages.set(vr.url, `<a href="/tin-tuc/a">${TITLE}</a>`);
+    pages.set('https://vr.com.vn/tin-tuc/a', page(BODY, '22/12/2026'));
+    await sync(new ScriptedLlm([limited()]));
+    await sync(new ScriptedLlm([limited()]), vr);
+    clockNow = new Date(+NOW + 12 * 60 * MIN + 1);
+    fetched = [];
+    expect((await sync(new ScriptedLlm([]))).counts).toEqual({ rejected: 1 });
+    expect((await sync(new ScriptedLlm([]), vr)).counts).toEqual({ rejected: 1 });
+    expect((await items()).map((i) => i.reason)).toEqual(['stale', 'stale']);
+    expect(fetched).toEqual([tuoitre.url, vr.url]);
+  });
+
+  it('never asks the model about an article without text', async () => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    const parse = vi.spyOn(newsParse, 'parseArticle').mockReturnValue({ text: ' \n', date: null });
+    const llm = new ScriptedLlm([]);
+    try {
+      expect((await sync(llm)).counts).toEqual({ pending: 1 });
+    } finally {
+      parse.mockRestore();
+    }
+    expect(llm.requests).toHaveLength(0);
+    expect(await items()).toMatchObject([{ attempts: 1, reason: 'error: no article text' }]);
+  });
+
+  it('fetches at most 10 articles per sync, failed ones included', async () => {
+    const entries = Array.from({ length: 12 }, (_, i) => ({ slug: `n${i}` }));
+    pages.set(tuoitre.url, rss(tuoitre, entries));
+    expect((await sync(new ScriptedLlm([]))).counts).toEqual({ pending: 12 });
+    expect(fetched).toHaveLength(1 + 10);
+    expect((await items()).filter((i) => i.attempts === 1)).toHaveLength(10);
+  });
+
+  it('takes no new article after 2 minutes, or once told to stop', async () => {
+    serve(tuoitre, ['a', 'b', 'c'].map((slug, i) => ({ slug, at: new Date(+NOW - (30 - i) * MIN) })));
+    const slow: FetchText = async (url, hosts) => {
+      if (url !== tuoitre.url) clockNow = new Date(+clockNow + MIN);
+      return fetchText(url, hosts);
+    };
+    const run = (over: Partial<Parameters<typeof syncNews>[0]>) =>
+      syncNews({ db, source: tuoitre, fetchText: slow, llm: new ScriptedLlm([report(), report()]), mode: 'shadow', now: () => clockNow, line, trains, ...over });
+    expect((await run({})).counts).toEqual({ shadow: 2, pending: 1 });
+    expect((await run({ stopping: () => true })).counts).toEqual({ pending: 1 });
+    expect((await run({ stopping: () => false })).counts).toEqual({ shadow: 1 });
+  });
+
+  it('skips an entry that cannot be stored', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      serve(tuoitre, [{ slug: 'x'.repeat(2000) }, { slug: 'a' }]);
+      // The url is taken by another item, so this one cannot be inserted.
+      await db.insert(newsItems).values({ id: 'other', sourceId: 'vr', url: urlOf(tuoitre, 'b'), title: 't', status: 'rejected', firstSeenAt: NOW });
+      pages.set(tuoitre.url, rss(tuoitre, [{ slug: 'x'.repeat(2000) }, { slug: 'b' }, { slug: 'a' }]));
+      expect((await sync(new ScriptedLlm([report()]))).counts).toEqual({ published: 1 });
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(await items()).toHaveLength(2);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('retries an article that could not be fetched, and goes on with the others', async () => {
@@ -341,6 +429,39 @@ describe('news job and operator routes', () => {
     const ids = events.map((e) => (e.type === 'notice' ? e.notice.id : ''));
     expect(ids).toHaveLength(3);
     expect(new Set(ids).size).toBe(3);
+  });
+
+  it('sends the notices of an article before it reads the next one', async () => {
+    serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
+    const { call } = setup(new ScriptedLlm([report(), report()]), tuoitre);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    onFetch = async (url) => {
+      if (url === urlOf(tuoitre, 'b')) await held;
+    };
+    const running = call('POST', '/ops/ingest/run', { source: 'tuoitre' });
+    try {
+      await vi.waitFor(() => expect(events.map((e) => e.type === 'notice' && e.notice.kind).sort()).toEqual(['delay', 'incident_stage']));
+      expect(await items()).toMatchObject([{ status: 'published' }, { status: 'pending' }]);
+    } finally {
+      release();
+    }
+    expect((await running).body.detail).toBe('2 published');
+  });
+
+  it('publishes on when notices fail', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
+      const onPublished = vi.fn(async () => Promise.reject(new Error('down')));
+      const llm = new ScriptedLlm([report(), report()]);
+      const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, onPublished });
+      expect(r.counts).toEqual({ published: 2 });
+      expect(onPublished.mock.calls).toEqual([[NOW], [new Date(+NOW + 1)]]);
+      expect(log).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('goes on during a demo, without notices', async () => {

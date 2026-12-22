@@ -35,8 +35,8 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** Reports at most this far apart are about one incident. */
 const MERGE_M = 5_000;
-/** Once the line has been open this long, news of a blockage is a new incident. */
-const REOPENED_MS = 6 * HOUR;
+/** Once an incident has been reopened or normal this long, news of an earlier stage is a new incident. */
+const OVER_MS = 6 * HOUR;
 
 const hash8 = (...parts: unknown[]): string => createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 8);
 
@@ -111,9 +111,9 @@ type Match = {
   gap: number;
   announcedAt: Date;
   stage: IncidentStage;
-  /** When the line was first reported open. */
-  reopenedAt: Date | null;
-  /** When the newest other article attached to it was published. */
+  /** When that stage was first reported. */
+  stageAt: Date;
+  /** When the newest other article attached to it was published. Those with only a date do not count. */
   latestArticleAt: Date | null;
 };
 
@@ -130,16 +130,17 @@ async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date
     const articles = await tx
       .select({ publishedAt: newsItems.publishedAt })
       .from(newsItems)
-      .where(and(eq(newsItems.incidentId, id), ne(newsItems.id, newsItemId), isNotNull(newsItems.publishedAt)))
+      .where(and(eq(newsItems.incidentId, id), ne(newsItems.id, newsItemId), eq(newsItems.dateOnly, false), isNotNull(newsItems.publishedAt)))
       .orderBy(desc(newsItems.publishedAt))
       .limit(1);
+    // Stages only move forward, so the furthest is the current one.
+    const stage = INCIDENT_STAGES[Math.max(0, ...updates.map((u) => rank(u.stage)))]!;
     matches.push({
       id,
       gap: gapM({ kmM, kmEndM }, section),
       announcedAt,
-      // Stages only move forward, so the furthest is the current one.
-      stage: INCIDENT_STAGES[Math.max(0, ...updates.map((u) => rank(u.stage)))]!,
-      reopenedAt: updates.find((u) => rank(u.stage) >= rank('reopened'))?.at ?? null,
+      stage,
+      stageAt: updates.find((u) => u.stage === stage)?.at ?? announcedAt,
       latestArticleAt: articles[0]?.publishedAt ?? null,
     });
   }
@@ -194,7 +195,7 @@ export async function publishNews(
 
   return db.transaction(async (tx): Promise<PublishResult> => {
     const [article] = await tx
-      .select({ title: newsItems.title, source: sources.name, incidentId: newsItems.incidentId })
+      .select({ title: newsItems.title, dateOnly: newsItems.dateOnly, source: sources.name, incidentId: newsItems.incidentId })
       .from(newsItems)
       .innerJoin(sources, eq(sources.id, newsItems.sourceId))
       .where(eq(newsItems.id, newsItemId));
@@ -206,11 +207,12 @@ export async function publishNews(
     const isEarlier = (m: Match) => rank(draft.stage) < rank(m.stage);
     /** Finished, so that this article must be about something new. */
     const isOver = (m: Match) =>
-      m.stage === 'normal' || (isEarlier(m) && m.reopenedAt !== null && now.getTime() - m.reopenedAt.getTime() > REOPENED_MS);
+      isEarlier(m) && rank(m.stage) >= rank('reopened') && now.getTime() - m.stageAt.getTime() > OVER_MS;
     const matches = await matchesAt(tx, section, newsItemId, now);
     const match = matches.find((m) => !isOver(m));
 
-    const older = (match ? [match] : matches).find((m) => m.latestArticleAt !== null && publishedAt < m.latestArticleAt);
+    const isOlder = (m: Match) => !article.dateOnly && m.latestArticleAt !== null && publishedAt < m.latestArticleAt;
+    const older = (match ? [match] : matches).find(isOlder);
     if (older) return ignored('older', older.id);
     if (match && isEarlier(match)) return ignored('earlier_stage', match.id);
     if (!match && retracted.near) return ignored('retracted', retracted.near);

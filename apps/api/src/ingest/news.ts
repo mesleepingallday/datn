@@ -40,6 +40,10 @@ export type NewsSyncDeps = {
   /** The stations of the line, ordered by km. */
   line: NetworkStation[];
   trains: Train[];
+  /** Called right after each article that was published, with its instant. A failure is only logged. */
+  onPublished?: (at: Date) => Promise<void>;
+  /** Read between articles: true ends the sync early. */
+  stopping?: () => boolean;
 };
 
 type Status = NewsItem['status'];
@@ -52,9 +56,13 @@ export type NewsSyncResult = {
 };
 
 const MAX_AGE_MS = 12 * 3_600_000;
-const MAX_LLM_CALLS = 10;
+/** Article pages fetched per sync. Each gives at most one question to the model. */
+const MAX_FETCHES = 10;
+/** No new article is started after this. */
+const MAX_SYNC_MS = 2 * 60_000;
 const MAX_ATTEMPTS = 5;
 const MAX_TITLE = 300;
+const MAX_URL = 2_000;
 const MAX_REASON = 200;
 /** For every text and list that the model gave. No article text is stored. */
 const MAX_QUOTE = 200;
@@ -73,6 +81,9 @@ function bounded(value: unknown): unknown {
   if (typeof value === 'object' && value !== null) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, bounded(v)]));
   return value;
 }
+
+/** The provider refused or did not answer; asking about another article now would not help. */
+const isLlmDown = (err: unknown): boolean => err instanceof LlmError && err.code !== 'BAD_RESPONSE';
 
 function reasonOf(err: unknown): string {
   if (err instanceof LlmError) return `llm:${err.code}`;
@@ -94,18 +105,27 @@ function readEntries(source: Source, text: string): NewsEntry[] {
   return entries;
 }
 
-/** The delays of trains with exactly one run on the line: only then is it clear which run the article means. */
+/**
+ * The delays for which it is clear which run the article means: exactly one
+ * run of the train can be under way, also when it has the reported delay, and
+ * that run is on the line.
+ */
 async function runsFor(deps: NewsSyncDeps, delays: IncidentDraft['delays'], now: Date): Promise<NewsDelay[]> {
   const runs: NewsDelay[] = [];
   for (const { trainCode, delayMin } of delays) {
     const train = deps.trains.find((t) => t.code === trainCode);
     if (!train) continue;
     const reports = await newsRunEvents(deps.db, trainCode, now);
-    const onLine = candidateServiceDates(train, now).filter((serviceDate) => {
+    const underWay = candidateServiceDates(train, now).flatMap((serviceDate) => {
       const events = reports.filter((r) => r.serviceDate === serviceDate).map((r) => r.event);
-      return isOnLine(runState({ train, serviceDate, line: deps.line, events }, now));
+      const state = runState({ train, serviceDate, line: deps.line, events }, now);
+      const departAt = state.stops[0]!.scheduledAt.getTime();
+      const arriveAt = state.stops.at(-1)!.scheduledAt.getTime() + delayMin * 60_000;
+      const onLine = isOnLine(state);
+      return onLine || (departAt <= now.getTime() && now.getTime() <= arriveAt) ? [{ serviceDate, onLine }] : [];
     });
-    if (onLine.length === 1) runs.push({ trainCode, serviceDate: onLine[0]!, delayMin });
+    const [run] = underWay;
+    if (run?.onLine && underWay.length === 1) runs.push({ trainCode, serviceDate: run.serviceDate, delayMin });
   }
   return runs;
 }
@@ -116,27 +136,34 @@ async function runsFor(deps: NewsSyncDeps, delays: IncidentDraft['delays'], now:
  * never stops the others. Throws when the source itself cannot be read.
  */
 export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
-  const { db, source, fetchText, llm, mode, now, line, trains } = deps;
+  const { db, source, fetchText, llm, mode, now, line, trains, onPublished, stopping = () => false } = deps;
+  const startedAt = now().getTime();
   const dateOnly = source.kind === 'html';
   const trainCodes = new Set(trains.map((t) => t.code));
 
   const entries = readEntries(source, await fetchText(source.url, source.hosts)).filter(isRailCandidate);
   for (const { url, title, summary, publishedAt } of entries) {
-    await upsertNewsItem(db, {
-      id: idOf(url),
-      sourceId: source.id,
-      url,
-      title: short(title, MAX_TITLE),
-      publishedAt,
-      dateOnly,
-      contentHash: sha256(`${title}\n${summary}`),
-      firstSeenAt: now(),
-    });
+    if (url.length > MAX_URL) continue;
+    const id = idOf(url);
+    try {
+      await upsertNewsItem(db, {
+        id,
+        sourceId: source.id,
+        url,
+        title: short(title, MAX_TITLE),
+        publishedAt,
+        dateOnly,
+        contentHash: sha256(`${title}\n${summary}`),
+        firstSeenAt: now(),
+      });
+    } catch (err) {
+      console.error(`Ingestion: could not store news item ${id} of ${source.id}`, err);
+    }
   }
 
   const publishedAt: Date[] = [];
-  let calls = 0;
-  let rateLimited = false;
+  let fetches = 0;
+  let llmDown = false;
 
   /** Gives the item's new status, or `pending` when it was not its turn. Throws when it has to be tried again. */
   async function handle(item: NewsItem): Promise<Status> {
@@ -147,18 +174,19 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
     };
     const isOld = (published: Date) => now().getTime() - published.getTime() > MAX_AGE_MS;
 
-    if (!dateOnly) {
-      if (!item.publishedAt) return finish('rejected', 'no_date', null);
-      if (isOld(item.publishedAt)) return finish('rejected', 'stale', item.publishedAt);
-    }
-    if (rateLimited || calls >= MAX_LLM_CALLS) return 'pending';
+    if (!dateOnly && !item.publishedAt) return finish('rejected', 'no_date', null);
+    // Also ends the wait of an article that could not be processed.
+    if (isOld(item.publishedAt ?? item.firstSeenAt)) return finish('rejected', 'stale', item.publishedAt);
+    if (llmDown || fetches >= MAX_FETCHES) return 'pending';
 
+    fetches++;
     const article = parseArticle(await fetchText(item.url, source.hosts));
     const published = dateOnly ? vrPublishedAt(article.date, now()) : item.publishedAt;
     if (!published) return finish('rejected', 'no_date', null);
     if (isOld(published)) return finish('rejected', 'stale', published);
 
-    calls++;
+    // From the title alone, the model could only guess.
+    if (!article.text.trim()) throw new Error('no article text');
     const extraction = await extractIncident(llm, { title: item.title, text: article.text, publishedAt: published });
     const verdict = gate({
       extraction,
@@ -176,16 +204,22 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
     // Two articles at one instant would share their notices.
     const at = new Date(Math.max(now().getTime(), (publishedAt.at(-1)?.getTime() ?? 0) + 1));
     const runs = await runsFor(deps, verdict.draft.delays, at);
-    // Before publishing: afterwards nothing may fail, or the article would be handled twice.
+    // Before publishing: a failure afterwards would have the article handled twice.
     await updateNewsItem(db, item.id, { extraction: kept });
     const result = await publishNews(db, { newsItemId: item.id, draft: verdict.draft, runs, publishedAt: published, now: at });
     if (result.action === 'ignored') return finish('rejected', `merged_ignored:${result.why}`, published);
     publishedAt.push(at);
+    try {
+      await onPublished?.(at);
+    } catch (err) {
+      console.error(`Ingestion: could not send the notices of news item ${item.id}`, err);
+    }
     return 'published';
   }
 
   async function retryLater(item: NewsItem, err: unknown): Promise<Status> {
-    const attempts = item.attempts + 1;
+    // The model being out of reach says nothing about the article.
+    const attempts = item.attempts + (isLlmDown(err) ? 0 : 1);
     const status = attempts >= MAX_ATTEMPTS ? 'failed' : 'pending';
     try {
       await updateNewsItem(db, item.id, { status, attempts, reason: reasonOf(err), processedAt: now() });
@@ -204,11 +238,12 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
 
   const counts: NewsSyncResult['counts'] = {};
   for (const item of waiting) {
-    let status: Status;
+    const outOfTime = now().getTime() - startedAt >= MAX_SYNC_MS;
+    let status: Status = 'pending';
     try {
-      status = await handle(item);
+      if (!outOfTime && !stopping()) status = await handle(item);
     } catch (err) {
-      if (err instanceof LlmError && err.code === 'RATE_LIMITED') rateLimited = true;
+      if (isLlmDown(err)) llmDown = true;
       status = await retryLater(item, err);
     }
     counts[status] = (counts[status] ?? 0) + 1;

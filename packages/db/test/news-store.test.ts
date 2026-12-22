@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createDb,
@@ -158,11 +158,26 @@ describe('publishNews', () => {
     expect(await publish('b', 70, {}, { publishedAt: at(55) })).toMatchObject({ action: 'updated' });
   });
 
-  it('does not let an older article bring back an incident that is over', async () => {
+  it('does not let an article bring back an incident that is over, until 6 hours have passed', async () => {
+    const first = await publish('a', 0);
+    await publish('b', 60, { stage: 'reopened' });
+    await publish('b', 120, { stage: 'normal' });
+    const ignored = { action: 'ignored', incidentId: first.incidentId };
+    expect(await publish('c', 130)).toEqual({ ...ignored, why: 'earlier_stage' });
+    expect(await publish('c', 120 + 360, { stage: 'reopened' })).toEqual({ ...ignored, why: 'earlier_stage' });
+    expect(await publish('c', 120 + 361, {}, { publishedAt: at(100) })).toEqual({ ...ignored, why: 'older' });
+    expect(await publish('d', 120 + 361)).toMatchObject({ action: 'created' });
+  });
+
+  it('does not compare the times of articles that have only a date', async () => {
+    await item('b', { dateOnly: true, contentHash: 'vr' });
+    await item('c', { dateOnly: true, contentHash: 'vr' });
+    await db.update(newsItems).set({ dateOnly: true }).where(inArray(newsItems.id, ['b', 'c']));
     await publish('a', 0);
-    await publish('b', 60, { stage: 'normal' });
-    expect(await publish('c', 70, {}, { publishedAt: at(50) })).toMatchObject({ action: 'ignored', why: 'older' });
-    expect(await publish('d', 80)).toMatchObject({ action: 'created' });
+    await publish('b', 60, {}, { publishedAt: at(60) });
+    // Written before the day-only article was seen, and newer than the first.
+    expect(await publish('d', 70, { stage: 'reopened' }, { publishedAt: at(50) })).toMatchObject({ action: 'updated' });
+    expect(await publish('c', 80, { stage: 'normal' }, { publishedAt: at(-600) })).toMatchObject({ action: 'updated' });
   });
 
   it('adds nothing for the same article and content', async () => {

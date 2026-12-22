@@ -236,4 +236,23 @@ describe('createIngestRunner', () => {
     await tick();
     expect(log).toHaveLength(2);
   });
+
+  it('tells the running job that it is stopping', async () => {
+    let stopping: (() => boolean) | undefined;
+    let end = () => {};
+    make({
+      source: source('a'),
+      run: (isStopping) => {
+        stopping = isStopping;
+        return new Promise<void>((resolve) => (end = resolve));
+      },
+    });
+    const running = runner.runNow('a');
+    await until(() => stopping !== undefined);
+    expect(stopping!()).toBe(false);
+    const stop = runner.stop();
+    expect(stopping!()).toBe(true);
+    end();
+    await Promise.all([running, stop]);
+  });
 });

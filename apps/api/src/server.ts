@@ -80,7 +80,10 @@ const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, bus, ops
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 
-/** `tsx watch` kills the process after 5 s. A job still running by then can be cut off: each of its writes is complete in itself. */
+/**
+ * `tsx watch` kills the process after 5 s. A news sync ends after the article in progress. One that takes
+ * longer can be cut off: it is published whole or not at all, and one not finished waits for the next sync.
+ */
 const STOP_MS = 4_000;
 
 // PGlite is single-process and file-backed: close it cleanly so the data dir is not left locked or torn.
