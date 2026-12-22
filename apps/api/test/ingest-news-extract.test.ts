@@ -35,6 +35,8 @@ describe('extractIncident', () => {
     ['an unknown kind', { kind: 'war' }],
     ['a boolean as text', { isCurrentIncident: 'true' }],
     ['a date that does not exist', { occurredOn: '2026-02-30' }],
+    ['a quote of over 300 characters', { stageQuote: 'a'.repeat(301) }],
+    ['more than 20 trains', { trains: Array(21).fill({ code: 'SE1', delayQuote: 'x' }) }],
     ['a date in another format', { occurredOn: '22/12/2026' }],
   ])('refuses %s', async (_, patch) => {
     await expect(run(call({ ...extraction, ...patch }))).rejects.toMatchObject(badResponse);

@@ -1,6 +1,10 @@
-import { addDays, isValidLocalDate, vnToday, type IncidentKind, type IncidentStage, type LocalDate, type NetworkStation } from '@vr/core';
-import { cleanText, hasLocationConflict, resolveLocation, wordsOf } from './location';
-import type { Extraction } from './news-extract';
+import { vnToday, type IncidentKind, type IncidentStage, type LocalDate, type NetworkStation } from '@vr/core';
+import { hasLocationConflict, resolveLocation } from './location';
+import {
+  isDoubtfulDelay, isForecast, isNotLive, isOtherDay, isWarning, namesDisruption, namesOtherDay, namesOtherLine, saysReopened,
+} from './news-claims';
+import { MAX_QUOTE_LENGTH, MAX_TRAINS, type Extraction } from './news-extract';
+import { cleanText, passagesOf, type Passage } from './news-text';
 
 /**
  * News is published with no human review. These checks decide in code what the
@@ -43,7 +47,6 @@ export type GateInput = {
 const MINUTE = 60_000;
 const MAX_AGE_MS = 12 * 60 * MINUTE;
 const MAX_AHEAD_MS = 10 * MINUTE;
-const MAX_DAYS_SINCE = 2;
 const DELAY_MAX_AGE_MS = 60 * MINUTE;
 const MIN_DELAY_MIN = 5;
 const MAX_DELAY_MIN = 1440;
@@ -77,89 +80,6 @@ export function parseDelayMin(quote: string): number | null {
   return minutes.size === 1 ? [...minutes][0]! : null;
 }
 
-/**
- * Every place where `article` has `quote` word for word, as the text before and
- * after it. Only spacing and Unicode composition may differ. A quote cut inside
- * a word or a number does not count: "Km 76" is not what "Km 765+200" says.
- */
-function occurrences(quote: string, article: string): { before: string; after: string }[] {
-  const q = cleanText(quote);
-  if (!q) return [];
-  const pattern = new RegExp(q.split(' ').map((w) => w.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')).join('\\s+'), 'gu');
-  const text = article.normalize('NFC');
-  return [...text.matchAll(pattern)]
-    .map((m) => ({ before: text.slice(0, m.index), after: text.slice(m.index + m[0].length) }))
-    .filter(({ before, after }) => {
-      const cutBefore = /^[\p{L}\d]/u.test(q) && /[\p{L}\d]$/u.test(before);
-      const cutAfter = (/[\p{L}\d]$/u.test(q) && /^[\p{L}\d]/u.test(after)) || (/\d$/.test(q) && /^(?:[.,]|\s*\+\s*)\d/.test(after));
-      return !cutBefore && !cutAfter;
-    });
-}
-
-const PASSABLE = [
-  'thông tuyến', 'thông đường', 'thông xe', 'thông tàu', 'thông suốt', 'chạy trở lại', 'chạy lại',
-  'hoạt động trở lại', 'khai thác trở lại', 'lưu thông trở lại', 'khôi phục',
-].map(wordsOf);
-const REGULAR = [...PASSABLE, wordsOf('bình thường')];
-/** Words that make "the line is open" untrue, unfinished, planned or conditional. */
-const NOT_YET = [
-  'chưa', 'không', 'chẳng', 'bất bình thường', 'dự kiến', 'dự tính', 'phấn đấu', 'sẽ', 'nỗ lực', 'cố gắng', 'để', 'đang', 'trước',
-  'sớm', 'nhằm', 'cần', 'nếu', 'có thể', 'đến khi', 'kế hoạch', 'mục tiêu', 'quyết tâm', 'hy vọng', 'kỳ vọng', 'yêu cầu', 'khẩn trương',
-  'gấp rút', 'tập trung', 'chờ đợi', 'ngày mai', 'giờ tới', 'ngày tới', 'chậm nhất', 'muộn nhất',
-].map(wordsOf);
-/** Only with its accent: "cho" (let) is common in real news of reopening. */
-const WAITING = /(?<!\p{L})chờ(?!\p{L})/iu;
-
-/**
- * Whether the article supports `stage` with `quote`. Telling passengers that
- * the line is open when it is not does the most harm, so those stages need a
- * phrase that says so, and nothing in its sentence that denies or postpones it,
- * also where the quote leaves that out.
- */
-function supportsStage(stage: IncidentStage, quote: string, article: string): boolean {
-  const found = occurrences(quote, article);
-  if (found.length === 0) return false;
-  if (stage !== 'reopened' && stage !== 'normal') return true;
-  const said = wordsOf(quote);
-  if (!(stage === 'normal' ? REGULAR : PASSABLE).some((p) => said.includes(p))) return false;
-  return found.every(({ before, after }) => {
-    const sentenceStart = before.split(/[.!?;](?=\s)|\n/).at(-1)!;
-    const clauseEnd = after.split(/[.!?;,](?=\s|$)|\n/)[0]!;
-    const context = `${sentenceStart}${quote.normalize('NFC')}${clauseEnd}`;
-    const words = wordsOf(context).replaceAll(' sang som ', ' sang ');
-    return !WAITING.test(context) && !NOT_YET.some((w) => words.includes(w));
-  });
-}
-
-const FULL_DATE = /(?<!\d)(\d{1,2})(?:\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*|\s+tháng\s+(\d{1,2})(?:\s+năm\s+|\s*[,/-]\s*))(\d{4})(?!\d)/gu;
-const YEAR = /(?:(?<!\p{L})năm\s+|(?<!\d)\d{1,2}\s*[/-]\s*)(\d{4})(?!\d)/gu;
-
-/** Whether `text` names a day more than two days ago, or a month or year of an earlier year. */
-function namesOldDate(text: string, today: LocalDate): boolean {
-  let old = false;
-  const rest = cleanText(text)
-    .toLowerCase()
-    .replace(FULL_DATE, (whole, d: string, m1: string | undefined, m2: string | undefined, y: string) => {
-      const date = `${y}-${(m1 ?? m2)!.padStart(2, '0')}-${d.padStart(2, '0')}`;
-      if (!isValidLocalDate(date)) return whole;
-      if (date < addDays(today, -MAX_DAYS_SINCE)) old = true;
-      // Judged as a day: 31/12 of last year may be yesterday.
-      return ' ';
-    });
-  return old || [...rest.matchAll(YEAR)].some((m) => m[1]! < today.slice(0, 4));
-}
-
-/** Whether the article or the incident is too old, or dated in the future. */
-function isStale({ extraction: e, articleText, publishedAt, now }: GateInput): boolean {
-  const age = now.getTime() - publishedAt.getTime();
-  // Written so that an invalid date is stale.
-  if (!(age <= MAX_AGE_MS && age >= -MAX_AHEAD_MS)) return true;
-  const today = vnToday(now);
-  if (e.occurredOn !== null && (e.occurredOn < addDays(today, -MAX_DAYS_SINCE) || e.occurredOn > today)) return true;
-  const title = articleText.split('\n', 1)[0]!;
-  return [title, e.locationQuote, e.stageQuote].some((text) => namesOldDate(text, today));
-}
-
 const CODE = '(?<![\\p{L}\\d])\\p{Lu}{1,4}\\d{1,3}(?![\\p{L}\\d])';
 const TRAIN_CODE = new RegExp(CODE, 'gu');
 /** Codes that share one statement: "SE1, SE3 và tàu SE5". */
@@ -174,20 +94,27 @@ function isAboutTrain(quote: string, code: string): boolean {
 /** The first part of a range of numbers just before the quote, as in "2 - 3 giờ" or "2 đến 3". */
 const RANGE_BEFORE = new RegExp(`\\d\\s*(?:${HOUR_UNIT}|${MINUTE_UNIT})?\\s*(?:[-–—~]|đến|tới)\\s*\\d*\\s*$`, 'u');
 
-/** Whether `quote` is in the article and never a part of a longer statement of time. */
-function isWholeDelay(quote: string, article: string): boolean {
-  const found = occurrences(quote, article);
-  return found.length > 0 && found.every(({ before, after }) => !MORE_TIME.test(after.toLowerCase()) && !RANGE_BEFORE.test(before.toLowerCase()));
+/** `quote` in its sentences; none when it is too long or not in the article. */
+const find = (quote: string, article: string): Passage[] => (quote.length > MAX_QUOTE_LENGTH ? [] : passagesOf(quote, article));
+
+/** Whether a sentence states the delay in `quote` as a fact of today, and `quote` is not part of a longer time. */
+function isFirmDelay({ text, start, end }: Passage, today: LocalDate): boolean {
+  const s = text.toLowerCase();
+  if (MORE_TIME.test(s.slice(end)) || RANGE_BEFORE.test(s.slice(0, start))) return false;
+  return !NOT_LATE.test(s) && !isDoubtfulDelay(text) && !namesOtherDay(text, today);
 }
 
 /** The delays that may be published. A train reported twice is kept only if all its reports hold and agree. */
 function acceptedDelays({ extraction, articleText, publishedAt, dateOnly, now, trainCodes }: GateInput): IncidentDraft['delays'] {
-  if (dateOnly || now.getTime() - publishedAt.getTime() > DELAY_MAX_AGE_MS) return [];
+  if (dateOnly || now.getTime() - publishedAt.getTime() > DELAY_MAX_AGE_MS || extraction.trains.length > MAX_TRAINS) return [];
+  const today = vnToday(now);
   const reports = new Map<string, Set<number | null>>();
   for (const { code, delayQuote } of extraction.trains) {
     const trainCode = code.trim();
-    const min =
-      trainCodes.has(trainCode) && isAboutTrain(delayQuote, trainCode) && isWholeDelay(delayQuote, articleText) ? parseDelayMin(delayQuote) : null;
+    const passages = find(delayQuote, articleText);
+    const holds =
+      trainCodes.has(trainCode) && isAboutTrain(delayQuote, trainCode) && passages.length > 0 && passages.every((p) => isFirmDelay(p, today));
+    const min = holds ? parseDelayMin(delayQuote) : null;
     const accepted = min !== null && min >= MIN_DELAY_MIN && min <= MAX_DELAY_MIN ? min : null;
     reports.set(trainCode, (reports.get(trainCode) ?? new Set()).add(accepted));
   }
@@ -197,18 +124,45 @@ function acceptedDelays({ extraction, articleText, publishedAt, dateOnly, now, t
   });
 }
 
-/** Decides whether an extracted incident may be published. The first failed check gives the reason. */
+/** Whether the publish time is too long ago or in the future. Written so that an invalid date is stale. */
+function isOldArticle(publishedAt: Date, now: Date): boolean {
+  const age = now.getTime() - publishedAt.getTime();
+  return !(age <= MAX_AGE_MS && age >= -MAX_AHEAD_MS);
+}
+
+/**
+ * Decides whether an extracted incident may be published. The first failed
+ * check gives the reason. The model's answers come first, then the words of the
+ * title and of every sentence that holds a quote, wherever the quote occurs.
+ */
 export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { ok: false; reason: RejectReason } {
-  const { extraction: e, articleText, line } = input;
+  const { extraction: e, articleText, line, publishedAt, now } = input;
   const reject = (reason: RejectReason) => ({ ok: false as const, reason });
 
   if (!e.isCurrentIncident) return reject('not_incident');
   if (!e.disruptsTrains) return reject('no_disruption');
   if (e.line !== 'north_south') return reject('other_line');
-  if (isStale(input)) return reject('stale');
-  if (occurrences(e.locationQuote, articleText).length === 0 || !supportsStage(e.stage, e.stageQuote, articleText)) return reject('ungrounded');
-  const location = resolveLocation(e, line);
+
+  const title = articleText.split('\n', 1)[0]!;
+  const places = find(e.locationQuote, articleText);
+  const stages = find(e.stageQuote, articleText);
+  const texts = [title, ...places.map((p) => p.text), ...stages.map((p) => p.text)];
+  if (texts.some(isNotLive) || isWarning(title) || places.some(isForecast)) return reject('not_incident');
+  // Repairs come with plans, and the reopened stages have a stricter check below.
+  if (e.stage === 'announced' && stages.some(isForecast)) return reject('not_incident');
+  if (namesOtherLine(title) || places.some((p) => namesOtherLine(p.text))) return reject('other_line');
+
+  if (isOldArticle(publishedAt, now)) return reject('stale');
+  const today = vnToday(now);
+  if ((e.occurredOn !== null && isOtherDay(e.occurredOn, today)) || texts.some((t) => namesOtherDay(t, today))) return reject('stale');
+
+  if (places.length === 0 || stages.length === 0) return reject('ungrounded');
+  const open = e.stage === 'reopened' || e.stage === 'normal';
+  if (open && !stages.every((p) => saysReopened(p.text, title, e.stage === 'normal'))) return reject('ungrounded');
+  if (!texts.some(namesDisruption)) return reject('not_incident');
+
+  const location = resolveLocation(e, line, places);
   if (!location) return reject('no_location');
-  if (hasLocationConflict(e, line)) return reject('location_conflict');
+  if (hasLocationConflict(e, line, places)) return reject('location_conflict');
   return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, delays: acceptedDelays(input) } };
 }
