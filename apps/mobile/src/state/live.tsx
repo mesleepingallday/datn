@@ -10,7 +10,7 @@ import {
   clockSample,
   freshNotices,
   serverNowMs,
-  syncCursor,
+  epochStep,
   watchdogExpired,
   type ClockSample,
 } from '../lib/live-sync';
@@ -137,11 +137,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         };
         return next.speed === c.speed && next.epoch === c.epoch && next.demo === c.demo ? c : next;
       });
-      if (!epoch) return;
       const prev = epochRef.current;
-      const { cursor, epochChanged } = syncCursor(getCursor(), epoch, now);
+      const step = epochStep(epoch, prev, getCursor(), now);
+      if (!step || epoch === undefined) return;
+      const { cursor } = step;
       epochRef.current = epoch;
-      if (epochChanged || (prev !== null && prev !== epoch)) {
+      if (step.changed) {
         seenRef.current = new Set();
         setCursor(cursor);
         invalidate(true);
