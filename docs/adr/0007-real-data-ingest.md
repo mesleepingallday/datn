@@ -13,12 +13,16 @@ ADR-0003 computes live status from the timetable and an operations feed, and lef
 ## Decision
 
 1. **Two kinds of source.** The official timetable (`giotaugiave.dsvn.vn`, every 6 hours), and incident news from the Tuổi Trẻ, VnExpress and Báo Chính phủ RSS feeds (every 10 minutes) and the `vr.com.vn` home page (every 30 minutes).
-2. **Replace the writer, not the system.** Ingestion runs inside `apps/api` and writes to the tables the engine already reads. `runState`, notices and SSE stay as they are. The Hải Vân scenario still runs, kept apart from real data by the incident's origin.
+2. **Replace the writer, not the system.** Ingestion runs inside `apps/api` and writes to the tables the engine already reads. `runState`, notices and SSE stay as they are. The Hải Vân scenario still runs, kept apart from real data by `scenario_id`: the demo sees only scenario rows.
 3. **News is published automatically.** No person approves it. Code checks take that place:
    - A keyword filter picks candidate articles; an LLM extracts fields from each.
    - The LLM never writes passenger text. Titles and update messages come from fixed templates, the source name and the article title.
    - Km markers and delay minutes are read by code from the quoted sentence, not taken from the LLM's numbers.
-   - Retrospectives and mentions of old incidents are not published.
+   - Only a current incident that disrupts trains on the North–South line is published.
+   - The article is at most 12 hours old (10 minutes of tolerance for a future time), and the date the incident occurred is within 2 days, so retrospectives and mentions of old incidents are not published.
+   - The quotes for the location and the stage appear verbatim in the article.
+   - A location resolves from a km marker or a station. A km marker lies within 0–1726 and, when a station is also named, at most 60 km from it.
+   - A delay counts only if the train code is in the timetable and in the quote, the quote is in the article, the delay is 5–1440 minutes, and the article is at most 60 minutes old and has a time of day. Otherwise the delay is dropped and the incident kept.
    - Reports of one event from two papers become one incident, and a late older article cannot move it back from a reopened line.
    - An incident with no news of reopening expires after 24 hours, without claiming normal operations.
 4. **The timetable is changed only with care.** A fetched timetable is validated and compared with the one in use, and applied only after it has been seen twice the same. Empty data, missing trains or unknown stations leave the current timetable in place.
@@ -32,7 +36,7 @@ To be filled in after the trial: news items found, published and rejected, wrong
 
 ## Considered options
 
-- **Passenger GPS.** Out of scope. It would be a report from passengers, which the app cannot verify; ADR-0003 rejected passenger reports because that contradicts the goal of accurate information.
+- **Passenger GPS.** Deferred to a separate plan. ADR-0003 rejected passenger reports as unverified, which contradicts the goal of accurate information; that plan must answer this concern.
 - **A person approves each item.** The owner chose automatic publishing, so the checks above stand in for review.
 - **Interpolation from the timetable only**, with no real reports. This is what a third-party train map does; it cannot tell passengers about a real incident.
 

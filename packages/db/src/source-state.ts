@@ -14,16 +14,18 @@ export async function upsertSource(db: Db, s: Pick<SourceState, 'id' | 'name' | 
     .onConflictDoUpdate({ target: sources.id, set: description });
 }
 
-/** Records one fetch attempt. `error` is null when it succeeded. */
+/** Records one fetch attempt. `error` is null when it succeeded. Throws for an unknown source. */
 export async function recordAttempt(db: Db, id: string, at: Date, error: string | null): Promise<void> {
   const outcome =
     error === null
       ? { lastSuccessAt: at, lastError: null, failures: 0 }
       : { lastError: error, failures: sql`${sources.failures} + 1` };
-  await db
+  const updated = await db
     .update(sources)
     .set({ lastAttemptAt: at, ...outcome })
-    .where(eq(sources.id, id));
+    .where(eq(sources.id, id))
+    .returning({ id: sources.id });
+  if (updated.length === 0) throw new Error(`Unknown source: ${id}`);
 }
 
 export async function listSourceStates(db: Db): Promise<SourceState[]> {

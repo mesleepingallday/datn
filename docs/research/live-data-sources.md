@@ -10,6 +10,13 @@ Checked on 2026-12-22. The decision based on this is ADR-0007.
 | Incident news | Yes, as articles | RSS of Tuổi Trẻ, VnExpress and Báo Chính phủ; the `vr.com.vn` home page |
 | GPS, delay minutes, incident API | **None found** | A third-party train map says it only interpolates from the timetable |
 
+## Feed and page URLs
+
+- Tuổi Trẻ: `https://tuoitre.vn/rss/thoi-su.rss`
+- VnExpress: `https://vnexpress.net/rss/thoi-su.rss`
+- Báo Chính phủ: `https://baochinhphu.vn/rss`
+- VNR home page: `https://vr.com.vn/`
+
 ## Notes per source
 
 - **`giotaugiave.dsvn.vn`**: a test call returned 200 with data identical to the copy taken on 26 November. The response has no ETag and no effective date.

@@ -52,6 +52,10 @@ describe('source state', () => {
     expect((await listSourceStates(db))[0]).toMatchObject({ lastSuccessAt: at(1), failures: 1 });
   });
 
+  it('refuses to record an attempt for an unknown source', async () => {
+    await expect(recordAttempt(db, 'nope', at(1), null)).rejects.toThrow('Unknown source: nope');
+  });
+
   it('upsertSource updates the description and keeps the state', async () => {
     await recordAttempt(db, 'dsvn', at(1), 'timeout');
     await upsertSource(db, { ...source, name: 'DSVN timetable', url: 'https://example.test/b' });
