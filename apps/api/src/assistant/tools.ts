@@ -319,7 +319,7 @@ export const tools: readonly ToolSpec[] = [searchTrains, getTrain, getStation, n
 const byName = new Map(tools.map((t) => [t.name, t]));
 
 /** Drops JSON Schema keys some providers (Gemini) reject, at every level. */
-function plainSchema(value: unknown): unknown {
+export function plainSchema(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(plainSchema);
   if (value === null || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};

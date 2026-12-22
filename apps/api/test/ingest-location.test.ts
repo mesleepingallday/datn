@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { hasLocationConflict, parseKm, resolveLocation } from '../src/ingest/location';
+import { extraction, line } from './news-fixtures';
+
+const at = (locationQuote: string, stationFrom: string | null = null, stationTo: string | null = null) => ({
+  ...extraction, locationQuote, stationFrom, stationTo,
+});
+
+describe('parseKm', () => {
+  it.each([
+    ['Km 765+200', 765.2, null],
+    ['km1286+400', 1286.4, null],
+    ['Km 1.136+850', 1136.85, null],
+    ['KM 765 + 200, phường Hải Vân', 765.2, null],
+    ['tại Km 765.', 765, null],
+    ['Km 765+200 (lý trình Km 765+200)', 765.2, null],
+    ['từ Km 12+100 đến Km 13+000', 12.1, 13],
+    ['Km 13+000 - Km 12+100', 12.1, 13],
+    ['Km 12+100 đến 13+000', 12.1, 13],
+    ['Km 12+100, dài 5 km', 12.1, null],
+  ])('reads %s', (quote, km, kmEnd) => {
+    expect(parseKm(quote)).toEqual({ km, kmEnd });
+  });
+
+  it.each([
+    'dài 5 km',
+    'cách ga 5 km 200 m',
+    'tốc độ 5 km/h',
+    '',
+    'Km 12+100 và Km 50+300',
+    'Km 1, Km 2, Km 3',
+    'Km 765,2',
+    'Km 765.2',
+    'Km 765+20',
+    'Km 765 - 770',
+    'Km 765+200 đến +500',
+  ])('does not guess from "%s"', (quote) => {
+    expect(parseKm(quote)).toBeNull();
+  });
+});
+
+describe('resolveLocation', () => {
+  it('gives the section between two stations, ordered by km', () => {
+    const expected = { km: 688, kmEnd: 791, placeVi: 'đoạn ga Huế – ga Đà Nẵng', placeEn: 'between Hue and Da Nang stations' };
+    expect(resolveLocation(at('giữa ga Huế và ga Đà Nẵng', 'Huế', 'Đà Nẵng'), line)).toEqual(expected);
+    expect(resolveLocation(at('khu gian Đà Nẵng - Huế', 'ga Da Nang', 'Hue'), line)).toEqual(expected);
+  });
+
+  it('gives the section around one station, clamped at the ends of the line', () => {
+    expect(resolveLocation(at('gần ga Vinh', 'Vinh'), line)).toEqual({
+      km: 279, kmEnd: 340, placeVi: 'khu vực ga Vinh', placeEn: 'near Vinh station',
+    });
+    expect(resolveLocation(at('ga Hà Nội', 'Hà Nội', 'Hà Nội'), line)).toMatchObject({ km: 0, kmEnd: 56 });
+    expect(resolveLocation(at('ga Sài Gòn', null, 'Sài Gòn'), line)).toMatchObject({ km: 1697, kmEnd: 1726 });
+  });
+
+  it('prefers a km marker and keeps the station as the place name', () => {
+    expect(resolveLocation(at('Km 320+500, gần ga Vinh', 'Vinh'), line)).toEqual({
+      km: 320.5, kmEnd: null, placeVi: 'khu vực ga Vinh', placeEn: 'near Vinh station',
+    });
+  });
+
+  it('names the place by km when no station is known', () => {
+    expect(resolveLocation(at('Km 765+200'), line)).toEqual({ km: 765.2, kmEnd: null, placeVi: 'Km 765+200', placeEn: 'Km 765+200' });
+    expect(resolveLocation(at('Km 12+100 - Km 13+000'), line)).toMatchObject({ km: 12.1, kmEnd: 13, placeVi: 'Km 12+100 – Km 13+000' });
+  });
+
+  it('does not take a city for a station', () => {
+    expect(resolveLocation(at('tại thành phố Huế', 'Huế'), line)).toBeNull();
+    expect(resolveLocation(at('người dân nuôi gà ở Vinh', 'Vinh'), line)).toBeNull();
+  });
+
+  it('needs the station in the quote as whole words, and named by the model', () => {
+    expect(resolveLocation(at('gần ga Lăng Cô', 'Huế'), line)).toBeNull();
+    expect(resolveLocation(at('ga tại một quốc gia', null), line)).toBeNull();
+    expect(resolveLocation(at('ga Vinhomes', 'Vinh'), line)).toBeNull();
+    expect(resolveLocation(at('gần ga Huế'), line)).toBeNull();
+  });
+
+  it('accepts long aliases and other accents, not short aliases', () => {
+    expect(resolveLocation(at('ga Saigon', 'Saigon'), line)).toMatchObject({ placeVi: 'khu vực ga Sài Gòn' });
+    expect(resolveLocation(at('ga Biên Hoà', 'Biên Hoà'), line)).toMatchObject({ placeVi: 'khu vực ga Biên Hòa' });
+    expect(resolveLocation(at('ga DN', 'DN'), line)).toBeNull();
+  });
+});
+
+describe('hasLocationConflict', () => {
+  it('allows up to 60 km from a station or a section', () => {
+    expect(hasLocationConflict(at('Km 379+000, ga Vinh', 'Vinh'), line)).toBe(false);
+    expect(hasLocationConflict(at('Km 379+001, ga Vinh', 'Vinh'), line)).toBe(true);
+    expect(hasLocationConflict(at('Km 740, ga Huế - ga Đà Nẵng', 'Huế', 'Đà Nẵng'), line)).toBe(false);
+    expect(hasLocationConflict(at('Km 852, ga Huế - ga Đà Nẵng', 'Huế', 'Đà Nẵng'), line)).toBe(true);
+  });
+
+  it('checks both ends of a km range, and its length', () => {
+    expect(hasLocationConflict(at('Km 350 - Km 385, ga Vinh', 'Vinh'), line)).toBe(true);
+    expect(hasLocationConflict(at('Km 100+000 đến Km 160+000'), line)).toBe(false);
+    expect(hasLocationConflict(at('Km 100+000 đến Km 160+100'), line)).toBe(true);
+  });
+
+  it('refuses km outside the line', () => {
+    expect(hasLocationConflict(at('Km 0'), line)).toBe(false);
+    expect(hasLocationConflict(at('Km 1726'), line)).toBe(false);
+    expect(hasLocationConflict(at('Km 1726+100'), line)).toBe(true);
+    expect(hasLocationConflict(at('Km 1720 - Km 1730'), line)).toBe(true);
+  });
+
+  it('refuses the km of a road, with or without a station', () => {
+    expect(hasLocationConflict(at('Km 12 quốc lộ 1'), line)).toBe(true);
+    expect(hasLocationConflict(at('Km 320+500 trên QL1A, gần ga Vinh', 'Vinh'), line)).toBe(true);
+    expect(hasLocationConflict(at('quốc lộ 1 đoạn Km 320, gần ga Vinh', 'Vinh'), line)).toBe(true);
+    expect(hasLocationConflict(at('Km 320+500, cách quốc lộ 1 khoảng 50 m'), line)).toBe(false);
+  });
+});
