@@ -1,4 +1,5 @@
 import type { IncidentKind, IncidentStage } from '@vr/core';
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   bigserial,
@@ -13,6 +14,7 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 export const stations = pgTable('stations', {
@@ -53,6 +55,41 @@ export const trainStops = pgTable(
   (t) => [primaryKey({ columns: [t.trainCode, t.seq] })],
 );
 
+// Data sources that ingestion reads, and what it read from them.
+
+export type SourceKind = 'timetable' | 'rss' | 'html';
+
+export const sources = pgTable('sources', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  kind: text('kind').$type<SourceKind>().notNull(),
+  url: text('url').notNull(),
+  lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true, mode: 'date' }),
+  lastSuccessAt: timestamp('last_success_at', { withTimezone: true, mode: 'date' }),
+  lastError: text('last_error'),
+  /** Failed attempts in a row. */
+  failures: integer('failures').notNull().default(0),
+});
+
+/** History of fetched timetables. The one in use is in `trains` and `train_stops`. */
+export const timetableVersions = pgTable(
+  'timetable_versions',
+  {
+    id: text('id').primaryKey(),
+    sourceId: text('source_id').notNull().references(() => sources.id),
+    contentHash: text('content_hash').notNull(),
+    status: text('status').$type<'candidate' | 'active' | 'superseded' | 'rejected'>().notNull(),
+    /** Null when the response was not JSON. */
+    raw: jsonb('raw').$type<unknown>(),
+    /** Null for the first version. */
+    diff: jsonb('diff').$type<unknown>(),
+    rejectReason: text('reject_reason'),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true, mode: 'date' }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'date' }).notNull(),
+  },
+  (t) => [uniqueIndex('timetable_versions_one_active_idx').on(t.status).where(sql`${t.status} = 'active'`)],
+);
+
 // Live status. No foreign keys to trains/stations/train_stops: seedDataset
 // rewrites those, so codes are stored as plain text.
 
@@ -68,6 +105,30 @@ export const incidents = pgTable('incidents', {
   placeEn: text('place_en').notNull(),
   announcedAt: timestamp('announced_at', { withTimezone: true, mode: 'date' }).notNull(),
   scenarioId: text('scenario_id'),
+  origin: text('origin').$type<'scenario' | 'news'>().notNull().default('scenario'),
+  expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }),
+  retractedAt: timestamp('retracted_at', { withTimezone: true, mode: 'date' }),
+});
+
+/** One article found at a source, and what ingestion did with it. The article text is not stored. */
+export const newsItems = pgTable('news_items', {
+  id: text('id').primaryKey(),
+  sourceId: text('source_id').notNull().references(() => sources.id),
+  url: text('url').notNull().unique(),
+  title: text('title').notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true, mode: 'date' }),
+  /** True when the source gives a date but no time of day. */
+  dateOnly: boolean('date_only').notNull().default(false),
+  contentHash: text('content_hash'),
+  status: text('status').$type<'pending' | 'rejected' | 'shadow' | 'published' | 'failed'>().notNull(),
+  /** Why the item was published or rejected. */
+  reason: text('reason'),
+  /** Extracted fields with short quotes. */
+  extraction: jsonb('extraction').$type<unknown>(),
+  attempts: integer('attempts').notNull().default(0),
+  incidentId: text('incident_id').references(() => incidents.id, { onDelete: 'set null' }),
+  firstSeenAt: timestamp('first_seen_at', { withTimezone: true, mode: 'date' }).notNull(),
+  processedAt: timestamp('processed_at', { withTimezone: true, mode: 'date' }),
 });
 
 export const incidentUpdates = pgTable('incident_updates', {
@@ -78,6 +139,7 @@ export const incidentUpdates = pgTable('incident_updates', {
   messageVi: text('message_vi').notNull(),
   messageEn: text('message_en').notNull(),
   expectedClearAt: timestamp('expected_clear_at', { withTimezone: true, mode: 'date' }),
+  newsItemId: text('news_item_id').references(() => newsItems.id, { onDelete: 'set null' }),
 });
 
 export const runEvents = pgTable(
@@ -93,6 +155,7 @@ export const runEvents = pgTable(
     incidentId: text('incident_id').references(() => incidents.id, { onDelete: 'cascade' }),
     expectedResumeAt: timestamp('expected_resume_at', { withTimezone: true, mode: 'date' }),
     scenarioId: text('scenario_id'),
+    newsItemId: text('news_item_id').references(() => newsItems.id, { onDelete: 'set null' }),
   },
   (t) => [index('run_events_run_idx').on(t.trainCode, t.serviceDate), index('run_events_at_idx').on(t.at)],
 );

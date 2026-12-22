@@ -1,0 +1,44 @@
+# 7. Real data: official timetable and incident news, published automatically
+
+Date: 2026-12-22
+
+## Status
+
+Accepted. Amends ADR-0003 point 3: the operations feed is no longer only simulated.
+
+## Context
+
+ADR-0003 computes live status from the timetable and an operations feed, and left room for a real one: "a real feed would write the same rows". A check of public sources on 2026-12-22 found the official timetable as JSON and incident reports as newspaper articles. It found no GPS positions, no delay minutes and no incident API. The sources and their terms are in `docs/research/live-data-sources.md`.
+
+## Decision
+
+1. **Two kinds of source.** The official timetable (`giotaugiave.dsvn.vn`, every 6 hours), and incident news from the Tuổi Trẻ, VnExpress and Báo Chính phủ RSS feeds (every 10 minutes) and the `vr.com.vn` home page (every 30 minutes).
+2. **Replace the writer, not the system.** Ingestion runs inside `apps/api` and writes to the tables the engine already reads. `runState`, notices and SSE stay as they are. The Hải Vân scenario still runs, kept apart from real data by the incident's origin.
+3. **News is published automatically.** No person approves it. Code checks take that place:
+   - A keyword filter picks candidate articles; an LLM extracts fields from each.
+   - The LLM never writes passenger text. Titles and update messages come from fixed templates, the source name and the article title.
+   - Km markers and delay minutes are read by code from the quoted sentence, not taken from the LLM's numbers.
+   - Retrospectives and mentions of old incidents are not published.
+   - Reports of one event from two papers become one incident, and a late older article cannot move it back from a reopened line.
+   - An incident with no news of reopening expires after 24 hours, without claiming normal operations.
+4. **The timetable is changed only with care.** A fetched timetable is validated and compared with the one in use, and applied only after it has been seen twice the same. Empty data, missing trains or unknown stations leave the current timetable in place.
+5. **A rollout switch.** `INGEST_TIMETABLE=off|on` and `INGEST_NEWS=off|shadow|on`, both `off` by default. `shadow` runs every step but publishes nothing.
+6. **Attribution and restraint.** Every incident from news shows the source name and link. Article text is not stored. Requests are few, bounded and only to listed hosts; `vr.com.vn`'s `/api` and `/admin` and booking endpoints are never called.
+7. **Train positions remain estimates.** "Real time" means a real incident reaches the app about 10 minutes after a newspaper publishes it. Without a report about a run, the app says it is running to timetable ("Theo lịch"), not that it is on time.
+
+## Accuracy
+
+To be filled in after the trial: news items found, published and rejected, wrong publications, missed incidents, and the time from publication to the app. Until then no accuracy is claimed.
+
+## Considered options
+
+- **Passenger GPS.** Out of scope. It would be a report from passengers, which the app cannot verify; ADR-0003 rejected passenger reports because that contradicts the goal of accurate information.
+- **A person approves each item.** The owner chose automatic publishing, so the checks above stand in for review.
+- **Interpolation from the timetable only**, with no real reports. This is what a third-party train map does; it cannot tell passengers about a real incident.
+
+## Consequences
+
+- With no reviewer, a wrong extraction can reach passengers. `pnpm ingest retract` withdraws it.
+- Coverage depends on what newspapers report, and on their pages and feeds keeping their shape.
+- News from `vr.com.vn` carries a date but no time of day.
+- Ingestion compares times with the real clock, never the demo clock.
