@@ -44,16 +44,22 @@ const source = (id: string, everyMs = 10 * MIN): Source => ({
 describe('createIngestRunner', () => {
   let db: Db;
   let runner: IngestRunner;
+  let lastArmed: Date | null;
 
   const make = (...jobs: Job[]) => (runner = createIngestRunner({ db, jobs, now: () => new Date() }));
   const state = async (id: string) => (await listSourceStates(db)).find((s) => s.id === id);
 
   /** Lets real I/O go on, with the fake clock standing still, until `check` holds. */
   async function until(check: () => boolean): Promise<void> {
-    for (let i = 0; i < 5000 && !check(); i++) await new Promise((resolve) => setImmediate(resolve));
+    for (let i = 0; i < 5000 && !check(); i++) await tick();
     expect(check()).toBe(true);
   }
-  const armed = () => until(() => vi.getTimerCount() > 0);
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  /** Waits until source a is scheduled anew. PGlite has timers of its own, so counting timers would not do. */
+  async function armed(): Promise<void> {
+    await until(() => runner.info('a')!.nextRunAt !== lastArmed);
+    lastArmed = runner.info('a')!.nextRunAt;
+  }
 
   /** A job whose runs are ended by the test. */
   function manualJob(id: string, log: string[]) {
@@ -71,6 +77,7 @@ describe('createIngestRunner', () => {
   }
 
   beforeEach(async () => {
+    lastArmed = null;
     db = await createDb('pglite:memory');
     await migrate(db);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now });
@@ -155,10 +162,12 @@ describe('createIngestRunner', () => {
   });
 
   it('uses againInMs for the next wait', async () => {
-    make({ source: source('a', 6 * HOUR), run: async () => ({ againInMs: 5 * MIN }) });
+    const run = vi.fn(async () => ({ againInMs: 5 * MIN }));
+    make({ source: source('a', 6 * HOUR), run });
     await runner.runNow('a');
     expect(runner.info('a')?.nextRunAt).toEqual(new Date(+now + 5 * MIN));
-    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(5 * MIN);
+    await until(() => run.mock.calls.length === 2);
   });
 
   it('does not count a skipped run as an attempt, and does not spin', async () => {
@@ -174,7 +183,7 @@ describe('createIngestRunner', () => {
     make({ source: source('a'), run });
     await runner.runNow('a');
     vi.advanceTimersByTime(59 * 24 * HOUR);
-    await new Promise((resolve) => setImmediate(resolve));
+    await tick();
     expect(run).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(24 * HOUR);
     await until(() => run.mock.calls.length === 2);
@@ -189,7 +198,7 @@ describe('createIngestRunner', () => {
     });
     await expect(runner.runNow('a')).rejects.toThrow('site down');
     expect(await state('a')).toMatchObject({ failures: 1, lastError: 'site down' });
-    expect(vi.getTimerCount()).toBe(1);
+    expect(runner.info('a')?.nextRunAt).toEqual(new Date(+now + 20 * MIN));
     await expect(runner.runNow('nope')).rejects.toThrow('nope');
   });
 
@@ -204,7 +213,7 @@ describe('createIngestRunner', () => {
     expect(runner.info('a')?.nextRunAt).toEqual(new Date(+now + 10 * MIN));
   });
 
-  it('stop waits for the running job, drops the queued one and leaves no timer', async () => {
+  it('stop waits for the running job, drops the queued one and runs nothing later', async () => {
     const log: string[] = [];
     const a = manualJob('a', log);
     const b = manualJob('b', log);
@@ -215,7 +224,7 @@ describe('createIngestRunner', () => {
 
     let stopped = false;
     const stop = runner.stop().then(() => (stopped = true));
-    await new Promise((resolve) => setImmediate(resolve));
+    await tick();
     expect(stopped).toBe(false);
     a.ends[0]!.resolve();
     await stop;
@@ -223,6 +232,8 @@ describe('createIngestRunner', () => {
     expect(await second).toMatch(/stopped/);
     expect(log).toEqual(['a start', 'a end']);
     expect(await state('a')).toMatchObject({ lastSuccessAt: now });
-    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(24 * HOUR);
+    await tick();
+    expect(log).toHaveLength(2);
   });
 });
