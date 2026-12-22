@@ -124,12 +124,19 @@ describe('isRailCandidate', () => {
     'Ga Huế đón thêm nhiều chuyến tàu',
     'Ngập đường ray qua Phú Yên',
     'Metro số 1: đoàn tàu dừng đột ngột',
+    'Bị tàu tông tử vong khi băng qua đường ngang',
+    'Tàu đâm ô tô ở Đồng Nai',
+    'Tàu húc văng xe máy',
+    'Tàu SE 4 đến muộn',
+    'Họp chợ trên đường tàu',
+    'Ùn tắc tại đường ngang dân sinh',
   ])('keeps %s', (title) => {
     expect(isRailCandidate({ title, summary: '' })).toBe(true);
   });
 
   it.each([
     'Tàu cá gặp nạn',
+    'Tàu cá đâm vào đá ngầm',
     'Đoàn tàu cá ra khơi',
     'Tàu thủy mắc cạn',
     'Tàu biển cập cảng',
@@ -148,5 +155,93 @@ describe('isRailCandidate', () => {
   it('reads the summary too, on whole words only', () => {
     expect(isRailCandidate({ title: 'Mưa lũ miền Trung', summary: 'Nhiều đoạn đường sắt bị ngập.' })).toBe(true);
     expect(isRailCandidate({ title: 'Công ty Base1 báo lãi', summary: '' })).toBe(false);
+  });
+});
+
+describe('parseArticle takes only the article', () => {
+  it('drops related boxes inside the content', () => {
+    expect(parseArticle(fixture('article-related-boxes.html')).text).toBe('Đoạn chính thứ nhất của bài.\nĐoạn chính thứ hai.');
+  });
+
+  it('takes a lead only between the headline and the content, or marked as one', () => {
+    expect(parseArticle(fixture('article-sibling-lead.html')).text).toBe('Sa-pô thật của bài.\nSa-pô đặt sau khung.\nThân bài.');
+  });
+
+  it('prefers the container that follows the headline over a longer card', () => {
+    expect(parseArticle(fixture('article-long-card.html')).text).toBe('Bài chính ngắn.');
+  });
+
+  it('prefers the container that holds the headline, and skips cards inside it', () => {
+    const html = `<article><h1>T</h1><p>Bài chính.</p><article><p>Thẻ lồng bên trong.</p></article></article><article><p>${'Thẻ dài. '.repeat(20)}</p></article>`;
+    expect(parseArticle(html).text).toBe('Bài chính.');
+  });
+});
+
+describe('parseArticle date', () => {
+  const page = (beforeBody: string, afterBody = '') => `<article><h1>T</h1>${beforeBody}<p>Đoạn một.</p><p>Đoạn hai.</p>${afterBody}</article>`;
+
+  it.each([
+    ['a date line', page('<span>2/1/2027</span>'), '02/01/2027'],
+    ['text between the headline and the body', page('<div>Thứ ba, 22/12/2026, 15:34</div>'), '22/12/2026'],
+    ['an event date in the body', page('').replace('Đoạn hai.', 'Chạy thêm tàu ngày 31/12/2026.'), null],
+    ['a date line after the body began', page('', '<span>1/1/2027</span>'), null],
+    ['an impossible date line', page('<span>31/2/2026</span>'), null],
+    ['an impossible date in the text', page('<div>Ngày 31/2/2026</div>'), null],
+  ])('reads %s', (_, html, date) => {
+    expect(parseArticle(html).date).toBe(date);
+  });
+});
+
+describe('hostile pages', () => {
+  // Just under the limit of 8,000 "<".
+  const shapes = { 'unclosed divs': '<div>x'.repeat(7990), 'empty navs': '<nav></nav>'.repeat(3990), paragraphs: '<p>a</p>'.repeat(3990) };
+  const readers = {
+    parseArticle,
+    parseVrHome,
+    parseRss: (s: string) => parseRss(rss(`<item><title>t</title><link>https://example.vn/1</link><description><![CDATA[${s}]]></description></item>`)),
+  };
+  const timed = (run: () => unknown) => {
+    const start = performance.now();
+    try {
+      run();
+    } catch (e) {
+      expect(e).toBeInstanceOf(Error);
+    }
+    return performance.now() - start;
+  };
+
+  it.each(Object.entries(shapes))('reads %s just under the limit quickly', (_, html) => {
+    // Under a second alone; the margin is for a loaded test machine.
+    for (const read of Object.values(readers)) expect(timed(() => read(html))).toBeLessThan(2500);
+  });
+
+  it.each(Object.entries(readers))('%s refuses a page with too much markup', (_, read) => {
+    expect(() => read('<p>a</p>'.repeat(5000))).toThrow(/too much markup/);
+  });
+
+  it('refuses markup nested too deeply with an error', () => {
+    const html = `${'<div>'.repeat(3900)}x${'</div>'.repeat(3900)}`;
+    expect(() => parseArticle(html)).toThrow(/nested too deeply/);
+    expect(() => parseVrHome(html)).toThrow(/nested too deeply/);
+  });
+
+  it.each(['<a', '<p ', '<div', '<!'])('strips a title and summary of repeated %j quickly', (unit) => {
+    const bad = unit.repeat(Math.floor(200_000 / unit.length));
+    const xml = rss(`<item><title>t<![CDATA[${bad}]]></title><link>https://example.vn/1</link><description><![CDATA[${bad}]]></description></item>`);
+    expect(timed(() => parseRss(xml))).toBeLessThan(1000);
+  });
+});
+
+describe('parseRss leaves alone', () => {
+  const one = (link: string, summary = '') =>
+    parseRss(rss(`<item><title>t</title><link><![CDATA[${link}]]></link><description><![CDATA[${summary}]]></description></item>`))[0]!;
+
+  it('a doctype quoted inside CDATA or a comment', () => {
+    expect(one('https://example.vn/1', '<!DOCTYPE html><p>Nội dung</p>').summary).toBe('Nội dung');
+    expect(parseRss(rss('<!-- <!DOCTYPE x> -->'))).toEqual([]);
+  });
+
+  it('the encoding of the other query parameters', () => {
+    expect(one('https://example.vn/a?q=a%20b+c&utm_source=x&d=%2F&flag').url).toBe('https://example.vn/a?q=a%20b+c&d=%2F&flag');
   });
 });
