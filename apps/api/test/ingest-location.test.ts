@@ -98,6 +98,18 @@ describe('hasLocationConflict', () => {
     expect(hasLocationConflict(at('Km 100+000 đến Km 160+100'), line)).toBe(true);
   });
 
+  it('refuses a section of more than 150 km between two stations, with or without a km', () => {
+    const three = [
+      { ...line[0]!, km: 0 },
+      { ...line[1]!, km: 150 },
+      { ...line[2]!, km: 300.1 },
+    ];
+    expect(hasLocationConflict(at('ga Hà Nội - ga Phủ Lý', 'Hà Nội', 'Phủ Lý'), three)).toBe(false);
+    expect(hasLocationConflict(at('ga Phủ Lý - ga Chợ Sy', 'Phủ Lý', 'Chợ Sy'), three)).toBe(true);
+    expect(hasLocationConflict(at('Km 200, ga Phủ Lý - ga Chợ Sy', 'Phủ Lý', 'Chợ Sy'), three)).toBe(true);
+    expect(hasLocationConflict(at('tuyến ga Hà Nội - ga Sài Gòn', 'Hà Nội', 'Sài Gòn'), line)).toBe(true);
+  });
+
   it('refuses km outside the line', () => {
     expect(hasLocationConflict(at('Km 0'), line)).toBe(false);
     expect(hasLocationConflict(at('Km 1726'), line)).toBe(false);

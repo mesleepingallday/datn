@@ -5,6 +5,8 @@ import type { Extraction } from './news-extract';
 const LINE_END_KM = 1726;
 /** A km marker further than this from the station named beside it contradicts it. */
 const MAX_APART_KM = 60;
+/** A longer section between two named stations is a route, not the place of an incident. */
+const MAX_SECTION_KM = 150;
 /** Shorter aliases ("HN", "SG") also mean other things. */
 const MIN_ALIAS_LENGTH = 4;
 
@@ -65,7 +67,7 @@ const ROAD_KM = new RegExp(
 const STATION_WORD = /(?<![\p{L}\d])(?:ga|khu gian|khu đoạn)(?![\p{L}\d])/u;
 
 /** Letters and digits without accents, one space between words and at both ends. */
-const wordsOf = (s: string): string => ` ${normalizeVi(s).replace(/[^\p{L}\d]+/gu, ' ').trim()} `;
+export const wordsOf = (s: string): string => ` ${normalizeVi(s).replace(/[^\p{L}\d]+/gu, ' ').trim()} `;
 
 /**
  * The stations the model named that the quote names too, north to south. City
@@ -114,23 +116,25 @@ export function resolveLocation(
   return at && { ...at, ...placeName(stations, at) };
 }
 
-/** Whether `a` and `b` are more than the limit apart, compared in whole metres. */
-const tooFar = (a: number, b: number): boolean => Math.round(Math.abs(a - b) * 1000) > MAX_APART_KM * 1000;
+/** Whether `a` and `b` are more than `limitKm` apart, compared in whole metres. */
+const tooFar = (a: number, b: number, limitKm: number): boolean => Math.round(Math.abs(a - b) * 1000) > limitKm * 1000;
 
 /**
- * Whether the location quote contradicts itself: a km marker that belongs to a
- * road, lies off the line or far from the station named with it, or a km range
- * too long for one incident.
+ * Whether the location quote contradicts itself or is too vague: a km marker
+ * that belongs to a road, lies off the line or far from the station named with
+ * it, or a km range or section too long for one incident.
  */
 export function hasLocationConflict(e: Extraction, line: NetworkStation[]): boolean {
   if (ROAD_KM.test(cleanText(e.locationQuote).toLowerCase())) return true;
-  const at = parseKm(e.locationQuote);
-  if (!at) return false;
-  const ends = [at.km, at.kmEnd ?? at.km];
-  if (ends.some((km) => km < 0 || km > LINE_END_KM) || tooFar(ends[0]!, ends[1]!)) return true;
   const stations = namedStations(e, line);
   const first = stations[0];
   const last = stations.at(-1);
+  if (first && last && tooFar(first.km, last.km, MAX_SECTION_KM)) return true;
+
+  const at = parseKm(e.locationQuote);
+  if (!at) return false;
+  const ends = [at.km, at.kmEnd ?? at.km];
+  if (ends.some((km) => km < 0 || km > LINE_END_KM) || tooFar(ends[0]!, ends[1]!, MAX_APART_KM)) return true;
   if (!first || !last) return false;
-  return ends.some((km) => tooFar(km, Math.min(Math.max(km, first.km), last.km)));
+  return ends.some((km) => tooFar(km, Math.min(Math.max(km, first.km), last.km), MAX_APART_KM));
 }

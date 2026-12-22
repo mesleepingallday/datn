@@ -150,6 +150,96 @@ describe('gate', () => {
   });
 });
 
+describe('gate, old dates in the text', () => {
+  const titled = (title: string, input: Partial<Input> = {}) => run({ occurredOn: null }, { articleText: `${title}\n${articleText}`, ...input });
+
+  it.each([
+    'Nhìn lại vụ sập hầm Bãi Gió 12/4/2024',
+    'Vụ sập hầm ngày 12-04-2024',
+    'Vụ sập hầm ngày 12 tháng 4 năm 2024',
+    'Vụ sập hầm tháng 4/2024',
+    'Vụ sập hầm tháng 4 năm 2024',
+    'Trận lũ năm 2020',
+    'Sạt lở ngày 19/12/2026',
+  ])('refuses the title "%s"', (title) => {
+    expect(titled(title)).toEqual(rejected('stale'));
+    expect(titled(title.normalize('NFD'))).toEqual(rejected('stale'));
+  });
+
+  it.each(['Sạt lở ngày 20/12/2026', 'Sạt lở ngày 22 tháng 12 năm 2026', 'Mưa lũ năm 2026', 'Dọn 2000 m3 đất đá', 'Sạt lở tại Km 750+200'])(
+    'accepts the title "%s"',
+    (title) => {
+      expect(titled(title)).toMatchObject({ ok: true });
+    },
+  );
+
+  it('reads the two quotes too, but not the rest of the body', () => {
+    const place = 'Km 750+200, nơi sạt lở năm 2024';
+    expect(saying({ locationQuote: place }, place)).toEqual(rejected('stale'));
+    const stage = 'Ngày 12/4/2024, công nhân khắc phục';
+    expect(saying({ stageQuote: stage }, stage)).toEqual(rejected('stale'));
+    expect(saying({}, 'Nơi này từng sạt lở năm 2024.')).toMatchObject({ ok: true });
+  });
+
+  it('accepts yesterday on 1 January, not a date of the week before', () => {
+    const newYear = new Date('2027-01-01T01:00:00Z');
+    const input = { now: newYear, publishedAt: newYear };
+    expect(titled('Sạt lở ngày 31/12/2026', input)).toMatchObject({ ok: true });
+    expect(titled('Sạt lở ngày 31 tháng 12 năm 2026', input)).toMatchObject({ ok: true });
+    expect(titled('Sạt lở ngày 25/12/2026', input)).toEqual(rejected('stale'));
+  });
+});
+
+describe('gate, a stage that says trains may pass', () => {
+  const says = (stage: Extraction['stage'], quote: string, sentence = quote) => saying({ stage, stageQuote: quote }, `${sentence}.`);
+
+  it.each([
+    'Đường sắt đã thông tuyến lúc 9h',
+    'Duong sat da thong tuyen',
+    'Tàu đã chạy trở lại với tốc độ 5 km/h',
+    'Sáng sớm nay đường sắt được khôi phục',
+  ])('accepts "%s" as reopened', (quote) => {
+    expect(says('reopened', quote)).toMatchObject({ ok: true, draft: { stage: 'reopened' } });
+  });
+
+  it.each([
+    'Lực lượng chức năng có mặt tại hiện trường',
+    'Tàu chạy bình thường',
+    'Đường sắt chưa thông tuyến',
+    'Tàu không thể chạy trở lại',
+    'Dự kiến thông tuyến lúc 12 giờ',
+    'Phấn đấu thông tuyến trong đêm',
+    'Tuyến sẽ hoạt động trở lại',
+    'Công nhân nỗ lực khôi phục đường',
+    'Công nhân đang khôi phục đường',
+    'Làm xuyên đêm để thông tuyến',
+    'Thông tuyến trước 12 giờ tới',
+    'Sớm thông tuyến',
+    'Hành khách chờ thông tuyến',
+  ])('refuses "%s" as reopened', (quote) => {
+    expect(says('reopened', quote)).toEqual(rejected('ungrounded'));
+  });
+
+  it('takes "bình thường" for normal only', () => {
+    expect(says('normal', 'Tàu đã chạy bình thường')).toMatchObject({ ok: true });
+    expect(says('normal', 'Tàu chưa chạy bình thường')).toEqual(rejected('ungrounded'));
+    expect(says('normal', 'Công nhân có mặt')).toEqual(rejected('ungrounded'));
+  });
+
+  it('sees a negation or a plan that the quote leaves out', () => {
+    expect(says('reopened', 'thông tuyến', 'Đường sắt chưa thông tuyến')).toEqual(rejected('ungrounded'));
+    expect(says('reopened', 'thông tuyến đường sắt', 'Dự kiến, nếu trời tạnh, thông tuyến đường sắt')).toEqual(rejected('ungrounded'));
+    expect(says('reopened', 'Thông tuyến', 'Thông tuyến trước 12 giờ')).toEqual(rejected('ungrounded'));
+    // What follows the clause, or stands in another sentence, is about something else.
+    expect(says('reopened', 'Đã thông tuyến', 'Hôm qua chưa xong. Đã thông tuyến, tàu sẽ chạy chậm')).toMatchObject({ ok: true });
+  });
+
+  it('asks no phrase of the other stages', () => {
+    expect(says('announced', 'Đường sắt chưa thông tuyến')).toMatchObject({ ok: true });
+    expect(says('handling', 'Dự kiến thông tuyến lúc 12 giờ')).toMatchObject({ ok: true });
+  });
+});
+
 describe('gate, delays', () => {
   const delays = (r: ReturnType<typeof gate>) => (r.ok ? r.draft.delays : r.reason);
   const se1 = (delayQuote: string) => ({ code: 'SE1', delayQuote });
@@ -190,6 +280,21 @@ describe('gate, delays', () => {
       { trainCode: 'SE1', delayMin: 45 },
       { trainCode: 'SE3', delayMin: 45 },
     ]);
+  });
+
+  it.each([
+    ['SE1 chậm 2 giờ', 'SE1 chậm 2 giờ 30 phút'],
+    ['SE1 chậm 2 giờ', 'SE1 chậm 2 giờ rưỡi'],
+    ['SE1 chậm 2 giờ', 'SE1 chậm 2 giờ đến 3 giờ'],
+    ['SE1 chậm 2 giờ', 'SE1 chậm 2 giờ - 3 giờ'],
+    ['3 giờ là thời gian SE1 chậm 180 phút', '2 - 3 giờ là thời gian SE1 chậm 180 phút'],
+    ['là thời gian SE1 chậm 180 phút', 'Từ 2 đến 3 là thời gian SE1 chậm 180 phút'],
+  ])('drops "%s" cut from "%s"', (quote, sentence) => {
+    expect(delays(saying({ trains: [se1(quote)] }, `${sentence}.`))).toEqual([]);
+  });
+
+  it('keeps a delay followed by something else', () => {
+    expect(delays(saying({ trains: [se1('SE1 chậm 2 giờ')] }, 'Sáng 22/12 SE1 chậm 2 giờ tại ga Huế.'))).toEqual([{ trainCode: 'SE1', delayMin: 120 }]);
   });
 
   it('keeps a train reported twice only if the reports agree', () => {
