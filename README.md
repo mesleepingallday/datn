@@ -4,7 +4,7 @@ Vietnam railway information platform built as a thesis MVP. An HTTP API (Hono, T
 
 ## Prerequisites
 
-- Node.js >= 22
+- Node.js >= 22.1
 - pnpm
 
 ## Setup
@@ -49,7 +49,7 @@ Station codes are the official Vietnam Railways codes (Ha Noi `HNO`, Sai Gon `SG
 The API can keep its timetable in sync with the official one ([ADR 0007](docs/adr/0007-real-data-ingest.md)). This is **off by default**.
 
 1. In `apps/api/.env` set `INGEST_TIMETABLE=on`, and `OPS_KEY` for the commands below. Restart the API; it prints `Timetable sync: enabled`.
-2. The API then fetches `giotaugiave.dsvn.vn` every 6 hours, less often while the site fails. Nothing is fetched while the demo clock is on.
+2. The API then fetches `giotaugiave.dsvn.vn` every 6 hours. Nothing is fetched while the demo clock is on.
 
 | Command | What it does |
 | --- | --- |
@@ -62,6 +62,10 @@ The API must be running: the commands go through `/ops/ingest/*`. The outcomes a
 - **candidate**: it differs. Nothing changes yet: it is fetched again after 10 minutes and applied only if that gives the same timetable. Running the command again also confirms it.
 - **applied**: a confirmed change is now in use.
 - **rejected**: the answer was empty, malformed, incomplete or implausible. The timetable in use stays.
+
+After `pnpm db:seed` with the sync on, run `pnpm ingest run giotaugiave` twice: seeding puts the stored times back, and an official change must be seen twice to be applied again.
+
+Rehearse and present the demo scenario with `INGEST_TIMETABLE=off`, after `pnpm db:seed`.
 
 `GET /data/status` is public: when each source was last read, and when the timetable was last seen and changed. Incident news is not read yet; it will also be off by default.
 

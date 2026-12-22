@@ -4,7 +4,7 @@ Date: 2026-12-22
 
 ## Status
 
-Accepted. Amends ADR-0003 point 3: the operations feed is no longer only simulated.
+Accepted. Built in two steps: the timetable (point 4) first; the news parts come in a second PR and are not built yet. With them, this amends ADR-0003 point 3: the operations feed will no longer be only simulated.
 
 ## Context
 
@@ -25,7 +25,7 @@ ADR-0003 computes live status from the timetable and an operations feed, and lef
    - A delay counts only if the train code is in the timetable and in the quote, the quote is in the article, the delay is 5–1440 minutes, and the article is at most 60 minutes old and has a time of day. Otherwise the delay is dropped and the incident kept.
    - Reports of one event from two papers become one incident, and a late older article cannot move it back from a reopened line.
    - An incident with no news of reopening expires after 24 hours, without claiming normal operations.
-4. **The timetable is changed only with care.** A fetched timetable is validated and compared with the one in use, and applied only after it has been seen twice the same. Empty data, fewer than 8 trains in total or unknown stations leave the current timetable in place. So does an implausible table: a known train with another origin or terminus or under half of its stops, or any train averaging outside 20–120 km/h or with two stops in a row at the same time.
+4. **The timetable is changed only with care.** A fetched timetable is validated and compared with the one in use, and applied only after it has been seen twice the same. Empty data, fewer than 8 trains in total or unknown stations leave the current timetable in place. So does an implausible table: a known train with another origin or terminus or under half of its stops, or any train that does not leave its origin on day 0, averages outside 20–120 km/h, has two stops in a row at the same time, or takes more than 10 hours between two stops in a row.
 5. **A rollout switch.** `INGEST_TIMETABLE=off|on` and `INGEST_NEWS=off|shadow|on`, both `off` by default. `shadow` runs every step but publishes nothing.
 6. **Attribution and restraint.** Every incident from news shows the source name and link. Article text is not stored. Requests are few, bounded and only to listed hosts; `vr.com.vn`'s `/api` and `/admin` and booking endpoints are never called.
 7. **Train positions remain estimates.** "Real time" means a real incident reaches the app about 10 minutes after a newspaper publishes it. Without a report about a run, the app says it is running to timetable ("Theo lịch"), not that it is on time.
@@ -45,4 +45,5 @@ To be filled in after the trial: news items found, published and rejected, wrong
 - With no reviewer, a wrong extraction can reach passengers. `pnpm ingest retract` withdraws it.
 - Coverage depends on what newspapers report, and on their pages and feeds keeping their shape.
 - News from `vr.com.vn` carries a date but no time of day.
+- A train added to the official timetable is assumed to run every day, because the source gives no operating days.
 - Ingestion compares times with the real clock, never the demo clock.

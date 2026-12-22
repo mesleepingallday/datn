@@ -89,7 +89,7 @@ How far an incident has got: announced (đã ghi nhận), being handled (đang k
 _Avoid_: Incident status
 
 **Operations feed** (nguồn tin vận hành):
-The reports about runs and incidents that live status is computed from. A scenario simulates it for the demo; ingestion writes real incident reports to it from news items.
+The reports about runs and incidents that live status is computed from. A scenario simulates it for the demo; ingestion will write real incident reports to it from news items.
 _Avoid_: Data source, live data
 
 **Source** (nguồn):
