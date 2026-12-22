@@ -13,7 +13,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { ScriptedLlm, type ScriptedStep } from '../src/assistant/fake-llm';
-import { LlmError } from '../src/assistant/llm';
+import { LlmError, type LlmClient } from '../src/assistant/llm';
 import { DemoClock } from '../src/clock';
 import { IngestHttpError, type FetchText } from '../src/ingest/http';
 import { newsJob, parseNewsMode } from '../src/ingest/jobs';
@@ -41,6 +41,19 @@ const found = { ...extraction, trains: [{ code: 'SE3', delayQuote: 'TÃ u SE3 chá
 const report = (over: Partial<typeof found> = {}): ScriptedStep => [
   { type: 'tool_call', id: '1', name: 'report_incident', args: { ...found, ...over } },
 ];
+/** The second check's answer; every question is confirmed unless `over` says otherwise. */
+const verdict = (over: Record<string, string> = {}): ScriptedStep => [
+  {
+    type: 'tool_call',
+    id: '2',
+    name: 'check_report',
+    args: { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes', ...over },
+  },
+];
+/** `llm` for reading the articles, and `check` for every second check. */
+const checkedBy = (llm: ScriptedLlm, check: ScriptedStep = verdict()): LlmClient => ({
+  stream: (req) => (req.tools[0]?.name === 'check_report' ? new ScriptedLlm([check]) : llm).stream(req),
+});
 const limited = () => new LlmError('RATE_LIMITED', 'quota');
 
 type Entry = { slug: string; title?: string; summary?: string; at?: Date | null };
@@ -75,8 +88,8 @@ function serve(src: Source, entries: Entry[], body?: string): void {
   pages.set(src.url, rss(src, entries));
   for (const e of entries) pages.set(urlOf(src, e.slug), page(body));
 }
-const sync = (llm: ScriptedLlm, src = tuoitre, mode: 'shadow' | 'on' = 'on') =>
-  syncNews({ db, source: src, fetchText, llm, mode, now: () => clockNow, line, trains });
+const sync = (llm: ScriptedLlm, src = tuoitre, mode: 'shadow' | 'on' = 'on', check?: ScriptedStep) =>
+  syncNews({ db, source: src, fetchText, llm: checkedBy(llm, check), mode, now: () => clockNow, line, trains });
 const items = async () => (await db.select().from(newsItems)).sort((a, b) => a.url.localeCompare(b.url));
 
 beforeEach(async () => {
@@ -241,7 +254,7 @@ describe('syncNews', () => {
       return fetchText(url, hosts);
     };
     const run = (over: Partial<Parameters<typeof syncNews>[0]>) =>
-      syncNews({ db, source: tuoitre, fetchText: slow, llm: new ScriptedLlm([report(), report()]), mode: 'shadow', now: () => clockNow, line, trains, ...over });
+      syncNews({ db, source: tuoitre, fetchText: slow, llm: checkedBy(new ScriptedLlm([report(), report()])), mode: 'shadow', now: () => clockNow, line, trains, ...over });
     expect((await run({})).counts).toEqual({ shadow: 2, pending: 1 });
     expect((await run({ stopping: () => true })).counts).toEqual({ pending: 1 });
     expect((await run({ stopping: () => false })).counts).toEqual({ shadow: 1 });
@@ -286,15 +299,44 @@ describe('syncNews', () => {
     expect((await items()).map((i) => i.reason)).toEqual(['stale', 'no_date']);
   });
 
+  it.each(['on', 'shadow'] as const)('in mode %s rejects what the second check does not confirm', async (mode) => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    const r = await sync(new ScriptedLlm([report()]), tuoitre, mode, verdict({ current: 'no', stage_correct: 'unclear' }));
+    expect(r).toEqual({ publishedAt: [], counts: { rejected: 1 } });
+    expect(await items()).toMatchObject([
+      { status: 'rejected', reason: 'not_confirmed:current,stage_correct', incidentId: null, extraction: { draft: { km: 750.2 } } },
+    ]);
+    expect(await db.select().from(incidents)).toEqual([]);
+  });
+
+  it('reads the article again when the second check could not be made', async () => {
+    serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
+    const llm = new ScriptedLlm([report(), report(), report(), report()]);
+    expect((await sync(llm, tuoitre, 'on', limited())).counts).toEqual({ pending: 2 });
+    expect(llm.requests).toHaveLength(1);
+    expect(await items()).toMatchObject([{ attempts: 0, reason: 'llm:RATE_LIMITED' }, { attempts: 0 }]);
+    expect((await sync(llm, tuoitre, 'on', new LlmError('BAD_RESPONSE', 'x'))).counts).toEqual({ pending: 2 });
+    expect(await items()).toMatchObject([{ attempts: 1 }, { attempts: 1 }]);
+    expect(await db.select().from(incidents)).toEqual([]);
+  });
+
+  it('starts an article only when both questions fit in the 10 of a sync', async () => {
+    const entries = Array.from({ length: 7 }, (_, i) => ({ slug: `n${i}`, at: new Date(+NOW - (i + 1) * MIN) }));
+    serve(tuoitre, entries);
+    const llm = new ScriptedLlm(entries.map(() => report()));
+    expect((await sync(llm, tuoitre, 'shadow')).counts).toEqual({ shadow: 5, pending: 2 });
+    expect(llm.requests).toHaveLength(5);
+  });
+
   it('asks at most 10 times per sync, about the oldest first', async () => {
     const entries = Array.from({ length: 12 }, (_, i) => ({ slug: `n${String(i).padStart(2, '0')}`, at: new Date(+NOW - (i + 1) * MIN) }));
     serve(tuoitre, entries);
     const llm = new ScriptedLlm(entries.map(() => report({ isCurrentIncident: false })));
-    expect((await sync(llm)).counts).toEqual({ rejected: 10, pending: 2 });
+    expect((await sync(llm)).counts).toEqual({ rejected: 9, pending: 3 });
     expect(fetched[1]).toBe(urlOf(tuoitre, 'n11'));
-    expect((await items()).filter((i) => i.status === 'pending').map((i) => i.url)).toEqual([urlOf(tuoitre, 'n00'), urlOf(tuoitre, 'n01')]);
+    expect((await items()).filter((i) => i.status === 'pending').map((i) => i.url)).toEqual(['n00', 'n01', 'n02'].map((n) => urlOf(tuoitre, n)));
     pages.set(tuoitre.url, rss(tuoitre, [])); // gone from the feed, still processed
-    expect((await sync(llm)).counts).toEqual({ rejected: 2 });
+    expect((await sync(llm)).counts).toEqual({ rejected: 3 });
   });
 
   it('gives each published article its own instant', async () => {
@@ -385,7 +427,7 @@ describe('news job and operator routes', () => {
   function setup(llm: ScriptedLlm, ...sources: Source[]) {
     const live = createLiveService(db, { now: () => clock.now(), clock });
     const now = () => clockNow;
-    const jobs = sources.map((s) => newsJob({ source: s, db, fetchText, llm, mode: 'on', now, clock, live, bus }));
+    const jobs = sources.map((s) => newsJob({ source: s, db, fetchText, llm: checkedBy(llm), mode: 'on', now, clock, live, bus }));
     const ingest = createIngestRunner({ db, jobs, now });
     const app = createApp(db, { clock, live, bus, ingest, opsKey: KEY });
     const call = async (method: string, path: string, body?: unknown) => {
@@ -454,7 +496,7 @@ describe('news job and operator routes', () => {
     try {
       serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
       const onPublished = vi.fn(async () => Promise.reject(new Error('down')));
-      const llm = new ScriptedLlm([report(), report()]);
+      const llm = checkedBy(new ScriptedLlm([report(), report()]));
       const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, onPublished });
       expect(r.counts).toEqual({ published: 2 });
       expect(onPublished.mock.calls).toEqual([[NOW], [new Date(+NOW + 1)]]);

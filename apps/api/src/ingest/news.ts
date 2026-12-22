@@ -25,6 +25,7 @@ import { IngestHttpError, type FetchText } from './http';
 import { extractIncident } from './news-extract';
 import { gate, type IncidentDraft } from './news-gate';
 import { isRailCandidate, parseArticle, parseRss, parseVrHome, type NewsEntry } from './news-parse';
+import { verifyDraft } from './news-verify';
 import type { Source } from './sources';
 
 export type NewsMode = 'shadow' | 'on';
@@ -56,8 +57,11 @@ export type NewsSyncResult = {
 };
 
 const MAX_AGE_MS = 12 * 3_600_000;
-/** Article pages fetched per sync. Each gives at most one question to the model. */
+/** Article pages fetched per sync. */
 const MAX_FETCHES = 10;
+const MAX_LLM_CALLS = 10;
+/** To extract and to verify. An article is started only when both fit. */
+const CALLS_PER_ARTICLE = 2;
 /** No new article is started after this. */
 const MAX_SYNC_MS = 2 * 60_000;
 const MAX_ATTEMPTS = 5;
@@ -163,6 +167,7 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
 
   const publishedAt: Date[] = [];
   let fetches = 0;
+  let calls = 0;
   let llmDown = false;
 
   /** Gives the item's new status, or `pending` when it was not its turn. Throws when it has to be tried again. */
@@ -177,7 +182,7 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
     if (!dateOnly && !item.publishedAt) return finish('rejected', 'no_date', null);
     // Also ends the wait of an article that could not be processed.
     if (isOld(item.publishedAt ?? item.firstSeenAt)) return finish('rejected', 'stale', item.publishedAt);
-    if (llmDown || fetches >= MAX_FETCHES) return 'pending';
+    if (llmDown || fetches >= MAX_FETCHES || calls + CALLS_PER_ARTICLE > MAX_LLM_CALLS) return 'pending';
 
     fetches++;
     const article = parseArticle(await fetchText(item.url, source.hosts));
@@ -187,7 +192,9 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
 
     // From the title alone, the model could only guess.
     if (!article.text.trim()) throw new Error('no article text');
-    const extraction = await extractIncident(llm, { title: item.title, text: article.text, publishedAt: published });
+    const read = { title: item.title, text: article.text, publishedAt: published };
+    calls++;
+    const extraction = await extractIncident(llm, read);
     const verdict = gate({
       extraction,
       articleText: `${item.title}\n${article.text}`,
@@ -199,6 +206,9 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
     });
     const kept = bounded(verdict.ok ? { ...extraction, draft: verdict.draft } : extraction);
     if (!verdict.ok) return finish('rejected', verdict.reason, published, kept);
+    calls++;
+    const { confirmed, failed } = await verifyDraft(llm, { ...read, now: now(), draft: verdict.draft });
+    if (!confirmed) return finish('rejected', `not_confirmed:${failed.join(',')}`, published, kept);
     if (mode === 'shadow') return finish('shadow', null, published, kept);
 
     // Two articles at one instant would share their notices.
