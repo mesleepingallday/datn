@@ -63,7 +63,7 @@ describe('gate', () => {
     expect(run()).toEqual({
       ok: true,
       draft: {
-        kind: 'landslide', stage: 'handling', km: 750.2, kmEnd: null,
+        kind: 'landslide', stage: 'handling', km: 750.2, kmEnd: null, kmReported: true,
         placeVi: 'đoạn ga Huế – ga Đà Nẵng', placeEn: 'between Hue and Da Nang stations',
         delays: [{ trainCode: 'SE1', delayMin: 45 }],
       },
@@ -399,6 +399,31 @@ describe('gate, what the sentences around the quotes say', () => {
       expect(only(text)).toMatchObject({ ok: true });
     },
   );
+
+  it.each([
+    'Sạt lở gần ga Huế, tàu SE1 phải dừng, các tàu khác không bị ảnh hưởng',
+    'Sạt lở gần ga Huế khiến SE3 chậm 2 giờ, tàu SE1 chạy đúng giờ',
+    'Ban chỉ huy ứng phó sự cố sạt lở gần ga Huế đã huy động 100 công nhân dọn đất đá',
+  ])('accepts "%s"', (text) => {
+    expect(only(text)).toMatchObject({ ok: true });
+  });
+
+  it('still refuses when no train is stopped or late', () => {
+    expect(only('Cháy gần ga Huế, tàu SE1 không phải dừng, tàu SE3 không bị chậm, đường sắt không ảnh hưởng')).toEqual(rejected('no_disruption'));
+    expect(only('Đường sắt ứng phó bão, sạt lở gần ga Huế')).toEqual(rejected('not_incident'));
+  });
+
+  it('allows tomorrow in a stage sentence, except at announced', () => {
+    const quote = 'Công nhân đang sửa, dự kiến sáng mai thông tuyến';
+    expect(saying({ stage: 'handling', stageQuote: quote }, `${quote}.`)).toMatchObject({ ok: true });
+    expect(saying({ stage: 'announced', stageQuote: quote }, `${quote}.`)).toEqual(rejected('not_incident'));
+    expect(only('Sáng mai phong tỏa đường sắt tại ga Huế', undefined, { stage: 'handling' })).toEqual(rejected('not_incident'));
+  });
+
+  it('says whether the km is that of the article', () => {
+    expect(only('Sạt lở gần ga Huế')).toMatchObject({ ok: true, draft: { kmReported: false } });
+    expect(only('Sạt lở từ Km 690 đến Km 692, gần ga Huế')).toMatchObject({ ok: true, draft: { km: 690, kmEnd: 692, kmReported: true } });
+  });
 
   it('takes "khu gian" as a railway word for a km', () => {
     const quote = 'Tại Km 755+200, khu gian Lăng Cô - Hải Vân Bắc, đất đá sạt lở';

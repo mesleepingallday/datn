@@ -1,5 +1,5 @@
 import { vnToday, type IncidentKind, type IncidentStage, type LocalDate, type NetworkStation } from '@vr/core';
-import { hasLocationConflict, resolveLocation } from './location';
+import { hasLocationConflict, parseKm, resolveLocation } from './location';
 import {
   isDoubtfulDelay, isForecast, isForTomorrow, isNotLive, isOtherDay, isWarning, namesDisruption, namesOtherDay, namesOtherLine, saysReopened, saysUnaffected,
 } from './news-claims';
@@ -16,6 +16,8 @@ export type IncidentDraft = {
   stage: IncidentStage;
   km: number;
   kmEnd: number | null;
+  /** The km is from the article; otherwise it is computed from the stations named. */
+  kmReported: boolean;
   placeVi: string;
   placeEn: string;
   delays: { trainCode: string; delayMin: number }[];
@@ -149,9 +151,10 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   const places = find(e.locationQuote, articleText);
   const stages = find(e.stageQuote, articleText);
   const texts = [title, ...places.map((p) => p.text), ...stages.map((p) => p.text)];
-  if (texts.some(isNotLive) || texts.some(isForTomorrow) || isWarning(title) || places.some(isForecast)) return reject('not_incident');
+  if (texts.some(isNotLive) || isWarning(title) || places.some(isForecast)) return reject('not_incident');
+  if ([title, ...places.map((p) => p.text)].some(isForTomorrow)) return reject('not_incident');
   // Repairs come with plans, and the reopened stages have a stricter check below.
-  if (e.stage === 'announced' && stages.some(isForecast)) return reject('not_incident');
+  if (e.stage === 'announced' && stages.some((p) => isForecast(p) || isForTomorrow(p.text))) return reject('not_incident');
   if (texts.some(saysUnaffected)) return reject('no_disruption');
   if (namesOtherLine(title) || places.some((p) => namesOtherLine(p.text))) return reject('other_line');
 
@@ -167,5 +170,5 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   const location = resolveLocation(e, line, places);
   if (!location) return reject('no_location');
   if (hasLocationConflict(e, line, places)) return reject('location_conflict');
-  return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, delays: acceptedDelays(input) } };
+  return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported: parseKm(e.locationQuote) !== null, delays: acceptedDelays(input) } };
 }

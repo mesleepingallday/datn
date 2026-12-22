@@ -39,7 +39,7 @@ const SOME = '(?:\\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|vài
 const NOT_LIVE = phrase(
   'bác tin', 'bác bỏ', 'tin giả', 'tin đồn', 'sai sự thật', 'không có chuyện', 'diễn tập', 'giả định',
   'nhìn lại', 'năm ngoái', 'năm trước', 'tháng trước', 'tuần trước', `${SOME} ngày trước`,
-  'cáo trạng', 'xét xử', 'khởi tố', 'ký ức', 'không xảy ra(?! thương vong| thiệt hại)', 'đề phòng', 'ứng phó',
+  'cáo trạng', 'xét xử', 'khởi tố', 'ký ức', 'không xảy ra(?! thương vong| thiệt hại)', 'đề phòng', 'ứng phó(?! sự cố)',
   `cách đây (?:khoảng |hơn |gần )?${SOME} (?:ngày|tuần|tháng|năm)`,
 );
 
@@ -52,11 +52,13 @@ const UNAFFECTED = phrase(
   'không bị chậm', 'chạy đúng giờ', 'không (?:bị |gây )?ảnh hưởng(?! (?:đến |tới )?(?:tính mạng|sức khỏe|hành khách|khách|người))',
 );
 
-/** Whether a clause of `text` says that trains or the railway run as usual. */
-export const saysUnaffected = (text: string): boolean =>
-  lower(text)
-    .split(/[,;]/)
-    .some((clause) => UNAFFECTED.test(clause) && OF_TRAINS.test(clause));
+const STOPPED_OR_LATE = phrase('(?<!không |không bị |không phải )(?:dừng|chậm)');
+
+/** Whether `text` says that trains or the railway run as usual, and of no train that it is stopped or late. */
+export function saysUnaffected(text: string): boolean {
+  const clauses = lower(text).split(/[,;]/).filter((clause) => OF_TRAINS.test(clause));
+  return clauses.some((clause) => UNAFFECTED.test(clause)) && !clauses.some((clause) => STOPPED_OR_LATE.test(clause));
+}
 
 const DISRUPTION = phrase(
   'sạt', 'sạt lở', 'sụt', 'trật bánh', 'trật ray', 'lật', 'ngập', 'lũ', 'mưa lớn', 'bão', 'sập', 'đổ', 'đá rơi', 'vùi lấp', 'cuốn trôi', 'xói lở',
