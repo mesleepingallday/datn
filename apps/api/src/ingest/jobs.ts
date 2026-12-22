@@ -2,7 +2,7 @@ import type { Db } from '@vr/db';
 import type { DemoClock } from '../clock';
 import type { LiveService } from '../live/service';
 import type { FetchText } from './http';
-import type { Job } from './runner';
+import type { Job, JobResult } from './runner';
 import { TIMETABLE_SOURCE } from './sources';
 import { syncTimetable } from './timetable';
 
@@ -26,12 +26,15 @@ export function timetableJob(deps: {
   live: LiveService;
 }): Job {
   const { db, fetchText, now, clock, live } = deps;
+  // A scenario is built on the timetable it started with.
+  const skip = () => clock.demo;
+  const skipped: JobResult = { skipped: true, againInMs: SOON_MS, detail: 'skipped' };
   return {
     source: TIMETABLE_SOURCE,
     async run() {
-      // A scenario is built on the timetable it started with.
-      if (clock.demo) return { skipped: true, againInMs: SOON_MS, detail: 'skipped' };
-      const { outcome, reason } = await syncTimetable({ db, fetchText, now });
+      if (skip()) return skipped;
+      const { outcome, reason } = await syncTimetable({ db, fetchText, now, skip });
+      if (outcome === 'skipped') return skipped; // a scenario started during the fetch
       if (outcome === 'rejected') throw new Error(`rejected: ${reason}`);
       if (outcome === 'applied') live.reloadStatics();
       return { detail: outcome, ...(outcome === 'candidate' ? { againInMs: SOON_MS } : {}) };

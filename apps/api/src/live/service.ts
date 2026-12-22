@@ -3,10 +3,10 @@
  *
  * Static data (stations, trains, the line and its track) is loaded once per
  * service, and again after `reloadStatics`. Every answer is computed from the
- * operations feed visible at `now()`: only rows with `at <= now` (incidents: `announced_at <= now`), so
- * stage, active flag, clear estimates, affected runs and notices never depend
- * on rows written ahead of time. The epoch is the one exception (see
- * `storedScenarioId`).
+ * operations feed visible at `now()`: only rows with `at <= now` (incidents:
+ * `announced_at <= now`), so stage, active flag, clear estimates, affected runs
+ * and notices never depend on rows written ahead of time. The epoch is the one
+ * exception (see `storedScenarioId`).
  */
 import {
   addDays,

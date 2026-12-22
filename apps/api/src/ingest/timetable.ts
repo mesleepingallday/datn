@@ -17,20 +17,20 @@ import { convertGiotaugiave, rawTrainsOf, type CuratedTrain, type StationCoord }
 import { z } from 'zod';
 import type { FetchText } from './http';
 import { implausibility } from './plausibility';
-import { SOURCES } from './sources';
+import { TIMETABLE_SOURCE as SOURCE } from './sources';
 
 /**
- * Syncs the official timetable. A change is applied only when two fetches in a
- * row give it: the first makes a candidate version, the second confirms it.
+ * Syncs the official timetable. A change is not applied when it is first seen:
+ * it becomes a candidate version, confirmed when a later fetch gives it again
+ * with no different valid table in between.
  */
 
 export type SyncResult = {
-  outcome: 'unchanged' | 'candidate' | 'applied' | 'rejected';
+  outcome: 'unchanged' | 'candidate' | 'applied' | 'rejected' | 'skipped';
   reason?: string;
   diff?: TimetableDiff;
 };
 
-const SOURCE = SOURCES.find((s) => s.id === 'giotaugiave')!;
 const MIN_TRAINS = 8;
 const COORDS = new URL('../../../../data/curated/station-coords.json', import.meta.url);
 
@@ -114,7 +114,13 @@ function readContent(textL: string, textC: string): Content {
 }
 
 /** A fetch that fails throws and changes nothing; "rejected" is about what was fetched. */
-export async function syncTimetable(deps: { db: Db; fetchText: FetchText; now: () => Date }): Promise<SyncResult> {
+export async function syncTimetable(deps: {
+  db: Db;
+  fetchText: FetchText;
+  now: () => Date;
+  /** Asked after the fetch: true drops what was fetched, and nothing is written. */
+  skip?: () => boolean;
+}): Promise<SyncResult> {
   const { db, fetchText } = deps;
   const { id: sourceId, name, kind, url, hosts } = SOURCE;
   await upsertSource(db, { id: sourceId, name, kind, url });
@@ -125,6 +131,7 @@ export async function syncTimetable(deps: { db: Db; fetchText: FetchText; now: (
   const version = { id: randomUUID(), sourceId, contentHash: hash, raw, fetchedAt: at, lastSeenAt: at };
 
   return db.transaction(async (tx): Promise<SyncResult> => {
+    if (deps.skip?.()) return { outcome: 'skipped' };
     const reject = async (reason: string): Promise<SyncResult> => {
       const seen = await findRejection(tx, sourceId, hash, reason);
       if (seen) await updateVersion(tx, seen.id, { lastSeenAt: at });

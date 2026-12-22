@@ -184,7 +184,14 @@ describe('syncTimetable', () => {
   const both = (edit: (table: Table) => void): Tables => ({ L: variant('L', edit).L, C: variant('C', edit).C });
   const times = (table: Table) => table.rows.flatMap((r) => Object.values(r.gioTaus));
 
+  /** SE1's calls in line order, edited. */
+  const se1 = (edit: (calls: { gioDi: string; ngaySo: number }[]) => void) =>
+    variant('L', (t) => edit([...t.rows].sort((a, b) => a.km - b.km).flatMap((r) => r.gioTaus.SE1 ?? [])));
+
   const implausible: [name: string, tables: Tables, reason: RegExp][] = [
+    ['SE1 a day late at every stop', se1((calls) => calls.forEach((x) => (x.ngaySo += 1))), /^implausible:SE1 origin day$/],
+    ['SE1 a day late at its last stop', se1((calls) => (calls.at(-1)!.ngaySo += 1)), /^implausible:SE1 leg [A-Z]+ to SGO too long$/],
+    ['SE1 leaving at 02:00 instead of 21:45', se1((calls) => (calls[0]!.gioDi = '02:00:00')), /^implausible:SE1 leg HNO to [A-Z]+ too long$/],
     ['only the first and last row', both((t) => (t.rows = [t.rows[0]!, t.rows.at(-1)!])), /^implausible:SE\d+ too few stops$/],
     ['cut off rows', both((t) => (t.rows = t.rows.slice(0, t.rows.length - 3))), /^implausible:SE\d+ terminus changed$/],
     ['every time 00:00', both((t) => times(t).forEach((x) => Object.assign(x, { gioDi: '00:00:00', ngaySo: 0 }))), /^implausible:SE\d+ speed$/],

@@ -9,6 +9,7 @@
  * `apps/api/.env` is loaded if present.
  */
 import { formatVnLocal, type TimetableDiff } from '@vr/core';
+import { callOps, fail, requireOpsKey } from './ops-client';
 
 type SourceStatus = {
   id: string;
@@ -24,8 +25,6 @@ type SourceStatus = {
 type Version = { fetchedAt: string; lastSeenAt: string; diff: TimetableDiff | null; rejectReason: string | null };
 type Status = { sources: SourceStatus[]; timetable: Record<'active' | 'candidate' | 'rejected', Version | null> };
 
-const API_URL = (process.env.API_URL || 'http://localhost:3000').replace(/\/+$/, '');
-const OPS_KEY = process.env.OPS_KEY ?? '';
 const USAGE = 'Cách dùng (usage): pnpm ingest status | run <source>';
 
 const OUTCOMES: Record<string, string> = {
@@ -38,35 +37,15 @@ const OUTCOMES: Record<string, string> = {
 const when = (iso: string | null) => (iso ? formatVnLocal(new Date(iso)) : 'chưa có (never)');
 const outcome = (detail: string) => OUTCOMES[detail] ?? detail;
 
-function fail(message: string): never {
-  console.error(`Lỗi (error): ${message}`);
-  process.exit(1);
-}
-
-async function ops<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}/ops/ingest/${path}`, {
-      method,
-      headers: { 'content-type': 'application/json', 'x-ops-key': OPS_KEY },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  } catch {
-    fail(`không kết nối được API tại ${API_URL} (API unreachable). Chạy \`pnpm dev\` trước (start the API first).`);
-  }
-  const json: any = await res.json().catch(() => ({}));
-  if (res.ok) return json;
-  const code: string = json?.error?.code ?? `HTTP_${res.status}`;
-  const message: string = json?.error?.message ?? res.statusText;
-  if (res.status === 401) fail('OPS_KEY sai (wrong OPS_KEY): khoá ở CLI phải trùng với khoá của API.');
-  if (res.status === 404) fail('API chưa bật /ops (ops disabled): đặt OPS_KEY trong apps/api/.env rồi khởi động lại API.');
-  if (code === 'UNKNOWN_SOURCE') fail(`không có nguồn này (unknown source). ${message}`);
-  if (code === 'SOURCE_DISABLED') {
-    fail('nguồn này đang tắt (source is off). Giờ tàu (timetable): đặt INGEST_TIMETABLE=on trong apps/api/.env rồi khởi động lại API.');
-  }
-  if (code === 'INGEST_FAILED') fail(`lần tải không thành công, dữ liệu giữ nguyên (fetch failed, data unchanged): ${message}`);
-  fail(`${code}: ${message}`);
-}
+const ops = <T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> =>
+  callOps(method, `ingest/${path}`, body, (code, message) => {
+    if (code === 'UNKNOWN_SOURCE') return `không có nguồn này (unknown source). ${message}`;
+    if (code === 'SOURCE_DISABLED') {
+      return 'nguồn này đang tắt (source is off). Giờ tàu (timetable): đặt INGEST_TIMETABLE=on trong apps/api/.env rồi khởi động lại API.';
+    }
+    if (code === 'INGEST_FAILED') return `lần tải không thành công, dữ liệu giữ nguyên (fetch failed, data unchanged): ${message}`;
+    return undefined;
+  });
 
 function printSource(s: SourceStatus): void {
   console.log(`${s.id} — ${s.name}: ${s.enabled ? 'bật (on)' : 'tắt (off)'}`);
@@ -95,7 +74,7 @@ async function main(): Promise<void> {
   const [cmd, arg] = process.argv.slice(2);
   if (cmd !== 'status' && cmd !== 'run') fail(`lệnh không hợp lệ (unknown command) ${cmd ?? ''}\n${USAGE}`);
   if (cmd === 'run' && !arg) fail(`thiếu nguồn (missing source)\n${USAGE}`);
-  if (!OPS_KEY) fail('thiếu OPS_KEY (missing OPS_KEY): đặt nó trong apps/api/.env hoặc biến môi trường, giống khoá của API.');
+  requireOpsKey();
 
   if (cmd === 'run') {
     printSource(await ops<SourceStatus>('POST', 'run', { source: arg }));

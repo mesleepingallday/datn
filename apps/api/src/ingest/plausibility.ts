@@ -7,6 +7,8 @@ import type { Train } from '@vr/core';
 
 const MIN_KMH = 20;
 const MAX_KMH = 120;
+/** The longest leg in the official timetable of 2026-12 takes 410 minutes (SE1, NTR to BHO). */
+const MAX_LEG_MIN = 600;
 
 /** Average speed from origin to terminus. Infinite or negative when the times do not move forward. */
 function averageKmh(t: Train): number {
@@ -16,16 +18,14 @@ function averageKmh(t: Train): number {
   return ((last.km - first.km) / minutes) * 60;
 }
 
-/** The first leg that takes no time: its two station codes. */
-function zeroLeg(t: Train): [string, string] | null {
-  for (const [i, to] of t.stops.entries()) {
-    const from = t.stops[i - 1];
-    if (!from) continue;
+/** The ways between consecutive stops, with the time each takes. */
+function legsOf(t: Train): { from: string; to: string; minutes: number }[] {
+  return t.stops.slice(1).map((to, i) => {
+    const from = t.stops[i]!;
     const left = from.dayOffset * 1440 + (from.depMin ?? from.arrMin!);
     const reached = to.dayOffset * 1440 + (to.arrMin ?? to.depMin!);
-    if (left === reached) return [from.stationCode, to.stationCode];
-  }
-  return null;
+    return { from: from.stationCode, to: to.stationCode, minutes: reached - left };
+  });
 }
 
 function problem(next: Train, old: Train | undefined): string | null {
@@ -34,10 +34,15 @@ function problem(next: Train, old: Train | undefined): string | null {
     if (next.stops.at(-1)!.stationCode !== old.stops.at(-1)!.stationCode) return 'terminus changed';
     if (next.stops.length * 2 < old.stops.length) return 'too few stops';
   }
+  // Day 0 is the day a train leaves its origin; a later day would move the whole run.
+  if (next.stops[0]!.dayOffset !== 0) return 'origin day';
   const speed = averageKmh(next);
   if (speed < MIN_KMH || speed > MAX_KMH) return 'speed';
-  const leg = zeroLeg(next);
-  return leg ? `no time between ${leg[0]} and ${leg[1]}` : null;
+  const legs = legsOf(next);
+  const zero = legs.find((l) => l.minutes === 0);
+  if (zero) return `no time between ${zero.from} and ${zero.to}`;
+  const long = legs.find((l) => l.minutes > MAX_LEG_MIN);
+  return long ? `leg ${long.from} to ${long.to} too long` : null;
 }
 
 /**

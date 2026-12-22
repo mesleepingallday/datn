@@ -13,7 +13,8 @@ export function registerDataStatusRoute(app: Hono, db: Db): void {
     const [states, active] = await Promise.all([listSourceStates(db), latestVersion(db, TIMETABLE_SOURCE.id, 'active')]);
     return c.json({
       sources: states.map(({ id, name, kind, lastSuccessAt }) => ({ id, name, kind, lastSuccessAt })),
-      // The first version has no diff: it was the timetable already in use.
+      // changedAt is when the change was first seen. There is no diff when the version matched the data
+      // already in use: the first one, or one adopted after a reseed.
       timetable: active && { lastSeenAt: active.lastSeenAt, changedAt: active.diff === null ? null : active.fetchedAt },
     });
   });

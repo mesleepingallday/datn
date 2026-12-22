@@ -54,7 +54,23 @@ describe('implausibility', () => {
     // The same clock time a day later is not the same time: 600 km in 24 hours.
     const nextDay = train(['A', 'B'], 1440);
     nextDay.stops[1]!.km = 600;
-    expect(implausibility([], [nextDay])).toBeNull();
+    expect(implausibility([], [nextDay])).toBe('SE1 leg A to B too long');
+  });
+
+  it('refuses a leg of more than 10 hours', () => {
+    const slow = (minutes: number) => {
+      const t = train(['A', 'B'], minutes);
+      t.stops[1]!.km = 600;
+      return implausibility([], [t]);
+    };
+    expect(slow(600)).toBeNull();
+    expect(slow(601)).toBe('SE1 leg A to B too long');
+  });
+
+  it('refuses a train that does not leave its origin on day 0', () => {
+    const late = train(route, 600);
+    for (const s of late.stops) s.dayOffset += 1;
+    expect(implausibility([], [late])).toBe('SE1 origin day');
   });
 
   it('only checks a new train for what needs no earlier timetable', () => {

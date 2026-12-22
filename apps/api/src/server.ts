@@ -68,8 +68,8 @@ const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, bus, ops
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 
-/** A fetch gives up after 10 s; a job that takes longer is cut off, and its transaction with it. */
-const STOP_MS = 12_000;
+/** `tsx watch` kills the process after 5 s. A job still fetching by then has written nothing, so it can be cut off. */
+const STOP_MS = 4_000;
 
 // PGlite is single-process and file-backed: close it cleanly so the data dir is not left locked or torn.
 let closing = false;

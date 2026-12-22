@@ -1,6 +1,6 @@
 // Timetable job, /data/status and /ops/ingest/*, on the curated timetable, in memory only.
 import { readFileSync } from 'node:fs';
-import { createDb, listSourceStates, migrate, seedDataset, validateDataset, type Db } from '@vr/db';
+import { createDb, listSourceStates, listTrains, migrate, seedDataset, validateDataset, type Db } from '@vr/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock } from '../src/clock';
@@ -101,6 +101,33 @@ describe('timetable job', () => {
     expect(r).toMatchObject({ status: 200, body: { detail: 'skipped', lastAttemptAt: null } });
     expect(r.body.nextRunAt).toBe(new Date(+at + 10 * MIN).toISOString());
     expect(fetchText).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing when a scenario starts during the confirming fetch', async () => {
+    await run();
+    tables = changed;
+    expect((await run()).body.detail).toBe('candidate');
+    const before = { trains: await listTrains(db), status: (await call('GET', '/ops/ingest/status')).body.timetable };
+    const candidateAt = at.toISOString();
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let fetching = () => {};
+    const started = new Promise<void>((resolve) => (fetching = resolve));
+    fetchText.mockImplementationOnce(async () => {
+      fetching();
+      await held;
+      return changed.L;
+    });
+    at = new Date(+at + 10 * MIN);
+    const confirming = run();
+    await started;
+    clock.set(new Date('2026-12-01T00:00:00Z'), 0);
+    release();
+
+    expect(await confirming).toMatchObject({ status: 200, body: { detail: 'skipped', lastAttemptAt: candidateAt } });
+    expect(await listTrains(db)).toEqual(before.trains);
+    expect((await call('GET', '/ops/ingest/status')).body.timetable).toEqual(before.status);
   });
 });
 
