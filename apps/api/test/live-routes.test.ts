@@ -1,4 +1,4 @@
-import { incidents, insertIncident, insertIncidentUpdates, insertRunEvents, type Db } from '@vr/db';
+import { incidents, insertIncident, insertIncidentUpdates, insertRunEvents, newsItems, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock } from '../src/clock';
@@ -415,8 +415,8 @@ describe('news incidents', () => {
       affected: AHEAD,
     });
     expect(body.updates.map((u: any) => u.source)).toEqual([
-      { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/a', publishedAt: '2026-12-11T01:50:00.000Z' },
-      { name: 'VnExpress', url: 'https://vnexpress.net/b', publishedAt: '2026-12-11T02:25:00.000Z' },
+      { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/a', publishedAt: '2026-12-11T01:50:00.000Z', dateOnly: false },
+      { name: 'VnExpress', url: 'https://vnexpress.net/b', publishedAt: '2026-12-11T02:25:00.000Z', dateOnly: false },
     ]);
     expect(body.affectedRuns).toHaveLength(AHEAD.length);
     const scenario = (await get('/incidents/inc-1', news)).body;
@@ -443,7 +443,15 @@ describe('news incidents', () => {
     expect(stage.map((n: any) => [n.id, n.affected])).toEqual([['unews-a:incident_stage', AHEAD]]);
   });
 
-  it('stay on the way of a run only while announced or being handled', async () => {
+  it('say when an article has a date but no time', async () => {
+    const own = await liveDb();
+    await insertNews(own);
+    await own.update(newsItems).set({ dateOnly: true });
+    const { body } = await get('/incidents/news-1', createApp(own, { now }));
+    expect(body.updates.map((u: any) => u.source.dateOnly)).toEqual([true, true]);
+  });
+
+  it('concern runs only while announced or being handled, but tell those runs of the reopening', async () => {
     const later = await liveDb();
     await insertNews(later);
     await insertIncidentUpdates(later, [
@@ -451,7 +459,10 @@ describe('news incidents', () => {
     ]);
     const app = createApp(later, { now });
     expect((await get('/trains/SE4/live', app)).body).toMatchObject({ routeIncidentIds: [], incidents: [] });
-    expect((await get('/incidents?active=1', app)).body).toMatchObject([{ id: 'news-1', stage: 'reopened', active: true }]);
+    expect((await get('/incidents?active=1', app)).body).toMatchObject([{ id: 'news-1', stage: 'reopened', active: true, affected: [] }]);
+    expect((await get('/incidents/news-1', app)).body).toMatchObject({ affected: [], affectedRuns: [] });
+    const reopening = (await get(NOTICES, app)).body.find((n: any) => n.stage === 'reopened');
+    expect(reopening.affected).toEqual(AHEAD);
     const expired = await at('2026-12-12 09:30', () => get('/incidents/news-1', app));
     expect(expired.body).toMatchObject({ active: false, stale: false });
   });

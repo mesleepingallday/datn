@@ -221,7 +221,11 @@ async function newsSources(db: Db, ctx: ToolContext): Promise<Map<string, NewsSo
     incidents.map((i) => {
       const byUrl = new Map<string, NewsSource>();
       for (const { source } of i.updates) {
-        if (source) byUrl.set(source.url, { outlet: source.name, url: source.url, publishedAt: vnTime(source.publishedAt?.toISOString() ?? null) });
+        if (!source) continue;
+        const time = vnTime(source.publishedAt?.toISOString() ?? null);
+        // `dd/MM HH:mm`, or the day alone when the article gives no time.
+        const publishedAt = source.dateOnly ? (time?.slice(0, 5) ?? null) : time;
+        byUrl.set(source.url, { outlet: source.name, url: source.url, publishedAt });
       }
       return [i.id, [...byUrl.values()]];
     }),

@@ -82,7 +82,7 @@ type Feed = {
   incidents: Incident[];
   incidentsById: Map<string, Incident>;
   eventsByRun: Map<string, RunEvent[]>;
-  /** `affectedRuns` by incident id, filled as it is asked for. */
+  /** `affectedBy` by incident id, filled as it is asked for. */
   affected: Map<string, IncidentSummaryDto['affected']>;
 };
 
@@ -180,7 +180,9 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
   /** The feed right now. The time and the kind of clock are taken together: a scenario may start meanwhile. */
   const currentFeed = (): Promise<Feed> => loadFeed(now(), isDemo());
 
+  /** The runs the incident concerns now. News of an open line concerns none (its notice still told the runs it had held up). */
   function affectedBy(s: Statics, feed: Feed, incident: Incident): IncidentSummaryDto['affected'] {
+    if (incident.origin === 'news' && !isBlocking(stageOf(incident))) return [];
     let runs = feed.affected.get(incident.id);
     if (!runs) {
       runs = affectedRuns(feed.items, incident, { trains: s.byCode, line: s.line }, feed.at);
@@ -409,7 +411,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
           messageVi: u.messageVi,
           messageEn: u.messageEn,
           expectedClearAt: iso(u.expectedClearAt),
-          source: u.source ? { ...u.source, publishedAt: iso(u.source.publishedAt) } : null,
+          source: u.source ? { ...u.source, publishedAt: iso(u.source.publishedAt), dateOnly: u.source.dateOnly ?? false } : null,
         })),
         affectedRuns: base.affected.flatMap(({ trainCode, serviceDate }) => {
           const train = s.byCode.get(trainCode);

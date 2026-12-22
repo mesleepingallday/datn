@@ -168,7 +168,7 @@ describe('news rows', () => {
     const article = { sourceId: 'tuoitre', status: 'published' as const, firstSeenAt: t('10:00') };
     await db.insert(newsItems).values([
       { ...article, id: 'n1', url: 'https://tuoitre.vn/n1', title: 'Bài 1', publishedAt: t('09:50') },
-      { ...article, id: 'n2', url: 'https://tuoitre.vn/n2', title: 'Bài 2', publishedAt: null },
+      { ...article, id: 'n2', url: 'https://tuoitre.vn/n2', title: 'Bài 2', publishedAt: null, dateOnly: true },
     ]);
     await insertIncident(db, incident('sc', { scenarioId: 'hai-van' }));
     await insertIncidentUpdates(db, [update('sc-u', 'sc', '10:00', 'announced')]);
@@ -187,8 +187,8 @@ describe('news rows', () => {
   it('carry their origin, expiry and article; scenario rows have none', async () => {
     const [news, sc] = await visibleIncidents(db, t('23:00'));
     expect(news).toMatchObject({ id: 'news', origin: 'news', expiresAt });
-    const source = { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/n1', publishedAt: t('09:50') };
-    expect(news?.updates.map((u) => u.source)).toEqual([source, { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/n2', publishedAt: null }]);
+    const source = { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/n1', publishedAt: t('09:50'), dateOnly: false };
+    expect(news?.updates.map((u) => u.source)).toEqual([source, { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/n2', publishedAt: null, dateOnly: true }]);
     expect(sc).toMatchObject({ id: 'sc', origin: 'scenario', expiresAt: null, updates: [{ source: null }] });
     const updates = await visibleIncidentUpdates(db, t('10:00'));
     expect(updates.map((u) => [u.id, u.update.source])).toEqual([

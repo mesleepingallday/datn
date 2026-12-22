@@ -55,8 +55,11 @@ export type IncidentUpdate = {
   messageEn: string;
   /** The current estimate for reopening the line, if one was given. */
   expectedClearAt: Date | null;
-  /** The article behind a news update; null or absent for a scenario's. */
-  source?: { name: string; url: string; publishedAt: Date | null } | null;
+  /**
+   * The article behind a news update; null or absent for a scenario's.
+   * `dateOnly`: only the VN day of `publishedAt` is known, not its time.
+   */
+  source?: { name: string; url: string; publishedAt: Date | null; dateOnly?: boolean } | null;
 };
 
 /** Who reported an incident: a scripted scenario, or the public news. */
@@ -197,8 +200,8 @@ export type IncidentUpdateDto = {
   messageVi: string;
   messageEn: string;
   expectedClearAt: Iso | null;
-  /** The article behind a news update; null for a scenario's. */
-  source: { name: string; url: string; publishedAt: Iso | null } | null;
+  /** The article behind a news update; null for a scenario's. With `dateOnly`, show the day of `publishedAt` without a time. */
+  source: { name: string; url: string; publishedAt: Iso | null; dateOnly: boolean } | null;
 };
 
 export type IncidentSummaryDto = {
@@ -225,7 +228,7 @@ export type IncidentSummaryDto = {
   announcedAt: Iso;
   updatedAt: Iso;
   expectedClearAt: Iso | null;
-  /** Runs stopped by this incident; for news, the runs that have to pass it. */
+  /** Runs stopped by this incident; for news, the runs that have to pass it, none once it is reopened or expired. */
   affected: { trainCode: string; serviceDate: LocalDate }[];
 };
 

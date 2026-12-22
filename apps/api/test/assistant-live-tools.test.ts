@@ -1,4 +1,4 @@
-import { insertIncident, insertIncidentUpdates, type Db } from '@vr/db';
+import { insertIncident, insertIncidentUpdates, newsItems, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { runTool } from '../src/assistant/tools';
 import { DATE, insertNews, insertScript, liveDb, vn } from './live-fixtures';
@@ -119,6 +119,14 @@ describe('news incidents', () => {
     expect(r.incidents[1]).not.toHaveProperty('sources');
     const status = await runTool(own, 'train_status', { code: 'SE4' }, ctx);
     expect(status).toMatchObject({ basis: 'timetable', incidents: [{ id: 'news-1', sources: [{ outlet: 'Tuổi Trẻ' }, { outlet: 'VnExpress' }] }] });
+  });
+
+  it('give only the day of an article without a time', async () => {
+    const dated = await liveDb();
+    await insertNews(dated);
+    await dated.update(newsItems).set({ dateOnly: true });
+    const r = await runTool(dated, 'incidents', {}, ctx);
+    expect(r).toMatchObject({ incidents: [{ sources: [{ publishedAt: '11/12' }, { publishedAt: '11/12' }] }] });
   });
 
   it('do not exist in a demo', async () => {

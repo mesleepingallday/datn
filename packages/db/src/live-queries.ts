@@ -43,7 +43,7 @@ export async function visibleRunEvents(db: Db, now: Date, filter: RunEventFilter
 /** Updates with the article each came from, if any. */
 const selectUpdates = (db: Db) =>
   db
-    .select({ u: incidentUpdates, source: { name: sources.name, url: newsItems.url, publishedAt: newsItems.publishedAt } })
+    .select({ u: incidentUpdates, source: { name: sources.name, url: newsItems.url, publishedAt: newsItems.publishedAt, dateOnly: newsItems.dateOnly } })
     .from(incidentUpdates)
     .leftJoin(newsItems, eq(newsItems.id, incidentUpdates.newsItemId))
     .leftJoin(sources, eq(sources.id, newsItems.sourceId));
@@ -57,7 +57,10 @@ function toUpdate({ u: r, source }: UpdateRow): IncidentUpdate {
     messageVi: r.messageVi,
     messageEn: r.messageEn,
     expectedClearAt: r.expectedClearAt,
-    source: source?.name != null && source.url != null ? { name: source.name, url: source.url, publishedAt: source.publishedAt } : null,
+    source:
+      source?.name != null && source.url != null
+        ? { name: source.name, url: source.url, publishedAt: source.publishedAt, dateOnly: source.dateOnly ?? false }
+        : null,
   };
 }
 
