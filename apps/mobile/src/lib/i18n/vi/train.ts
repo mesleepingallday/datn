@@ -16,7 +16,7 @@ export const train = {
   before_other: '{{count}} ga trước',
   after_other: '{{count}} ga sau',
   collapse: 'Thu gọn',
-  here: 'Tàu đang ở đây · km {{km}}',
+  here: 'Tàu đang ở đây · {{km}}',
   openStation: 'Mở ga {{name}}',
   bookingTitle: 'Đặt vé trên trang chính thức',
   bookingBody: 'Bạn sẽ hoàn tất đặt vé trên dsvn.vn: chọn {{from}} → {{to}}, ngày {{date}}, tàu {{code}}.',
