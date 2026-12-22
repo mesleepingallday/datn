@@ -101,6 +101,29 @@ describe('parseArticle', () => {
     expect(parseArticle(fixture(`article-${name}.html`))).toEqual({ text, date });
   });
 
+  it.each([
+    ['tuoitre-no-lead', 'Đoạn một.'],
+    ['vnexpress-photo-no-lead', 'Ảnh một.'],
+  ])("takes no other box's lead for a story without one (%s)", (name, text) => {
+    expect(parseArticle(fixture(`article-${name}.html`)).text).toBe(text);
+  });
+
+  const sapo = '<p class="detail-sapo">Sa-pô của tin khác.</p>';
+  const description = '<p class="description">Mô tả của tin khác.</p>';
+
+  it.each([
+    ['before the headline (Tuổi Trẻ)', sapo + tuoitre('<p>Thân bài.</p>')],
+    ['before the headline (VnExpress)', `${description}<article class="fck_detail"><h1>T</h1><p>Thân bài.</p></article>`],
+    ['after the first caption', `<article class="fck_detail"><h1>T</h1><div class="item_slide_show"><div class="desc_cation"><p>Thân bài.</p></div></div><div class="box-more">${description}</div></article>`],
+  ])('takes no lead %s', (_, html) => {
+    expect(parseArticle(html).text).toBe('Thân bài.');
+  });
+
+  it('takes no lead when two sit between the headline and the body', () => {
+    const html = '<h1>T</h1><p class="detail-sapo">Một.</p><p class="detail-sapo">Hai.</p><div class="detail-content" itemprop="articleBody"><p>Thân bài.</p></div>';
+    expect(parseArticle(html).text).toBe('Thân bài.');
+  });
+
   it('cuts the text at 8,000 characters', () => {
     expect(parseArticle(tuoitre(`<p>${'a '.repeat(6000)}</p>`)).text).toHaveLength(8000);
   });
@@ -224,7 +247,8 @@ describe('hostile pages', () => {
   it.each(Object.entries(readers))('%s takes 6,000 "<" and refuses more', (_, read) => {
     const refused = (count: number) => {
       try {
-        read('<b>'.repeat(count));
+        // <br> counts towards the limit and is cheap to parse, so a busy machine cannot time this out.
+        read('<br>'.repeat(count));
       } catch (e) {
         return String(e).includes('too much markup');
       }

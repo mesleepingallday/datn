@@ -212,8 +212,10 @@ type Outlet = {
   body: Match;
   /** The story's paragraphs, in order. */
   blocks: (body: HTMLElement) => HTMLElement[];
-  /** The lead, when `blocks` may not hold it. */
+  /** The lead, when `blocks` may not hold it. It is looked for only after the headline and before the body. */
   lead?: Match;
+  /** The lead is inside the body, before its first block. */
+  leadInBody?: boolean;
   /** The printed date, for the outlet whose list has none. */
   date?: (body: HTMLElement) => HTMLElement[];
 };
@@ -239,6 +241,7 @@ const OUTLETS: readonly Outlet[] = [
         return caption ? textBlocks(caption) : [];
       }),
     lead: (el) => tagOf(el) === 'p' && has(el, 'description'),
+    leadInBody: true,
   },
   // vr.com.vn: the lead and the rest are two `prose` blocks with the date line between them.
   {
@@ -265,6 +268,15 @@ function toDate(line: string): string | null {
   return `${d!.padStart(2, '0')}/${m!.padStart(2, '0')}/${y}`;
 }
 
+/** The one lead between the headline and the story; a page-wide search would pick up another box's. */
+function leadOf(all: HTMLElement[], outlet: Outlet, body: HTMLElement, blocks: HTMLElement[]): HTMLElement[] {
+  const headline = all.findIndex((el) => tagOf(el) === 'h1');
+  if (!outlet.lead || headline < 0) return [];
+  const end = all.indexOf(outlet.leadInBody ? blocks[0]! : body);
+  const found = all.slice(headline + 1, end).filter(outlet.lead);
+  return found.length === 1 ? found : [];
+}
+
 const notFound = () => new Error('article body not found');
 
 /** Throws unless the page has exactly one story body of a known outlet, with paragraphs in it. */
@@ -278,9 +290,7 @@ export function parseArticle(html: string): { text: string; date: string | null 
     if (second) throw notFound();
     const blocks = outlet.blocks(body).filter((el) => collapse(el.text));
     if (!blocks.some((el) => tagOf(el) === 'p' && !outlet.lead?.(el))) throw notFound();
-    const leads = outlet.lead ? all.filter(outlet.lead) : [];
-    const lead = leads.length === 1 && !blocks.includes(leads[0]!) ? leads : [];
-    const text = [...lead, ...blocks]
+    const text = [...leadOf(all, outlet, body, blocks), ...blocks]
       .map((el) => collapse(el.text))
       .filter(Boolean)
       .join('\n')
