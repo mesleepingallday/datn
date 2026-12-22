@@ -16,8 +16,8 @@ function timeText(s: Stop): string {
   return `${two(Math.floor(min / 60))}:${two(min % 60)}+${s.dayOffset}`;
 }
 
-/** In tenths of a km. The database stores km as float32, so it is rounded before comparing. */
-const tenths = (km: number) => Math.round(Math.fround(km) * 10);
+/** `km` in tenths. The database stores km as float32, so it is rounded before comparing. */
+export const tenthsOfKm = (km: number): number => Math.round(Math.fround(km) * 10);
 
 function stopChanges(before: Stop[], after: Stop[]): StopChange[] {
   const old = new Map(before.map((s) => [s.stationCode, s]));
@@ -28,8 +28,8 @@ function stopChanges(before: Stop[], after: Stop[]): StopChange[] {
       const a = old.get(stationCode);
       const b = fresh.get(stationCode);
       if (!a || !b) return [{ stationCode, before: a ? timeText(a) : null, after: b ? timeText(b) : null }];
-      const moved = tenths(a.km) !== tenths(b.km);
-      const text = (s: Stop) => (moved ? `${timeText(s)} km ${(tenths(s.km) / 10).toFixed(1)}` : timeText(s));
+      const moved = tenthsOfKm(a.km) !== tenthsOfKm(b.km);
+      const text = (s: Stop) => (moved ? `${timeText(s)} km ${(tenthsOfKm(s.km) / 10).toFixed(1)}` : timeText(s));
       return text(a) === text(b) ? [] : [{ stationCode, before: text(a), after: text(b) }];
     });
 }

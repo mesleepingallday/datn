@@ -56,8 +56,9 @@ export async function updateVersion(
 }
 
 /**
- * Seeds a fetched timetable. A station keeps its facilities and aliases where
- * the new data has none of its own. The track is left as it is.
+ * Seeds a fetched timetable. No station is deleted, also not one that no train
+ * serves any more. A station that stays keeps its aliases, and its facilities
+ * where the new data has none. The track is left as it is.
  */
 export async function applyTimetable(tx: Tx, data: { stations: StationInput[]; trains: Train[] }): Promise<void> {
   const current = new Map((await listStations(tx)).map((s) => [s.code, s]));
@@ -67,8 +68,10 @@ export async function applyTimetable(tx: Tx, data: { stations: StationInput[]; t
     return {
       ...s,
       facilities: s.facilities.length > 0 ? s.facilities : old.facilities,
-      aliases: s.aliases ?? old.aliases,
+      aliases: [...new Set([...old.aliases, ...(s.aliases ?? [])])],
     };
   });
+  const served = new Set(data.stations.map((s) => s.code));
+  stations.push(...[...current.values()].filter((s) => !served.has(s.code)));
   await seedInTransaction(tx, { stations, trains: data.trains });
 }

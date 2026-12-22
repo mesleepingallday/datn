@@ -56,8 +56,14 @@ describe('applyTimetable', () => {
     );
     expect(await listStations(db)).toMatchObject([
       { code: 'AAA', facilities: ['wifi'], aliases: ['Alpha'] },
-      { code: 'BBB', facilities: [], aliases: ['Bee'] },
+      { code: 'BBB', facilities: [], aliases: ['Beta', 'Bee'] },
     ]);
+  });
+
+  it('never deletes a station', async () => {
+    const before = await listStations(db);
+    await db.transaction((tx) => applyTimetable(tx, { stations: [station('AAA'), station('CCC')], trains: [train('CCC')] }));
+    expect((await listStations(db)).filter((s) => s.code !== 'CCC')).toEqual(before);
   });
 
   it('rolls back together with the version rows when the data cannot be written', async () => {

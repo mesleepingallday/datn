@@ -3,6 +3,7 @@ import { createDb, listSourceStates, listStations, listTrains, migrate, seedData
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IngestHttpError, type FetchText } from '../src/ingest/http';
 import { syncTimetable } from '../src/ingest/timetable';
+import { createLiveService } from '../src/live/service';
 
 const read = (path: string) => readFileSync(new URL(`../../../data/${path}`, import.meta.url), 'utf8');
 
@@ -117,8 +118,8 @@ describe('syncTimetable', () => {
     for (const s of keep) {
       const now = after.find((a) => a.code === s.code)!;
       expect(now.facilities).toEqual(['wifi']);
-      // The converter has its own aliases for a few stations; those replace the old ones.
-      if (s.code === 'HUE') expect(now.aliases).toEqual(['Hue']);
+      // The converter has its own aliases for a few stations; those are added to the old ones.
+      if (s.code === 'HUE') expect(now.aliases).toEqual(['Cố đô', 'Hue']);
       else if (!['HNO', 'SGO', 'DNA', 'NTR', 'MMA', 'VIN'].includes(s.code)) expect(now.aliases).toEqual(['Cố đô']);
     }
   });
@@ -179,6 +180,63 @@ describe('syncTimetable', () => {
     expect(await statuses()).toEqual(['superseded', 'active']);
   });
 
+  /** Both directions edited. */
+  const both = (edit: (table: Table) => void): Tables => ({ L: variant('L', edit).L, C: variant('C', edit).C });
+  const times = (table: Table) => table.rows.flatMap((r) => Object.values(r.gioTaus));
+
+  const implausible: [name: string, tables: Tables, reason: RegExp][] = [
+    ['only the first and last row', both((t) => (t.rows = [t.rows[0]!, t.rows.at(-1)!])), /^implausible:SE\d+ too few stops$/],
+    ['cut off rows', both((t) => (t.rows = t.rows.slice(0, t.rows.length - 3))), /^implausible:SE\d+ terminus changed$/],
+    ['every time 00:00', both((t) => times(t).forEach((x) => Object.assign(x, { gioDi: '00:00:00', ngaySo: 0 }))), /^implausible:SE\d+ speed$/],
+    ['a last stop nine days later', both((t) => Object.values(t.rows.at(-1)!.gioTaus).forEach((x) => (x.ngaySo = 9))), /^bad_format$/],
+  ];
+
+  it.each(implausible)('never applies a table with %s', async (_name, tables, reason) => {
+    const before = await listTrains(db);
+    for (let i = 0; i < 2; i++) {
+      const result = await sync(tables);
+      expect(result.outcome).toBe('rejected');
+      expect(result.reason).toMatch(reason);
+    }
+    expect(await listTrains(db)).toEqual(before);
+    expect(await statuses()).toEqual(['rejected']);
+  });
+
+  it('takes the official table into an empty database', async () => {
+    await seedDataset(db, { stations: [], trains: [] });
+    expect((await sync(official)).outcome).toBe('candidate');
+    expect((await sync(official)).outcome).toBe('applied');
+    expect(await listTrains(db)).toHaveLength(10);
+  });
+
+  it('keeps a station that no train serves any more, until one serves it again', async () => {
+    await db.$client.exec(`update stations set facilities = '["wifi"]', aliases = '["Phủ"]' where code = 'PLY'`);
+    const before = await listStations(db);
+    const without = both((t) => (t.rows = t.rows.filter((r) => r.maGa !== 'PLY')));
+    const network = async () => (await createLiveService(db, { now: () => new Date() }).network()).line.map((s) => s.code);
+
+    await sync(without);
+    expect((await sync(without)).outcome).toBe('applied');
+    expect(await listStations(db)).toEqual(before);
+    expect(await network()).not.toContain('PLY');
+    expect(await network()).toHaveLength(before.length - 1);
+
+    await sync(official);
+    expect((await sync(official)).outcome).toBe('applied');
+    expect(await listStations(db)).toEqual(before);
+    expect(await network()).toContain('PLY');
+  });
+
+  it('confirms a candidate when a km differs by less than the diff shows', async () => {
+    const km = (value: number) => {
+      const tables = JSON.parse(atHue('10:59:00').L) as Table;
+      tables.rows.find((r) => r.maGa === 'HUE')!.km = value;
+      return { ...official, L: JSON.stringify(tables) };
+    };
+    await sync(km(688.3));
+    expect((await sync(km(688.31))).outcome).toBe('applied');
+  });
+
   const onlyFewTrains: Tables = {
     L: variant('L', (t) => (t.macTaus = ['SE1', 'SE3'])).L,
     C: variant('C', (t) => (t.macTaus = ['SE2', 'SE4'])).C,
@@ -192,6 +250,16 @@ describe('syncTimetable', () => {
     ['another JSON shape', { ...official, C: '{"error":"busy"}' }, 'bad_format'],
     ['a time that is no time', atHue('25:00:00'), 'bad_format'],
     ['a time with seconds', atHue('10:59:30'), 'bad_format'],
+    ['a fourth day', variant('L', (t) => (t.rows.at(-1)!.gioTaus.SE1!.ngaySo = 4)), 'bad_format'],
+    ['a NUL in a string', variant('L', (t) => (t.rows[0]!.tenGa = 'Hà\u0000Nội')), 'bad_format'],
+    [
+      'a station listed twice',
+      variant('L', (t) => {
+        const i = t.rows.findIndex((r) => r.maGa === 'HUE');
+        t.rows.splice(i + 1, 0, { ...t.rows[i]!, km: t.rows[i]!.km + 1 });
+      }),
+      /^invalid:SE\d+ repeats station HUE$/,
+    ],
     ['km that go nowhere', variant('L', (t) => (t.rows[2]!.km = t.rows[1]!.km)), /^invalid:SE\d+ stop 3: km /],
   ];
 

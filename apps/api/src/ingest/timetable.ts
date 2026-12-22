@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { diffTimetable, isEmptyDiff, type TimetableDiff } from '@vr/core';
+import { diffTimetable, isEmptyDiff, tenthsOfKm, type TimetableDiff } from '@vr/core';
 import {
   applyTimetable,
   findRejection,
@@ -16,6 +16,7 @@ import {
 import { convertGiotaugiave, rawTrainsOf, type CuratedTrain, type StationCoord } from '@vr/scraper';
 import { z } from 'zod';
 import type { FetchText } from './http';
+import { implausibility } from './plausibility';
 import { SOURCES } from './sources';
 
 /**
@@ -33,7 +34,7 @@ const SOURCE = SOURCES.find((s) => s.id === 'giotaugiave')!;
 const MIN_TRAINS = 8;
 const COORDS = new URL('../../../../data/curated/station-coords.json', import.meta.url);
 
-const time = z.object({ gioDi: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d:00$/), ngaySo: z.number().int().min(0) });
+const time = z.object({ gioDi: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d:00$/), ngaySo: z.number().int().min(0).max(3) });
 const tableSchema = z.object({
   chieu: z.enum(['L', 'C']),
   macTaus: z.array(z.string().min(1)),
@@ -56,14 +57,21 @@ function hashTrains(trains: CuratedTrain[]): string {
       t.nameVi,
       t.nameEn,
       t.operatingDays,
-      t.stops.map((s) => [s.stationCode, s.dayOffset, s.arrMin, s.depMin, s.km]),
+      t.stops.map((s) => [s.stationCode, s.dayOffset, s.arrMin, s.depMin, tenthsOfKm(s.km)]),
     ]);
   return sha256(JSON.stringify(canonical));
 }
 
+/** The database cannot store NUL in a text or JSON value. */
+function refuseNul(key: string, value: unknown): unknown {
+  if (key.includes('\0') || (typeof value === 'string' && value.includes('\0'))) throw new Error('NUL in JSON');
+  return value;
+}
+
+/** Null when the text is not JSON we can store. */
 function parseJson(text: string): { value: unknown } | null {
   try {
-    return { value: JSON.parse(text) };
+    return { value: JSON.parse(text, refuseNul) };
   } catch {
     return null;
   }
@@ -117,19 +125,23 @@ export async function syncTimetable(deps: { db: Db; fetchText: FetchText; now: (
   const version = { id: randomUUID(), sourceId, contentHash: hash, raw, fetchedAt: at, lastSeenAt: at };
 
   return db.transaction(async (tx): Promise<SyncResult> => {
-    if (!content.ok) {
-      const { reason } = content;
+    const reject = async (reason: string): Promise<SyncResult> => {
       const seen = await findRejection(tx, sourceId, hash, reason);
       if (seen) await updateVersion(tx, seen.id, { lastSeenAt: at });
       else await insertVersion(tx, { ...version, status: 'rejected', rejectReason: reason });
       return { outcome: 'rejected', reason };
-    }
+    };
+    if (!content.ok) return reject(content.reason);
+
+    const current = await listTrains(tx);
+    const implausible = implausibility(current, content.data.trains);
+    if (implausible) return reject(`implausible:${implausible}`);
 
     const active = await findVersion(tx, sourceId, 'active');
     const candidate = await findVersion(tx, sourceId, 'candidate');
     const confirmed = candidate?.contentHash === hash ? candidate : null;
     // Compared with the data in use, not with the last version: a reseed changes only the former.
-    const diff = diffTimetable(await listTrains(tx), content.data.trains);
+    const diff = diffTimetable(current, content.data.trains);
     const same = isEmptyDiff(diff);
 
     if (candidate && !confirmed) {
