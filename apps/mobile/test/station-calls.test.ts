@@ -1,6 +1,6 @@
-import type { StationCall } from '@vr/core';
+import type { StationCall, Stop } from '@vr/core';
 import { describe, expect, it } from 'vitest';
-import { directionOf, groupCalls, locatorFraction, stationDays } from '../src/lib/station-calls';
+import { directionOf, groupCalls, locatorFraction, stationDays, trainDays } from '../src/lib/station-calls';
 
 const KM: Record<string, number> = { HNO: 0, VIN: 319, HUE: 688, DNA: 791, SGO: 1726 };
 const kmOf = (c: string) => KM[c];
@@ -122,6 +122,23 @@ describe('stationDays', () => {
   it('gives the days at the station, not at the origin, for a train that arrives the next day', () => {
     expect(stationDays(days(1, 1), 'vi')).toBe('Thứ Ba');
     expect(stationDays(days(FRI_SUN, 1), 'vi')).toBe('Thứ Hai, Thứ Bảy');
+  });
+});
+
+describe('trainDays', () => {
+  const stop = (stationCode: string, dayOffset: number): Stop => ({ stationCode, seq: 0, dayOffset, arrMin: 0, depMin: 0, km: 0 });
+  const stops = [stop('HNO', 0), stop('YBA', 1), stop('LCA', 1)];
+  it('is null for a daily train, so the page shows no line', () => {
+    expect(trainDays({ operatingDays: 127, stops }, 'vi')).toBeNull();
+  });
+  it('gives the days it leaves its origin', () => {
+    expect(trainDays({ operatingDays: 1, stops }, 'vi')).toBe('Thứ Hai');
+  });
+  it('gives the days at the boarding stop of the segment shown', () => {
+    expect(trainDays({ operatingDays: 1, stops }, 'vi', 'YBA', 'LCA')).toBe('Thứ Ba');
+    expect(trainDays({ operatingDays: 1, stops }, 'en', 'HNO', 'LCA')).toBe('Monday');
+    // Not a segment of this train: the page shows the whole train.
+    expect(trainDays({ operatingDays: 1, stops }, 'vi', 'LCA', 'HNO')).toBe('Thứ Hai');
   });
 });
 

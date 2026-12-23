@@ -78,6 +78,11 @@ export function vnDayMonth(serviceDate: string): string {
   return m ? `${m[2]}/${m[1]}` : serviceDate;
 }
 
+/** The day and month of a run the page picked itself (no `service` asked for), when it is not today's. */
+export function unaskedDate(serviceDate: string, service: string | undefined, today: string): string | null {
+  return service === undefined && serviceDate !== today ? vnDayMonth(serviceDate) : null;
+}
+
 /** Whole minutes from `fromIso` to `toIso` (rounded; negative when `toIso` is earlier). */
 export function minutesBetween(fromIso: string, toIso: string): number {
   return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 60_000);

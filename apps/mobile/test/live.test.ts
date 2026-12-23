@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { ApiError, createApi } from '../src/lib/api';
 import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serializeFollows, type Follow } from '../src/lib/follows';
-import { capitalize, delayText, statusLabel, minutesBetween, placeLabel, runPlace, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
+import { capitalize, delayText, statusLabel, minutesBetween, placeLabel, runPlace, unaskedDate, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
 import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
 import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/maplibre-style';
 import { createI18n } from '../src/lib/i18n';
@@ -238,6 +238,17 @@ describe('live-format', () => {
     expect(vnTime('2026-12-11T03:52:00.000Z')).toBe('10:52');
     expect(vnDayMonth('2026-12-10')).toBe('10/12');
     expect(minutesBetween('2026-12-11T03:00:00.000Z', '2026-12-11T03:25:30.000Z')).toBe(26);
+  });
+});
+
+describe('unaskedDate', () => {
+  it('is the date of a run picked by default on another day', () => {
+    expect(unaskedDate('2026-12-28', undefined, '2026-12-23')).toBe('28/12');
+    expect(unaskedDate('2026-12-22', undefined, '2026-12-23')).toBe('22/12');
+  });
+  it('is nothing for today, or for a date the page already shows', () => {
+    expect(unaskedDate('2026-12-23', undefined, '2026-12-23')).toBeNull();
+    expect(unaskedDate('2026-12-28', '2026-12-28', '2026-12-23')).toBeNull();
   });
 });
 

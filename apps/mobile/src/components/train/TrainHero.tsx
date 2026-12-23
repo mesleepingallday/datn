@@ -14,6 +14,8 @@ type TrainHeroProps = {
   name: string;
   /** The rail line's full name; absent until the network is loaded. */
   lineName?: string | undefined;
+  /** The weekdays it runs (`trainDays`); null when daily. */
+  days: string | null;
   summary: SegmentSummary | null;
   fromName: string;
   toName: string;
@@ -22,8 +24,8 @@ type TrainHeroProps = {
   status?: ReactNode;
 };
 
-/** Train detail's top: the code stub, name and rail line, your segment in one block, and the booking button. */
-export function TrainHero({ code, name, lineName, summary, fromName, toName, onBook, status }: TrainHeroProps) {
+/** Train detail's top: the code stub, name, rail line and days, your segment in one block, and the booking button. */
+export function TrainHero({ code, name, lineName, days, summary, fromName, toName, onBook, status }: TrainHeroProps) {
   const { t } = useTranslation();
   const duration = summary ? t('results.duration', durationParts(summary.durationMin)) : '';
   return (
@@ -33,10 +35,19 @@ export function TrainHero({ code, name, lineName, summary, fromName, toName, onB
         <Text variant="title" className="shrink" accessibilityRole="header">
           {name}
         </Text>
-        {lineName ? (
-          <Text variant="footnote" className="w-full text-ink-2">
-            {t('train.line', { name: lineName })}
-          </Text>
+        {lineName || days ? (
+          <View className="w-full gap-0.5">
+            {lineName ? (
+              <Text variant="footnote" className="text-ink-2">
+                {t('train.line', { name: lineName })}
+              </Text>
+            ) : null}
+            {days ? (
+              <Text variant="footnote" className="text-ink-2">
+                {`${t('train.operatingDays')}: ${days}`}
+              </Text>
+            ) : null}
+          </View>
         ) : null}
       </View>
       {summary ? (

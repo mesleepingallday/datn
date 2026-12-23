@@ -1,5 +1,6 @@
-import { MAIN_LINE_ID, type StationCall } from '@vr/core';
+import { MAIN_LINE_ID, type StationCall, type Train } from '@vr/core';
 import { WEEKDAY_LONG_EN, WEEKDAY_VI } from './dates';
+import { segmentIndexes } from './timeline';
 
 /**
  * Station detail: the departure groups, by direction on the main line and by terminus elsewhere. Pure: no react-native import.
@@ -86,6 +87,12 @@ export function stationDays(call: Pick<StationCall, 'operatingDays' | 'dayOffset
     .filter((day) => (mask >> ((((day - call.dayOffset) % 7) + 7) % 7)) & 1)
     .map((day) => names[(day + 1) % 7])
     .join(', ');
+}
+
+/** The days a train can be boarded where the segment shown starts (its origin without one); null when daily. */
+export function trainDays(train: Pick<Train, 'operatingDays' | 'stops'>, lang: string, from?: string, to?: string): string | null {
+  const { board } = segmentIndexes(train.stops, from, to);
+  return stationDays({ operatingDays: train.operatingDays, dayOffset: train.stops[board]?.dayOffset ?? 0 }, lang);
 }
 
 /** Where `km` sits between the line's ends, 0 to 1; 0 when unknown. */

@@ -11,6 +11,7 @@ import { BookingSheet } from '../../src/components/train/BookingSheet';
 import { Timeline } from '../../src/components/train/Timeline';
 import { TrainHero } from '../../src/components/train/TrainHero';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
+import { useServerToday } from '../../src/hooks/useServerToday';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { ScreenHeader } from '../../src/components/ui/screen-header';
 import { Button } from '../../src/components/ui/button';
@@ -20,8 +21,9 @@ import { bookingTrip } from '../../src/lib/booking';
 import { formatDate } from '../../src/lib/format';
 import { localName } from '../../src/lib/i18n';
 import { applyLive } from '../../src/lib/live-join';
-import { vnDayMonth, vnTime } from '../../src/lib/live-format';
+import { unaskedDate, vnDayMonth, vnTime } from '../../src/lib/live-format';
 import { lineById } from '../../src/lib/network-lines';
+import { trainDays } from '../../src/lib/station-calls';
 import { segmentIndexes, segmentSummary, timelineRows } from '../../src/lib/timeline';
 import { useFollows } from '../../src/state/follows';
 import { askOnFirstFollow } from '../../src/state/notifications';
@@ -46,6 +48,7 @@ export default function TrainScreen() {
   const liveQuery = useTrainLive(code, service);
   const live = liveQuery.data && !liveQuery.isPlaceholderData && liveQuery.data.trainCode === code ? liveQuery.data : undefined;
   const { serverNow } = useLiveStatus();
+  const today = useServerToday();
   const { follow, unfollow, isFollowing } = useFollows();
   const [expanded, setExpanded] = useState<{ before?: boolean; after?: boolean }>({});
   const [booking, setBooking] = useState(false);
@@ -122,7 +125,14 @@ export default function TrainScreen() {
       ) : null}
       {live ? (
         <>
-          <LiveStatusCard run={live} to={to} lang={lang} nameOf={nameOf} updatedAt={updatedAt} />
+          <LiveStatusCard
+            run={live}
+            to={to}
+            lang={lang}
+            nameOf={nameOf}
+            updatedAt={updatedAt}
+            runDate={unaskedDate(live.serviceDate, service, today)}
+          />
           <Button
             variant={followed ? 'secondary' : 'primary'}
             label={followed ? t('live.following') : t('live.follow')}
@@ -146,6 +156,7 @@ export default function TrainScreen() {
         <TrainHero
           code={code}
           name={name}
+          days={trainDays(train.data, lang, from, to)}
           lineName={line ? localName(line, lang) : undefined}
           summary={summary}
           fromName={fromName}

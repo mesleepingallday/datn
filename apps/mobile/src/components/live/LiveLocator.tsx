@@ -33,8 +33,8 @@ const TONE_COLOR: Record<Tone, keyof Palette> = { ok: 'go', warn: 'warn', danger
 
 /**
  * The live card's one bold element: the stretch of line from the last station to the next, the
- * train as a solid marker at its km, an incident as a notch on the rail, and the km or section as the headline.
- * The marker slides to its new km when the data changes (instantly with reduced motion).
+ * train as a solid marker at its km, an incident as a notch on the rail, and the km or section as
+ * the headline. The marker slides to its new km when the data changes (instantly with reduced motion).
  */
 function LiveLocator({ prev, next, trainKm, kmLabel, heading, incident = null, tone, className }: LiveLocatorProps) {
   const { t } = useTranslation();

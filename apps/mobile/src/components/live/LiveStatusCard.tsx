@@ -19,13 +19,16 @@ type LiveStatusCardProps = {
   nameOf(code: string): string;
   /** `HH:mm` of the reading the card shows. */
   updatedAt: string;
+  /** `28/12`: the run's date, when it is not the one a reader would assume. */
+  runDate?: string | null;
 };
 
 /**
- * The train detail's live card: status pill, the locator headed by the km (or the section,
- * on a line without km markers), the expected arrival, a link to the incident holding the train, and an honest "estimated" note.
+ * The train detail's live card: status pill, the locator headed by the km (or the section, on a
+ * line without km markers), the expected arrival, a link to the incident holding the train, and
+ * an honest "estimated" note.
  */
-function LiveStatusCard({ run, to, lang, nameOf, updatedAt }: LiveStatusCardProps) {
+function LiveStatusCard({ run, to, lang, nameOf, updatedAt, runDate = null }: LiveStatusCardProps) {
   const { t } = useTranslation();
   const tone = statusTone(run.status);
   const onLine = run.phase === 'running' || run.phase === 'stopped';
@@ -45,6 +48,7 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt }: LiveStatusCardProp
 
   return (
     <View className="gap-4 rounded-card bg-surface p-4">
+      {runDate ? <Text variant="headline">{t('live.runDate', { date: runDate })}</Text> : null}
       <View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
         <StatusPill status={run.status} delayMin={run.delayMin} />
         {stoppedLate ? (
