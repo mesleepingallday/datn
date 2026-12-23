@@ -89,6 +89,15 @@ describe('rail lines in the database', () => {
     expect(await db.select().from(lineStations)).toHaveLength(3);
   });
 
+  it('takes the main line from the trains that run all of it, and places the others on it', async () => {
+    const partial = [train('SE22', 'BN', [['DDD', 0], ['CCC', 900], ['BBB', 1400]]), train('SE21', 'BN', [['BBB', 0], ['DDD', 1400]])];
+    await seedDataset(db, { stations, trains: [...partial, ...mainTrains] });
+    const expected = [['AAA', 0], ['BBB', 300], ['CCC', 800], ['DDD', 1700]];
+    expect(placesOf((await listNetworkLines(db))[0]!)).toEqual(expected);
+    await db.delete(lineStations);
+    expect(placesOf((await listNetworkLines(db))[0]!)).toEqual(expected);
+  });
+
   it('draws a line without a track straight between its stations', async () => {
     await seedDataset(db, { stations, trains: mainTrains, network: { ...network, tracks: { BN: network.tracks.BN! } } });
     expect((await listNetworkLines(db))[0]!.track).toEqual([{ lat: 21, lng: 107, km: 0 }, { lat: 20.5, lng: 107, km: 100 }]);

@@ -196,7 +196,8 @@ describe('validateDataset', () => {
   });
 });
 
-describe('data:check CLI', () => {
+// Each test starts a process, which is slow on a busy machine.
+describe('data:check CLI', { timeout: 30_000 }, () => {
   const line = {
     id: 'BN',
     nameVi: 'Bắc–Nam',
@@ -221,7 +222,9 @@ describe('data:check CLI', () => {
       'line-tracks.json': { lines: { BN: { points } } },
       ...over,
     };
-    for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), JSON.stringify(content));
+    for (const [name, content] of Object.entries(files)) {
+      if (content !== undefined) writeFileSync(join(dir, name), JSON.stringify(content));
+    }
     return spawnSync(process.execPath, ['--import', 'tsx', 'src/data-check-cli.ts'], {
       cwd: join(import.meta.dirname, '..'),
       env: { ...process.env, VR_DATA_DIR: dir },
@@ -240,6 +243,18 @@ describe('data:check CLI', () => {
     const r = run({ 'trains.json': [train(withStop(2, { stationCode: 'XYZ' }))] });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('SE1 stop 3: unknown station XYZ');
+  });
+
+  it('names the files that are missing', () => {
+    const r = run({ 'lines.json': undefined, 'trains.json': undefined });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('trains.json: file not found\nlines.json: file not found\n');
+  });
+
+  it('takes only trains of the main line in trains.json', () => {
+    const r = run({ 'trains.json': [{ ...train(goodStops()), lineId: 'HP' }] });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('trains.json: SE1 is on line HP, not BN\n');
   });
 
   it('checks the network files too', () => {

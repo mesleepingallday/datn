@@ -1,18 +1,9 @@
-import {
-  lineOrder,
-  MAIN_LINE_ID,
-  normalizeVi,
-  type LinePoint,
-  type NetworkStation,
-  type RailLine,
-  type Train,
-} from '@vr/core';
+import { MAIN_LINE_ID, normalizeVi, type LinePoint, type RailLine, type Train } from '@vr/core';
 import { eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { Db, Tx } from './client';
+import { mainLineStations, type LineStation } from './main-line';
 import type { StationInput } from './queries';
 import { linePoints, lineStations, railLines, stations, trainStops, trains, type TrainSource } from './schema';
-
-type LineStation = { code: string; km: number };
 
 /** The rail lines, their tracks by line id, and the trains the North–South table does not have. */
 export type NetworkSeed = {
@@ -21,8 +12,11 @@ export type NetworkSeed = {
   tracks: Record<string, LinePoint[]>;
 };
 
-/** `track` is the main line's, for a dataset without `network`. */
-type SeedData = { stations: StationInput[]; trains: Train[]; track?: LinePoint[]; network?: NetworkSeed };
+/** `track` is the main line's, for a dataset without `network`, which has every track itself. */
+type SeedData = { stations: StationInput[]; trains: Train[] } & (
+  | { track?: LinePoint[]; network?: never }
+  | { track?: never; network: NetworkSeed }
+);
 
 /** The main line of a dataset without `network`. The migration that adds `rail_lines` inserts the same row. */
 const MAIN_LINE: RailLine = {
@@ -39,14 +33,6 @@ const MAIN_LINE: RailLine = {
 function trainType(t: Train): string {
   const declared = (t as Train & { type?: string }).type;
   return declared ?? (t.code.startsWith('TN') ? 'TN' : 'SE');
-}
-
-/** The main line's stations, from the trains of the North–South table. */
-export function mainLineStations(data: { stations: StationInput[]; trains: Train[] }): NetworkStation[] {
-  return lineOrder(
-    data.trains,
-    data.stations.map((s) => ({ ...s, aliases: s.aliases ?? [] })),
-  );
 }
 
 export async function upsertStations(tx: Tx, list: StationInput[]): Promise<void> {
@@ -111,7 +97,8 @@ async function replaceTrack(tx: Tx, lineId: string, track: LinePoint[]): Promise
  * unless `track` is given.
  */
 export async function seedDataset(db: Db, data: SeedData): Promise<void> {
-  const lines = data.network?.lines ?? [{ ...MAIN_LINE, stations: mainLineStations(data) }];
+  const withAliases = data.stations.map((s) => ({ ...s, aliases: s.aliases ?? [] }));
+  const lines = data.network?.lines ?? [{ ...MAIN_LINE, stations: mainLineStations(data.trains, withAliases) }];
   const tracks = data.network?.tracks ?? (data.track ? { [MAIN_LINE_ID]: data.track } : {});
   const lineIds = lines.map((l) => l.id);
 

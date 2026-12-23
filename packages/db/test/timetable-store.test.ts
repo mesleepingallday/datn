@@ -107,6 +107,37 @@ describe('applyTimetable', () => {
       expect((await listNetworkLines(db)).find((l) => l.id === 'HP')!.stations.map((s) => s.km)).toEqual([0, 100]);
     });
 
+    it('keeps the stored km when a southbound train starts mid-line', async () => {
+      const before = await places();
+      await apply([...mainTrains, trainOn('SE21', 'BN', [['BBB', 0], ['CCC', 499], ['DDD', 1399]])]);
+      expect(await places()).toEqual(before);
+    });
+
+    it('keeps the stored km when a northbound train ends mid-line', async () => {
+      const before = await places();
+      await apply([...mainTrains, trainOn('SE22', 'BN', [['DDD', 0], ['CCC', 901]])]);
+      expect(await places()).toEqual(before);
+    });
+
+    it('places a new station of a mid-line train between the stored ones', async () => {
+      // Southbound and northbound, both from the stop nearest to the new station.
+      const south = trainOn('SE21', 'BN', [['BBB', 0], ['EEE', 450], ['CCC', 500]]);
+      const north = trainOn('SE22', 'BN', [['CCC', 0], ['EEE', 50], ['BBB', 500]]);
+      for (const partial of [south, north]) {
+        await seedDataset(db, { stations, trains: mainTrains, network });
+        await apply([...mainTrains, partial]);
+        expect(await places()).toEqual([['AAA', 0], ['BBB', 300], ['EEE', 750], ['CCC', 800], ['DDD', 1700]]);
+      }
+    });
+
+    it('adds nothing from a train that shares no station with the line', async () => {
+      const before = await places();
+      const more = [...stations, fixtures.station('FFF', 15), fixtures.station('GGG', 14)];
+      const far = trainOn('SE21', 'BN', [['FFF', 0], ['GGG', 100]]);
+      await db.transaction((tx) => applyTimetable(tx, { stations: more, trains: [...mainTrains, far] }));
+      expect(await places()).toEqual(before);
+    });
+
     it('takes over a train that the network had', async () => {
       const taken = trainOn('HĐ1', 'BN', [['AAA', 0], ['CCC', 800], ['DDD', 1700]]);
       await apply([...mainTrains, taken]);

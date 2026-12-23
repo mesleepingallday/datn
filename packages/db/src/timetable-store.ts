@@ -1,9 +1,10 @@
 import { MAIN_LINE_ID, type Train } from '@vr/core';
 import { and, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import type { Db, Tx } from './client';
+import { mainLineStations } from './main-line';
 import { listStations, type StationInput } from './queries';
-import { timetableVersions, trainStops, trains } from './schema';
-import { mainLineStations, replaceTrains, upsertLineStations, upsertStations } from './seed';
+import { lineStations, timetableVersions, trainStops, trains } from './schema';
+import { replaceTrains, upsertLineStations, upsertStations } from './seed';
 
 // Every write takes a transaction: a version may only change together with the data it describes.
 
@@ -73,6 +74,9 @@ export async function updateVersion(
  * are left as they are. No station is deleted, also not from the main line and
  * not one that no train serves any more. A station that stays keeps its
  * aliases, and its facilities where the new data has none.
+ *
+ * The main line keeps its `timetable_date`, the older of the two dates it then
+ * has, so that the app never says its timetable is newer than it is.
  */
 export async function applyTimetable(tx: Tx, data: { stations: StationInput[]; trains: Train[] }): Promise<void> {
   const current = new Map((await listStations(tx)).map((s) => [s.code, s]));
@@ -90,5 +94,9 @@ export async function applyTimetable(tx: Tx, data: { stations: StationInput[]; t
   await tx.delete(trainStops).where(inArray(trainStops.trainCode, tx.select({ code: trains.code }).from(trains).where(gone)));
   await tx.delete(trains).where(gone);
   await replaceTrains(tx, data.trains, 'thongnhat');
-  await upsertLineStations(tx, MAIN_LINE_ID, mainLineStations(data));
+  const stored = await tx
+    .select({ code: lineStations.stationCode, km: lineStations.km })
+    .from(lineStations)
+    .where(eq(lineStations.lineId, MAIN_LINE_ID));
+  await upsertLineStations(tx, MAIN_LINE_ID, mainLineStations(data.trains, await listStations(tx), stored));
 }

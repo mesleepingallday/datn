@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createDb, listSourceStates, listStations, listTrains, migrate, seedDataset, stations, timetableVersions, validateDataset, type Db } from '@vr/db';
+import { createDb, listNetworkLines, listSourceStates, listStations, listTrains, migrate, seedDataset, stations, timetableVersions, validateDataset, type Db } from '@vr/db';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IngestHttpError, type FetchText } from '../src/ingest/http';
 import { syncTimetable } from '../src/ingest/timetable';
@@ -233,6 +233,22 @@ describe('syncTimetable', () => {
     expect((await sync(official)).outcome).toBe('applied');
     expect(await listStations(db)).toEqual(before);
     expect(await network()).toContain('PLY');
+  });
+
+  it('keeps the km of the line when a new northbound train ends mid-line', async () => {
+    const places = async () => (await listNetworkLines(db))[0]!.stations.map((s) => [s.code, s.km]);
+    const before = await places();
+    // SE22 runs as SE2 does, from Sài Gòn to Đà Nẵng only.
+    const withSe22 = variant('C', (t) => {
+      t.macTaus.push('SE22');
+      const rows = [...t.rows].sort((a, b) => a.km - b.km);
+      for (const r of rows.slice(0, rows.findIndex((x) => x.maGa === 'DNA') + 1)) {
+        if (r.gioTaus.SE2) r.gioTaus.SE22 = { ...r.gioTaus.SE2 };
+      }
+    });
+    await sync(withSe22);
+    expect(await sync(withSe22)).toMatchObject({ outcome: 'applied', diff: { added: ['SE22'] } });
+    expect(await places()).toEqual(before);
   });
 
   it('confirms a candidate when a km differs by less than the diff shows', async () => {

@@ -1,5 +1,4 @@
 import {
-  lineOrder,
   MAIN_LINE_ID,
   trackFromStations,
   type LinePoint,
@@ -11,6 +10,7 @@ import {
 } from '@vr/core';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db, Tx } from './client';
+import { mainLineStations } from './main-line';
 import { linePoints, lineStations, railLines, stations, trainStops, trains, type TrainSource } from './schema';
 
 export type { Station };
@@ -115,7 +115,8 @@ export async function listNetworkLines(db: Db): Promise<(NetworkLine & { track: 
     const own = calls.filter((c) => c.lineId === lineId).map(({ lineId: _lineId, ...station }) => station);
     if (own.length > 0 || lineId !== MAIN_LINE_ID) return own;
     const [northSouth, all] = await Promise.all([listTrains(db, { source: 'thongnhat' }), listStations(db)]);
-    return lineOrder(northSouth, all);
+    const byCode = new Map(all.map((s) => [s.code, s]));
+    return mainLineStations(northSouth, all).map(({ code, km }) => ({ ...byCode.get(code)!, km }));
   };
   return Promise.all(
     lines.map(async ({ seq: _seq, ...line }) => {

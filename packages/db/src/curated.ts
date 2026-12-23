@@ -1,23 +1,41 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Train } from '@vr/core';
+import { MAIN_LINE_ID, type Train } from '@vr/core';
 import { validateDataset, validateNetwork } from './dataset';
 import type { Station } from './queries';
 import type { NetworkSeed } from './seed';
 
 export type CuratedDataset = { stations: Station[]; trains: Train[]; network: NetworkSeed };
 
-/** Reads and checks the files of a `data/curated` folder, ready for `seedDataset`. A missing file throws. */
+const FILES = ['stations.json', 'trains.json', 'network-trains.json', 'lines.json', 'line-tracks.json'] as const;
+
+/** Reads and checks the files of a `data/curated` folder, ready for `seedDataset`. */
 export function readCurated(dir: string): { ok: true; data: CuratedDataset } | { ok: false; errors: string[] } {
-  const read = (name: string): unknown => JSON.parse(readFileSync(join(dir, name), 'utf8'));
-  const stations = read('stations.json');
-  const northSouth = validateDataset(stations, read('trains.json'));
+  const errors: string[] = [];
+  const read = (name: string): unknown => {
+    try {
+      return JSON.parse(readFileSync(join(dir, name), 'utf8'));
+    } catch (e) {
+      const missing = (e as NodeJS.ErrnoException).code === 'ENOENT';
+      errors.push(`${name}: ${missing ? 'file not found' : (e as Error).message}`);
+      return null;
+    }
+  };
+  const [stations, northSouthTrains, networkTrains, linesFile, tracksFile] = FILES.map(read);
+  if (errors.length > 0) return { ok: false, errors };
+
+  const northSouth = validateDataset(stations, northSouthTrains);
   if (!northSouth.ok) return northSouth;
-  const others = validateDataset(stations, read('network-trains.json'));
+  // The sync writes these trains, and knows the main line only.
+  const elsewhere = northSouth.data.trains.filter((t) => t.lineId !== MAIN_LINE_ID);
+  if (elsewhere.length > 0) {
+    return { ok: false, errors: elsewhere.map((t) => `trains.json: ${t.code} is on line ${t.lineId}, not ${MAIN_LINE_ID}`) };
+  }
+  const others = validateDataset(stations, networkTrains);
   if (!others.ok) return others;
 
   const all = [...northSouth.data.trains, ...others.data.trains];
-  const network = validateNetwork(stations, all, read('lines.json'), read('line-tracks.json'));
+  const network = validateNetwork(stations, all, linesFile, tracksFile);
   if (!network.ok) return network;
   const { lines, tracks } = network.data;
   return { ok: true, data: { ...northSouth.data, network: { trains: others.data.trains, lines, tracks } } };
