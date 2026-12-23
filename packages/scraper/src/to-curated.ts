@@ -1,4 +1,4 @@
-import type { Train } from '@vr/core';
+import { MAIN_LINE_ID, type Train } from '@vr/core';
 import type { StationInput } from '@vr/db';
 
 export type RawStop = { maGa: string; tenGa: string; km: number; gioDi: string; ngaySo: number };
@@ -68,6 +68,7 @@ export function convertGiotaugiave(
     return {
       code: r.train,
       type: 'SE',
+      lineId: MAIN_LINE_ID,
       operatingDays: 127,
       nameVi: `Tàu Thống Nhất ${r.train}`,
       nameEn: `Reunification Express ${r.train}`,

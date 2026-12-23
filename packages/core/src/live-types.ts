@@ -3,9 +3,10 @@
  * docs/adr/0003-live-status-simulated-feed.md). Domain types use `Date`;
  * the `*Dto` types are the JSON wire shapes, with instants as ISO strings.
  *
- * Km values are **line km**: distance along the North–South line from Hà Nội
- * (HNO = 0, SGO = 1726), whatever the train's direction. This is the railway
- * km marker (lý trình) shown to passengers as `Km 765+200`.
+ * Km values are **line km**: distance along the train's rail line from that
+ * line's start, whatever the train's direction. On the North–South line (from
+ * Hà Nội: HNO = 0, SGO = 1726) this is the railway km marker (lý trình) shown
+ * to passengers as `Km 765+200`. Some lines have no markers (`RailLine.kmMarkers`).
  */
 import type { LocalDate } from './time';
 
@@ -105,6 +106,12 @@ export type StopEstimate = {
   passed: boolean;
 };
 
+/** Where a running run is heading in a straight line of km over time, and when it gets there. */
+export type RunMotion = {
+  toKm: number;
+  toAt: Date;
+};
+
 export type RunState = {
   trainCode: string;
   serviceDate: LocalDate;
@@ -114,6 +121,8 @@ export type RunState = {
   delayMin: number;
   /** Estimated position, line km. */
   km: number;
+  /** To the next stop, or standing at a station until it leaves; null unless running. */
+  motion: RunMotion | null;
   direction: 'south' | 'north';
   /**
    * The last line station strictly behind the train (stations it runs through
@@ -123,8 +132,9 @@ export type RunState = {
   /** The next line station strictly ahead, null after arrival. */
   next: StationRef | null;
   /**
-   * The station the train is at: at the scheduled instant of a stop, or held
-   * there by a stop event (the origin included). Null otherwise and after arrival.
+   * The station the train is at: from arrival to departure (one instant when
+   * the timetable has no arrival), or held there by a stop event
+   * (the origin included). Null otherwise and after arrival.
    */
   atStationCode: string | null;
   /** The next stop not yet passed (the stop the train is at, if any). */
@@ -143,6 +153,8 @@ export type RunState = {
 
 /** ISO 8601 instant, e.g. `2026-12-11T03:52:00.000Z`. */
 export type Iso = string;
+
+export type RunMotionDto = { toKm: number; toAt: Iso };
 
 export type StopEstimateDto = {
   stationCode: string;

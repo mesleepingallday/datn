@@ -1,4 +1,4 @@
-import type { Train } from '@vr/core';
+import { MAIN_LINE_ID, type Train } from '@vr/core';
 import { z } from 'zod';
 import type { Station } from './queries';
 
@@ -32,6 +32,7 @@ const trainSchema = z.object({
   nameVi: nonEmpty,
   nameEn: nonEmpty,
   type: z.enum(['SE', 'TN']).optional(),
+  lineId: nonEmpty.optional().default(MAIN_LINE_ID),
   operatingDays: z.number().int().min(1).max(127),
   stops: z.array(stopSchema).min(2),
 });

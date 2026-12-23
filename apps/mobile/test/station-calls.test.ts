@@ -17,6 +17,8 @@ const call = (
   nameEn: trainCode,
   originCode,
   terminusCode,
+  lineId: 'BN',
+  operatingDays: 127,
   dayOffset: 0,
   arrMin,
   depMin,

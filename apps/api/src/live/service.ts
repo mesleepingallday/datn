@@ -369,7 +369,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       const feed = await loadFeed(until);
       const from = since.getTime();
       const to = until.getTime();
-      return noticesFromFeed(feed.items, { trains: s.byCode, line: s.line }).filter((n) => {
+      return noticesFromFeed(feed.items, { trains: s.byCode, lineOf: () => s.line }).filter((n) => {
         const at = Date.parse(n.at);
         return at > from && at <= to;
       });

@@ -1,4 +1,4 @@
-import type { Station, Stop, Train } from '@vr/core';
+import { MAIN_LINE_ID, type Station, type Stop, type Train } from '@vr/core';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db, Tx } from './client';
 import { stations, trainStops, trains } from './schema';
@@ -35,7 +35,7 @@ const trainCols = {
   operatingDays: trains.operatingDays,
 };
 
-async function withStops(db: Db | Tx, rows: Omit<Train, 'stops'>[]): Promise<Train[]> {
+async function withStops(db: Db | Tx, rows: Omit<Train, 'stops' | 'lineId'>[]): Promise<Train[]> {
   if (rows.length === 0) return [];
   const stops = await db
     .select()
@@ -55,7 +55,8 @@ async function withStops(db: Db | Tx, rows: Omit<Train, 'stops'>[]): Promise<Tra
     });
     byTrain.set(s.trainCode, list);
   }
-  return rows.map((r) => ({ ...r, stops: byTrain.get(r.code) ?? [] }));
+  // Every stored train is on the main line until `trains` has a line column.
+  return rows.map((r) => ({ ...r, lineId: MAIN_LINE_ID, stops: byTrain.get(r.code) ?? [] }));
 }
 
 export async function getTrain(db: Db, code: string): Promise<Train | null> {

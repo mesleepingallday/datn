@@ -55,6 +55,11 @@ describe('validateDataset', () => {
     }
   });
 
+  it('puts a train without a line on the main line', () => {
+    const r = validateDataset(stations(), [train(goodStops()), { ...train(goodStops(), 'SE29'), lineId: 'QN' }]);
+    expect(r.ok && r.data.trains.map((t) => t.lineId)).toEqual(['BN', 'QN']);
+  });
+
   it('accepts optional aliases and defaults them to []', () => {
     const r = validateDataset(
       [station('HN', 21.0245, 105.8412, { aliases: ['Hanoi'] }), ...stations().slice(1)],

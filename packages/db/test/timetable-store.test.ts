@@ -27,6 +27,7 @@ const train = (to: string): Train => ({
   code: 'T1',
   nameVi: 'T1',
   nameEn: 'T1',
+  lineId: 'BN',
   operatingDays: 127,
   stops: [
     { stationCode: 'AAA', seq: 1, dayOffset: 0, arrMin: null, depMin: 600, km: 0 },

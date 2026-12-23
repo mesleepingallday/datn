@@ -2,9 +2,9 @@
  * Live run state from the timetable plus the operations feed
  * (docs/adr/0003-live-status-simulated-feed.md). Pure: shared by the API and the app.
  *
- * Model: a run's *schedule time* τ maps to a position. Each stop sits at its
- * station's line km at its timetable time (departure; arrival at the terminus)
- * and km is linear in τ between stops (there is no dwell data). The feed moves
+ * Model: a run's *schedule time* τ maps to a position. A run stands at a stop's
+ * line km from its arrival to its departure (one instant when the timetable has
+ * only one of them) and km is linear in τ between stops. The feed moves
  * τ against the clock: running with delay d, τ = t − d; stopped, τ is frozen
  * and the delay grows with the clock.
  */
@@ -29,7 +29,7 @@ const HOUR = 60 * MIN;
 export type RunInput = {
   train: Train;
   serviceDate: LocalDate;
-  /** The line in km order, as `lineOrder` returns it. */
+  /** The train's line in increasing km. */
   line: NetworkStation[];
   /** The run's feed reports, in any order; those after `now` are ignored. */
   events: RunEvent[];
@@ -37,8 +37,11 @@ export type RunInput = {
   incidents?: ReadonlyMap<string, Incident>;
 };
 
-/** A line station on the run's route at its schedule time (epoch ms). */
-type Point = { code: string; km: number; t: number };
+/**
+ * A line station on the run's route with its schedule times (epoch ms): `t` when
+ * it leaves (arrives, at the terminus), `arr` when it arrives, `t` if unknown.
+ */
+type Point = { code: string; km: number; arr: number; t: number };
 
 type Schedule = {
   /** The train's stops in travel order. */
@@ -48,6 +51,11 @@ type Schedule = {
   direction: 'south' | 'north';
 };
 
+/** The schedule time at `km` on the leg from `a` to `b`, rounded to the ms. */
+function timeOnLeg(a: Point, b: Point, km: number): number {
+  return Math.round(a.t + ((b.arr - a.t) * (km - a.km)) / (b.km - a.km));
+}
+
 function scheduleOf(train: Train, serviceDate: LocalDate, line: NetworkStation[]): Schedule {
   const kmByCode = new Map(line.map((s) => [s.code, s.km]));
   const stops = train.stops.map((stop): Point => {
@@ -55,7 +63,8 @@ function scheduleOf(train: Train, serviceDate: LocalDate, line: NetworkStation[]
     if (km === undefined) throw new RangeError(`${train.code}: station ${stop.stationCode} is not on the line`);
     const minutes = stop.depMin ?? stop.arrMin;
     if (minutes === null) throw new RangeError(`${train.code}: stop ${stop.stationCode} has no time`);
-    return { code: stop.stationCode, km, t: toInstant(serviceDate, stop.dayOffset, minutes).getTime() };
+    const at = (min: number) => toInstant(serviceDate, stop.dayOffset, min).getTime();
+    return { code: stop.stationCode, km, arr: at(stop.arrMin ?? minutes), t: at(minutes) };
   });
   const first = stops[0];
   const last = stops[stops.length - 1];
@@ -71,38 +80,41 @@ function scheduleOf(train: Train, serviceDate: LocalDate, line: NetworkStation[]
       .filter((s) => (s.km - a.km) * (b.km - s.km) > 0)
       .sort((x, y) => (direction === 'south' ? x.km - y.km : y.km - x.km));
     for (const s of through) {
-      points.push({ code: s.code, km: s.km, t: Math.round(a.t + ((b.t - a.t) * (s.km - a.km)) / (b.km - a.km)) });
+      const t = timeOnLeg(a, b, s.km);
+      points.push({ code: s.code, km: s.km, arr: t, t });
     }
   });
   return { stops, points, direction };
 }
 
-/** The schedule time at line km `km` (rounded to the ms), null when km is off the route. */
+/** The schedule time the run gets to line km `km` (its arrival at a stop), null when km is off the route. */
 function scheduleTimeAt(stops: Point[], km: number): number | null {
   for (let i = 1; i < stops.length; i++) {
     const a = stops[i - 1] as Point;
     const b = stops[i] as Point;
-    if (a.km !== b.km && (km - a.km) * (b.km - km) >= 0) {
-      return Math.round(a.t + ((b.t - a.t) * (km - a.km)) / (b.km - a.km));
-    }
+    if (a.km !== b.km && (km - a.km) * (b.km - km) >= 0) return timeOnLeg(a, b, km);
   }
   return null;
 }
 
-/** Line km at schedule time `tau`: the origin before departure, the terminus after arrival. */
-function kmAt(stops: Point[], tau: number): number {
+/**
+ * Line km at schedule time `tau`, and the km it is heading for with the schedule
+ * time there: the origin before departure, the terminus after arrival, and a
+ * station's own km while standing there.
+ */
+function placeAt(stops: Point[], tau: number): { km: number; toKm: number; until: number } {
   const first = stops[0] as Point;
   const last = stops[stops.length - 1] as Point;
-  if (tau <= first.t) return first.km;
-  if (tau >= last.t) return last.km;
+  if (tau < first.t) return { km: first.km, toKm: first.km, until: first.t };
   for (let i = 1; i < stops.length; i++) {
     const b = stops[i] as Point;
-    if (tau < b.t) {
+    if (tau < b.arr) {
       const a = stops[i - 1] as Point;
-      return a.km + ((b.km - a.km) * (tau - a.t)) / (b.t - a.t);
+      return { km: a.km + ((b.km - a.km) * (tau - a.t)) / (b.arr - a.t), toKm: b.km, until: b.arr };
     }
+    if (tau < b.t) return { km: b.km, toKm: b.km, until: b.t };
   }
-  return last.km;
+  return { km: last.km, toKm: last.km, until: last.t };
 }
 
 // ------------------------------------------------------------ delay timeline
@@ -267,7 +279,7 @@ function locate(
   let at: Point | undefined;
   for (const p of points) {
     if (p.t < tau) prev = p;
-    else if (p.t === tau) at = p;
+    else if (p.arr <= tau) at = p;
     else if (!next) next = p;
   }
   return { prev: ref(prev), next: ref(next), atStationCode: at?.code ?? null };
@@ -297,6 +309,7 @@ export function runState(input: RunInput, now: Date): RunState {
   const incident = open?.incidentId ? input.incidents?.get(open.incidentId) : undefined;
   const resumeAt = open ? resumeEstimate(open.own, clearEstimate(incident, t), t) : null;
   const delayMs = delayAt(tl, t);
+  const { km, toKm, until } = placeAt(stops, tau);
 
   const isLast = (i: number) => i === stops.length - 1;
   const estimates = stops.map((s, i): StopEstimate => {
@@ -332,7 +345,8 @@ export function runState(input: RunInput, now: Date): RunState {
     phase,
     status: statusOf(phase, delayMin),
     delayMin,
-    km: kmAt(stops, tau),
+    km,
+    motion: phase === 'running' ? { toKm, toAt: new Date(until + tl.d) } : null,
     direction,
     ...locate(points, phase, tau, heldAtOrigin),
     nextStop: estimates.find((e) => !e.passed) ?? null,

@@ -28,6 +28,7 @@ describe('convertGiotaugiave', () => {
     expect(trains[0]).toMatchObject({
       code: 'SE1',
       type: 'SE',
+      lineId: 'BN',
       operatingDays: 127,
       nameVi: 'Tàu Thống Nhất SE1',
       nameEn: 'Reunification Express SE1',

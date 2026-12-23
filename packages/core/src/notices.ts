@@ -48,6 +48,8 @@ export type NoticeContext = {
   /** The runs the incident has stopped. */
   affectedBy(incidentId: string): RunRef[];
   stationName(code: string, lang: 'vi' | 'en'): string;
+  /** The run's km marker, null on a line without markers. Defaults to `kmLabel`. */
+  kmText?: ((state: RunState) => string | null) | undefined;
 };
 
 /**
@@ -207,7 +209,9 @@ const join = (...parts: (string | null | undefined)[]): string => parts.filter(B
 /** Ends `s` with a full stop unless it already ends a sentence. */
 const sentence = (s: string): string => (/[.!?…]$/.test(s) ? s : `${s}.`);
 
-/** Where the run is: at a station, between two, or at a km. */
+const kmTextOf = (state: RunState, ctx: NoticeContext): string | null => (ctx.kmText ? ctx.kmText(state) : kmLabel(state.km));
+
+/** Where the run is: at a station, between two, or at a km; empty when none can be told. */
 function placeOf(state: RunState, ctx: NoticeContext): Both {
   const { atStationCode: at, prev, next } = state;
   if (at) return { vi: `tại ${ctx.stationName(at, 'vi')}`, en: `at ${ctx.stationName(at, 'en')}` };
@@ -217,7 +221,8 @@ function placeOf(state: RunState, ctx: NoticeContext): Both {
       en: `between ${ctx.stationName(prev.code, 'en')} and ${ctx.stationName(next.code, 'en')}`,
     };
   }
-  return { vi: `tại ${kmLabel(state.km)}`, en: `at ${kmLabel(state.km)}` };
+  const km = kmTextOf(state, ctx);
+  return km === null ? { vi: '', en: '' } : { vi: `tại ${km}`, en: `at ${km}` };
 }
 
 /**
@@ -239,7 +244,7 @@ function aheadOf(state: RunState, ctx: NoticeContext): Both | null {
   };
 }
 
-function kmText(incident: Incident): string {
+function incidentKm(incident: Incident): string {
   return incident.kmEnd === null ? kmLabel(incident.km) : `${kmLabel(incident.km)}–${kmLabel(incident.kmEnd)}`;
 }
 
@@ -249,21 +254,24 @@ function runText(decision: Decision, state: RunState, incident: Incident | undef
   switch (decision.kind) {
     case 'stopped': {
       const where = placeOf(state, ctx);
-      const cause: Both = incident
+      const km = kmTextOf(state, ctx);
+      const cause: Both | null = incident
         ? {
-            vi: `${incident.titleVi} tại ${kmText(incident)}${incident.placeVi ? ` (${incident.placeVi})` : ''}.`,
-            en: `${incident.titleEn} at ${kmText(incident)}${incident.placeEn ? ` (${incident.placeEn})` : ''}.`,
+            vi: `${incident.titleVi} tại ${incidentKm(incident)}${incident.placeVi ? ` (${incident.placeVi})` : ''}.`,
+            en: `${incident.titleEn} at ${incidentKm(incident)}${incident.placeEn ? ` (${incident.placeEn})` : ''}.`,
           }
-        : { vi: `Tàu dừng tại ${kmLabel(state.km)}.`, en: `Stopped at ${kmLabel(state.km)}.` };
+        : km === null
+          ? null // the title names the section
+          : { vi: `Tàu dừng tại ${km}.`, en: `Stopped at ${km}.` };
       const restart: Both =
         decision.estimate === null
           ? { vi: 'Chưa có giờ chạy lại.', en: 'No restart time yet.' }
           : { vi: `Dự kiến chạy lại ${hhmm(decision.estimate)}.`, en: `Expected to restart at ${hhmm(decision.estimate)}.` };
       return {
-        titleVi: `${code} đang dừng ${where.vi}`,
-        titleEn: `${code} stopped ${where.en}`,
-        bodyVi: join(cause.vi, restart.vi),
-        bodyEn: join(cause.en, restart.en),
+        titleVi: join(`${code} đang dừng`, where.vi),
+        titleEn: join(`${code} stopped`, where.en),
+        bodyVi: join(cause?.vi, restart.vi),
+        bodyEn: join(cause?.en, restart.en),
       };
     }
     case 'resumed': {

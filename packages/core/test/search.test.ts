@@ -31,6 +31,7 @@ describe('searchJourneys', () => {
       code: 'SE6',
       nameVi: 'SE6',
       nameEn: 'SE6',
+      lineId: 'BN',
       operatingDays: 127,
       stops: [
         { stationCode: 'SG', seq: 1, dayOffset: 0, arrMin: null, depMin: 20 * 60, km: 0 },
