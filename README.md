@@ -1,6 +1,6 @@
 # Vietnam Railways
 
-Vietnam railway information platform built as a thesis MVP. An HTTP API (Hono, TypeScript) serves stations, trains and journey search over the North-South line, backed by a PGlite database seeded from curated timetable data. An Android app consumes this API, and an AI assistant (Gemini) answers timetable questions from it.
+Vietnam railway information platform built as a thesis MVP. An HTTP API (Hono, TypeScript) serves stations, trains and journey search over the seven lines with passenger trains, backed by a PGlite database seeded from curated timetable data. An Android app consumes this API, and an AI assistant (Gemini) answers timetable questions from it.
 
 ## Prerequisites
 
@@ -18,9 +18,14 @@ pnpm dev        # API on http://0.0.0.0:3000 (override with PORT)
 
 The database is PGlite stored in `.data/pglite` (no Docker needed). PGlite is single-process: stop `pnpm dev` before running `pnpm db:seed` or `pnpm db:migrate`.
 
+**Upgrading an existing database** to the whole network: run `pnpm db:migrate`, then `pnpm db:seed`. Without the seed the app shows only the North-South line. With the timetable sync on, seeding puts the stored SE1-SE10 times back until the sync has seen an official change twice again (see [Real data](#real-data)).
+
 ## Data pipeline
 
 `data/raw/giotaugiave` (scraped) -> `pnpm data:convert` -> `data/curated` -> `pnpm data:check` -> `pnpm db:seed`
+
+- SE1-SE10 come from the North-South table, `banggiotau-*.json`.
+- Every other train and the seven lines come from the network capture, `data/raw/giotaugiave/network/`. `pnpm data:network` fetches it again and rebuilds `network-trains.json` and `lines.json`; `pnpm data:convert` rebuilds them offline from the stored capture.
 
 Provenance of the data is described in [data/curated/SOURCES.md](data/curated/SOURCES.md).
 

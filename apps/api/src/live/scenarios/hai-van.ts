@@ -1,9 +1,9 @@
 /**
  * The Hải Vân scenario (ADR-0003): heavy rain, then a fallen tree on the Hải Vân
  * pass stops SE1, two northbound trains and every other train that would get
- * there, or leave its last stop before it, while the line is closed. Pure and deterministic: it turns
- * SE1's service date into the exact feed rows, fitted to the timetable with the
- * live engine.
+ * there, or leave its last stop before it, while the line is closed. Pure and
+ * deterministic: it turns SE1's service date into the exact feed rows, fitted
+ * to the timetable with the live engine.
  *
  * T0 is when SE1, reported 10 min late in the rain, gets to the tree at
  * Km 765+200 (between Lăng Cô Km 755 and Đà Nẵng Km 791), floored to the minute so
@@ -131,6 +131,9 @@ type Held = Run & { reachAt: Date; stopAt: Date; station: NetworkStation | null 
  * its last stop before the site in that time is held there, even if it would
  * get to the site later; one already past that stop and due at the site in that
  * time stops on the line at the last whole minute before it.
+ *
+ * Departures count from `from` up to but not including `until`: a train due out
+ * at `until` leaves. A run that gets to the site exactly at `until` is still held.
  */
 function queueAtSite(trains: Train[], line: NetworkStation[], from: Date, until: Date, scripted: Run[]): Held[] {
   const stationOf = new Map(line.map((s) => [s.code, s]));

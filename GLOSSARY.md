@@ -19,7 +19,7 @@ The weekdays on which a service runs, counted on the service date.
 _Avoid_: Schedule days, frequency
 
 **Estimated arrival** (giờ đến dự kiến):
-The arrival time at an intermediate stop. VNR publishes only departure times there, so arrival is an estimate.
+The arrival time at an intermediate stop of SE1–SE10. VNR publishes only departure times there, so arrival is an estimate. Every other train has published arrivals.
 _Avoid_: Arrival time (when the stop is intermediate)
 
 **Timetable version** (phiên bản giờ tàu):
