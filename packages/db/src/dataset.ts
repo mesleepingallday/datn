@@ -1,6 +1,7 @@
-import { MAIN_LINE_ID, type Train } from '@vr/core';
+import { isValidLocalDate, MAIN_LINE_ID, type LinePoint, type Train } from '@vr/core';
 import { z } from 'zod';
 import type { Station } from './queries';
+import type { NetworkSeed } from './seed';
 
 const nonEmpty = z.string().min(1);
 
@@ -32,7 +33,7 @@ const trainSchema = z.object({
   nameVi: nonEmpty,
   nameEn: nonEmpty,
   type: nonEmpty.optional(),
-  lineId: nonEmpty.optional().default(MAIN_LINE_ID),
+  lineId: nonEmpty,
   operatingDays: z.number().int().min(1).max(127),
   stops: z.array(stopSchema).min(2),
 });
@@ -118,7 +119,7 @@ const trackPointSchema = z.object({
 
 export type TrackValidationResult = { ok: true; pointCount: number } | { ok: false; errors: string[] };
 
-/** Validates the shape of `data/curated/line-track.json`. */
+/** Validates the shape of one line's track in `data/curated/line-tracks.json`. */
 export function validateTrack(track: unknown): TrackValidationResult {
   const points = (track as { points?: unknown } | null)?.points;
   if (!Array.isArray(points)) return { ok: false, errors: ['track: points must be an array'] };
@@ -161,4 +162,100 @@ export function validateDataset(stationsInput: unknown, trainsInput: unknown): V
   if (errors.length > 0) return { ok: false, errors };
   // `type` is retained at runtime; the core Train type has no such field.
   return { ok: true, data: { stations: okStations, trains: okTrains } };
+}
+
+const lineSchema = z.object({
+  id: nonEmpty,
+  nameVi: nonEmpty,
+  nameEn: nonEmpty,
+  shortVi: nonEmpty,
+  shortEn: nonEmpty,
+  kmMarkers: z.boolean(),
+  timetableDate: z.string().refine(isValidLocalDate, 'must be a valid YYYY-MM-DD').nullable(),
+  stations: z.array(z.object({ code: nonEmpty, km: z.number().min(0) })).min(2),
+});
+type Line = z.infer<typeof lineSchema>;
+
+export type NetworkValidationResult =
+  | { ok: true; data: { stations: Station[]; trains: Train[] } & Pick<NetworkSeed, 'lines' | 'tracks'> }
+  | { ok: false; errors: string[] };
+
+function checkLine(line: Line, known: Set<string>, errors: string[]): void {
+  for (const c of duplicates(line.stations.map((s) => s.code))) errors.push(`line ${line.id} repeats station ${c}`);
+  for (const [i, s] of line.stations.entries()) {
+    if (!known.has(s.code)) errors.push(`line ${line.id}: unknown station ${s.code}`);
+    const prev = line.stations[i - 1];
+    if (prev && s.km <= prev.km) errors.push(`line ${line.id} station ${s.code}: km must be strictly increasing`);
+  }
+}
+
+/** A train runs one way along its line, and calls only at that line's stations. */
+function checkTrainOnLine(train: Train, line: Line | undefined, errors: string[]): void {
+  if (!line) {
+    errors.push(`${train.code}: unknown line ${train.lineId}`);
+    return;
+  }
+  const kmOf = new Map(line.stations.map((s) => [s.code, s.km]));
+  const off = train.stops.filter((s) => !kmOf.has(s.stationCode));
+  for (const s of off) errors.push(`${train.code}: station ${s.stationCode} is not on line ${line.id}`);
+  if (off.length > 0) return;
+  const km = train.stops.map((s) => kmOf.get(s.stationCode)!);
+  const steps = km.slice(1).map((to, i) => to - km[i]!);
+  if (!steps.every((d) => d > 0) && !steps.every((d) => d < 0)) {
+    errors.push(`${train.code}: km on line ${line.id} must only rise or only fall`);
+  }
+}
+
+function checkTrack(line: Line, track: unknown, errors: string[]): LinePoint[] {
+  if (track === undefined) {
+    errors.push(`line ${line.id}: no track`);
+    return [];
+  }
+  const checked = validateTrack(track);
+  if (!checked.ok) {
+    errors.push(...checked.errors.map((e) => `line ${line.id} ${e}`));
+    return [];
+  }
+  const points = (track as { points: LinePoint[] }).points.map(({ lat, lng, km }) => ({ lat, lng, km }));
+  const [from, to] = [points[0]!.km, points.at(-1)!.km];
+  const [first, last] = [line.stations[0]!.km, line.stations.at(-1)!.km];
+  if (from > first || to < last) {
+    errors.push(`line ${line.id}: the track goes from km ${from} to ${to}, the line from km ${first} to ${last}`);
+  }
+  return points;
+}
+
+/**
+ * Validates the whole network: `trains` are those of both sources, `lines` and
+ * `tracks` the contents of `lines.json` and `line-tracks.json`.
+ */
+export function validateNetwork(
+  stationsInput: unknown,
+  trainsInput: unknown,
+  linesInput: unknown,
+  tracksInput: unknown,
+): NetworkValidationResult {
+  const dataset = validateDataset(stationsInput, trainsInput);
+  if (!dataset.ok) return dataset;
+  const { stations, trains } = dataset.data;
+
+  const errors: string[] = [];
+  const parsed = parseList((linesInput as { lines?: unknown } | null)?.lines, lineSchema, 'line', errors);
+  const lines = parsed.filter((l) => l !== null);
+  // With a line missing or malformed, the rest would only repeat that.
+  if (errors.length > 0) return { ok: false, errors };
+
+  for (const id of duplicates(lines.map((l) => l.id))) errors.push(`duplicate line id ${id}`);
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  if (!byId.has(MAIN_LINE_ID)) errors.push(`lines: the main line ${MAIN_LINE_ID} is missing`);
+
+  const known = new Set(stations.map((s) => s.code));
+  for (const line of byId.values()) checkLine(line, known, errors);
+  for (const train of trains) checkTrainOnLine(train, byId.get(train.lineId), errors);
+
+  const given = (tracksInput as { lines?: Record<string, unknown> } | null)?.lines ?? {};
+  for (const id of Object.keys(given)) if (!byId.has(id)) errors.push(`track of unknown line ${id}`);
+  const tracks = Object.fromEntries([...byId.values()].map((l) => [l.id, checkTrack(l, given[l.id], errors)]));
+
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, data: { stations, trains, lines, tracks } };
 }

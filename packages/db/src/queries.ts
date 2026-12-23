@@ -1,7 +1,17 @@
-import { MAIN_LINE_ID, type Station, type Stop, type Train } from '@vr/core';
+import {
+  lineOrder,
+  MAIN_LINE_ID,
+  trackFromStations,
+  type LinePoint,
+  type NetworkLine,
+  type NetworkStation,
+  type Station,
+  type Stop,
+  type Train,
+} from '@vr/core';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db, Tx } from './client';
-import { stations, trainStops, trains } from './schema';
+import { linePoints, lineStations, railLines, stations, trainStops, trains, type TrainSource } from './schema';
 
 export type { Station };
 
@@ -32,10 +42,11 @@ const trainCols = {
   code: trains.code,
   nameVi: trains.nameVi,
   nameEn: trains.nameEn,
+  lineId: trains.lineId,
   operatingDays: trains.operatingDays,
 };
 
-async function withStops(db: Db | Tx, rows: Omit<Train, 'stops' | 'lineId'>[]): Promise<Train[]> {
+async function withStops(db: Db | Tx, rows: Omit<Train, 'stops'>[]): Promise<Train[]> {
   if (rows.length === 0) return [];
   const stops = await db
     .select()
@@ -55,8 +66,7 @@ async function withStops(db: Db | Tx, rows: Omit<Train, 'stops' | 'lineId'>[]): 
     });
     byTrain.set(s.trainCode, list);
   }
-  // Every stored train is on the main line until `trains` has a line column.
-  return rows.map((r) => ({ ...r, lineId: MAIN_LINE_ID, stops: byTrain.get(r.code) ?? [] }));
+  return rows.map((r) => ({ ...r, stops: byTrain.get(r.code) ?? [] }));
 }
 
 export async function getTrain(db: Db, code: string): Promise<Train | null> {
@@ -75,8 +85,43 @@ export async function loadTrainsServing(db: Db, fromCode: string, toCode: string
   return withStops(db, rows);
 }
 
-/** All trains with their stops, ordered by code. */
-export async function listTrains(db: Db | Tx): Promise<Train[]> {
-  const rows = await db.select(trainCols).from(trains).orderBy(asc(trains.code));
+/** All trains with their stops, or those of one source, ordered by code. */
+export async function listTrains(db: Db | Tx, opts: { source?: TrainSource } = {}): Promise<Train[]> {
+  const rows = await db
+    .select(trainCols)
+    .from(trains)
+    .where(opts.source === undefined ? undefined : eq(trains.source, opts.source))
+    .orderBy(asc(trains.code));
   return withStops(db, rows);
+}
+
+/**
+ * The rail lines in their order, with stations and track by km. A database that
+ * was migrated but not seeded again has no line stations: the main line then
+ * gets them from the North–South trains. A line without a track is drawn
+ * straight between its stations.
+ */
+export async function listNetworkLines(db: Db): Promise<(NetworkLine & { track: LinePoint[] })[]> {
+  const [lines, calls, points] = await Promise.all([
+    db.select().from(railLines).orderBy(asc(railLines.seq), asc(railLines.id)),
+    db
+      .select({ ...stationCols, lineId: lineStations.lineId, km: lineStations.km })
+      .from(lineStations)
+      .innerJoin(stations, eq(stations.code, lineStations.stationCode))
+      .orderBy(asc(lineStations.km), asc(stations.code)),
+    db.select().from(linePoints).orderBy(asc(linePoints.seq)),
+  ]);
+  const stationsOf = async (lineId: string): Promise<NetworkStation[]> => {
+    const own = calls.filter((c) => c.lineId === lineId).map(({ lineId: _lineId, ...station }) => station);
+    if (own.length > 0 || lineId !== MAIN_LINE_ID) return own;
+    const [northSouth, all] = await Promise.all([listTrains(db, { source: 'thongnhat' }), listStations(db)]);
+    return lineOrder(northSouth, all);
+  };
+  return Promise.all(
+    lines.map(async ({ seq: _seq, ...line }) => {
+      const own = await stationsOf(line.id);
+      const track = points.filter((p) => p.lineId === line.id).map(({ lat, lng, km }) => ({ lat, lng, km }));
+      return { ...line, stations: own, track: track.length >= 2 ? track : trackFromStations(own) };
+    }),
+  );
 }

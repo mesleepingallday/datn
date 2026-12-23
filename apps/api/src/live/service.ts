@@ -111,7 +111,12 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
   function loadStatics(): Promise<Statics> {
     if (statics) return statics;
     const loading = (async () => {
-      const [stations, trains, points] = await Promise.all([listStations(db), listTrains(db), listLinePoints(db)]);
+      // Only the North–South table: lineOrder needs trains that run the whole line.
+      const [stations, trains, points] = await Promise.all([
+        listStations(db),
+        listTrains(db, { source: 'thongnhat' }),
+        listLinePoints(db),
+      ]);
       const line = lineOrder(trains, stations);
       const track = points.length >= 2 ? points : trackFromStations(line);
       return { trains, byCode: new Map(trains.map((t) => [t.code, t])), line, track };

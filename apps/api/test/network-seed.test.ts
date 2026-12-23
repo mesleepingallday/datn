@@ -1,0 +1,132 @@
+// The whole curated network, seeded into an in-memory PGlite: what the API gives for trains
+// that start mid-line or run on another line, and what a timetable sync leaves alone.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createDb, listNetworkLines, listTrains, migrate, readCurated, seedDataset, type Db } from '@vr/db';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app';
+import { DemoClock } from '../src/clock';
+import { syncTimetable } from '../src/ingest/timetable';
+
+const curated = readCurated(fileURLToPath(new URL('../../../data/curated/', import.meta.url)));
+if (!curated.ok) throw new Error(curated.errors.join('\n'));
+const { data } = curated;
+const NORTH_SOUTH = data.trains.map((t) => t.code).sort();
+
+async function networkDb(dataset: Parameters<typeof seedDataset>[1] = data): Promise<Db> {
+  const db = await createDb('pglite:memory');
+  await migrate(db);
+  await seedDataset(db, dataset);
+  return db;
+}
+
+describe('the API with the whole network', () => {
+  let app: ReturnType<typeof createApp>;
+  // Every train of the network runs on a Monday, and most are under way at 10:00.
+  const now = new Date('2026-12-28T10:00:00+07:00');
+
+  beforeAll(async () => {
+    app = createApp(await networkDb(), { now: () => now });
+  }, 60_000);
+
+  const get = async (path: string) => {
+    const res = await app.request(path);
+    expect(res.status, path).toBe(200);
+    return (await res.json()) as any;
+  };
+  const search = async (from: string, to: string) => get(`/search?from=${from}&to=${to}&date=2026-12-28`);
+  const journey = async (code: string) => {
+    const { stops } = data.network.trains.find((t) => t.code === code)!;
+    const [first, last] = [stops[0]!, stops.at(-1)!];
+    const found = (await search(first.stationCode, last.stationCode)).find((j: any) => j.trainCode === code);
+    return { first, last, found };
+  };
+
+  // HĐ1 and SNT1 start in the middle of the North–South line; the others are on each other line.
+  it.each(['HĐ1', 'HĐ2', 'SNT1', 'SNT2', 'SP3', 'HP1', 'MR1', 'QT1', 'SPT1', 'SE29'])('finds the journey of %s', async (code) => {
+    const { first, last, found } = await journey(code);
+    expect(found).toMatchObject({
+      serviceDate: '2026-12-28',
+      from: { stationCode: first.stationCode, depMin: first.depMin },
+      to: { stationCode: last.stationCode, arrMin: last.arrMin },
+      durationMin: last.dayOffset * 1440 + last.arrMin! - first.depMin!,
+    });
+    expect(found.distanceKm).toBeCloseTo(last.km, 3);
+  });
+
+  it('gives a train that starts mid-line on the page of its first station', async () => {
+    const calls = await get('/stations/HUE/trains');
+    expect(calls.find((c: any) => c.trainCode === 'HĐ1')).toMatchObject({
+      lineId: 'BN',
+      originCode: 'HUE',
+      terminusCode: 'DNA',
+      arrMin: null,
+      dayOffset: 0,
+    });
+  });
+
+  it('gives trains of every line on the page of Hà Nội', async () => {
+    const calls = (await get('/stations/HNO/trains')) as { lineId: string }[];
+    expect([...new Set(calls.map((c) => c.lineId))].sort()).toEqual(['BN', 'DD', 'HP', 'LC', 'TN']);
+  });
+
+  it('still gives the North–South line and its synced trains on /network and /live', async () => {
+    const { line, track } = await get('/network');
+    const main = data.network.lines.find((l) => l.id === 'BN')!;
+    const km = new Map(main.stations.map((s) => [s.code, s.km]));
+    expect(line.length).toBeGreaterThan(30);
+    for (const s of line) expect(s.km, s.code).toBeCloseTo(km.get(s.code)!, 3);
+    expect(track).toEqual(data.network.tracks.BN!.map((p) => [p.lng, p.lat]));
+
+    const { runs } = await get('/live');
+    expect(runs.length).toBeGreaterThan(0);
+    for (const run of runs) expect(NORTH_SOUTH).toContain(run.trainCode);
+  });
+});
+
+it('runs the demo scenario as it does without the network', async () => {
+  const start = async (db: Db) => {
+    const app = createApp(db, { clock: new DemoClock(), opsKey: 'k' });
+    const res = await app.request('/ops/scenario/start', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-ops-key': 'k' },
+      body: JSON.stringify({ id: 'hai-van' }),
+    });
+    expect(res.status).toBe(200);
+    const { steps } = (await res.json()) as any;
+    const { incidents } = (await (await app.request('/live')).json()) as any;
+    return { steps, incidents: incidents.map((i: any) => i.km) };
+  };
+  const { stations, trains, network } = data;
+  const alone = await networkDb({ stations, trains, track: network.tracks.BN! });
+  expect(await start(await networkDb())).toEqual(await start(alone));
+}, 60_000);
+
+describe('the timetable sync with the whole network', () => {
+  const raw = (dir: 'L' | 'C') => readFileSync(new URL(`../../../data/raw/giotaugiave/banggiotau-${dir}.json`, import.meta.url), 'utf8');
+
+  it('applies a changed North–South table and leaves every network train, line and track', async () => {
+    const db = await networkDb();
+    const others = await listTrains(db, { source: 'network' });
+    const lines = await listNetworkLines(db);
+    expect(others).toHaveLength(data.network.trains.length);
+
+    const table = JSON.parse(raw('L'));
+    table.rows.find((r: any) => r.maGa === 'HUE').gioTaus.SE1.gioDi = '10:59:00';
+    const changed = JSON.stringify(table);
+    const sync = () =>
+      syncTimetable({ db, fetchText: async (url) => (url.endsWith('/L') ? changed : raw('C')), now: () => now });
+    const now = new Date('2026-12-28T10:00:00+07:00');
+
+    const first = await sync();
+    expect(first).toMatchObject({ outcome: 'candidate', diff: { added: [], removed: [], changed: [{ trainCode: 'SE1' }] } });
+    expect(await sync()).toEqual({ outcome: 'applied', diff: first.diff });
+
+    const synced = await listTrains(db, { source: 'thongnhat' });
+    expect(synced.map((t) => t.code).sort()).toEqual(NORTH_SOUTH);
+    expect(synced.find((t) => t.code === 'SE1')!.stops.find((s) => s.stationCode === 'HUE')!.depMin).toBe(10 * 60 + 59);
+    expect(await listTrains(db, { source: 'network' })).toEqual(others);
+    expect(await listNetworkLines(db)).toEqual(lines);
+    expect(await sync()).toEqual({ outcome: 'unchanged' });
+  }, 60_000);
+});

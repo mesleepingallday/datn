@@ -68,7 +68,7 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
   });
 
   async function scenarioInput(serviceDate: LocalDate, nonce: string) {
-    const [trains, stations] = await Promise.all([listTrains(db), listStations(db)]);
+    const [trains, stations] = await Promise.all([listTrains(db, { source: 'thongnhat' }), listStations(db)]);
     return { trains, line: lineOrder(trains, stations), serviceDate, nonce };
   }
 

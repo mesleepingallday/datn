@@ -1,9 +1,9 @@
-import type { Train } from '@vr/core';
-import { and, desc, eq } from 'drizzle-orm';
+import { MAIN_LINE_ID, type Train } from '@vr/core';
+import { and, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import type { Db, Tx } from './client';
 import { listStations, type StationInput } from './queries';
-import { timetableVersions } from './schema';
-import { seedInTransaction } from './seed';
+import { timetableVersions, trainStops, trains } from './schema';
+import { mainLineStations, replaceTrains, upsertLineStations, upsertStations } from './seed';
 
 // Every write takes a transaction: a version may only change together with the data it describes.
 
@@ -68,9 +68,11 @@ export async function updateVersion(
 }
 
 /**
- * Seeds a fetched timetable. No station is deleted, also not one that no train
- * serves any more. A station that stays keeps its aliases, and its facilities
- * where the new data has none. The track is left as it is.
+ * Replaces the North–South trains with a fetched timetable. A code the network
+ * capture had is taken over; its other trains, every other line and all tracks
+ * are left as they are. No station is deleted, also not from the main line and
+ * not one that no train serves any more. A station that stays keeps its
+ * aliases, and its facilities where the new data has none.
  */
 export async function applyTimetable(tx: Tx, data: { stations: StationInput[]; trains: Train[] }): Promise<void> {
   const current = new Map((await listStations(tx)).map((s) => [s.code, s]));
@@ -83,7 +85,10 @@ export async function applyTimetable(tx: Tx, data: { stations: StationInput[]; t
       aliases: [...new Set([...old.aliases, ...(s.aliases ?? [])])],
     };
   });
-  const served = new Set(data.stations.map((s) => s.code));
-  stations.push(...[...current.values()].filter((s) => !served.has(s.code)));
-  await seedInTransaction(tx, { stations, trains: data.trains });
+  await upsertStations(tx, stations);
+  const gone = and(eq(trains.source, 'thongnhat'), notInArray(trains.code, data.trains.map((t) => t.code)));
+  await tx.delete(trainStops).where(inArray(trainStops.trainCode, tx.select({ code: trains.code }).from(trains).where(gone)));
+  await tx.delete(trains).where(gone);
+  await replaceTrains(tx, data.trains, 'thongnhat');
+  await upsertLineStations(tx, MAIN_LINE_ID, mainLineStations(data));
 }

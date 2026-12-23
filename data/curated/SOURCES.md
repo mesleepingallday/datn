@@ -41,7 +41,7 @@
 
 ## Track geometry
 
-- File: `line-tracks.json`, the seven lines of `lines.json`, each `{ relations, method, points: { lat, lng, km }[] }`, built by `pnpm data:track`. `line-track.json` is the older file with the North–South line only; the seed still reads it.
+- File: `line-tracks.json`, the seven lines of `lines.json`, each `{ relations, method, points: { lat, lng, km }[] }`, built by `pnpm data:track`.
 - Source: OpenStreetMap via the Overpass API. Captured 2026-12-11 (relation 2709148, North–South) and 2026-12-23 (the rest). Raw captures and their queries are in `data/raw/osm/`.
 - Licence: ODbL 1.0. Attribution: "© OpenStreetMap contributors".
 - Relations: BN 2709148, LC 8351998, HP 3539672, DD 9101638, TN 9101640. No relation has the Phan Thiết and Quy Nhơn branches; their ways come from box queries. PT and QN follow their branch to Bình Thuận or Diêu Trì, then have BN's own points to Sài Gòn; `relations` names 2709148 for them.
