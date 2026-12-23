@@ -71,7 +71,7 @@ Rehearse and present the demo scenario with `INGEST_TIMETABLE=off`, after `pnpm 
 
 ## Live status
 
-Live status shows where a train is, its delay, the expected times ahead, and any incident on the line. Vietnam Railways publishes no live data, so M4 computes all of this from the timetable and a **simulated operations feed** (ADR-0003). The track shape comes from OpenStreetMap: run `pnpm data:track`, or `pnpm data:track --offline` to reuse the committed capture.
+Live status shows where a train is, its delay, the expected times ahead, and any incident on the line. Vietnam Railways publishes no live data, so M4 computes all of this from the timetable and a **simulated operations feed** (ADR-0003). The track shape comes from OpenStreetMap: run `pnpm data:track` to rebuild it from the committed captures, or `pnpm data:track --refresh` to query Overpass again.
 
 | Endpoint | What it returns |
 |---|---|

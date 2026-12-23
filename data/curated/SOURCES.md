@@ -41,13 +41,28 @@
 
 ## Track geometry
 
-- File: `line-track.json` (1,847 points, `{ lat, lng, km }`), built by `pnpm data:track`.
-- Source: OpenStreetMap relation 2709148 ("Đường sắt Bắc Nam"), via the Overpass API, captured 2026-12-11. Raw capture in `data/raw/osm/`.
+- File: `line-tracks.json`, the seven lines of `lines.json`, each `{ relations, method, points: { lat, lng, km }[] }`, built by `pnpm data:track`. `line-track.json` is the older file with the North–South line only; the seed still reads it.
+- Source: OpenStreetMap via the Overpass API. Captured 2026-12-11 (relation 2709148, North–South) and 2026-12-23 (the rest). Raw captures and their queries are in `data/raw/osm/`.
 - Licence: ODbL 1.0. Attribution: "© OpenStreetMap contributors".
-- Method: the relation's ways form an undirected graph (edge weight is haversine metres). Each of the 38 stations is snapped to the nearest node of the largest connected component. Dijkstra paths between consecutive stations (in `lineOrder` order) are concatenated into one Hà Nội to Sài Gòn polyline of about 16,000 vertices.
-- km calibration: each station anchor takes its line km from `lineOrder` (HNO 0, SGO 1726). Every vertex between two anchors gets km by linear interpolation on path length. The line is then simplified with Douglas-Peucker (25 m tolerance, anchors kept).
-- Station coordinates are not snapped to the track; they sit up to about 100 m from it.
-- Validation (all passed): total path 1731.5 km vs 1726 km (+0.3 %); maximum station distance from the path 104 m; every segment within 15 % of its km difference (worst: BHO-DIA -7.2 %, DIA-SGO +5.1 %, DNA-TKI +4.5 %); km strictly increasing; all points inside Vietnam's bounding box.
+- Relations: BN 2709148, LC 8351998, HP 3539672, DD 9101638, TN 9101640. No relation has the Phan Thiết and Quy Nhơn branches; their ways come from box queries. PT and QN follow their branch to Bình Thuận or Diêu Trì, then have BN's own points to Sài Gòn; `relations` names 2709148 for them.
+- Method: all ways form one undirected graph (edge weight is haversine metres). Each station of a line is snapped to the nearest node of the largest connected component, and Dijkstra paths between consecutive stations are joined.
+- Where the path would enter a siding and come back out, the station does not steer it and is anchored to the nearest vertex of the direct path instead: Yên Viên on LC, Gia Lâm on HP, Bình Thuận on PT.
+- km calibration: each station anchor takes its km from `lines.json`. Every vertex between two anchors gets km by linear interpolation on path length. The line is then simplified with Douglas-Peucker (25 m tolerance, anchors kept).
+- Station coordinates are not snapped to the track.
+- Checks: each segment within 15 % or 1.5 km of its km difference, whichever is more; the total within 3 % or 2 km; stations within 1 km of the path; km strictly increasing; all points inside Vietnam's bounding box; no turn over 150° except at a known reversal. The only one is Đà Nẵng, a terminus on a spur, on BN.
+- A line that fails gets `method: "straight"`, and only with `--allow-straight`. None did.
+
+| Line | Path km | Line km | Points | Farthest station from the path |
+| --- | --- | --- | --- | --- |
+| BN | 1731.5 | 1726 | 1,850 | 104 m |
+| LC | 293.7 | 294 | 627 | 184 m |
+| HP | 101.8 | 102 | 86 | 44 m |
+| DD | 161.1 | 162 | 237 | 68 m |
+| TN | 68.3 | 68 | 43 | 317 m |
+| PT | 185.2 | 185 | 217 | 72 m |
+| QN | 643.6 | 640 | 693 | 104 m |
+
+- Over 15 % but within 1.5 km: Hà Nội – Giáp Bát (path 5.1 km, timetable 4 km) on BN, and Long Biên – Gia Lâm (path 3.5 km, timetable 3 km) on HP, DD and TN.
 
 ## Spot-check (pending, by the user)
 
