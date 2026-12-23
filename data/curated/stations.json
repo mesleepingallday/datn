@@ -588,7 +588,11 @@
     "province": "Thái Nguyên",
     "lat": 21.56222,
     "lng": 105.84722,
-    "facilities": []
+    "facilities": [],
+    "aliases": [
+      "Thái Nguyên",
+      "Thai Nguyen"
+    ]
   },
   {
     "code": "PTH",

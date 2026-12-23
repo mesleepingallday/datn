@@ -47,9 +47,9 @@ describe('generated network data', () => {
     expect(speeds.filter((s) => !(s.kmh >= 20 && s.kmh <= 120))).toEqual([]);
   });
 
-  it('has no second copy of a train or of the North–South timetable', () => {
+  it('has no second copy of a train, no charter and nothing of the North–South timetable', () => {
     const codes = trains.map((t) => t.code);
-    for (const code of ['JSE17', 'JSE18', ...northSouth.map((t) => t.code)]) expect(codes).not.toContain(code);
+    for (const code of ['JSE17', 'JSE18', 'SE45', 'SE46', 'SE47', 'SE48', 'SE61', ...northSouth.map((t) => t.code)]) expect(codes).not.toContain(code);
   });
 
   it('has SP3 leaving Hà Nội at 22:00 and reaching Lào Cai at 05:50', () => {

@@ -19,14 +19,17 @@
 - Files: `network-trains.json` (every train but SE1–SE10) and `lines.json` (seven lines, their stations and km), built by `pnpm data:network`, or offline by `pnpm data:convert`.
 - Source: the "train times by date" API of https://giotaugiave.dsvn.vn/: `/api/mactaus`, `/api/mactaus/{paTau}/gas` and `/api/giotaus`. Captured 2026-12-23 for the seven service dates 2026-12-24 (Thursday) to 2026-12-30. Raw responses are in `data/raw/giotaugiave/network/`.
 - It is one week, repeated: `operatingDays` has the weekdays a code appeared on. Holiday trains and later changes are not in it.
-- Lines (`maTuyen`): 1 BN, 2 HP, 3 DD, 4 TN, 5 LC, 8 PT, 9 QN. A train listed under 8 or 9 is on that branch if it calls at Phan Thiết or Quy Nhơn; the site also lists SE48 under 9, which does not.
+- Lines (`maTuyen`): 1 BN, 2 HP, 3 DD, 4 TN, 5 LC, 8 PT, 9 QN. A train listed under 8 or 9 is on that branch if it calls at Phan Thiết or Quy Nhơn. The site lists runs under 9 that do not (those of SE48, a charter, left out below).
 - Codes: `HÐ` (U+00D0) is written `HĐ` (U+0110). HĐ2 (Đà Nẵng – Huế) and HD2 (Hải Dương – Hà Nội) are two trains.
 - SE1–SE10 are left out: `trains.json` has them, from the North–South table.
 - Dropped as second codes of the same train: JSE17 (SE17) and JSE18 (SE18). Same stations, days, start and end; departures on the way may differ by up to 10 minutes (JSE17 leaves Đông Hà 8 minutes after SE17).
 - MR1 goes on to China; it ends at Đồng Đăng here, with its arrival there.
 - SE21 stands at Bình Thuận from 23:55 to 00:00. A stop has one date, so only its departure is kept.
 - When a code has other times on some days, those of most days are used, the latest on a tie. No code had this in the captured week.
-- SE45, SE46, SE48 and SE61 run another route on each date (tour trains). One route is kept, the most frequent or else the latest, and only on its own weekday: SE45 Đà Nẵng – Bình Thuận (Tuesday), SE46 Huế – Hà Nội (Sunday), SE48 Huế – Hà Nội (Wednesday), SE61 Bình Thuận – Sài Gòn (Tuesday). Their other nine runs of the week are left out.
+- Charters are left out: a code whose stations change from day to day (SE45, SE46, SE48, SE61), and a train seen on one day only that equals one of their runs (SE47 on Thursday is SE45's Tuesday run, Đà Nẵng – Bình Thuận). They run elsewhere the next week.
+- SP9 (Hà Nội – Lào Cai) was seen on one day only, 2026-12-28; it is kept, as a Monday train.
+- GL2 (Gia Lâm – Hà Nội) was listed on 2026-12-23 but on none of the captured dates, so it is not included.
+- `timetableDate` in `lines.json` is the day of capture, 2026-12-23. BN carries it too, for its network trains, although it also has SE1–SE10 from the North–South table captured 2026-11-26: it has one date, and most of its trains are from the later capture.
 - Line km: BN from the North–South table; LC, HP, DD and TN from Hà Nội (km 0) and Gia Lâm (km 5); PT from Phan Thiết; QN from Quy Nhơn. Each train's own distances place its other stations, and trains may not disagree by more than 1.5 km. PT and QN go on down the main line from Bình Thuận (km 10) and Diêu Trì (km 10).
 
 ## Coordinates

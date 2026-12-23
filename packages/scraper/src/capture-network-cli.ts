@@ -15,7 +15,8 @@ if (!isValidLocalDate(from)) throw new Error(`--from must be YYYY-MM-DD, got "${
 // Nothing is written until the whole week is there: a partial one must never be converted.
 const days = await captureNetwork(from, 7, { log: console.log });
 mkdirSync(OUT, { recursive: true });
-for (const file of readdirSync(OUT)) if (file.endsWith('.json')) rmSync(`${OUT}${file}`);
 for (const day of days) writeFileSync(`${OUT}${day.date}.json`, `${JSON.stringify(day)}\n`);
+const written = new Set(days.map((day) => `${day.date}.json`));
+for (const file of readdirSync(OUT)) if (file.endsWith('.json') && !written.has(file)) rmSync(`${OUT}${file}`);
 
 await import('./to-curated-cli');

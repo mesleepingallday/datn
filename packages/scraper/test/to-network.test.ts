@@ -37,7 +37,8 @@ function rawTrain(date: string, t: T): RawNetworkTrain {
 }
 const day = (date: string, trains: T[]): RawNetworkDay => ({
   date,
-  capturedAt: `${date}T00:00:00Z`,
+  // Already the 23rd in Vietnam.
+  capturedAt: '2026-12-22T18:00:00.000Z',
   lists: trains.flatMap((t, i) =>
     [t.tuyen].flat().map(
       (maTuyen): RawTrainList => ({ option: 2, maTuyen, chieu: t.chieu, macTaus: [{ paTau: i + 1, macTau: t.code }] }),
@@ -117,18 +118,23 @@ describe('convertNetwork: trains', () => {
     expect(convert([early]).notes).toEqual([]);
   });
 
-  it('runs a tour train only on the days of the route it keeps', () => {
-    const legs: Record<string, S[]> = {
-      '2026-12-24': [['HNO', 0, '08:00'], ['HUE', 688, '22:00']],
-      '2026-12-26': [['HUE', 0, '08:00'], ['DNA', 103, '12:00']],
-      '2026-12-29': [['DNA', 0, '08:00'], ['NTR', 524, '20:00']],
+  it('leaves out a charter, whose route changes between days, under any code', () => {
+    const north: S[] = [['HNO', 0, '14:55'], ['DNA', 791, '09:40', '09:40', 1]];
+    const south: S[] = [['DNA', 0, '16:50'], ['MMA', 760, '09:40', '09:40', 1]];
+    const run = (code: string, stops: S[]): T => ({ code, tuyen: 1, chieu: 1, stops });
+    // SE47 is SE45's southern run on another day; SE49 leaves at another time.
+    const extra: Record<string, T[]> = {
+      '2026-12-24': [run('SE47', south)],
+      '2026-12-26': [run('SE49', [['DNA', 0, '17:00'], south[1]!])],
+      '2026-12-27': [run('SE45', north)],
+      '2026-12-29': [run('SE45', south)],
     };
-    const days = WEEK.map((d) => day(d, legs[d] ? [{ code: 'SE61', tuyen: 1, chieu: 1, stops: legs[d] }] : [HD1]));
+    const days = WEEK.map((d) => day(d, [HD1, ...(extra[d] ?? [])]));
     const { trains, notes } = convertNetwork(days, MAIN);
-    const tour = trains.find((t) => t.code === 'SE61')!;
-    expect(tour.stops.map((s) => s.stationCode)).toEqual(['DNA', 'NTR']);
-    expect(tour.operatingDays).toBe(0b0000010);
-    expect(notes.filter((n) => n.startsWith('SE61'))).toHaveLength(2);
+    expect(trains.map((t) => t.code)).toEqual(['HĐ1', 'SE49']);
+    expect(notes).toHaveLength(2);
+    expect(notes[0]).toMatch(/SE47.*SE45/);
+    expect(notes[1]).toMatch(/SE45.*HNO-DNA.*DNA-MMA/);
   });
 
   it('leaves out SE1–SE10', () => {
@@ -182,11 +188,11 @@ describe('convertNetwork: trains', () => {
 });
 
 describe('convertNetwork: lines', () => {
-  it('lists the seven lines in order, dated with the first day', () => {
+  it('lists the seven lines in order, dated with the day of capture in Vietnam', () => {
     const { lines } = convert([HD1]);
     expect(lines.map((l) => l.id)).toEqual(['BN', 'LC', 'HP', 'DD', 'TN', 'PT', 'QN']);
     expect(lines.map((l) => l.kmMarkers)).toEqual([true, true, true, true, true, false, false]);
-    expect(lines[1]).toMatchObject({ nameVi: 'Hà Nội – Lào Cai', shortEn: 'Lao Cai', timetableDate: '2026-12-24' });
+    expect(lines[1]).toMatchObject({ nameVi: 'Hà Nội – Lào Cai', shortEn: 'Lao Cai', timetableDate: '2026-12-23' });
   });
 
   it('puts the stations of a train on the line, in either direction', () => {

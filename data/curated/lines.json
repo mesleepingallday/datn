@@ -7,7 +7,7 @@
       "shortVi": "Bắc–Nam",
       "shortEn": "North–South",
       "kmMarkers": true,
-      "timetableDate": "2026-12-24",
+      "timetableDate": "2026-12-23",
       "stations": [
         {
           "code": "HNO",
@@ -186,7 +186,7 @@
       "shortVi": "Lào Cai",
       "shortEn": "Lao Cai",
       "kmMarkers": true,
-      "timetableDate": "2026-12-24",
+      "timetableDate": "2026-12-23",
       "stations": [
         {
           "code": "HNO",
@@ -233,7 +233,7 @@
       "shortVi": "Hải Phòng",
       "shortEn": "Hai Phong",
       "kmMarkers": true,
-      "timetableDate": "2026-12-24",
+      "timetableDate": "2026-12-23",
       "stations": [
         {
           "code": "HNO",
@@ -276,7 +276,7 @@
       "shortVi": "Đồng Đăng",
       "shortEn": "Dong Dang",
       "kmMarkers": true,
-      "timetableDate": "2026-12-24",
+      "timetableDate": "2026-12-23",
       "stations": [
         {
           "code": "HNO",
@@ -311,7 +311,7 @@
       "shortVi": "Thái Nguyên",
       "shortEn": "Thai Nguyen",
       "kmMarkers": true,
-      "timetableDate": "2026-12-24",
+      "timetableDate": "2026-12-23",
       "stations": [
         {
           "code": "HNO",
@@ -346,7 +346,7 @@
       "shortVi": "Phan Thiết",
       "shortEn": "Phan Thiet",
       "kmMarkers": false,
-      "timetableDate": "2026-12-24",
+      "timetableDate": "2026-12-23",
       "stations": [
         {
           "code": "PTH",
@@ -385,7 +385,7 @@
       "shortVi": "Quy Nhơn",
       "shortEn": "Quy Nhon",
       "kmMarkers": false,
-      "timetableDate": "2026-12-24",
+      "timetableDate": "2026-12-23",
       "stations": [
         {
           "code": "QNH",

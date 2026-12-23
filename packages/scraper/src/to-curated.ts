@@ -33,6 +33,8 @@ export const STATION_ALIASES: Readonly<Record<string, readonly string[]>> = {
   NTR: ['Nhatrang'],
   MMA: ['Mương Mán', 'Muong Man'],
   VIN: ['Vinh'],
+  // The last station passenger trains reach on the Thái Nguyên line.
+  LXA: ['Thái Nguyên', 'Thai Nguyen'],
 };
 
 export function minutes(hhmmss: string): number {

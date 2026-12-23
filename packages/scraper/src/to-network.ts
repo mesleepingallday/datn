@@ -1,4 +1,4 @@
-import { MAIN_LINE_ID, normalizeTrainCode, type LocalDate, type RailLine, type RailLineId, type Stop, type Train } from '@vr/core';
+import { MAIN_LINE_ID, normalizeTrainCode, type LocalDate, type RailLine, type RailLineId, type Stop, type Train, vnToday } from '@vr/core';
 import type { RawNetworkDay, RawNetworkTrain } from './network-api';
 import { minutes } from './to-curated';
 
@@ -53,7 +53,8 @@ const MAX_TWIN_GAP_MIN = 10;
 
 /** `down`: the listed direction, away from the start of the line. */
 type Placeable = { train: NetworkTrain; down: boolean };
-type Reading = { date: LocalDate; raw: RawNetworkTrain; tuyens: Set<number>; down: boolean };
+/** One code on one day. `midnight`: the stations where it stands across midnight. */
+type Run = { date: LocalDate; stops: Stop[]; midnight: string[]; tuyens: Set<number>; down: boolean };
 
 /** `mainLine`: the North–South stations with their km, from its own timetable. */
 export function convertNetwork(days: RawNetworkDay[], mainLine: LineStation[]): NetworkData {
@@ -62,7 +63,8 @@ export function convertNetwork(days: RawNetworkDay[], mainLine: LineStation[]): 
   if (!firstDay) throw new Error('no captured days');
 
   const notes: string[] = [];
-  const placeables = [...readingsByCode(sorted)].map(([code, readings]) => toTrain(code, readings, notes));
+  const regular = withoutCharters(runsByCode(sorted), notes);
+  const placeables = [...regular].map(([code, runs]) => toTrain(code, runs, notes));
   const kept = dropDuplicates(placeables);
   const km = placeStations(kept.placeables, mainLine);
 
@@ -73,7 +75,7 @@ export function convertNetwork(days: RawNetworkDay[], mainLine: LineStation[]): 
       .sort((a, b) => order.indexOf(a.lineId) - order.indexOf(b.lineId)),
     lines: LINES.map(({ maTuyen: _, seed: __, junction: ___, ...line }) => ({
       ...line,
-      timetableDate: firstDay.date,
+      timetableDate: vnToday(new Date(firstDay.capturedAt)),
       stations: [...km.get(line.id)!]
         .map(([code, k]) => ({ code, km: k }))
         .sort((a, b) => a.km - b.km || a.code.localeCompare(b.code)),
@@ -83,25 +85,53 @@ export function convertNetwork(days: RawNetworkDay[], mainLine: LineStation[]): 
   };
 }
 
-function readingsByCode(days: RawNetworkDay[]): Map<string, Reading[]> {
-  const byCode = new Map<string, Reading[]>();
+function runsByCode(days: RawNetworkDay[]): Map<string, Run[]> {
+  const byCode = new Map<string, Run[]>();
   for (const day of days) {
     for (const raw of day.trains) {
       const code = normalizeTrainCode(raw.macTau);
       if (NORTH_SOUTH_CODE.test(code)) continue;
       const lists = day.lists.filter((l) => l.macTaus.some((t) => t.paTau === raw.paTau));
-      const readings = byCode.get(code) ?? [];
-      if (readings.some((r) => r.date === day.date)) throw new Error(`${code} is listed twice on ${day.date}`);
-      byCode.set(code, readings);
-      readings.push({
+      const runs = byCode.get(code) ?? [];
+      if (runs.some((r) => r.date === day.date)) throw new Error(`${code} is listed twice on ${day.date}`);
+      byCode.set(code, runs);
+      runs.push({
         date: day.date,
-        raw,
+        ...readStops(code, day.date, raw),
         tuyens: new Set(lists.map((l) => l.maTuyen)),
         down: lists.some((l) => l.chieu === 1),
       });
     }
   }
   return byCode;
+}
+
+const routeOf = (run: Run): string => run.stops.map((s) => s.stationCode).join('-');
+const datesOf = (runs: Run[]): string => runs.map((r) => r.date).join(', ');
+
+/**
+ * A code whose route changes between days is a charter: next week it runs
+ * elsewhere, so it has no timetable to show. One of its runs may also be listed
+ * under a second code, on a single day.
+ */
+function withoutCharters(byCode: Map<string, Run[]>, notes: string[]): Map<string, Run[]> {
+  const isCharter = (runs: Run[]) => new Set(runs.map(routeOf)).size > 1;
+  const charterCodeByRun = new Map(
+    [...byCode]
+      .filter(([, runs]) => isCharter(runs))
+      .flatMap(([code, runs]) => runs.map((r) => [JSON.stringify(r.stops), code] as const)),
+  );
+  return new Map(
+    [...byCode].filter(([code, runs]) => {
+      if (isCharter(runs)) {
+        notes.push(`${code}: left out, a charter: ${runs.map((r) => `${r.date} ${routeOf(r)}`).join(', ')}`);
+        return false;
+      }
+      const sameAs = runs.length === 1 ? charterCodeByRun.get(JSON.stringify(runs[0]!.stops)) : undefined;
+      if (sameAs) notes.push(`${code}: left out, a run of the charter ${sameAs}: ${datesOf(runs)} ${routeOf(runs[0]!)}`);
+      return !sameAs;
+    }),
+  );
 }
 
 type Version<T> = { key: string; items: T[] };
@@ -122,17 +152,8 @@ function mostCommon<T>(items: T[], keyOf: (item: T) => string): { best: Version<
   return { best, others: all.filter((v) => v !== best) };
 }
 
-function toTrain(code: string, readings: Reading[], notes: string[]): Placeable {
-  const parsed = readings.map((r) => ({ ...r, ...readStops(code, r) }));
-  const datesOf = (items: { date: LocalDate }[]) => items.map((r) => r.date).join(', ');
-
-  // A tour train uses one code for another part of its trip each day. A route
-  // must not be shown on days it is not run, so only its own days count.
-  const route = mostCommon(parsed, (r) => r.stops.map((s) => s.stationCode).join('-'));
-  for (const other of route.others) {
-    notes.push(`${code}: left out ${other.key} on ${datesOf(other.items)}; kept ${route.best.key} on ${datesOf(route.best.items)}`);
-  }
-  const times = mostCommon(route.best.items, (r) => JSON.stringify(r.stops));
+function toTrain(code: string, runs: Run[], notes: string[]): Placeable {
+  const times = mostCommon(runs, (r) => JSON.stringify(r.stops));
   for (const other of times.others) {
     notes.push(`${code}: other times on ${datesOf(other.items)}; kept those of ${datesOf(times.best.items)}`);
   }
@@ -146,7 +167,7 @@ function toTrain(code: string, readings: Reading[], notes: string[]): Placeable 
       code,
       type: /^\p{L}+/u.exec(code)?.[0] ?? code,
       lineId: lineOf(code, tuyens, stops),
-      operatingDays: route.best.items.reduce((mask, r) => mask | (1 << weekday(r.date)), 0),
+      operatingDays: runs.reduce((mask, r) => mask | (1 << weekday(r.date)), 0),
       nameVi: `Tàu ${code}`,
       nameEn: `Train ${code}`,
       stops,
@@ -156,7 +177,7 @@ function toTrain(code: string, readings: Reading[], notes: string[]): Placeable 
 }
 
 /** The stops of one run, and the stations where it stands across midnight. */
-function readStops(code: string, { date, raw }: Reading): { stops: Stop[]; midnight: string[] } {
+function readStops(code: string, date: LocalDate, raw: RawNetworkTrain): Pick<Run, 'stops' | 'midnight'> {
   const rows = raw.gioTaus.map((row) => {
     // The times have no station code: the km gives it, the name confirms it.
     const ga = raw.gas.find((g) => g.km === row.km);
@@ -196,7 +217,7 @@ const weekday = (date: LocalDate): number => (new Date(`${date}T00:00:00Z`).getU
 
 /**
  * Branch trains are listed under the main line too. The branch wins, unless the
- * train does not touch it: the site also lists some main line trains there.
+ * train does not touch it: the site lists some main line runs there (SE48).
  */
 function lineOf(code: string, tuyens: Set<number>, stops: Stop[]): RailLineId {
   const listed = LINES.filter((l) => tuyens.has(l.maTuyen));
