@@ -2,7 +2,7 @@
 // that start mid-line or run on another line, and what a timetable sync leaves alone.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createDb, listNetworkLines, listTrains, migrate, readCurated, seedDataset, type Db } from '@vr/db';
+import { createDb, listNetworkLines, listTrains, migrate, readCurated, seedDataset, visibleRunEvents, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock } from '../src/clock';
@@ -129,7 +129,7 @@ describe('the API with the whole network', () => {
   }, 60_000);
 });
 
-it('runs the demo scenario as it does without the network, or with a synced train that ends mid-line', async () => {
+it('runs the demo scenario with the network trains it stops, whatever a synced train that ends mid-line does, and resets it', async () => {
   const start = async (db: Db) => {
     const app = createApp(db, { clock: new DemoClock(), opsKey: 'k' });
     const res = await app.request('/ops/scenario/start', {
@@ -140,12 +140,22 @@ it('runs the demo scenario as it does without the network, or with a synced trai
     expect(res.status).toBe(200);
     const { steps } = (await res.json()) as any;
     const { incidents } = (await (await app.request('/live')).json()) as any;
-    return { steps, incidents: incidents.map((i: any) => i.km) };
+    const codes = [...new Set((await visibleRunEvents(db, FAR)).map((e) => e.trainCode))].sort();
+    const reset = await app.request('/ops/scenario/reset', { method: 'POST', headers: { 'x-ops-key': 'k' } });
+    expect(reset.status).toBe(200);
+    expect(await visibleRunEvents(db, FAR)).toEqual([]);
+    return { steps, codes, incidents: incidents.map((i: any) => i.km) };
   };
+  const FAR = new Date('9999-01-01T00:00:00Z');
   const { stations, trains, network } = data;
   const alone = await networkDb({ stations, trains, track: network.tracks.BN! });
-  const expected = await start(alone);
-  expect(await start(await networkDb())).toEqual(expected);
+  const three = await start(alone);
+  expect(three.codes).toEqual(['SE1', 'SE2', 'SE4']);
+  const expected = await start(await networkDb());
+  expect(expected.codes).toEqual(['SE1', 'SE17', 'SE2', 'SE4']);
+  expect(expected.incidents).toEqual(three.incidents);
+  expect(expected.steps.filter((s: any) => !s.titleEn.startsWith('SE17 '))).toEqual(three.steps);
+  expect(expected.steps).toHaveLength(three.steps.length + 2);
 
   const se2 = trains.find((t) => t.code === 'SE2')!;
   const SE22 = { ...se2, code: 'SE22', stops: se2.stops.slice(0, se2.stops.findIndex((s) => s.stationCode === 'DNA') + 1) };

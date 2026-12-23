@@ -181,7 +181,7 @@ export type RunSummaryDto = {
   kmLabel: string | null;
   lat: number;
   lng: number;
-  /** For `positionAt`, from the moment of the answer; null unless running. */
+  /** For `positionAt`, read at the snapshot's `at` (not at the moment of the answer); null unless running. */
   motion: RunMotionDto | null;
   direction: 'south' | 'north';
   prev: StationRef | null;

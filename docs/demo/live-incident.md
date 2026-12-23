@@ -19,17 +19,21 @@ This script demos M4's live status. Vietnam Railways publishes no live data, so 
 | 4 | 13:06 | +12 | Being handled, reopening expected 13:39 | stage notice |
 | 5 | 13:21 | +27 | SE2 is held at Đà Nẵng | – |
 | 6 | 13:24 | +30 | Reopening estimate revised to 13:54 | "SE1 dự kiến chạy lại lúc 13:54" |
-| 7 | 13:50 | +56 | Line reopened | stage notice |
-| 8 | 13:52 | +58 | SE1 moves again, 68 min late | "SE1 đã chạy lại · Chậm 68 phút. Dự kiến đến Đà Nẵng 14:37." |
-| 9 | 13:54 | +60 | SE4 moves again | – |
-| 10 | 13:56 | +62 | SE2 leaves Đà Nẵng, 35 min late | – |
-| 11 | 14:09 | +75 | SE1 is reported 63 min late | **none**: the change is below the 10-min threshold |
-| 12 | 14:24 | +90 | Normal operations | stage notice |
+| 7 | 13:38 | +44 | SE17, southbound (left Huế 11:05), stops on the line just before the site | – |
+| 8 | 13:50 | +56 | Line reopened | stage notice |
+| 9 | 13:52 | +58 | SE1 moves again, 68 min late | "SE1 đã chạy lại · Chậm 68 phút. Dự kiến đến Đà Nẵng 14:37." |
+| 10 | 13:54 | +60 | SE4 moves again | – |
+| 11 | 13:56 | +62 | SE2 leaves Đà Nẵng, 35 min late | – |
+| 12 | 13:59 | +65 | SE17 moves again, 21 min late | – |
+| 13 | 14:09 | +75 | SE1 is reported 63 min late | **none**: the change is below the 10-min threshold |
+| 14 | 14:24 | +90 | Normal operations | stage notice |
+
+No train crosses the site from 12:54 to 13:50. SE17 is stopped because the timetable brings it there at 13:38; the steps are the same on every weekday. SE11 (at the site 14:00) and SE24 (leaves Đà Nẵng 13:38, at the site 14:25) get there after the line reopens and run on time.
 
 ## What to say
 - **Where the data comes from.** Positions come from the timetable and the latest reports, so they are estimates ("ước tính", "dự kiến"). A real feed from Vietnam Railways could replace the simulated one behind the same interface.
-- **Step 11 is the "no noise" rule.** The report still updates the times, but it isn't worth a notification.
-- **Ask the assistant** "Tàu SE1 đang ở đâu?" during steps 2–7. It answers from the same engine (`train_status`).
+- **Step 13 is the "no noise" rule.** The report still updates the times, but it isn't worth a notification.
+- **Ask the assistant** "Tàu SE1 đang ở đâu?" during steps 2–8. It answers from the same engine (`train_status`).
 - **Limitation.** The line between Huế and Đà Nẵng is single track. The data has no passing loops, so the simulation doesn't model how SE1 and SE4 would actually cross.
 
 ## Checking without the app

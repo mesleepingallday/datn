@@ -1,12 +1,12 @@
-// The Hải Vân scenario on the real curated timetable (data/curated), in memory only.
-import { readFileSync } from 'node:fs';
+// The Hải Vân scenario on every North–South train of the curated timetable (data/curated), in memory only.
 import { fileURLToPath } from 'node:url';
 import {
   addDays,
   buildNotices,
   compareFeedItems,
+  candidateServiceDates,
   formatVnLocal,
-  lineOrder,
+  MAIN_LINE_ID,
   runState,
   searchJourneys,
   timeAtKm,
@@ -17,22 +17,24 @@ import {
   type NoticeDto,
   type RunEvent,
   type RunState,
+  type Train,
 } from '@vr/core';
-import { validateDataset, type RunEventInput } from '@vr/db';
+import { readCurated, type RunEventInput } from '@vr/db';
 import { describe, expect, it } from 'vitest';
 import { buildScenario, isScenarioId, SCENARIO_IDS } from '../src/live/scenarios';
 import { buildHaiVan, SITE_KM, type Scenario } from '../src/live/scenarios/hai-van';
 
-const dir = fileURLToPath(new URL('../../../data/curated/', import.meta.url));
-const read = (name: string): unknown => JSON.parse(readFileSync(`${dir}${name}`, 'utf8'));
-const dataset = validateDataset(read('stations.json'), read('trains.json'));
-if (!dataset.ok) throw new Error(`curated dataset is invalid:\n${dataset.errors.join('\n')}`);
-const { trains, stations } = dataset.data;
-const line = lineOrder(trains, stations);
+const curated = readCurated(fileURLToPath(new URL('../../../data/curated/', import.meta.url)));
+if (!curated.ok) throw new Error(curated.errors.join('\n'));
+const { stations, network, trains: northSouth } = curated.data;
+const trains = [...northSouth, ...network.trains].filter((t) => t.lineId === MAIN_LINE_ID);
+const line = network.lines
+  .find((l) => l.id === MAIN_LINE_ID)!
+  .stations.map(({ code, km }) => ({ ...stations.find((x) => x.code === code)!, km }));
 
 /** SE1 leaves Hà Nội on 11 Dec; the scenario plays out on 12 Dec. */
 const DATE = '2026-12-11';
-const input = (serviceDate = DATE, nonce = 'n1') => ({ trains, line, serviceDate, nonce });
+const input = (serviceDate = DATE, nonce = 'n1', of: Train[] = trains) => ({ trains: of, line, serviceDate, nonce });
 const s = buildHaiVan(input());
 const incident = s.incidents[0]!;
 const MIN = 60_000;
@@ -139,10 +141,12 @@ const forSE1 = (list: NoticeDto[]) => list.filter((n) => n.affected.some((a) => 
 // ------------------------------------------------------------ tests
 
 describe('buildHaiVan: rows and steps', () => {
-  it('targets SE1, SE4 and SE2 of the service date, with the epoch as scenario id', () => {
+  it('targets SE1, SE4, SE2 and SE17 of the service date, with the epoch as scenario id', () => {
     expect(s.id).toBe('hai-van');
     expect(s.epoch).toBe('hai-van-n1');
-    expect(new Set(s.events.map((e) => `${e.trainCode}@${e.serviceDate}`))).toEqual(new Set(['SE1@2026-12-11', 'SE4@2026-12-11', 'SE2@2026-12-11']));
+    expect(new Set(s.events.map((e) => `${e.trainCode}@${e.serviceDate}`))).toEqual(
+      new Set(['SE1@2026-12-11', 'SE4@2026-12-11', 'SE2@2026-12-11', 'SE17@2026-12-11']),
+    );
     expect(incident).toMatchObject({ kind: 'fallen_tree', km: SITE_KM, kmEnd: null, placeVi: 'đèo Hải Vân', placeEn: 'Hải Vân pass', scenarioId: s.epoch });
     for (const e of s.events) expect(e.scenarioId).toBe(s.epoch);
     for (const u of s.updates) expect(u.incidentId).toBe(incident.id);
@@ -165,8 +169,10 @@ describe('buildHaiVan: rows and steps', () => {
       (a, b) => a - b,
     );
     expect(s.steps.map((x) => x.at.getTime())).toEqual(instants);
-    expect(s.steps.map((x) => hm(x.at))).toEqual(['12:32', '12:54', '12:56', '13:06', '13:21', '13:24', '13:50', '13:52', '13:54', '13:56', '14:09', '14:24']);
-    expect(s.steps.map((x) => (x.at.getTime() - T0) / MIN)).toEqual([-22, 0, 2, 12, 27, 30, 56, 58, 60, 62, 75, 90]);
+    expect(s.steps.map((x) => hm(x.at))).toEqual([
+      '12:32', '12:54', '12:56', '13:06', '13:21', '13:24', '13:38', '13:50', '13:52', '13:54', '13:56', '13:59', '14:09', '14:24',
+    ]);
+    expect(s.steps.map((x) => (x.at.getTime() - T0) / MIN)).toEqual([-22, 0, 2, 12, 27, 30, 44, 56, 58, 60, 62, 65, 75, 90]);
     for (const x of s.steps) expect(x.titleVi && x.titleEn).toBeTruthy();
     expect(vn(s.clockStart)).toBe('2026-12-12 12:29');
     expect(s.updates.map((u) => [u.stage, hm(u.at), hm(u.expectedClearAt)])).toEqual([
@@ -186,9 +192,9 @@ describe('buildHaiVan: rows and steps', () => {
 });
 
 describe('buildHaiVan: live state on the engine', () => {
-  it('T0: SE1 is stopped just short of the tree, between Huế and Đà Nẵng', () => {
+  it('T0: SE1 is stopped just short of the tree, between Lăng Cô and Đà Nẵng', () => {
     const st = stateAt('SE1', at(0));
-    expect(st).toMatchObject({ phase: 'stopped', delayMin: 10, prev: { code: 'HUE' }, next: { code: 'DNA' }, incidentIds: [incident.id] });
+    expect(st).toMatchObject({ phase: 'stopped', delayMin: 10, prev: { code: 'LCO' }, next: { code: 'DNA' }, incidentIds: [incident.id] });
     expect(Math.abs(st.km - incident.km)).toBeLessThanOrEqual(0.1);
     expect(st.km).toBeLessThanOrEqual(incident.km);
   });
@@ -196,7 +202,7 @@ describe('buildHaiVan: live state on the engine', () => {
   it('SE4 is stopped on the line between the site and Đà Nẵng', () => {
     for (const min of [2, 30, 59]) {
       const st = stateAt('SE4', at(min));
-      expect(st).toMatchObject({ phase: 'stopped', atStationCode: null, prev: { code: 'DNA' }, next: { code: 'HUE' } });
+      expect(st).toMatchObject({ phase: 'stopped', atStationCode: null, prev: { code: 'DNA' }, next: { code: 'LCO' } });
       expect(st.km).toBeGreaterThan(incident.km);
       expect(st.km).toBeLessThan(791);
     }
@@ -251,6 +257,93 @@ describe('buildHaiVan: live state on the engine', () => {
   });
 });
 
+describe('buildHaiVan: the other trains', () => {
+  const SITE_CLOSED_MIN = 56;
+  const eventsOf = (sc: Scenario, code: string, serviceDate: string) =>
+    sc.events.filter((e) => e.trainCode === code && e.serviceDate === serviceDate).map(toEvent);
+  /** The runs that get to the site while the line is closed, by the engine. */
+  const crossings = (sc: Scenario, of: Train[], events = (code: string, date: string) => eventsOf(sc, code, date)) => {
+    const from = sc.incidents[0]!.announcedAt;
+    return of.flatMap((train) =>
+      candidateServiceDates(train, from).flatMap((serviceDate) => {
+        const min = timeAtKm({ train, serviceDate, line, events: events(train.code, serviceDate) }, SITE_KM);
+        const after = min ? (min.getTime() - from.getTime()) / MIN : -1;
+        return after >= 0 && after <= SITE_CLOSED_MIN ? [train.code] : [];
+      }),
+    );
+  };
+  const weekdays = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(DATE, d));
+  /** SE17 (southbound) or SE24 (northbound) with another code and its times moved by `min`. */
+  const moved = (from: string, code: string, min: number): Train => {
+    const train = trainOf(from);
+    const shift = (m: number | null) => (m === null ? null : m + min);
+    return { ...train, code, stops: train.stops.map((x) => ({ ...x, arrMin: shift(x.arrMin), depMin: shift(x.depMin) })) };
+  };
+  const rowsOf = (sc: Scenario, code: string) => sc.events.filter((e) => e.trainCode === code).map((e) => [e.kind, hm(e.at)]);
+
+  it.each(weekdays)('no run crosses the site from T0 until the line reopens (SE1 of %s)', (date) => {
+    const sc = buildHaiVan(input(date));
+    expect(crossings(sc, trains, () => [])).toContain('SE17'); // on the timetable alone
+    expect(crossings(sc, trains)).toEqual([]);
+  });
+
+  it('every run it stops moves again', () => {
+    for (const code of new Set(s.events.map((e) => e.trainCode))) {
+      const kinds = s.events.filter((e) => e.trainCode === code && e.kind !== 'delay').map((e) => e.kind);
+      expect(kinds, code).toEqual(['stop', 'resume']);
+    }
+  });
+
+  it('SE17 stops just short of the site and moves again after SE2', () => {
+    expect(rowsOf(s, 'SE17')).toEqual([['stop', '13:38'], ['resume', '13:59']]);
+    const st = stateAt('SE17', at(50));
+    expect(st).toMatchObject({ phase: 'stopped', atStationCode: null, prev: { code: 'LCO' }, next: { code: 'DNA' }, incidentIds: [incident.id] });
+    expect(st.km).toBeLessThan(SITE_KM);
+    expect(SITE_KM - st.km).toBeLessThan(1);
+    expect(stateAt('SE17', at(65))).toMatchObject({ phase: 'running', delayMin: 21 });
+  });
+
+  it('leaves alone the runs that get there after the line reopens', () => {
+    expect(rowsOf(s, 'SE11')).toEqual([]); // 14:00
+    expect(rowsOf(s, 'SE24')).toEqual([]); // 14:25
+  });
+
+  it('gives SE1, SE4 and SE2 the rows and notices they have without the others', () => {
+    const alone = buildHaiVan(input(DATE, 'n1', northSouth));
+    const three = ['SE1', 'SE4', 'SE2'];
+    expect(new Set(alone.events.map((e) => e.trainCode))).toEqual(new Set(three));
+    expect(s.events.filter((e) => three.includes(e.trainCode))).toEqual(alone.events);
+    expect([s.incidents, s.updates, s.clockStart]).toEqual([alone.incidents, alone.updates, alone.clockStart]);
+    const own = (sc: Scenario) => noticesByStep(sc).flat().filter((n) => n.trainCode === null || three.includes(n.trainCode));
+    const bare = ({ affected: _a, ...n }: NoticeDto) => n; // a stage notice lists every stopped run
+    expect(own(s).map(bare)).toEqual(own(alone).map(bare));
+  });
+
+  it('holds a run at its last stop before the site when it is due out after T0, the queue 3 minutes apart', () => {
+    // Due out of Đà Nẵng 12:58 and at the site 13:45, after SE17.
+    const sc = buildHaiVan(input(DATE, 'n1', [moved('SE24', 'SE90', -40), ...trains]));
+    expect(rowsOf(sc, 'SE17')).toEqual([['stop', '13:38'], ['resume', '13:59']]);
+    expect(rowsOf(sc, 'SE90')).toEqual([['stop', '12:58'], ['resume', '14:02']]);
+    const titles = new Map(sc.steps.map((x) => [hm(x.at), [x.titleVi, x.titleEn]]));
+    expect(titles.get('12:58')).toEqual(['SE90 bị giữ ở ga Đà Nẵng', 'SE90 held at Da Nang']);
+    expect(titles.get('14:02')).toEqual(['SE90 rời ga Đà Nẵng', 'SE90 leaves Da Nang']);
+    expect(titles.get('13:38')).toEqual(['SE17 dừng giữa đường', 'SE17 stops on the line']);
+    expect(titles.get('13:59')).toEqual(['SE17 chạy lại', 'SE17 moves again']);
+  });
+
+  it('gives one step to reports at the same instant', () => {
+    // At the site 13:21:39, so it stops as SE2 is held.
+    const sc = buildHaiVan(input(DATE, 'n1', [...trains, moved('SE17', 'SE91', -17)]));
+    expect(rowsOf(sc, 'SE91')[0]).toEqual(['stop', '13:21']);
+    const instants = sc.steps.map((x) => x.at.getTime());
+    expect(new Set(instants).size).toBe(instants.length);
+    expect(sc.steps.find((x) => hm(x.at) === '13:21')).toMatchObject({
+      titleVi: 'SE2 bị giữ ở ga Đà Nẵng; SE91 dừng giữa đường',
+      titleEn: 'SE2 held at Da Nang; SE91 stops on the line',
+    });
+  });
+});
+
 describe('buildHaiVan: notices', () => {
   const steps = noticesByStep(s);
   const label = (n: NoticeDto) => (n.trainCode ? `${n.kind} ${n.trainCode}` : `${n.kind} ${n.stage}`);
@@ -263,10 +356,12 @@ describe('buildHaiVan: notices', () => {
       ['incident_stage handling'],
       ['stopped SE2'],
       ['resume_estimate SE1', 'resume_estimate SE4', 'resume_estimate SE2'],
+      ['stopped SE17'],
       ['incident_stage reopened'],
       ['resumed SE1'],
       ['resumed SE4'],
       ['resumed SE2'],
+      ['resumed SE17'],
       [],
       ['incident_stage normal'],
     ]);
@@ -280,8 +375,10 @@ describe('buildHaiVan: notices', () => {
       ['incident_stage'],
       [],
       ['resume_estimate'],
+      [],
       ['incident_stage'],
       ['resumed'],
+      [],
       [],
       [],
       [],
@@ -290,7 +387,7 @@ describe('buildHaiVan: notices', () => {
     const se1 = steps.flatMap(forSE1);
     expect(se1.map((n) => n.titleVi)).toEqual([
       'SE1 chậm 10 phút',
-      'SE1 đang dừng giữa Huế và Đà Nẵng',
+      'SE1 đang dừng giữa Lăng Cô và Đà Nẵng',
       'Cây đổ chắn đường',
       'SE1 dự kiến chạy lại lúc 13:54',
       'Cây đổ chắn đường',

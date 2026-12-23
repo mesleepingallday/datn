@@ -68,8 +68,10 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
   });
 
   async function scenarioInput(serviceDate: LocalDate, nonce: string) {
-    const [trains, lines] = await Promise.all([listTrains(db, { source: 'thongnhat' }), listNetworkLines(db)]);
-    return { trains, line: lines.find((l) => l.id === MAIN_LINE_ID)?.stations ?? [], serviceDate, nonce };
+    const [trains, lines] = await Promise.all([listTrains(db), listNetworkLines(db)]);
+    const main = lines.find((l) => l.id === MAIN_LINE_ID);
+    if (!main) throw new Error(`No rail line ${MAIN_LINE_ID} in the database`);
+    return { trains: trains.filter((t) => t.lineId === MAIN_LINE_ID), line: main.stations, serviceDate, nonce };
   }
 
   /** Every distinct stored row instant, ascending. */
