@@ -87,8 +87,8 @@ function notice(over: Partial<NoticeDto> = {}): NoticeDto {
     bodyVi: 'Chậm 25 phút.',
     bodyEn: '25 min late.',
     expected: [
-      { stationCode: 'DNA', expectedAt: '2026-12-11T05:30:00.000Z' },
-      { stationCode: 'HUE', expectedAt: null },
+      { stationCode: 'DNA', expectedAt: '2026-12-11T05:30:00.000Z', expectedArriveAt: '2026-12-11T05:30:00.000Z', here: false },
+      { stationCode: 'HUE', expectedAt: null, expectedArriveAt: null, here: false },
     ],
     ...over,
   };
@@ -192,6 +192,17 @@ describe('alertFor', () => {
     expect(alertFor(notice(), hue, opts)?.body).toBe('Chậm 25 phút. Đến HUE chưa xác định');
     expect(alertFor(notice(), hue, { ...opts, lang: 'en' as const, t: tEn })?.body).toBe('25 min late. Arrival at HUE not yet known');
     expect(alertFor(notice(), [{ ...follows[0]!, toCode: undefined }], opts)?.body).toBe('Chậm 25 phút.');
+  });
+  it('tells the arrival, not the departure, and says when the train is there', () => {
+    const at = (over: Partial<NoticeDto['expected'][number]>) =>
+      notice({
+        expected: [{ stationCode: 'DNA', expectedAt: '2026-12-11T06:38:00.000Z', expectedArriveAt: '2026-12-11T05:44:00.000Z', here: false, ...over }],
+      });
+    expect(alertFor(at({}), follows, opts)?.body).toBe('Chậm 25 phút. Đến Đà Nẵng dự kiến 12:44');
+    expect(alertFor(at({ here: true }), follows, opts)?.body).toBe('Chậm 25 phút. Tàu đang ở ga Đà Nẵng');
+    expect(alertFor(at({ here: true }), follows, { ...opts, lang: 'en' as const, t: tEn })?.body).toBe('25 min late. The train is at Đà Nẵng');
+    // An older API sends one time only.
+    expect(alertFor(at({ expectedArriveAt: undefined, here: undefined }), follows, opts)?.body).toBe('Chậm 25 phút. Đến Đà Nẵng dự kiến 13:38');
   });
   it('ignores seen, stale, and unfollowed notices', () => {
     expect(alertFor(notice(), follows, { ...opts, seen: new Set(['n1']) })).toBeNull();

@@ -19,6 +19,7 @@ export const live = {
   scheduled: 'Theo lịch',
   unknown: 'Chưa xác định',
   arriveAt: 'Đến {{station}} dự kiến {{time}} (lịch {{scheduled}})',
+  trainAt: 'Tàu đang ở ga {{station}}',
   arriveAtUnknown: 'Đến {{station}} chưa xác định (lịch {{scheduled}})',
   estimate: 'Vị trí ước tính · cập nhật {{time}}',
   estimateNote: 'Vị trí ước tính theo lịch chạy tàu và các báo cáo vận hành',

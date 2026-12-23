@@ -647,6 +647,66 @@ describe('standing at a station', () => {
   });
 });
 
+/** The arrival at `code`: scheduled, then expected (or `≥ arriveNotBefore`), VN time. */
+const arrivalAt = (s: RunState, code: string) => {
+  const x = s.stops.find((e) => e.stationCode === code)!;
+  const time = x.expectedArriveAt ?? x.arriveNotBefore;
+  return [formatVnLocal(x.scheduledArriveAt).slice(11), `${x.expectedArriveAt ? '' : '≥ '}${time ? formatVnLocal(time).slice(11) : '?'}`];
+};
+
+describe('arrival at a stop', () => {
+  const departureAt = (s: RunState, code: string) => {
+    const x = s.stops.find((e) => e.stationCode === code)!;
+    return x.expectedAt && formatVnLocal(x.expectedAt).slice(11);
+  };
+
+  it('is expected at the published arrival, not at the departure, the delay included', () => {
+    const s = runState(dwell(), vn('2026-12-10 23:00'));
+    expect([arrivalAt(s, 'VIN'), departureAt(s, 'VIN')]).toEqual([['01:55', '01:55'], '02:00']);
+    const late = runState(dwell([delay('2026-12-10 22:00', 7)]), vn('2026-12-10 23:00'));
+    expect([arrivalAt(late, 'VIN'), departureAt(late, 'VIN')]).toEqual([['01:55', '02:02'], '02:07']);
+  });
+
+  it('follows the resume estimate of a stopped run, and has a lower bound without one', () => {
+    const at = vn('2026-12-10 23:10');
+    expect(arrivalAt(runState(dwell([stop('2026-12-10 23:00', null, '2026-12-10 23:30')]), at), 'VIN')).toEqual(['01:55', '02:25']);
+    expect(arrivalAt(runState(dwell([stop('2026-12-10 23:00')]), at), 'VIN')).toEqual(['01:55', '≥ 02:05']);
+  });
+
+  it('stays when the run arrived while it stands there, is held there and moves on', () => {
+    const events = [delay('2026-12-10 22:00', 7), stop('2026-12-11 02:04'), resume('2026-12-11 02:24')];
+    for (const at of ['02:03', '02:15', '02:26', '03:30']) {
+      expect(arrivalAt(runState(dwell(events), vn(`2026-12-11 ${at}`)), 'VIN')).toEqual(['01:55', '02:02']);
+    }
+    const held = runState(dwell(events), vn('2026-12-11 02:15')).stops.find((x) => x.stationCode === 'VIN');
+    expect(held).toMatchObject({ expectedAt: null, arriveNotBefore: null, notBefore: vn('2026-12-11 02:18') });
+    // The stops ahead slip with the hold.
+    expect(arrivalAt(runState(dwell(events), vn('2026-12-11 02:26')), 'HUE')).toEqual(['08:00', '08:27']);
+  });
+
+  it('is ahead again when a report puts the train back before the station', () => {
+    const s = runState(dwell([delay('2026-12-11 01:57', 20)]), vn('2026-12-11 01:58'));
+    expect(s.atStationCode).toBeNull();
+    expect(arrivalAt(s, 'VIN')).toEqual(['01:55', '02:15']);
+  });
+
+  it('equals the other times where no arrival is published, at the origin and at the terminus', () => {
+    const cases: [RunEvent[], string][] = [
+      [[], '2026-12-10 18:00'],
+      [[delay('2026-12-10 22:00', 7)], '2026-12-11 09:00'],
+      [[stop('2026-12-11 08:00')], '2026-12-11 08:30'], // held at Huế
+      [[stop('2026-12-10 18:50')], '2026-12-10 19:10'], // held at the origin
+      [[stop('2026-12-11 09:00', null, '2026-12-11 09:40')], '2026-12-11 09:10'],
+      [[], '2026-12-12 06:00'],
+    ];
+    for (const [events, at] of cases) {
+      for (const x of runState(se3(events), vn(at)).stops) {
+        expect([x.scheduledArriveAt, x.expectedArriveAt, x.arriveNotBefore]).toEqual([x.scheduledAt, x.expectedAt, x.notBefore]);
+      }
+    }
+  });
+});
+
 describe('motion', () => {
   it('heads for the arrival at the next stop, delay included', () => {
     expect(runState(dwell(), vn('2026-12-10 23:00')).motion).toEqual({ toKm: 319, toAt: vn('2026-12-11 01:55') });

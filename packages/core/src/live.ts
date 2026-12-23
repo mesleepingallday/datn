@@ -312,24 +312,36 @@ export function runState(input: RunInput, now: Date): RunState {
   const { km, toKm, until } = placeAt(stops, tau);
 
   const isLast = (i: number) => i === stops.length - 1;
+  /** The expected time of schedule time `at`, still ahead of the run. */
+  const ahead = (at: number): { expectedAt: number | null; notBefore: number | null } => {
+    if (!open) return { expectedAt: at + tl.d, notBefore: null };
+    if (resumeAt !== null) return { expectedAt: at + open.d0 + Math.max(0, resumeAt - open.from), notBefore: null };
+    return { expectedAt: null, notBefore: at + open.d0 + Math.max(0, t - open.from) };
+  };
   const estimates = stops.map((s, i): StopEstimate => {
     // A stop is passed once the run is strictly beyond it; the terminus once arrived.
     const passed = phase === 'arrived' || (phase !== 'not_started' && !isLast(i) && tau > s.t);
-    let expectedAt: number | null;
-    let notBefore: number | null = null;
-    if (passed) expectedAt = s.t + (crossedWith(tl.moves, s.t, isLast(i)) ?? delayMs);
-    else if (!open) expectedAt = s.t + tl.d;
-    else if (resumeAt !== null) expectedAt = s.t + open.d0 + Math.max(0, resumeAt - open.from);
-    else {
-      expectedAt = null;
-      notBefore = s.t + open.d0 + Math.max(0, t - open.from);
-    }
+    const { expectedAt, notBefore } = passed
+      ? { expectedAt: s.t + (crossedWith(tl.moves, s.t, isLast(i)) ?? delayMs), notBefore: null }
+      : ahead(s.t);
+    // One time for both at the origin and where no arrival is published.
+    const ownArrival = i > 0 && s.arr !== s.t;
+    // A run that got there has arrived: a hold at the station does not move its arrival.
+    const arrivedWith = ownArrival && phase !== 'not_started' ? crossedWith(tl.moves, s.arr, true) : null;
+    const arrival = !ownArrival
+      ? { expectedAt, notBefore }
+      : arrivedWith !== null
+        ? { expectedAt: s.arr + arrivedWith, notBefore: null }
+        : ahead(s.arr);
     return {
       stationCode: s.code,
       km: s.km,
       scheduledAt: new Date(s.t),
       expectedAt: expectedAt === null ? null : new Date(expectedAt),
       notBefore: notBefore === null ? null : new Date(notBefore),
+      scheduledArriveAt: new Date(ownArrival ? s.arr : s.t),
+      expectedArriveAt: arrival.expectedAt === null ? null : new Date(arrival.expectedAt),
+      arriveNotBefore: arrival.notBefore === null ? null : new Date(arrival.notBefore),
       delayMin: wholeMinutes((expectedAt ?? notBefore ?? s.t) - s.t),
       passed,
     };

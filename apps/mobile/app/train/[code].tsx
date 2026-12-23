@@ -20,7 +20,7 @@ import { Text } from '../../src/components/ui/text';
 import { bookingTrip } from '../../src/lib/booking';
 import { formatDate } from '../../src/lib/format';
 import { localName } from '../../src/lib/i18n';
-import { applyLive } from '../../src/lib/live-join';
+import { applyLive, stopTimesText } from '../../src/lib/live-join';
 import { unaskedDate, vnDayMonth, vnTime } from '../../src/lib/live-format';
 import { lineById } from '../../src/lib/network-lines';
 import { trainDays } from '../../src/lib/station-calls';
@@ -62,7 +62,7 @@ export default function TrainScreen() {
   const rows = useMemo(() => {
     if (!stops) return [];
     const base = timelineRows(stops, { from, to, expanded });
-    return applyLive(base, live, (time) => (time ? `${t('live.expected')} ${time}` : t('live.unknown')));
+    return applyLive(base, live, (times) => stopTimesText(t, times));
   }, [stops, from, to, expanded, live, t]);
   // The reading's time: the server clock when the data last changed.
   const updatedAt = useMemo(() => vnTime(serverNow().toISOString()), [live, serverNow]);

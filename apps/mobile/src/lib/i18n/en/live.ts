@@ -22,6 +22,7 @@ export const live: Translations = {
   scheduled: 'Scheduled',
   unknown: 'Not yet known',
   arriveAt: 'Expected at {{station}} {{time}} (scheduled {{scheduled}})',
+  trainAt: 'The train is at {{station}}',
   arriveAtUnknown: 'Arrival at {{station}} not yet known (scheduled {{scheduled}})',
   estimate: 'Estimated position · updated {{time}}',
   estimateNote: 'Position is estimated from the timetable and operations reports',

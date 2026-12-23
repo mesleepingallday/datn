@@ -3,8 +3,8 @@ import { router } from 'expo-router';
 import { ChevronRight, TriangleAlert } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { arrivalStop } from '../../lib/live-join';
-import { capitalize, placeLabel, runPlace, statusLabel, statusTone, vnTime } from '../../lib/live-format';
+import { arrivalText } from '../../lib/live-join';
+import { capitalize, placeLabel, runPlace, statusLabel, statusTone } from '../../lib/live-format';
 import { Icon } from '../ui/icon';
 import { Tap } from '../ui/tap';
 import { Text } from '../ui/text';
@@ -34,17 +34,9 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt, runDate = null }: Li
   const onLine = run.phase === 'running' || run.phase === 'stopped';
   const place = runPlace(run);
   const heading = place ? capitalize(placeLabel(t, place, nameOf)) : null;
-  const arrival = arrivalStop(run.stops, to);
+  const arrival = arrivalText(t, run, to, nameOf);
   const incident = run.incidents.find((i) => run.incidentIds.includes(i.id));
   const stoppedLate = run.status === 'stopped' && run.delayMin >= DELAYED_FROM_MIN;
-
-  let arrivalText: string | null = null;
-  if (arrival && run.phase !== 'arrived') {
-    const scheduled = vnTime(arrival.scheduledAt);
-    const when = arrival.expectedAt ? vnTime(arrival.expectedAt) : '';
-    const station = nameOf(arrival.stationCode);
-    arrivalText = when ? t('live.arriveAt', { station, time: when, scheduled }) : t('live.arriveAtUnknown', { station, scheduled });
-  }
 
   return (
     <View className="gap-4 rounded-card bg-surface p-4">
@@ -72,7 +64,7 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt, runDate = null }: Li
           {heading}
         </Text>
       ) : null}
-      {arrivalText ? <Text variant="body">{arrivalText}</Text> : null}
+      {arrival ? <Text variant="body">{arrival}</Text> : null}
       {incident ? (
         <Tap
           className="min-h-12 flex-row items-center gap-2 rounded-control bg-danger-soft px-3 py-2"

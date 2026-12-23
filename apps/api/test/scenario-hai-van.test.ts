@@ -365,6 +365,24 @@ describe('buildHaiVan: the other trains', () => {
   });
 });
 
+describe('SE24 at Đà Nẵng, where it stands from 12:44 to 13:38', () => {
+  const times = (code: string, now: Date) => {
+    const x = stateAt(code, now).stops.find((e) => e.stationCode === 'DNA')!;
+    return { arrive: [hm(x.scheduledArriveAt), hm(x.expectedArriveAt)], leave: [hm(x.scheduledAt), hm(x.expectedAt)] };
+  };
+
+  it('arrives at 12:44 before, while it stands and when it is held', () => {
+    expect(times('SE24', at(-30))).toEqual({ arrive: ['12:44', '12:44'], leave: ['13:38', '13:38'] });
+    expect(times('SE24', at(0))).toEqual({ arrive: ['12:44', '12:44'], leave: ['13:38', '13:38'] });
+    expect(times('SE24', at(50))).toEqual({ arrive: ['12:44', '12:44'], leave: ['13:38', '13:54'] }); // the reopening estimate
+    expect(times('SE24', at(80))).toEqual({ arrive: ['12:44', '12:44'], leave: ['13:38', '14:02'] });
+  });
+
+  it('SE1 has one time there, as before', () => {
+    expect(times('SE1', at(58))).toEqual({ arrive: ['13:29', '14:37'], leave: ['13:29', '14:37'] });
+  });
+});
+
 describe('buildHaiVan: notices', () => {
   const steps = noticesByStep(s);
   const label = (n: NoticeDto) => (n.trainCode ? `${n.kind} ${n.trainCode}` : `${n.kind} ${n.stage}`);

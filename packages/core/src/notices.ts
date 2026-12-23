@@ -186,7 +186,12 @@ function runNotices(item: FeedItem, run: RunRef, feed: FeedItem[], ctx: NoticeCo
       ...runText(decision, state, track?.incident, ctx),
       expected: state.stops
         .filter((s) => !s.passed)
-        .map((s) => ({ stationCode: s.stationCode, expectedAt: s.expectedAt?.toISOString() ?? null })),
+        .map((s) => ({
+          stationCode: s.stationCode,
+          expectedAt: s.expectedAt?.toISOString() ?? null,
+          expectedArriveAt: s.expectedArriveAt?.toISOString() ?? null,
+          here: s.stationCode === state.atStationCode,
+        })),
     },
   ];
 }
@@ -226,7 +231,7 @@ function placeOf(state: RunState, ctx: NoticeContext): Both {
 }
 
 /**
- * The expected departure, or the expected time at the next stop the run is not
+ * The expected departure, or the expected arrival at the next stop the run is not
  * at. Notices that use it come with a running run or a resume estimate, so the
  * time is known.
  */
@@ -236,8 +241,8 @@ function aheadOf(state: RunState, ctx: NoticeContext): Both | null {
     return at ? { vi: `Dự kiến khởi hành ${hhmm(at)}.`, en: `Expected to depart at ${hhmm(at)}.` } : null;
   }
   const stop = state.stops.find((s) => !s.passed && s.stationCode !== state.atStationCode);
-  if (!stop?.expectedAt) return null;
-  const at = hhmm(stop.expectedAt);
+  if (!stop?.expectedArriveAt) return null;
+  const at = hhmm(stop.expectedArriveAt);
   return {
     vi: `Dự kiến đến ${ctx.stationName(stop.stationCode, 'vi')} ${at}.`,
     en: `Expected at ${ctx.stationName(stop.stationCode, 'en')} ${at}.`,

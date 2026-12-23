@@ -100,6 +100,16 @@ export type StopEstimate = {
   expectedAt: Date | null;
   /** When `expectedAt` is null: the earliest the run can be there. */
   notBefore: Date | null;
+  /** Timetable arrival; `scheduledAt` at the origin and where no arrival is published. */
+  scheduledArriveAt: Date;
+  /**
+   * When the run got to this stop, or is expected to (null as for `expectedAt`).
+   * It stays once the run is there, however long it is held; where no arrival is
+   * published it is `expectedAt`.
+   */
+  expectedArriveAt: Date | null;
+  /** When `expectedArriveAt` is null: the earliest the run can arrive. */
+  arriveNotBefore: Date | null;
   /** Expected minus scheduled, in whole minutes (from `notBefore` when `expectedAt` is null). */
   delayMin: number;
   /** The run is strictly beyond this stop; the terminus counts once the run has arrived. */
@@ -162,6 +172,9 @@ export type StopEstimateDto = {
   scheduledAt: Iso;
   expectedAt: Iso | null;
   notBefore: Iso | null;
+  scheduledArriveAt: Iso;
+  expectedArriveAt: Iso | null;
+  arriveNotBefore: Iso | null;
   delayMin: number;
   passed: boolean;
 };
@@ -291,8 +304,11 @@ export type NoticeDto = {
   titleEn: string;
   bodyVi: string;
   bodyEn: string;
-  /** For run notices: the expected time at each stop not yet passed. */
-  expected: { stationCode: string; expectedAt: Iso | null }[];
+  /**
+   * For run notices: the expected times at each stop not yet passed (see
+   * `StopEstimate`). `here`: the train stands at this stop.
+   */
+  expected: { stationCode: string; expectedAt: Iso | null; expectedArriveAt: Iso | null; here: boolean }[];
 };
 
 /**

@@ -13,7 +13,7 @@ export type Alert = {
 
 export type AlertOpts = {
   lang: 'vi' | 'en';
-  /** i18n `t`, for the `notify.expectedAt` / `notify.expectedUnknown` lines. */
+  /** i18n `t`, for the `notify.here` / `expectedAt` / `expectedUnknown` lines. */
   t(key: string, params: Record<string, string>): string;
   seen: ReadonlySet<string>;
   now: Date;
@@ -38,10 +38,14 @@ export function alertFor(notice: NoticeDto, follows: readonly Follow[], opts: Al
     const exp = notice.expected.find((e) => e.stationCode === follow.toCode);
     if (exp) {
       const name = stationName(follow.toCode);
-      const time = exp.expectedAt ? vnTime(exp.expectedAt) : null;
-      const extra = time
-        ? t('notify.expectedAt', { station: name, time })
-        : t('notify.expectedUnknown', { station: name });
+      // An older API gives one time per stop, and no `here`.
+      const arriveAt = exp.expectedArriveAt ?? exp.expectedAt;
+      const time = arriveAt ? vnTime(arriveAt) : null;
+      const extra = exp.here
+        ? t('notify.here', { station: name })
+        : time
+          ? t('notify.expectedAt', { station: name, time })
+          : t('notify.expectedUnknown', { station: name });
       body = body ? `${body} ${extra}` : extra;
     }
   }

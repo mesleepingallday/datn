@@ -110,6 +110,9 @@ function stopDto(s: StopEstimate): StopEstimateDto {
     scheduledAt: s.scheduledAt.toISOString(),
     expectedAt: iso(s.expectedAt),
     notBefore: iso(s.notBefore),
+    scheduledArriveAt: s.scheduledArriveAt.toISOString(),
+    expectedArriveAt: iso(s.expectedArriveAt),
+    arriveNotBefore: iso(s.arriveNotBefore),
     delayMin: s.delayMin,
     passed: s.passed,
   };

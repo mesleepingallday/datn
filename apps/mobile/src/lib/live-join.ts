@@ -1,4 +1,5 @@
 import { runKey, type RunDetailDto, type RunSummaryDto, type StopEstimateDto } from '@vr/core';
+import type { TFunction } from 'i18next';
 import { runPlace, vnTime } from './live-format';
 import type { HereRow, Seg, StopRow, TimelineRow } from './timeline';
 
@@ -12,14 +13,61 @@ export function liveByRun(runs: readonly RunSummaryDto[]): Map<string, RunSummar
 }
 
 /**
+ * What a timeline row tells of its stop: the train is `here` (for a passenger who gets off), `one`
+ * expected time next to the row's one timetable time, `both` for a row with an arrival and a
+ * departure, or only the time it will `leave`. A null time cannot be estimated.
+ */
+export type StopTimes =
+  | { kind: 'here' }
+  | { kind: 'one'; time: string | null }
+  | { kind: 'both'; arrive: string; leave: string }
+  | { kind: 'leave'; time: string | null };
+
+export function stopTimesText(t: TFunction, x: StopTimes): string {
+  switch (x.kind) {
+    case 'here':
+      return t('train.atThisStation');
+    case 'one':
+      return x.time ? `${t('live.expected')} ${x.time}` : t('live.unknown');
+    case 'both':
+      return t('train.expectedBoth', { arrive: x.arrive, leave: x.leave });
+    case 'leave':
+      return x.time ? t('train.expectedLeave', { time: x.time }) : t('train.leaveUnknown');
+  }
+}
+
+const timeOrNull = (iso: string | null): string | null => (iso ? vnTime(iso) || null : null);
+
+/** The arrival times at a stop; an API from before they were given apart has one time per stop. */
+export function arrivalTimes(stop: StopEstimateDto): { scheduled: string; expected: string | null } {
+  return {
+    scheduled: vnTime(stop.scheduledArriveAt ?? stop.scheduledAt),
+    expected: timeOrNull(stop.expectedArriveAt ?? stop.expectedAt),
+  };
+}
+
+function stopTimes(row: StopRow, est: StopEstimateDto, here: boolean): StopTimes | null {
+  if (est.passed) return null;
+  if (row.role === 'alight' && here) return { kind: 'here' };
+  if (est.delayMin === 0 && est.expectedAt !== null) return null;
+  if (row.role === 'alight') return { kind: 'one', time: arrivalTimes(est).expected };
+  const leave = timeOrNull(est.expectedAt);
+  if (row.arrival === null) return { kind: 'one', time: leave };
+  if (here) return { kind: 'leave', time: leave };
+  if (leave === null) return { kind: 'one', time: null };
+  const arrive = timeOrNull(est.expectedArriveAt ?? null);
+  return arrive === null ? { kind: 'leave', time: leave } : { kind: 'both', arrive, leave };
+}
+
+/**
  * Fills the timeline's live slots from a run: `passed` for stops behind the train, `expected`
  * for stops ahead that run late (nothing when on time, so the list stays quiet), and a `here`
- * row where the train is between stops. `expectedLabel(null)` is the text for "cannot estimate".
+ * row where the train is between stops.
  */
 export function applyLive(
   rows: TimelineRow[],
   run: RunDetailDto | undefined,
-  expectedLabel: (time: string | null) => string,
+  expectedLabel: (times: StopTimes) => string,
 ): TimelineRow[] {
   if (!run) return rows;
   const byStation = new Map(run.stops.map((s) => [s.stationCode, s]));
@@ -28,9 +76,8 @@ export function applyLive(
     const est = byStation.get(row.stop.stationCode);
     if (!est) return row;
     const next: StopRow = { ...row, passed: est.passed };
-    if (!est.passed && (est.delayMin !== 0 || est.expectedAt === null)) {
-      next.expected = expectedLabel(est.expectedAt ? vnTime(est.expectedAt) || null : null);
-    }
+    const times = stopTimes(row, est, run.atStationCode === est.stationCode);
+    if (times) next.expected = expectedLabel(times);
     return next;
   });
 
@@ -49,4 +96,19 @@ export function applyLive(
 export function arrivalStop(stops: readonly StopEstimateDto[], to?: string): StopEstimateDto | null {
   if (stops.length === 0) return null;
   return (to ? stops.find((s) => s.stationCode === to) : undefined) ?? stops[stops.length - 1]!;
+}
+
+/** The line about the passenger's arrival (at `to`, else the terminus); null once the run has arrived. */
+export function arrivalText(
+  t: TFunction,
+  run: Pick<RunDetailDto, 'phase' | 'atStationCode' | 'stops'>,
+  to: string | undefined,
+  nameOf: (code: string) => string,
+): string | null {
+  const stop = arrivalStop(run.stops, to);
+  if (!stop || run.phase === 'arrived') return null;
+  const station = nameOf(stop.stationCode);
+  if (run.atStationCode === stop.stationCode) return t('live.trainAt', { station });
+  const { scheduled, expected } = arrivalTimes(stop);
+  return expected ? t('live.arriveAt', { station, time: expected, scheduled }) : t('live.arriveAtUnknown', { station, scheduled });
 }
