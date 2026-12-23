@@ -41,3 +41,5 @@ export type {
   TrainRunsDto,
 } from './live-types';
 export { DELAYED_FROM_MIN, INCIDENT_STAGES, kmLabel, parseRunKey, runKey } from './live-types';
+export type { FareClass, FaresDto, FareTrainDto, SeatPlace } from './fares';
+export { groupFares, seatPlace } from './fares';

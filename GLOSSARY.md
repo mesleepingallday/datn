@@ -32,6 +32,18 @@ _Avoid_: Station ID, abbreviation
 A link to the official VNR booking site for a journey. The app does not sell tickets.
 _Avoid_: Purchase link, checkout
 
+**Reference fare** (giá tham khảo):
+A base fare read from the official fare page for one train, leg and seat class. It carries the time it was fetched, excludes discounts and can change.
+_Avoid_: Price, final price
+
+**Preferred seat** (chỗ mong muốn):
+The seat class and kind of place a passenger would like, such as a lower berth in a four-berth compartment. It says nothing about availability, and it has no coach or seat number.
+_Avoid_: Selected seat, reserved seat
+
+**Hand-off** (chuyển sang dsvn.vn):
+The end of the booking flow: dsvn.vn opens inside the app with the passenger's details filled in. The passenger searches, chooses a seat and pays there.
+_Avoid_: Checkout, booking (in the app)
+
 ### Assistant
 
 **Assistant** (Trợ lý):

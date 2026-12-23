@@ -39,9 +39,16 @@ Station codes are the official Vietnam Railways codes (Ha Noi `HNO`, Sai Gon `SG
 | `GET /trains/:code` | `/trains/SE1` |
 | `GET /trains` | `/trains` (code and names of every train) |
 | `GET /search?from=&to=&date=` | `/search?from=HNO&to=SGO&date=2026-12-01` |
+| `GET /fares?from=&to=&date=` | `/fares?from=HNO&to=DNA&date=2027-01-15`, see [Fares](#fares) |
 | `POST /chat` | SSE stream, see [Assistant](#assistant) |
 
 `from`/`to` accept a code, a Vietnamese or English name, or an alias (`Saigon`, `TP HCM`, `Danang`), ignoring accents, case and spaces; an input matching several stations returns 400 `AMBIGUOUS_STATION` with `error.candidates`. `date` (YYYY-MM-DD) defaults to today in Vietnam time. Each journey has UTC instants (`departAt`/`arriveAt`) plus `boardingDate` and `departLocal`/`arriveLocal` in Vietnam time.
+
+## Fares
+
+`GET /fares` lists the trains of one boarding date with the lowest and highest fare of each seat class, in dong. It reads the JSON behind the official timetable and fare page, `https://k.vnticketonline.vn`. The fares are a reference: they do not include discounts, and they do not say whether seats are left.
+
+The server asks only that host, at most 2 calls at a time, and keeps each result for 6 hours. A date in the past or more than 180 days ahead has no trains. Set `FARES=off` in `apps/api/.env` to turn it off (`/fares` then answers 503 `FARES_OFF`).
 
 ## Live status
 

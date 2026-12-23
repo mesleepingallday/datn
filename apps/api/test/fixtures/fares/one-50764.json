@@ -1,0 +1,96 @@
+{
+ "Id": 50764,
+ "MacTau": "SP3",
+ "BangGiaVes": [
+  {
+   "LoaiCho": "AnLT1",
+   "TenLoaiCho": "Tầng 1, khoang có 4 giường",
+   "GiaVe": 510,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLT1M",
+   "TenLoaiCho": "Tầng 1, khoang có 4 giường",
+   "GiaVe": 545,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLT1Mv",
+   "TenLoaiCho": "Tầng 1, khoang có 4 giường",
+   "GiaVe": 585,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLT1v",
+   "TenLoaiCho": "Tầng 1, khoang có 4 giường",
+   "GiaVe": 550,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLT2",
+   "TenLoaiCho": "Tầng 2, khoang có 4 giường",
+   "GiaVe": 485,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLT2M",
+   "TenLoaiCho": "Tầng 2, khoang có 4 giường",
+   "GiaVe": 520,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLT2Mv",
+   "TenLoaiCho": "Tầng 2, khoang có 4 giường",
+   "GiaVe": 560,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLT2v",
+   "TenLoaiCho": "Tầng 2, khoang có 4 giường",
+   "GiaVe": 525,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLv2",
+   "TenLoaiCho": "Khoang có 2 giường",
+   "GiaVe": 1020,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLv2M",
+   "TenLoaiCho": "Khoang có 2 giường VIP",
+   "GiaVe": 1090,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "AnLvT1",
+   "TenLoaiCho": "Tầng 1, khoang có 4 giường",
+   "GiaVe": 1020,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "SlaAnLT1",
+   "TenLoaiCho": "Tầng 1, khoang có 4 giường",
+   "GiaVe": 810,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "SlaAnLT1v",
+   "TenLoaiCho": "Tầng 1, khoang có 4 giường",
+   "GiaVe": 830,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "SlaAnLT2",
+   "TenLoaiCho": "Tầng 2, khoang có 4 giường",
+   "GiaVe": 760,
+   "TempTicketID": 0
+  },
+  {
+   "LoaiCho": "SlaAnLT2v",
+   "TenLoaiCho": "Tầng 2, khoang có 4 giường",
+   "GiaVe": 780,
+   "TempTicketID": 0
+  }
+ ]
+}
