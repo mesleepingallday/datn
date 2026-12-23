@@ -1,5 +1,5 @@
 import { runKey, type RunDetailDto, type RunSummaryDto, type StopEstimateDto } from '@vr/core';
-import { vnTime } from './live-format';
+import { runPlace, vnTime } from './live-format';
 import type { HereRow, Seg, StopRow, TimelineRow } from './timeline';
 
 /**
@@ -35,12 +35,13 @@ export function applyLive(
   });
 
   if ((run.phase !== 'running' && run.phase !== 'stopped') || run.atStationCode !== null) return out;
+  const place = runPlace(run);
   const at = out.findIndex((r) => r.kind === 'stop' && !r.passed);
-  if (at === -1) return out;
+  if (at === -1 || !place) return out;
   const insertAt = out[at - 1]?.kind === 'day' ? at - 1 : at;
   const target = out[at] as StopRow;
   const seg: Seg = target.above === 'none' ? 'idle' : target.above;
-  const here: HereRow = { kind: 'here', key: 'here', km: run.km, seg };
+  const here: HereRow = { kind: 'here', key: 'here', place, seg };
   return [...out.slice(0, insertAt), here, ...out.slice(insertAt)];
 }
 

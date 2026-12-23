@@ -11,6 +11,8 @@ export const common: Translations = {
   approxTime: 'about {{time}}',
   routeLine: 'Departs {{dep}}, arrives {{arr}}, {{duration}}',
   dayDivider: 'Day {{day}}',
-  locator: '{{name}}, km {{km}} on the Hà Nội – Sài Gòn line',
+  locator: '{{name}}, km {{km}} on the {{line}} line',
+  locatorNoKm: '{{name}} on the {{line}} line',
+  pickLine: 'Choose a line',
   pickDate: 'Choose a date',
 };

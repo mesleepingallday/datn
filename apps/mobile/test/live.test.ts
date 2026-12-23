@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { ApiError, createApi } from '../src/lib/api';
 import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serializeFollows, type Follow } from '../src/lib/follows';
-import { delayText, statusLabel, minutesBetween, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
+import { capitalize, delayText, statusLabel, minutesBetween, placeLabel, runPlace, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
 import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
 import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/maplibre-style';
 import { createI18n } from '../src/lib/i18n';
@@ -51,8 +51,7 @@ describe('live api', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe('RUN_NOT_FOUND');
     const api = createApi(base, (async () => json(200, { line: [{ code: 'A' }], track: [[1, 2]] })) as typeof fetch);
-    await expect(api.networkWithTrack()).resolves.toEqual({ line: [{ code: 'A' }], track: [[1, 2]] });
-    await expect(api.network()).resolves.toEqual([{ code: 'A' }]);
+    await expect(api.network()).resolves.toMatchObject({ line: [{ code: 'A' }], track: [[1, 2]] });
   });
 });
 
@@ -212,6 +211,8 @@ describe('alertFor', () => {
     const a = alertFor(notice(), follows, opts)!;
     expect(alertHref(a)).toBe('/train/SE3?service=2026-12-10');
     expect(alertFromData(alertData(a))).toEqual({ trainCode: 'SE3', serviceDate: '2026-12-10' });
+    const hd = { trainCode: 'HĐ1', serviceDate: '2026-12-10' };
+    expect(alertFromData(alertData(hd))).toEqual(hd);
     expect(alertFromData({ trainCode: 'SE3', serviceDate: 'nope' })).toBeNull();
     expect(alertFromData(undefined)).toBeNull();
     expect(alertFromData({ trainCode: 'x/../y', serviceDate: '2026-12-10' })).toBeNull();
@@ -237,6 +238,36 @@ describe('live-format', () => {
     expect(vnTime('2026-12-11T03:52:00.000Z')).toBe('10:52');
     expect(vnDayMonth('2026-12-10')).toBe('10/12');
     expect(minutesBetween('2026-12-11T03:00:00.000Z', '2026-12-11T03:25:30.000Z')).toBe(26);
+  });
+});
+
+describe('runPlace', () => {
+  const run = (over: Partial<RunSummaryDto>) =>
+    ({ kmLabel: null, prev: { code: 'MMA', km: 10 }, next: { code: 'SKI', km: 62 }, atStationCode: null, ...over }) as RunSummaryDto;
+  const names: Record<string, string> = { MMA: 'Bình Thuận', SKI: 'Suối Kiết' };
+  const nameOf = (c: string) => names[c] ?? c;
+  const text = (over: Partial<RunSummaryDto>, lang: 'vi' | 'en' = 'vi') => {
+    const place = runPlace(run(over));
+    return place && placeLabel(createI18n(lang).t, place, nameOf);
+  };
+
+  it('is the km marker where the line has them', () => {
+    expect(text({ kmLabel: 'Km 765+200' })).toBe('Km 765+200');
+  });
+  it('is the section on a line without markers', () => {
+    expect(text({})).toBe('giữa Bình Thuận và Suối Kiết');
+    expect(text({}, 'en')).toBe('between Bình Thuận and Suối Kiết');
+  });
+  it('is the station when the train stands at one', () => {
+    expect(text({ atStationCode: 'MMA' })).toBe('tại ga Bình Thuận');
+    expect(text({ next: null })).toBe('tại ga Bình Thuận');
+  });
+  it('is nothing when the train cannot be placed', () => {
+    expect(text({ prev: null })).toBeNull();
+  });
+  it('starts a heading with a capital', () => {
+    expect(capitalize('giữa Bình Thuận và Suối Kiết')).toBe('Giữa Bình Thuận và Suối Kiết');
+    expect(capitalize('')).toBe('');
   });
 });
 

@@ -1,3 +1,4 @@
+import { normalizeTrainCode } from '@vr/core';
 import { ApiError, errorEnvelope } from './api';
 import { createSseParser } from './sse';
 
@@ -194,17 +195,17 @@ export function toRequest(state: ChatState, lang: ChatLang): ChatRequest {
 
 export type TrainSegment = { kind: 'text'; text: string } | { kind: 'train'; code: string; text: string };
 
-/** Splits text around known train codes ("SE1", "SE 1", "se1"); segment texts concatenate to the input. */
+/** Splits text around known train codes ("SE1", "SE 1", "se1", "HĐ1"); segment texts concatenate to the input. */
 export function splitTrainCodes(text: string, knownCodes: readonly string[]): TrainSegment[] {
-  const known = new Set(knownCodes.map((c) => c.toUpperCase()));
+  const known = new Set(knownCodes.map(normalizeTrainCode));
   const out: TrainSegment[] = [];
-  const word = /[A-Za-z0-9]/;
-  const re = /([A-Za-z]{1,3}) ?(\d{1,4})/g;
+  const word = /[A-Za-zĐđ0-9]/;
+  const re = /([A-Za-zĐđ]{1,3}) ?(\d{1,4})/g;
   let last = 0;
   for (const m of text.matchAll(re)) {
     const start = m.index;
     const end = start + m[0].length;
-    const code = `${m[1]}${m[2]}`.toUpperCase();
+    const code = normalizeTrainCode(`${m[1]}${m[2]}`);
     if (!known.has(code)) continue;
     if ((start > 0 && word.test(text[start - 1] as string)) || (end < text.length && word.test(text[end] as string))) {
       continue;

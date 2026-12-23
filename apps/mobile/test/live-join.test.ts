@@ -28,6 +28,9 @@ const run = (over: Partial<RunDetailDto>): RunDetailDto =>
     status: 'delayed',
     delayMin: 20,
     km: 150,
+    kmLabel: 'Km 150+000',
+    prev: { code: 'NDI', km: 87 },
+    next: { code: 'VIN', km: 319 },
     atStationCode: null,
     stops: [
       est('HNO', 0, true, 0, '2026-12-10T12:45:00.000Z'),
@@ -60,7 +63,12 @@ describe('applyLive', () => {
     expect(stops[3]!.expected).toBe('E ?');
     expect(stops[0]!.expected).toBeUndefined();
     const here = rows.find((r) => r.kind === 'here');
-    expect(here).toMatchObject({ km: 150 });
+    expect(here).toMatchObject({ place: { kind: 'km', label: 'Km 150+000' } });
+  });
+
+  it('places the here row by its section on a line without km markers', () => {
+    const rows = applyLive(timelineRows(STOPS), run({ kmLabel: null }), label);
+    expect(rows.find((r) => r.kind === 'here')).toMatchObject({ place: { kind: 'section', a: 'NDI', b: 'VIN' } });
   });
 
   it('shows no expected text for a stop that is on time', () => {

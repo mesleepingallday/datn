@@ -1,5 +1,6 @@
 export const train = {
   title: 'Chi tiết tàu',
+  line: 'Tuyến {{name}}',
   timetable: 'Lịch trình',
   station: 'Ga',
   arrive: 'Đến',
@@ -16,7 +17,7 @@ export const train = {
   before_other: '{{count}} ga trước',
   after_other: '{{count}} ga sau',
   collapse: 'Thu gọn',
-  here: 'Tàu đang ở đây · {{km}}',
+  here: 'Tàu đang ở đây · {{place}}',
   openStation: 'Mở ga {{name}}',
   bookingTitle: 'Đặt vé trên trang chính thức',
   bookingBody: 'Bạn sẽ hoàn tất đặt vé trên dsvn.vn: chọn {{from}} → {{to}}, ngày {{date}}, tàu {{code}}.',

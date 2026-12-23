@@ -71,7 +71,7 @@ export function alertData(a: Pick<Alert, 'trainCode' | 'serviceDate'>): Record<s
 export function alertFromData(data: unknown): AlertTarget | null {
   if (!data || typeof data !== 'object') return null;
   const { trainCode, serviceDate } = data as Record<string, unknown>;
-  if (typeof trainCode !== 'string' || !/^[A-Za-z0-9]{1,12}$/.test(trainCode)) return null;
+  if (typeof trainCode !== 'string' || !/^[A-Za-zĐđ0-9]{1,12}$/.test(trainCode)) return null;
   if (typeof serviceDate !== 'string' || !isValidLocalDate(serviceDate)) return null;
   return { trainCode, serviceDate };
 }

@@ -1,4 +1,4 @@
-import type { RunStatus } from '@vr/core';
+import type { RunStatus, RunSummaryDto } from '@vr/core';
 import type { TFunction } from 'i18next';
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'muted';
@@ -27,6 +27,38 @@ export function statusLabel(t: TFunction, status: RunStatus, delayMin = 0): stri
   return status === 'delayed'
     ? t('live.status.delayed', { count: Math.max(1, Math.round(delayMin)) })
     : t(`live.status.${status}`);
+}
+
+/** Where a run is, in the words a passenger can be shown: codes, to be named by `placeLabel`. */
+export type Place =
+  | { kind: 'km'; label: string }
+  | { kind: 'station'; code: string }
+  | { kind: 'section'; a: string; b: string };
+
+/** The km marker; on a line without markers the station or section instead. Null when neither is known. */
+export function runPlace(run: Pick<RunSummaryDto, 'kmLabel' | 'prev' | 'next' | 'atStationCode'>): Place | null {
+  if (run.kmLabel) return { kind: 'km', label: run.kmLabel };
+  if (run.atStationCode) return { kind: 'station', code: run.atStationCode };
+  if (!run.prev) return null;
+  // Past the last station there is no next one: the train has arrived there.
+  return run.next ? { kind: 'section', a: run.prev.code, b: run.next.code } : { kind: 'station', code: run.prev.code };
+}
+
+/** `Km 765+200`, "tại ga Bình Thuận" or "giữa Bình Thuận và Suối Kiết", for the middle of a sentence. */
+export function placeLabel(t: TFunction, place: Place, nameOf: (code: string) => string): string {
+  switch (place.kind) {
+    case 'km':
+      return place.label;
+    case 'station':
+      return t('live.atStation', { name: nameOf(place.code) });
+    case 'section':
+      return t('live.between', { a: nameOf(place.a), b: nameOf(place.b) });
+  }
+}
+
+/** The same text as a heading. */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 const VN_OFFSET_MS = 7 * 3_600_000;
