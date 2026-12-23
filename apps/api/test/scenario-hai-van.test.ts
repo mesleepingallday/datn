@@ -141,11 +141,11 @@ const forSE1 = (list: NoticeDto[]) => list.filter((n) => n.affected.some((a) => 
 // ------------------------------------------------------------ tests
 
 describe('buildHaiVan: rows and steps', () => {
-  it('targets SE1, SE4, SE2 and SE17 of the service date, with the epoch as scenario id', () => {
+  it('targets SE1, SE4, SE2, SE17 and SE24 of the service date, with the epoch as scenario id', () => {
     expect(s.id).toBe('hai-van');
     expect(s.epoch).toBe('hai-van-n1');
     expect(new Set(s.events.map((e) => `${e.trainCode}@${e.serviceDate}`))).toEqual(
-      new Set(['SE1@2026-12-11', 'SE4@2026-12-11', 'SE2@2026-12-11', 'SE17@2026-12-11']),
+      new Set(['SE1@2026-12-11', 'SE4@2026-12-11', 'SE2@2026-12-11', 'SE17@2026-12-11', 'SE24@2026-12-11']),
     );
     expect(incident).toMatchObject({ kind: 'fallen_tree', km: SITE_KM, kmEnd: null, placeVi: 'đèo Hải Vân', placeEn: 'Hải Vân pass', scenarioId: s.epoch });
     for (const e of s.events) expect(e.scenarioId).toBe(s.epoch);
@@ -170,9 +170,9 @@ describe('buildHaiVan: rows and steps', () => {
     );
     expect(s.steps.map((x) => x.at.getTime())).toEqual(instants);
     expect(s.steps.map((x) => hm(x.at))).toEqual([
-      '12:32', '12:54', '12:56', '13:06', '13:21', '13:24', '13:38', '13:50', '13:52', '13:54', '13:56', '13:59', '14:09', '14:24',
+      '12:32', '12:54', '12:56', '13:06', '13:21', '13:24', '13:38', '13:50', '13:52', '13:54', '13:56', '13:59', '14:02', '14:09', '14:24',
     ]);
-    expect(s.steps.map((x) => (x.at.getTime() - T0) / MIN)).toEqual([-22, 0, 2, 12, 27, 30, 44, 56, 58, 60, 62, 65, 75, 90]);
+    expect(s.steps.map((x) => (x.at.getTime() - T0) / MIN)).toEqual([-22, 0, 2, 12, 27, 30, 44, 56, 58, 60, 62, 65, 68, 75, 90]);
     for (const x of s.steps) expect(x.titleVi && x.titleEn).toBeTruthy();
     expect(vn(s.clockStart)).toBe('2026-12-12 12:29');
     expect(s.updates.map((u) => [u.stage, hm(u.at), hm(u.expectedClearAt)])).toEqual([
@@ -273,7 +273,7 @@ describe('buildHaiVan: the other trains', () => {
     );
   };
   const weekdays = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(DATE, d));
-  /** SE17 (southbound) or SE24 (northbound) with another code and its times moved by `min`. */
+  /** A train with another code and its times moved by `min`. */
   const moved = (from: string, code: string, min: number): Train => {
     const train = trainOf(from);
     const shift = (m: number | null) => (m === null ? null : m + min);
@@ -285,6 +285,24 @@ describe('buildHaiVan: the other trains', () => {
     const sc = buildHaiVan(input(date));
     expect(crossings(sc, trains, () => [])).toContain('SE17'); // on the timetable alone
     expect(crossings(sc, trains)).toEqual([]);
+  });
+
+  it.each(weekdays)('no run leaves its last stop before the site while the line is closed (SE1 of %s)', (date) => {
+    const sc = buildHaiVan(input(date));
+    const leaving = (events: (code: string, date: string) => RunEvent[]) =>
+      trains.flatMap((train) =>
+        candidateServiceDates(train, sc.incidents[0]!.announcedAt).flatMap((serviceDate) => {
+          const from = sc.incidents[0]!.announcedAt.getTime();
+          const run = { train, serviceDate, line, events: events(train.code, serviceDate) };
+          if (!timeAtKm(run, SITE_KM)) return [];
+          const { stops, direction } = runState(run, new Date(from + 90 * MIN));
+          const last = stops.filter((x) => (direction === 'south' ? x.km < SITE_KM : x.km > SITE_KM)).at(-1)!;
+          const after = (last.expectedAt!.getTime() - from) / MIN;
+          return after >= 0 && after < SITE_CLOSED_MIN ? [train.code] : [];
+        }),
+      );
+    expect(leaving(() => []).sort()).toEqual(['SE2', 'SE24']); // on the timetable alone
+    expect(leaving((code, d) => eventsOf(sc, code, d))).toEqual([]);
   });
 
   it('every run it stops moves again', () => {
@@ -303,9 +321,8 @@ describe('buildHaiVan: the other trains', () => {
     expect(stateAt('SE17', at(65))).toMatchObject({ phase: 'running', delayMin: 21 });
   });
 
-  it('leaves alone the runs that get there after the line reopens', () => {
-    expect(rowsOf(s, 'SE11')).toEqual([]); // 14:00
-    expect(rowsOf(s, 'SE24')).toEqual([]); // 14:25
+  it('leaves alone a run already past its last stop that gets there after the line reopens', () => {
+    expect(rowsOf(s, 'SE11')).toEqual([]); // left Huế 11:31, at the site 14:00
   });
 
   it('gives SE1, SE4 and SE2 the rows and notices they have without the others', () => {
@@ -319,16 +336,20 @@ describe('buildHaiVan: the other trains', () => {
     expect(own(s).map(bare)).toEqual(own(alone).map(bare));
   });
 
-  it('holds a run at its last stop before the site when it is due out after T0, the queue 3 minutes apart', () => {
-    // Due out of Đà Nẵng 12:58 and at the site 13:45, after SE17.
-    const sc = buildHaiVan(input(DATE, 'n1', [moved('SE24', 'SE90', -40), ...trains]));
+  it.each(weekdays)('holds SE24 at Đà Nẵng from its departure, then lets it go after SE17 (SE1 of %s)', (date) => {
+    const sc = buildHaiVan(input(date));
     expect(rowsOf(sc, 'SE17')).toEqual([['stop', '13:38'], ['resume', '13:59']]);
-    expect(rowsOf(sc, 'SE90')).toEqual([['stop', '12:58'], ['resume', '14:02']]);
+    expect(rowsOf(sc, 'SE24')).toEqual([['stop', '13:38'], ['resume', '14:02']]);
+    const from = sc.incidents[0]!.announcedAt.getTime();
+    expect(stateAt('SE24', new Date(from + 50 * MIN), sc)).toMatchObject({ phase: 'stopped', atStationCode: 'DNA', delayMin: 6 });
+    expect(stateAt('SE24', new Date(from + 68 * MIN), sc)).toMatchObject({ phase: 'running', delayMin: 24 });
     const titles = new Map(sc.steps.map((x) => [hm(x.at), [x.titleVi, x.titleEn]]));
-    expect(titles.get('12:58')).toEqual(['SE90 bị giữ ở ga Đà Nẵng', 'SE90 held at Da Nang']);
-    expect(titles.get('14:02')).toEqual(['SE90 rời ga Đà Nẵng', 'SE90 leaves Da Nang']);
-    expect(titles.get('13:38')).toEqual(['SE17 dừng giữa đường', 'SE17 stops on the line']);
+    expect(titles.get('13:38')).toEqual([
+      'SE17 dừng giữa đường; SE24 bị giữ ở ga Đà Nẵng',
+      'SE17 stops on the line; SE24 held at Da Nang',
+    ]);
     expect(titles.get('13:59')).toEqual(['SE17 chạy lại', 'SE17 moves again']);
+    expect(titles.get('14:02')).toEqual(['SE24 rời ga Đà Nẵng', 'SE24 leaves Da Nang']);
   });
 
   it('gives one step to reports at the same instant', () => {
@@ -356,12 +377,13 @@ describe('buildHaiVan: notices', () => {
       ['incident_stage handling'],
       ['stopped SE2'],
       ['resume_estimate SE1', 'resume_estimate SE4', 'resume_estimate SE2'],
-      ['stopped SE17'],
+      ['stopped SE17', 'stopped SE24'],
       ['incident_stage reopened'],
       ['resumed SE1'],
       ['resumed SE4'],
       ['resumed SE2'],
       ['resumed SE17'],
+      ['resumed SE24'],
       [],
       ['incident_stage normal'],
     ]);
@@ -378,6 +400,7 @@ describe('buildHaiVan: notices', () => {
       [],
       ['incident_stage'],
       ['resumed'],
+      [],
       [],
       [],
       [],

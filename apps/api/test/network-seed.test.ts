@@ -152,10 +152,10 @@ it('runs the demo scenario with the network trains it stops, whatever a synced t
   const three = await start(alone);
   expect(three.codes).toEqual(['SE1', 'SE2', 'SE4']);
   const expected = await start(await networkDb());
-  expect(expected.codes).toEqual(['SE1', 'SE17', 'SE2', 'SE4']);
+  expect(expected.codes).toEqual(['SE1', 'SE17', 'SE2', 'SE24', 'SE4']);
   expect(expected.incidents).toEqual(three.incidents);
-  expect(expected.steps.filter((s: any) => !s.titleEn.startsWith('SE17 '))).toEqual(three.steps);
-  expect(expected.steps).toHaveLength(three.steps.length + 2);
+  expect(expected.steps.filter((s: any) => !/^SE(17|24) /.test(s.titleEn))).toEqual(three.steps);
+  expect(expected.steps).toHaveLength(three.steps.length + 3);
 
   const se2 = trains.find((t) => t.code === 'SE2')!;
   const SE22 = { ...se2, code: 'SE22', stops: se2.stops.slice(0, se2.stops.findIndex((s) => s.stationCode === 'DNA') + 1) };

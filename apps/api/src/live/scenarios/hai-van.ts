@@ -1,7 +1,7 @@
 /**
  * The Hải Vân scenario (ADR-0003): heavy rain, then a fallen tree on the Hải Vân
  * pass stops SE1, two northbound trains and every other train that would get
- * there before the line reopens. Pure and deterministic: it turns
+ * there, or leave its last stop before it, while the line is closed. Pure and deterministic: it turns
  * SE1's service date into the exact feed rows, fitted to the timetable with the
  * live engine.
  *
@@ -16,18 +16,20 @@
  *   +12   13:06  being handled, reopening expected 13:39
  *   +27   13:21  SE2 held at Đà Nẵng at its departure
  *   +30   13:24  estimate pushed back 15 min, to 13:54
- *   +44   13:38  SE17 (left Huế 11:05) stops on the line north of the tree
+ *   +44   13:38  SE17 (left Huế 11:05) stops on the line north of the tree;
+ *                SE24 held at Đà Nẵng at its departure
  *   +56   13:50  line reopened
  *   +58   13:52  SE1 moves again (68 min late)
  *   +60   13:54  SE4 moves again
  *   +62   13:56  SE2 leaves Đà Nẵng
  *   +65   13:59  SE17 moves again
+ *   +68   14:02  SE24 leaves Đà Nẵng
  *   +75   14:09  SE1 reported 63 min late: below the 10-min notice gate
  *   +90   14:24  normal operations
  *
- * SE1, SE4 and SE2 are scripted; the others (SE17 above) come from the
- * timetable, see `queueAtSite`. SE11 (at the site 14:00) and SE24 (14:25) get
- * there after the line reopens, so they are left alone.
+ * SE1, SE4 and SE2 are scripted; the others (SE17 and SE24 above) come
+ * from the timetable, see `queueAtSite`. SE11 left Huế before T0 and gets to the
+ * site at 14:00, after the line reopens, so it is left alone.
  */
 import {
   addDays,
@@ -124,10 +126,11 @@ function leaving(trains: Train[], code: string, station: string, day: LocalDate)
 type Held = Run & { reachAt: Date; stopAt: Date; station: NetworkStation | null };
 
 /**
- * The runs due at the site from `from` to `until` on the timetable, in that
- * order, except the `scripted` ones. One due out of its last stop before the
- * site at or after `from` is held there; the others stop on the line at the
- * last whole minute before the site.
+ * The runs the line closed from `from` to `until` holds, except the `scripted`
+ * ones, in the order they would pass the site on the timetable. One due out of
+ * its last stop before the site in that time is held there, even if it would
+ * get to the site later; one already past that stop and due at the site in that
+ * time stops on the line at the last whole minute before it.
  */
 function queueAtSite(trains: Train[], line: NetworkStation[], from: Date, until: Date, scripted: Run[]): Held[] {
   const stationOf = new Map(line.map((s) => [s.code, s]));
@@ -137,12 +140,13 @@ function queueAtSite(trains: Train[], line: NetworkStation[], from: Date, until:
     for (const serviceDate of candidateServiceDates(train, from)) {
       if (isScripted(train, serviceDate)) continue;
       const reachAt = timeAtKm({ train, serviceDate, line, events: [] }, SITE_KM);
-      if (!reachAt || reachAt < from || reachAt > until) continue;
+      if (!reachAt || reachAt < from) continue;
       const lastOut = train.stops
         .flatMap((s) => (s.depMin === null ? [] : [{ code: s.stationCode, at: toInstant(serviceDate, s.dayOffset, s.depMin) }]))
         .filter((s) => s.at < reachAt)
         .at(-1);
-      const station = lastOut && lastOut.at >= from ? (stationOf.get(lastOut.code) ?? null) : null;
+      const station = lastOut && lastOut.at >= from && lastOut.at < until ? (stationOf.get(lastOut.code) ?? null) : null;
+      if (!station && reachAt > until) continue;
       const minuteBefore = (Math.ceil(reachAt.getTime() / MIN) - 1) * MIN;
       const stopAt = lastOut && station ? lastOut.at : new Date(Math.max(from.getTime(), minuteBefore));
       held.push({ train, serviceDate, reachAt, stopAt, station });
