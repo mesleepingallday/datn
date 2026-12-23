@@ -54,6 +54,7 @@ import {
 } from '@vr/db';
 import type { DemoClock } from '../clock';
 import { normalizeTrainCode, type ServiceResult } from '../services';
+import { placeableTrains } from './placeable';
 
 export type LiveServiceOptions = {
   /** The single time source of every read. */
@@ -66,6 +67,7 @@ export type LiveServiceOptions = {
 type Line = NetworkLine & { track: LinePoint[] };
 
 type Statics = {
+  /** Those that can be placed on their line (`placeableTrains`). */
   trains: Train[];
   byCode: Map<string, Train>;
   lines: Map<string, Line>;
@@ -133,11 +135,12 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
   function loadStatics(): Promise<Statics> {
     if (statics) return statics;
     const loading = (async () => {
-      const [trains, synced, all] = await Promise.all([
+      const [stored, synced, all] = await Promise.all([
         listTrains(db),
         listTrains(db, { source: 'thongnhat' }),
         listNetworkLines(db),
       ]);
+      const trains = placeableTrains(stored, all);
       const lines = new Map(all.map((line): [string, Line] => [line.id, { ...line, stations: servedBy(trains, line) }]));
       const main = lines.get(MAIN_LINE_ID);
       if (!main) throw new Error(`No rail line ${MAIN_LINE_ID} in the database`);
