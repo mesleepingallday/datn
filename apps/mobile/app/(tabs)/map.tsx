@@ -191,7 +191,7 @@ export default function MapScreen() {
       {segmented}
       <View className="flex-1">
         {view === 'map' ? (
-          // Its own stacking context, so leaflet's high z-index panes stay under the sheet.
+          // Its own stacking context, so the map's controls stay under the sheet.
           <View className="flex-1" style={{ zIndex: 0 }}>
             <NetworkMap
               line={markers}

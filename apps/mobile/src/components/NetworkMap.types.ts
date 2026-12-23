@@ -3,8 +3,8 @@ import type { Lang } from '../lib/i18n';
 import type { Region } from '../lib/map-geometry';
 
 /**
- * Props shared by NetworkMap.native.tsx (MapLibre) and NetworkMap.web.tsx (leaflet). Colours come
- * from the theme inside each implementation, not from props.
+ * Props shared by NetworkMap.native.tsx (MapLibre React Native) and NetworkMap.web.tsx (MapLibre
+ * GL JS). What they draw comes from lib/map; colours come from the theme, not from props.
  *
  * The live layers are optional props, so callers without live data keep compiling.
  */

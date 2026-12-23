@@ -5,7 +5,7 @@ import { ApiError, createApi } from '../src/lib/api';
 import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serializeFollows, type Follow } from '../src/lib/follows';
 import { capitalize, delayText, statusLabel, minutesBetween, placeLabel, runPlace, unaskedDate, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
 import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
-import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/maplibre-style';
+import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/map/geojson';
 import { createI18n } from '../src/lib/i18n';
 import { alertData, alertFor, alertFromData, alertHref } from '../src/lib/notify';
 

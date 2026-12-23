@@ -11,6 +11,11 @@ export const map = {
   trainDetails: 'Xem chuyến tàu',
   incidentDetails: 'Xem sự cố',
   clearSelection: 'Bỏ chọn',
-  osmCredit: '© OpenStreetMap, dữ liệu theo giấy phép ODbL',
+  base: 'Nền',
+  baseLabel: 'Nền bản đồ',
+  baseSatellite: 'Vệ tinh',
+  baseStreet: 'Đường phố',
+  zoomIn: 'Phóng to',
+  zoomOut: 'Thu nhỏ',
   closeStation: 'Bỏ chọn ga',
 } as const;

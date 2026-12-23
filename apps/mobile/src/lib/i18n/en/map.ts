@@ -13,6 +13,11 @@ export const map: Translations = {
   trainDetails: 'Train details',
   incidentDetails: 'Incident details',
   clearSelection: 'Clear selection',
-  osmCredit: '© OpenStreetMap contributors, ODbL',
+  base: 'Base',
+  baseLabel: 'Base map',
+  baseSatellite: 'Satellite',
+  baseStreet: 'Street',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
   closeStation: 'Clear selection',
 };

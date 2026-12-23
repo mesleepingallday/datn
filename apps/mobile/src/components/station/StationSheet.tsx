@@ -45,7 +45,7 @@ function StationSheet({ station, showKm, onClose, placement }: StationSheetProps
     <View
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       className={cn('gap-4 bg-surface p-5', placement === 'sheet' ? 'rounded-t-sheet' : 'rounded-card')}
-      // Shadows are style-only; zIndex keeps it above the leaflet panes on web.
+      // Shadows are style-only; zIndex keeps it above the map on web.
       style={[shadow, { backgroundColor: colors.surface, zIndex: 1000 }]}
       accessibilityLabel={name}
     >

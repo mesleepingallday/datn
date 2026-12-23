@@ -1,146 +1,154 @@
-import 'leaflet/dist/leaflet.css';
-import type { LatLngBoundsExpression } from 'leaflet';
-import { useEffect } from 'react';
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvent, ZoomControl } from 'react-leaflet';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import {
+  getVersion,
+  GPUInitializationError,
+  Map as GlMap,
+  setWorkerUrl,
+  type GeoJSONSource,
+  type PointLike,
+  type StyleSpecification,
+} from 'maplibre-gl';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 import { useTheme } from '../design/theme';
-import { runKey } from '@vr/core';
-import { localName } from '../lib/i18n';
-import { statusTone } from '../lib/live-format';
-import { incidentFill, toneFill, trackCoordinates } from '../lib/map-live';
-import type { Region } from '../lib/map-geometry';
-import { DARK_RASTER_PAINT } from '../lib/maplibre-style';
-import { resolveTiles } from '../lib/tiles';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { boundsFor } from '../lib/map-geometry';
+import { withApp } from '../lib/map/app-layers';
+import { APP_SOURCES, type AppData } from '../lib/map/geojson';
+import { nearestHit } from '../lib/map/hit';
+import { MapControls } from './map/MapControls';
+import { MapCredits } from './map/MapCredits';
+import { useMapLayers } from './map/useMapLayers';
+import { Text } from './ui/text';
 import type { NetworkMapProps } from './NetworkMap.types';
 
-// Read once at build time; Expo inlines EXPO_PUBLIC_* only for static `process.env.NAME` access.
-const tiles = resolveTiles(process.env.EXPO_PUBLIC_TILE_URL, process.env.EXPO_PUBLIC_TILE_ATTRIBUTION);
+// Metro cannot bundle the worker; metro.config.cjs copies it to public/.
+setWorkerUrl(`${process.env.EXPO_BASE_URL ?? ''}/maplibre-gl-worker.mjs?v=${getVersion()}`);
 
-// The same dimming as the native dark raster paint, as a CSS filter on the tile images.
-const DARK_TILE_FILTER = `brightness(${DARK_RASTER_PAINT['raster-brightness-max']}) saturate(${1 + DARK_RASTER_PAINT['raster-saturation']})`;
+/** Imagery is stretched past its last level; closer than this there is nothing more to see. */
+const MAX_ZOOM = 18;
+const PRESSABLE = ['app-train-dots', 'app-incident-pins', 'app-station-dots', 'app-station-labels'];
 
-function boundsOf(r: Region): LatLngBoundsExpression {
-  return [
-    [r.latitude - r.latitudeDelta / 2, r.longitude - r.longitudeDelta / 2],
-    [r.latitude + r.latitudeDelta / 2, r.longitude + r.longitudeDelta / 2],
-  ];
+/** How far from a dot a press still counts: a 44 px target for fingers, close for a mouse. */
+const reach = () => (window.matchMedia('(pointer: coarse)').matches ? 22 : 4);
+
+function hitAt(map: GlMap, point: { x: number; y: number }) {
+  const r = reach();
+  const box: [PointLike, PointLike] = [[point.x - r, point.y - r], [point.x + r, point.y + r]];
+  // None of them exist for a moment while the base map changes.
+  const layers = PRESSABLE.filter((id) => map.getLayer(id));
+  if (layers.length === 0) return undefined;
+  const hits = map.queryRenderedFeatures(box, { layers }).flatMap((f) => {
+    if (f.geometry.type !== 'Point') return [];
+    const { x, y } = map.project(f.geometry.coordinates as [number, number]);
+    return [{ x, y, source: f.source, properties: f.properties }];
+  });
+  return nearestHit(point, hits);
 }
 
-/** MapContainer props are fixed after mount, so later region changes (a new object each time) are applied here. */
-function FitRegion({ region }: { region: Region }) {
-  const map = useMap();
-  useEffect(() => {
-    map.fitBounds(boundsOf(region));
-  }, [map, region]);
-  return null;
+function push(map: GlMap, id: keyof AppData, data: AppData) {
+  // A source is missing while a new style loads; `style.load` pushes everything again.
+  map.getSource<GeoJSONSource>(id)?.setData(data[id]).catch(() => {});
 }
 
-/** Dims the tile pane in dark mode (TileLayer takes no style of its own). */
-function TileTone({ dark }: { dark: boolean }) {
-  const map = useMap();
-  useEffect(() => {
-    const pane = map.getPane('tilePane');
-    if (pane) pane.style.filter = dark ? DARK_TILE_FILTER : '';
-  }, [map, dark]);
-  return null;
-}
-
-/**
- * Leaflet's zoom buttons and attribution are white by default; give them the theme's surface and
- * ink so they do not glare on the dark map. Scoped to this map's container.
- */
-function ControlTone() {
-  const map = useMap();
+export default function NetworkMap(props: NetworkMapProps) {
+  const { region } = props;
+  const { t } = useTranslation();
   const { colors } = useTheme();
+  const { base, setBase, style, layers, credits, data } = useMapLayers(props);
+  const animate = !useReduceMotion();
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<GlMap | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  // What the map's own listeners need, always the latest.
+  const latest = useRef({ props, data, animate });
+  useLayoutEffect(() => {
+    latest.current = { props, data, animate };
+  });
+
+  // The style and region the map already shows, so the effects below skip their first run.
+  const shown = useRef({ style, layers, region });
   useEffect(() => {
-    const el = map.getContainer();
-    const style = document.createElement('style');
-    el.dataset.vrMap = '1';
-    style.textContent = `
-      [data-vr-map] .leaflet-bar { border-color: ${colors.hairline}; }
-      [data-vr-map] .leaflet-bar a { background: ${colors.surface}; color: ${colors.ink}; border-bottom-color: ${colors.hairline}; }
-      [data-vr-map] .leaflet-bar a:hover { background: ${colors.surface2}; }
-      [data-vr-map] .leaflet-control-attribution { background: ${colors.surface}cc; color: ${colors.ink2}; }
-      [data-vr-map] .leaflet-control-attribution a { color: ${colors.go}; }
-    `;
-    document.head.appendChild(style);
-    return () => style.remove();
-  }, [map, colors]);
-  return null;
-}
+    let m: GlMap;
+    try {
+      m = new GlMap({
+        container: box.current!,
+        style: withApp(shown.current.style, latest.current.data, shown.current.layers) as StyleSpecification,
+        bounds: boundsFor(shown.current.region),
+        maxZoom: MAX_ZOOM,
+        attributionControl: false,
+        dragRotate: false,
+        touchPitch: false,
+        locale: { 'Map.Title': t('map.title') },
+      });
+    } catch (e) {
+      if (!(e instanceof GPUInitializationError)) throw e;
+      setFailed(true);
+      return;
+    }
+    map.current = m;
+    m.touchZoomRotate.disableRotation();
+    m.keyboard.disableRotation();
+    m.on('style.load', () => {
+      for (const id of Object.values(APP_SOURCES)) push(m, id, latest.current.data);
+    });
+    m.on('click', (e) => {
+      const { onSelect, onSelectTrain, onSelectIncident } = latest.current.props;
+      const hit = hitAt(m, e.point);
+      if (!hit) onSelect(null);
+      else if (hit.source === APP_SOURCES.trains) onSelectTrain?.(String(hit.properties.key));
+      else if (hit.source === APP_SOURCES.incidents) onSelectIncident?.(String(hit.properties.id));
+      else onSelect(String(hit.properties.code));
+    });
+    m.on('mousemove', (e) => {
+      m.getCanvas().style.cursor = hitAt(m, e.point) ? 'pointer' : '';
+    });
+    return () => {
+      map.current = null;
+      m.remove();
+    };
+    // Once: later changes reach the map through the effects below.
+  }, []);
 
-function MapClick({ onClick }: { onClick: () => void }) {
-  useMapEvent('click', onClick);
-  return null;
-}
+  // A new base map, scheme or language: the camera stays, and the new style carries the app's layers.
+  useEffect(() => {
+    if (shown.current.style === style && shown.current.layers === layers) return;
+    shown.current = { ...shown.current, style, layers };
+    map.current?.setStyle(withApp(style, latest.current.data, layers) as StyleSpecification, { diff: false });
+  }, [style, layers]);
 
-export default function NetworkMap({
-  line,
-  region,
-  selectedCode,
-  onSelect,
-  lang,
-  track,
-  trains = [],
-  incidents = [],
-  selectedTrainKey = null,
-  selectedIncidentId = null,
-  onSelectTrain,
-  onSelectIncident,
-}: NetworkMapProps) {
-  const { colors, scheme } = useTheme();
+  // One effect per source, so a train that moves does not send the stations again.
+  const pushed = useRef(data);
+  useEffect(() => {
+    const before = pushed.current;
+    pushed.current = data;
+    if (!map.current) return;
+    for (const id of Object.values(APP_SOURCES)) if (before[id] !== data[id]) push(map.current, id, data);
+  }, [data]);
+
+  useEffect(() => {
+    if (shown.current.region === region) return;
+    shown.current = { ...shown.current, region };
+    map.current?.fitBounds(boundsFor(region), { animate: latest.current.animate, duration: 800 });
+  }, [region]);
+
+  if (failed)
+    return (
+      <View className="flex-1 items-center justify-center p-6">
+        <Text className="text-center text-ink-2">{t('map.unavailable')}</Text>
+      </View>
+    );
   return (
-    <MapContainer bounds={boundsOf(region)} zoomControl={false} style={{ height: '100%', width: '100%', backgroundColor: colors.canvas }}>
-      <TileLayer url={tiles.url} attribution={tiles.attribution} />
-      {/* Top right: the selected-station panel sits at the top left on wide web. */}
-      <ZoomControl position="topright" />
-      <TileTone dark={scheme === 'dark'} />
-      <ControlTone />
-      <FitRegion region={region} />
-      <MapClick onClick={() => onSelect(null)} />
-      <Polyline positions={trackCoordinates(track, line).map(([lng, lat]): [number, number] => [lat, lng])} pathOptions={{ color: colors.go, weight: 4 }} />
-      {line.map((s) => {
-        const selected = s.code === selectedCode;
-        return (
-          <CircleMarker
-            key={s.code}
-            center={[s.lat, s.lng]}
-            radius={selected ? 10 : 6}
-            bubblingMouseEvents={false}
-            pathOptions={{
-              color: selected ? colors.surface : colors.go,
-              fillColor: selected ? colors.go : colors.surface,
-              fillOpacity: 1,
-              weight: selected ? 3 : 2,
-            }}
-            eventHandlers={{ click: () => onSelect(s.code) }}
-          >
-            <Tooltip>{localName(s, lang)}</Tooltip>
-          </CircleMarker>
-        );
-      })}
-      {incidents.map((i) => (
-        <CircleMarker
-          key={i.id}
-          center={[i.lat, i.lng]}
-          radius={i.id === selectedIncidentId ? 13 : 10}
-          bubblingMouseEvents={false}
-          pathOptions={{ color: colors.surface, fillColor: incidentFill(colors), fillOpacity: 1, weight: 3 }}
-          eventHandlers={{ click: () => onSelectIncident?.(i.id) }}
-        />
-      ))}
-      {trains.map((r) => {
-        const key = runKey(r.trainCode, r.serviceDate);
-        return (
-          <CircleMarker
-            key={key}
-            center={[r.lat, r.lng]}
-            radius={key === selectedTrainKey ? 11 : 8}
-            bubblingMouseEvents={false}
-            pathOptions={{ color: colors.surface, fillColor: toneFill(statusTone(r.status), colors), fillOpacity: 1, weight: 3 }}
-            eventHandlers={{ click: () => onSelectTrain?.(key) }}
-          />
-        );
-      })}
-    </MapContainer>
+    <View className="flex-1">
+      <div ref={box} style={{ position: 'absolute', inset: 0, backgroundColor: colors.canvas }} />
+      <MapCredits credits={credits} />
+      <MapControls
+        base={base}
+        onBase={setBase}
+        onZoom={(by) => map.current?.zoomTo(map.current.getZoom() + by, { animate: animate })}
+      />
+    </View>
   );
 }
