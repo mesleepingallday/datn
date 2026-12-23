@@ -230,13 +230,29 @@ function incidentBrief(i: IncidentSummaryDto, name: NameOf) {
   };
 }
 
-const stopBrief = (s: StopEstimateDto, name: NameOf) => ({
-  station: name(s.stationCode),
-  scheduled: vnTime(s.scheduledAt),
-  expected: vnTime(s.expectedAt),
-  ...(s.expectedAt === null && s.notBefore !== null && { notBefore: vnTime(s.notBefore) }),
-  delayMin: s.delayMin,
+const forecast = (scheduled: string, expected: string | null, notBefore: string | null) => ({
+  scheduled: vnTime(scheduled),
+  expected: vnTime(expected),
+  ...(expected === null && notBefore !== null && { notBefore: vnTime(notBefore) }),
 });
+
+/** `here`: the train stands at this stop. */
+function stopBrief(s: StopEstimateDto, here: boolean, name: NameOf) {
+  const departure = forecast(s.scheduledAt, s.expectedAt, s.notBefore);
+  return {
+    station: name(s.stationCode),
+    ...(here && { trainIsHere: true }),
+    ...(s.scheduledArriveAt === s.scheduledAt
+      ? departure // one published time
+      : {
+          arrival: here
+            ? { scheduled: vnTime(s.scheduledArriveAt), arrived: vnTime(s.expectedArriveAt) }
+            : forecast(s.scheduledArriveAt, s.expectedArriveAt, s.arriveNotBefore),
+          departure,
+        }),
+    delayMin: s.delayMin,
+  };
+}
 
 /** Next stops listed in `train_status`. */
 const NEXT_STOPS = 3;
@@ -247,6 +263,8 @@ const trainStatus = defineTool({
     'Live status of one train run now: its rail line, status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
     'estimated position as a km marker (on lines that have them) and the section between two stations (or the station it is at), the next ' +
     'stops with scheduled and expected Vietnam local times (dd/MM HH:mm), incidents affecting it and the time of the last report. ' +
+    'A stop gives arrival and departure apart when the timetable has both, else one time; trainIsHere=true means the train stands ' +
+    'there now, so do not say it is expected to arrive. ' +
     'Use for "where is the train", "is it late", "when will it arrive".',
   input: z.object({
     code: z.string().min(1).describe('Train code, e.g. "SE1" (spaces and dashes are ignored, case-insensitive)'),
@@ -283,7 +301,7 @@ const trainStatus = defineTool({
       nextStops: v.stops
         .filter((s) => !s.passed)
         .slice(0, NEXT_STOPS)
-        .map((s) => stopBrief(s, name)),
+        .map((s) => stopBrief(s, s.stationCode === v.atStationCode, name)),
       incidents: v.incidents.map((i) => incidentBrief(i, name)),
       lastReportAt: vnTime(v.lastReportAt),
       ...(v.otherLiveDates.length > 0 && { otherRunsOnLine: v.otherLiveDates }),
@@ -295,8 +313,9 @@ const trainStatus = defineTool({
 const incidentsTool = defineTool({
   name: 'incidents',
   description:
-    'Incidents on the line (fallen tree, landslide, flooding, heavy rain, technical): kind, place, km marker, stage ' +
-    '(announced, handling, reopened, normal), expected reopening as Vietnam local dd/MM HH:mm and the train runs they stopped. ' +
+    'Incidents on the North–South line; incidents on other lines are not tracked. Each has its kind (fallen tree, ' +
+    'landslide, flooding, heavy rain, technical), place, km marker, stage (announced, handling, reopened, normal), expected reopening as Vietnam ' +
+    'local dd/MM HH:mm and the train runs it stopped. ' +
     'Newest first.',
   input: z.object({
     active: z
@@ -310,7 +329,7 @@ const incidentsTool = defineTool({
     const name = await stationNamer(db);
     return {
       incidents: list.map((i) => incidentBrief(i, name)),
-      ...(list.length === 0 && { note: 'No incidents reported on the line.' }),
+      ...(list.length === 0 && { note: 'No incidents reported on the North–South line; incidents on other lines are not tracked.' }),
       source: LIVE_NOTE,
     };
   },
