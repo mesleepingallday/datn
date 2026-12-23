@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTheme } from '../../design/theme';
 import { trackCoordinates } from '../../lib/map-live';
 import { appLayers } from '../../lib/map/app-layers';
-import { baseCredits, baseStyle, isOnDark } from '../../lib/map/base-style';
+import { baseCredits, baseStyle, isOnDark, shortCredit } from '../../lib/map/base-style';
 import { APP_SOURCES, incidentsGeoJson, stationsGeoJson, trackGeoJson, trainsGeoJson, type AppData } from '../../lib/map/geojson';
 import { useBaseMap } from '../../state/map-base';
 import type { NetworkMapProps } from '../NetworkMap.types';
@@ -28,7 +28,7 @@ export function useMapLayers({
   const [base, setBase] = useBaseMap();
   const style = useMemo(() => baseStyle({ base, scheme, lang, arcgisKey }), [base, scheme, lang]);
   const layers = useMemo(() => appLayers(colors, isOnDark(base, scheme)), [colors, base, scheme]);
-  const credits = useMemo(() => baseCredits(base, arcgisKey), [base]);
+  const credits = useMemo(() => ({ short: shortCredit(base, arcgisKey), all: baseCredits(base, arcgisKey) }), [base]);
 
   // The OSM polyline when the server has it, else straight lines between stations.
   const track = useMemo(() => trackGeoJson(trackCoordinates(osmTrack, line)), [osmTrack, line]);

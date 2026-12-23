@@ -2,7 +2,7 @@ import type { FilterSpecification, LayerSpecification, StyleSpecification, Symbo
 
 /**
  * What the base maps (OpenStreetMap data) must not say about the East Sea: the two archipelagos carry
- * Vietnam's name and no other label, the sea is "Biển Đông", and no boundary is drawn on the water.
+ * Vietnam's name and no other label, the sea is "Biển Đông", and no boundary or reserve is drawn on the water.
  */
 
 export const EAST_SEA = 'Biển Đông';
@@ -12,7 +12,7 @@ type Area = { type: 'Polygon'; coordinates: [number, number][][] };
 
 /** Every base label inside these is hidden. */
 export const ARCHIPELAGOS: { hoangSa: Area; truongSa: Area } = {
-  hoangSa: { type: 'Polygon', coordinates: [[[110.5, 15.3], [113.5, 15.3], [113.5, 17.5], [110.5, 17.5], [110.5, 15.3]]] },
+  hoangSa: { type: 'Polygon', coordinates: [[[110, 15], [113.5, 15], [113.5, 17.5], [110, 17.5], [110, 15]]] },
   // The slanted south-east side keeps clear of Borneo, Balabac and Palawan.
   truongSa: {
     type: 'Polygon',
@@ -137,10 +137,12 @@ export function applySovereignty(style: StyleSpecification, onDark = false): Sty
       },
     },
     layers: [
-      ...style.layers.map((layer) => {
-        if (layer.type === 'symbol') return symbolLayer(layer);
-        if (layer.type === 'line' && layer['source-layer'] === 'boundary') return boundaryLayer(layer);
-        return layer;
+      ...style.layers.flatMap((layer) => {
+        // Nature reserves, China's marine ones in the East Sea among them.
+        if ('source-layer' in layer && layer['source-layer'] === 'park') return [];
+        if (layer.type === 'symbol') return [symbolLayer(layer)];
+        if (layer.type === 'line' && layer['source-layer'] === 'boundary') return [boundaryLayer(layer)];
+        return [layer];
       }),
       ...labels(onDark),
     ],

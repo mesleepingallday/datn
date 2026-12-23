@@ -61,7 +61,7 @@ export default function NetworkMap(props: NetworkMapProps) {
           );
         })}
       </Map>
-      <MapCredits credits={credits} />
+      <MapCredits {...credits} />
       <MapControls base={base} onBase={setBase} />
     </View>
   );

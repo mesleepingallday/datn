@@ -82,7 +82,6 @@ export default function NetworkMap(props: NetworkMapProps) {
         attributionControl: false,
         dragRotate: false,
         touchPitch: false,
-        locale: { 'Map.Title': t('map.title') },
       });
     } catch (e) {
       if (!(e instanceof GPUInitializationError)) throw e;
@@ -94,6 +93,9 @@ export default function NetworkMap(props: NetworkMapProps) {
     m.keyboard.disableRotation();
     m.on('style.load', () => {
       for (const id of Object.values(APP_SOURCES)) push(m, id, latest.current.data);
+    });
+    m.on('moveend', () => {
+      zoomTarget.current = null;
     });
     m.on('click', (e) => {
       const { onSelect, onSelectTrain, onSelectIncident } = latest.current.props;
@@ -129,6 +131,22 @@ export default function NetworkMap(props: NetworkMapProps) {
     for (const id of Object.values(APP_SOURCES)) if (before[id] !== data[id]) push(map.current, id, data);
   }, [data]);
 
+  // The canvas is what a screen reader meets; its name follows the language.
+  useEffect(() => {
+    map.current?.getCanvas().setAttribute('aria-label', t('map.title'));
+  }, [t]);
+
+  // Quick clicks add up: the next step counts from where the running zoom is going.
+  const zoomTarget = useRef<number | null>(null);
+  const zoomBy = (by: 1 | -1) => {
+    const m = map.current;
+    if (!m) return;
+    const target = Math.min(m.getMaxZoom(), Math.max(m.getMinZoom(), (zoomTarget.current ?? m.getZoom()) + by));
+    // Starting a zoom ends the running one, whose `moveend` clears the target: set it after.
+    m.zoomTo(target, { animate });
+    zoomTarget.current = m.isMoving() ? target : null;
+  };
+
   useEffect(() => {
     if (shown.current.region === region) return;
     shown.current = { ...shown.current, region };
@@ -144,11 +162,11 @@ export default function NetworkMap(props: NetworkMapProps) {
   return (
     <View className="flex-1">
       <div ref={box} style={{ position: 'absolute', inset: 0, backgroundColor: colors.canvas }} />
-      <MapCredits credits={credits} />
+      <MapCredits {...credits} />
       <MapControls
         base={base}
         onBase={setBase}
-        onZoom={(by) => map.current?.zoomTo(map.current.getZoom() + by, { animate })}
+        onZoom={zoomBy}
       />
     </View>
   );

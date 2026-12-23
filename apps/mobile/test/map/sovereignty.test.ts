@@ -91,6 +91,10 @@ describe.each(STYLES)('applySovereignty on %s', (_, style) => {
     const water = base.filter((l) => l['source-layer'] === 'water_name');
     expect(water.length).toBeGreaterThan(0);
     for (const l of water) {
+      if (l.layout!['symbol-placement'] !== 'line') {
+        for (const strait of [[110.2, 15.2], [110.67, 15.67]] as [number, number][])
+          expect(shown(l.filter!, strait, { name: 'S. Triton Straits', 'name:latin': 'S. Triton Straits' })).toBe(false);
+      }
       expect(JSON.stringify(l.layout!['text-field'])).toContain(EAST_SEA);
       expect(shown(l.filter!, [111.09, 12.75], { name: '月轮海丘' }, l.layout!['symbol-placement'] === 'line')).toBe(false);
     }

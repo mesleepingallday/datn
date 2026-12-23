@@ -15,6 +15,7 @@ export const map = {
   baseLabel: 'Nền bản đồ',
   baseSatellite: 'Vệ tinh',
   baseStreet: 'Đường phố',
+  credits: 'Nguồn bản đồ',
   zoomIn: 'Phóng to',
   zoomOut: 'Thu nhỏ',
   closeStation: 'Bỏ chọn ga',

@@ -1,7 +1,7 @@
 import type { StyleSpecification, SymbolLayerSpecification } from '@maplibre/maplibre-gl-style-spec';
-import { createExpression, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
+import { createExpression, featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, it } from 'vitest';
-import { baseCredits, baseStyle, isOnDark, parseBaseMap, type BaseMap } from '../../src/lib/map/base-style';
+import { baseCredits, baseStyle, isOnDark, parseBaseMap, shortCredit, type BaseMap } from '../../src/lib/map/base-style';
 
 const symbols = (s: StyleSpecification) => s.layers.filter((l): l is SymbolLayerSpecification => l.type === 'symbol');
 const own = (l: SymbolLayerSpecification) => l.source === 'sovereignty';
@@ -44,6 +44,27 @@ describe('baseStyle', () => {
       expect(text(l, { name: '南海/Biển Đông/South China Sea', 'name:vi': 'Biển Đông', 'name:en': 'South China Sea' })).toBe('Biển Đông');
       expect(text(l, { name: 'West Philippine Sea', 'name:en': 'West Philippine Sea' })).toBe('Biển Đông');
       expect(text(l, { name: 'Vịnh Bắc Bộ', 'name:latin': 'Vịnh Bắc Bộ' })).toBe('Vịnh Bắc Bộ');
+    }
+  });
+  // Every layer that takes something from the vector tiles, by what it could say about the sea.
+  const FILTERED = ['place', 'water_name', 'waterway', 'transportation', 'transportation_name', 'poi', 'aerodrome_label'];
+  /** Drawn as ground or works, without a name: what is on an island, not whose it is. */
+  const PHYSICAL = ['water', 'waterway', 'landcover', 'landuse', 'aeroway', 'building', 'transportation'];
+  it.each(VARIANTS)('$base $scheme $lang: no layer can draw a named or administrative area at sea', (p) => {
+    for (const l of baseStyle(p).layers) {
+      if (l.type === 'background' || l.type === 'raster' || l.source === 'sovereignty') continue;
+      const from = l['source-layer']!;
+      if (l.type === 'symbol' || from === 'boundary') {
+        expect(from === 'boundary' ? ['line'] : ['symbol'], l.id).toContain(l.type);
+        if (l.type === 'symbol') expect(FILTERED, l.id).toContain(from);
+        expect(JSON.stringify(l.filter).split('["!",["within"').length - 1, l.id).toBe(2);
+        continue;
+      }
+      // Anything else, `park` (nature reserves) first of all, must not be there.
+      expect(PHYSICAL, l.id).toContain(from);
+      if (from !== 'landuse' && from !== 'landcover') continue;
+      for (const kind of ['national_park', 'nature_reserve', 'protected_area', 'conservation', 'military'])
+        expect(featureFilter(l.filter, 'layers[0].filter' as never).filter({ zoom: 10 } as never, { type: 3, properties: { class: kind, subclass: kind } } as never), l.id).toBe(false);
     }
   });
   it('follows the scheme on street only', () => {
@@ -94,11 +115,21 @@ describe('baseCredits', () => {
   it('credits the base, its labels and the track, each with a link', () => {
     expect(labels('street')).toEqual(['OpenFreeMap', '© OpenMapTiles', '© OpenStreetMap (ODbL)']);
     expect(labels('satellite')[0]).toBe('Sentinel-2 cloudless 2024 © EOX (Copernicus Sentinel data 2024)');
+    expect(baseCredits('satellite')[1]).toEqual({ label: 'CC BY-NC-SA 4.0', url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/' });
+    expect(labels('satellite', 'k')).not.toContain('CC BY-NC-SA 4.0');
     expect(labels('satellite', 'k')[0]).toBe('Esri, Vantor, Earthstar Geographics, and the GIS User Community');
     for (const base of ['satellite', 'street'] as const) {
       expect(labels(base).slice(-3)).toEqual(labels('street'));
       for (const c of [...baseCredits(base), ...baseCredits(base, 'k')]) expect(c.url).toMatch(/^https:\/\//);
     }
+  });
+});
+
+describe('shortCredit', () => {
+  it('names whose imagery and data are shown', () => {
+    expect(shortCredit('satellite')).toBe('© EOX, OpenMapTiles, OpenStreetMap…');
+    expect(shortCredit('satellite', 'k')).toBe('© Esri, OpenMapTiles, OpenStreetMap…');
+    expect(shortCredit('street')).toBe('OpenFreeMap © OpenMapTiles, OpenStreetMap');
   });
 });
 

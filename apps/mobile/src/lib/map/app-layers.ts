@@ -89,15 +89,23 @@ export const appLayers = (colors: Palette, onDark: boolean): LayerSpecification[
   },
 ];
 
-/** The layers of each source, in drawing order. */
-export function layersBySource(layers: LayerSpecification[]): { source: AppSource; layers: LayerSpecification[] }[] {
-  const groups: { source: AppSource; layers: LayerSpecification[] }[] = [];
-  for (const layer of layers) {
+/** A layer for the phone, naming the layer it stands on (`afterId` of the library's Layer). */
+export type ChainedLayer = LayerSpecification & { afterId?: string };
+
+/**
+ * The layers of each source, in drawing order. After a change of base map Android adds the sources
+ * again in any order, each on top; the chain of `afterId`s puts every layer back in its place, and
+ * with it which one a press finds. A new layer in `appLayers` joins the chain by itself.
+ */
+export function layersBySource(layers: LayerSpecification[]): { source: AppSource; layers: ChainedLayer[] }[] {
+  const groups: { source: AppSource; layers: ChainedLayer[] }[] = [];
+  layers.forEach((layer, i) => {
     const source = (layer as { source: AppSource }).source;
+    const chained: ChainedLayer = i === 0 ? layer : { ...layer, afterId: layers[i - 1]!.id };
     const last = groups.at(-1);
-    if (last?.source === source) last.layers.push(layer);
-    else groups.push({ source, layers: [layer] });
-  }
+    if (last?.source === source) last.layers.push(chained);
+    else groups.push({ source, layers: [chained] });
+  });
   return groups;
 }
 

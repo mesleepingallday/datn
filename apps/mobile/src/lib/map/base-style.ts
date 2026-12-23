@@ -122,8 +122,17 @@ export function baseCredits(base: BaseMap, arcgisKey?: string): Credit[] {
     { label: '© OpenStreetMap (ODbL)', url: 'https://www.openstreetmap.org/copyright' },
   ];
   if (base === 'street') return vector;
-  const image: Credit = arcgisKey?.trim()
-    ? { label: 'Esri, Vantor, Earthstar Geographics, and the GIS User Community', url: 'https://www.esri.com' }
-    : { label: 'Sentinel-2 cloudless 2024 © EOX (Copernicus Sentinel data 2024)', url: 'https://s2maps.eu' };
-  return [image, ...vector];
+  const image: Credit[] = arcgisKey?.trim()
+    ? [{ label: 'Esri, Vantor, Earthstar Geographics, and the GIS User Community', url: 'https://www.esri.com' }]
+    : [
+        { label: 'Sentinel-2 cloudless 2024 © EOX (Copernicus Sentinel data 2024)', url: 'https://s2maps.eu' },
+        { label: 'CC BY-NC-SA 4.0', url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/' },
+      ];
+  return [...image, ...vector];
+}
+
+/** The credits in one line for a phone; pressing it shows `baseCredits`. */
+export function shortCredit(base: BaseMap, arcgisKey?: string): string {
+  if (base === 'street') return 'OpenFreeMap © OpenMapTiles, OpenStreetMap';
+  return `© ${arcgisKey?.trim() ? 'Esri' : 'EOX'}, OpenMapTiles, OpenStreetMap…`;
 }

@@ -57,8 +57,13 @@ describe('appLayers', () => {
   it('groups by source without changing the drawing order', () => {
     const layers = appLayers(palettes.light, false);
     const groups = layersBySource(layers);
-    expect(groups.flatMap((g) => g.layers)).toEqual(layers);
+    expect(groups.flatMap((g) => g.layers.map(({ afterId: _, ...l }) => l))).toEqual(layers);
     expect(groups.map((g) => g.source)).toEqual(Object.values(APP_SOURCES));
+  });
+  it('has each layer name the one below it, so the order holds however the phone re-adds the sources', () => {
+    const chained = layersBySource(appLayers(palettes.light, false)).flatMap((g) => g.layers);
+    expect(chained[0]!.afterId).toBeUndefined();
+    chained.slice(1).forEach((l, i) => expect(l.afterId, l.id).toBe(chained[i]!.id));
   });
   it('writes white names on dark imagery and ink names on the light street map', () => {
     const label = (onDark: boolean) => appLayers(palettes.light, onDark).find((l) => l.id === 'app-station-labels')!.paint as Record<string, unknown>;

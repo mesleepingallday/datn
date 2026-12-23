@@ -47,6 +47,8 @@ export function MapControls({ base, onBase, onZoom }: MapControlsProps) {
           accessibilityRole="button"
           accessibilityLabel={t('map.baseLabel')}
           accessibilityState={{ expanded: open }}
+          // react-native-web reads the aria- props, not `accessibilityState`.
+          aria-expanded={open}
           onPress={() => setOpen(!open)}
         >
           <Icon as={Layers} />
@@ -72,6 +74,7 @@ export function MapControls({ base, onBase, onZoom }: MapControlsProps) {
                 accessibilityRole="radio"
                 accessibilityLabel={o.label}
                 accessibilityState={{ checked: selected }}
+                aria-checked={selected}
                 onPress={() => {
                   onBase(o.value);
                   setOpen(false);

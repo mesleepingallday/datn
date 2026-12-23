@@ -17,6 +17,7 @@ export const map: Translations = {
   baseLabel: 'Base map',
   baseSatellite: 'Satellite',
   baseStreet: 'Street',
+  credits: 'Map sources',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   closeStation: 'Clear selection',

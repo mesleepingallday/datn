@@ -166,9 +166,9 @@ Copy `apps/mobile/.env.example` to `apps/mobile/.env.local` (git-ignored) and se
 | Variable | Purpose |
 | --- | --- |
 | `EXPO_PUBLIC_API_URL` | Base URL of the API, default `http://localhost:3000`. On a phone use `http://<laptop-ip>:3000` (emulator: `http://10.0.2.2:3000`). |
-| `EXPO_PUBLIC_TILE_URL`, `EXPO_PUBLIC_TILE_ATTRIBUTION` | Optional map tile source for web and Android (`{z}/{x}/{y}` template, HTML attribution). |
+| `EXPO_PUBLIC_ARCGIS_API_KEY` | Optional. With it the satellite base map is Esri World Imagery; without it, Sentinel-2 cloudless 2024 by EOX (about 10 m a pixel, CC BY-NC-SA 4.0: non-commercial). The key is readable in the built app, so restrict it. |
 
-Both maps (leaflet on web, MapLibre on Android) use OpenStreetMap raster tiles and need no API key. These may not load on some Vietnamese ISPs' DNS. If the map is blank, set `EXPO_PUBLIC_TILE_URL` to another provider's tile template.
+The map is MapLibre on every platform (`maplibre-gl` on web, `@maplibre/maplibre-react-native` on phones) with the same styles from `apps/mobile/src/lib/map/`. The street map, place names and fonts come from OpenFreeMap; no key is needed. If its servers cannot be reached, the railway, stations and trains still show.
 
 ### One-time setup for the Android dev build
 
