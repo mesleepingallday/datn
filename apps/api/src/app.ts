@@ -1,4 +1,4 @@
-import { stationCalls } from '@vr/core';
+import { isValidLocalDate, stationCalls } from '@vr/core';
 import { getStation, listStations, listTrains, type Db } from '@vr/db';
 import { Hono, type Context } from 'hono';
 import { getConnInfo } from '@hono/node-server/conninfo';
@@ -11,6 +11,7 @@ import { DemoClock } from './clock';
 import { parseWebOrigins } from './auth/env';
 import { CLIENT_IP_HEADER, type Auth } from './auth/auth';
 import { requireSession } from './auth/session';
+import type { FaresService } from './fares/service';
 import { ApiError, numberParam, parseQuery, unwrap } from './http';
 import { nearestStations, searchTrips, trainByCode } from './services';
 import { LiveBus } from './live/bus';
@@ -29,6 +30,12 @@ const searchQuery = z.object({
   from: z.string().trim().min(1),
   to: z.string().trim().min(1),
   date: z.string().optional(),
+});
+
+const faresQuery = z.object({
+  from: z.string().trim().min(1),
+  to: z.string().trim().min(1),
+  date: z.string().refine(isValidLocalDate, 'must be a date YYYY-MM-DD'),
 });
 
 /** Assistant text is the app's own earlier output: truncate it rather than reject the whole chat. */
@@ -56,6 +63,8 @@ const chatBody = z.object({
 export type AppOptions = {
   /** The assistant's model. Without one, POST /chat answers 503. */
   llm?: LlmClient | null;
+  /** Fares from the official page. Null: `/fares` answers 503. */
+  fares?: FaresService | null;
   /** The time source of every read; defaults to `clock.now()`, else real time. */
   now?: () => Date;
   /** The demo clock, for `/clock`'s demo and speed. */
@@ -98,7 +107,7 @@ function socketIp(c: Context): string | undefined {
 }
 
 export function createApp(db: Db, opts: AppOptions = {}): Hono {
-  const { llm = null, bus = new LiveBus(), heartbeatMs = 15_000, opsKey = null, auth = null, webOrigins = parseWebOrigins({}) } = opts;
+  const { llm = null, fares = null, bus = new LiveBus(), heartbeatMs = 15_000, opsKey = null, auth = null, webOrigins = parseWebOrigins({}) } = opts;
   // The scenario controls drive a clock: give them one (real time until a start) when none is passed.
   const clock = opts.clock ?? (opsKey ? new DemoClock() : null);
   const now = opts.now ?? (clock ? () => clock.now() : () => new Date());
@@ -168,6 +177,24 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   app.get('/search', async (c) => {
     const q = parseQuery(searchQuery, c.req.query());
     return c.json(unwrap(await searchTrips(db, q, now())).journeys);
+  });
+
+  app.get('/fares', async (c) => {
+    if (!fares) throw new ApiError(503, 'FARES_OFF', 'Fares are turned off on this server');
+    const q = parseQuery(faresQuery, c.req.query());
+    const from = q.from.toUpperCase();
+    const to = q.to.toUpperCase();
+    for (const code of [from, to]) {
+      if (!(await getStation(db, code))) throw new ApiError(404, 'STATION_NOT_FOUND', 'Station not found');
+    }
+    if (from === to) throw new ApiError(400, 'SAME_STATION', 'The two stations are the same');
+    try {
+      return c.json(await fares.fares(from, to, q.date));
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      console.error(`Fares unavailable: ${err}`);
+      throw new ApiError(502, 'FARES_UNAVAILABLE', 'Fares could not be loaded');
+    }
   });
 
   registerLiveRoutes(app, { live, now, bus, heartbeatMs });

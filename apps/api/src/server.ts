@@ -7,6 +7,9 @@ import { smsFromEnv } from './auth/sms';
 import { createApp } from './app';
 import { geminiFromEnv } from './assistant/gemini';
 import { loadClock } from './clock';
+import { createFaresService } from './fares/service';
+import { createFareSource } from './fares/source';
+import { createFetchText } from './ingest/http';
 import { LiveBus } from './live/bus';
 import { parsePort } from './port';
 
@@ -18,6 +21,8 @@ const llm = geminiFromEnv(process.env);
 console.log(llm ? `Assistant: Gemini ${process.env.GEMINI_MODEL}` : 'Assistant: disabled (set GEMINI_API_KEY in apps/api/.env)');
 
 const env = process.env;
+const fares = env.FARES === 'off' ? null : createFaresService({ source: createFareSource(createFetchText()), now: () => new Date() });
+console.log(fares ? 'Fares: from k.vnticketonline.vn (FARES=off turns it off)' : 'Fares: disabled (FARES=off)');
 const webOrigins = parseWebOrigins(env);
 for (const name of safetySwitches(env).ignored) {
   console.warn(`!!! WARNING: ${name} is IGNORED outside local development / tests (NODE_ENV=${env.NODE_ENV ?? 'unset'}). Remove it from the environment.`);
@@ -50,7 +55,7 @@ if (clock.demo) console.log(`Demo clock: ${clock.now().toISOString()} at speed $
 const bus = new LiveBus();
 console.log(process.env.OPS_KEY ? 'Scenario controls: /ops/* enabled' : 'Scenario controls: disabled (set OPS_KEY in apps/api/.env)');
 
-const server = serve({ fetch: createApp(db, { llm, clock, bus, opsKey: process.env.OPS_KEY, auth, webOrigins }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const server = serve({ fetch: createApp(db, { llm, fares, clock, bus, opsKey: process.env.OPS_KEY, auth, webOrigins }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 
