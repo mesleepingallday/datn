@@ -1,0 +1,115 @@
+import { ChevronUp, List } from 'lucide-react-native';
+import { useMemo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
+import { useTheme } from '../../design/theme';
+import { shadow } from '../../design/tokens';
+import { Icon } from '../ui/icon';
+import { Tap } from '../ui/tap';
+import { Text } from '../ui/text';
+
+/** Under the chips, while the keyboard is open. */
+const CHIPS = 60;
+/** Dragged down this far, the panel closes. */
+const CLOSE_DRAG = 40;
+
+type MapBottomProps = {
+  /** The height of the map, of which the open list leaves a third free. */
+  mapHeight: number;
+  /** The height of `aboveBar`, once measured. */
+  slotHeight: number;
+  onSlotHeight(px: number): void;
+  onHeight(px: number): void;
+  /** THE SLOT over the bar: the time slider, and the note that positions are estimates. */
+  aboveBar?: ReactNode;
+  /** "34 tàu đang chạy". */
+  count: string;
+  open: boolean;
+  onOpen(open: boolean): void;
+  /** The list, drawn while `open`. */
+  list: ReactNode;
+  /** What is selected; it takes the bar's place. */
+  card: ReactNode;
+};
+
+const heightOf = (use: (px: number) => void) => (e: LayoutChangeEvent) => use(Math.round(e.nativeEvent.layout.height));
+
+/**
+ * The lower edge of the map on a phone. From the tab bar up: the bar (or the open list, or the
+ * card of what is selected, one at a time), then `aboveBar`. The chat button and the credits stand
+ * on top of it all.
+ */
+export function MapBottom({ mapHeight, slotHeight, onSlotHeight, onHeight, aboveBar, count, open, onOpen, list, card }: MapBottomProps) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const keyboard = useKeyboardState((s) => (s.isVisible ? s.height : 0));
+  const height = Math.min(Math.floor((mapHeight * 2) / 3) - slotHeight, mapHeight - keyboard - slotHeight - CHIPS);
+  const drag = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 8 && g.dy > Math.abs(g.dx),
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > CLOSE_DRAG) onOpen(false);
+        },
+      }),
+    [onOpen],
+  );
+  const surface = [shadow, { backgroundColor: colors.surface }];
+  return (
+    <View pointerEvents="box-none" className="absolute bottom-0 left-0 right-0" style={{ zIndex: 1000, paddingBottom: open ? keyboard : 0 }} onLayout={heightOf(onHeight)}>
+      <View pointerEvents="box-none" onLayout={heightOf(onSlotHeight)}>
+        {aboveBar}
+      </View>
+      {open ? (
+        <View className="overflow-hidden rounded-t-sheet" style={[...surface, { height }]} accessibilityLabel={t('map.list')}>
+          <View {...drag.panHandlers}>
+            <Tap
+              className="min-h-11 items-center justify-center"
+              ring="inside"
+              accessibilityRole="button"
+              accessibilityLabel={t('map.closeList')}
+              onPress={() => onOpen(false)}
+            >
+              <View className="h-1 w-10 rounded-full bg-ink-3" />
+            </Tap>
+          </View>
+          {list}
+        </View>
+      ) : (
+        (card ?? (
+          <Tap
+            className="min-h-14 flex-row items-center gap-3 rounded-t-card px-5 web:hover:bg-surface-2 active:bg-surface-2"
+            style={surface}
+            ring="inside"
+            accessibilityRole="button"
+            accessibilityLabel={`${count}. ${t('map.openList')}`}
+            accessibilityState={{ expanded: false }}
+            aria-expanded={false}
+            onPress={() => onOpen(true)}
+          >
+            <Icon as={List} size={20} className="text-go" />
+            <Text className="flex-1 font-medium">{count}</Text>
+            <Icon as={ChevronUp} size={20} className="text-ink-2" />
+          </Tap>
+        ))
+      )}
+    </View>
+  );
+}
+
+/** The width of the column at the right of a wide window. */
+export const COLUMN_WIDTH = 340;
+
+/** The column at the right of a wide window: what is selected, then the list, always open. */
+export function MapColumn({ count, list, card }: Pick<MapBottomProps, 'count' | 'list' | 'card'>) {
+  return (
+    <View className="border-l border-hairline bg-surface" style={{ width: COLUMN_WIDTH }}>
+      {card ? <View className="border-b border-hairline">{card}</View> : null}
+      <Text variant="headline" className="px-4 pb-2 pt-4" accessibilityRole="header">
+        {count}
+      </Text>
+      {list}
+    </View>
+  );
+}

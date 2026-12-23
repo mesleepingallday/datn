@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { useTheme } from '../../design/theme';
 import { shadow } from '../../design/tokens';
 import type { BaseMap } from '../../lib/map/base-style';
+import type { MapRoom } from '../../lib/map/camera';
 import { cn } from '../../lib/utils';
 import { hairlineBorder } from '../ui/divider';
 import { Icon } from '../ui/icon';
@@ -26,20 +27,29 @@ type MapControlsProps = {
   onBase(base: BaseMap): void;
   /** Zoom buttons (web); a phone pinches. */
   onZoom?(by: 1 | -1): void;
+  room: MapRoom;
 };
 
+/** The chat button above what covers the map, with the space around it. */
+const CHAT = 88;
+const BUTTON = 48;
+
 /** The map's own controls, top right under the line chips: the choice of base map and, on web, zoom. */
-export function MapControls({ base, onBase, onZoom }: MapControlsProps) {
+export function MapControls({ base, onBase, onZoom, room }: MapControlsProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const floating = [shadow, hairlineBorder, { backgroundColor: colors.surface }];
+  // On a short map the open list or a card takes the place of the controls, the zoom first.
+  const top = Math.max(64, room.top);
+  const left = room.height - top - room.bottom - CHAT;
+  if (left < BUTTON) return null;
   const options: { value: BaseMap; label: string }[] = [
     { value: 'satellite', label: t('map.baseSatellite') },
     { value: 'street', label: t('map.baseStreet') },
   ];
   return (
-    <View pointerEvents="box-none" className="absolute right-3 top-16 items-end gap-2">
+    <View pointerEvents="box-none" className="absolute right-3 items-end gap-2" style={{ top }}>
       <View className="overflow-hidden rounded-control border-hairline" style={floating}>
         <Tap
           className={cn('min-h-12 flex-row items-center justify-center gap-2 px-3', HOVER)}
@@ -89,7 +99,7 @@ export function MapControls({ base, onBase, onZoom }: MapControlsProps) {
           })}
         </View>
       ) : null}
-      {onZoom ? (
+      {onZoom && left >= 3 * BUTTON + 8 ? (
         <View className="overflow-hidden rounded-control border-hairline" style={floating}>
           <ZoomButton icon={Plus} label={t('map.zoomIn')} onPress={() => onZoom(1)} />
           <ZoomButton icon={Minus} label={t('map.zoomOut')} onPress={() => onZoom(-1)} />

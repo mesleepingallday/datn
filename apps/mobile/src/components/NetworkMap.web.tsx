@@ -13,12 +13,14 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useTheme } from '../design/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { boundsFor, FIT_PADDING } from '../lib/map-geometry';
+import { boundsFor } from '../lib/map-geometry';
 import { withApp } from '../lib/map/app-layers';
+import { centerOffset, centerPadding, fitPadding, PLACE_ZOOM } from '../lib/map/camera';
 import { APP_SOURCES, type AppData } from '../lib/map/geojson';
 import { FINGER_REACH, PRESSABLE, selectionAt } from '../lib/map/hit';
 import { MapControls } from './map/MapControls';
 import { MapCredits } from './map/MapCredits';
+import { useMapCamera, type CameraDriver } from './map/useMapCamera';
 import { useMapLayers } from './map/useMapLayers';
 import { Text } from './ui/text';
 import type { NetworkMapProps } from './NetworkMap.types';
@@ -51,32 +53,47 @@ function push(map: GlMap, id: keyof AppData, data: AppData) {
   map.getSource<GeoJSONSource>(id)?.setData(data[id]).catch(() => {});
 }
 
+/** An `offset`, not the map's own padding, which would stay and add up with the next one. */
+const driverOf = (m: GlMap): CameraDriver => ({
+  fit: (bounds, padding, ms) => m.fitBounds(bounds, { animate: ms > 0, duration: ms, padding }),
+  fly: ({ lng, lat }, padding, ms) => {
+    const to = { center: [lng, lat] as [number, number], zoom: Math.max(m.getZoom(), PLACE_ZOOM), offset: centerOffset(padding), duration: ms };
+    if (ms > 0) m.flyTo(to);
+    else m.easeTo(to);
+  },
+  glide: ({ lng, lat }, padding, ms) =>
+    m.easeTo({ center: [lng, lat], offset: centerOffset(padding), duration: ms, easing: (t) => t }),
+});
+
 export default function NetworkMap(props: NetworkMapProps) {
-  const { region } = props;
+  const { view, room } = props;
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { base, setBase, style, layers, credits, data } = useMapLayers(props);
   const animate = !useReduceMotion();
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<GlMap | null>(null);
+  const driver = useRef<CameraDriver | null>(null);
   const [failed, setFailed] = useState(false);
 
   // What the map's own listeners need, always the latest.
-  const latest = useRef({ props, data, animate });
+  const camera = useMapCamera(driver, props);
+  const latest = useRef({ props, data, camera });
   useLayoutEffect(() => {
-    latest.current = { props, data, animate };
+    latest.current = { props, data, camera };
   });
 
-  // The style and region the map already shows, so the effects below skip their first run.
-  const shown = useRef({ style, layers, region });
+  // The style the map already shows, so the effect below skips its first run.
+  const shown = useRef({ style, layers });
   useEffect(() => {
     let m: GlMap;
     try {
       m = new GlMap({
         container: box.current!,
         style: withApp(shown.current.style, latest.current.data, shown.current.layers) as StyleSpecification,
-        bounds: boundsFor(shown.current.region),
-        fitBoundsOptions: { padding: FIT_PADDING },
+        ...(view.kind === 'fit'
+          ? { bounds: boundsFor(view.region), fitBoundsOptions: { padding: fitPadding(room) } }
+          : { center: [view.lng, view.lat] as [number, number], zoom: PLACE_ZOOM }),
         maxZoom: MAX_ZOOM,
         attributionControl: false,
         dragRotate: false,
@@ -88,13 +105,22 @@ export default function NetworkMap(props: NetworkMapProps) {
       return;
     }
     map.current = m;
+    driver.current = driverOf(m);
+    if (view.kind === 'place') driver.current.fly(view, centerPadding(room), 0);
     m.touchZoomRotate.disableRotation();
     m.keyboard.disableRotation();
     m.on('style.load', () => {
       for (const id of Object.values(APP_SOURCES)) push(m, id, latest.current.data);
     });
+    // Only the user's own moves come from an event of the page.
+    const userMoved = (e: { originalEvent?: unknown }) => {
+      if (e.originalEvent) latest.current.camera.userMoved({ ...m.getCenter(), zoom: m.getZoom() });
+    };
+    m.on('movestart', userMoved);
+    m.on('move', userMoved);
     m.on('moveend', () => {
       zoomTarget.current = null;
+      latest.current.camera.moveEnded();
     });
     m.on('click', (e) => {
       latest.current.props.onSelect(pressedAt(m, e.point));
@@ -104,6 +130,7 @@ export default function NetworkMap(props: NetworkMapProps) {
     });
     return () => {
       map.current = null;
+      driver.current = null;
       m.remove();
     };
     // Once: later changes reach the map through the effects below.
@@ -112,7 +139,7 @@ export default function NetworkMap(props: NetworkMapProps) {
   // A new base map, scheme or language: the camera stays, and the new style carries the app's layers.
   useEffect(() => {
     if (shown.current.style === style && shown.current.layers === layers) return;
-    shown.current = { ...shown.current, style, layers };
+    shown.current = { style, layers };
     map.current?.setStyle(withApp(style, latest.current.data, layers) as StyleSpecification, { diff: false });
   }, [style, layers]);
 
@@ -136,16 +163,12 @@ export default function NetworkMap(props: NetworkMapProps) {
     const m = map.current;
     if (!m) return;
     const target = Math.min(m.getMaxZoom(), Math.max(m.getMinZoom(), (zoomTarget.current ?? m.getZoom()) + by));
+    camera.zoomed();
     // Starting a zoom ends the running one, whose `moveend` clears the target: set it after.
-    m.zoomTo(target, { animate });
+    // A followed train stays where it is on the screen.
+    m.zoomTo(target, { animate, ...(props.follow ? { around: [props.follow.lng, props.follow.lat] } : {}) });
     zoomTarget.current = m.isMoving() ? target : null;
   };
-
-  useEffect(() => {
-    if (shown.current.region === region) return;
-    shown.current = { ...shown.current, region };
-    map.current?.fitBounds(boundsFor(region), { animate: latest.current.animate, duration: 800, padding: FIT_PADDING });
-  }, [region]);
 
   if (failed)
     return (
@@ -161,6 +184,7 @@ export default function NetworkMap(props: NetworkMapProps) {
         base={base}
         onBase={setBase}
         onZoom={zoomBy}
+        room={room}
       />
     </View>
   );

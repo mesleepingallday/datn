@@ -1,13 +1,14 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map, type MapRef, type PressEvent } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, type MapRef, type PressEvent, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { useReduceMotion } from '../hooks/useReduceMotion';
-import { boundsFor, FIT_PADDING } from '../lib/map-geometry';
+import { StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
+import { boundsFor } from '../lib/map-geometry';
 import { layersBySource } from '../lib/map/app-layers';
+import { centerPadding, fitPadding, PLACE_ZOOM } from '../lib/map/camera';
 import { APP_SOURCES, type AppData, type AppSource } from '../lib/map/geojson';
 import { FINGER_REACH, PRESSABLE, selectionAt } from '../lib/map/hit';
 import { MapControls } from './map/MapControls';
 import { MapCredits } from './map/MapCredits';
+import { useMapCamera, type CameraDriver } from './map/useMapCamera';
 import { useMapLayers } from './map/useMapLayers';
 import type { NetworkMapProps } from './NetworkMap.types';
 
@@ -33,22 +34,35 @@ function useDataJson(data: AppData): Record<AppSource, string> {
 }
 
 export default function NetworkMap(props: NetworkMapProps) {
-  const { region, onSelect } = props;
+  const { view, room, follow, onSelect } = props;
   const { base, setBase, style, layers, credits, data } = useMapLayers(props);
   const groups = useMemo(() => layersBySource(layers), [layers]);
-  const reduceMotion = useReduceMotion();
-  const camera = useRef<CameraRef>(null);
-  // Imperative, so a new region object with the same bounds (re-focus after a pan) still moves the map.
-  // The latest preference is read when the region changes; it must not move the map by itself.
-  const duration = useRef(800);
-  duration.current = reduceMotion ? 0 : 800;
-  useEffect(() => {
-    camera.current?.fitBounds(boundsFor(region), { duration: duration.current, padding: FIT_PADDING });
-  }, [region]);
+  const cameraRef = useRef<CameraRef>(null);
+  const map = useRef<MapRef>(null);
+  const driver = useRef<CameraDriver>({
+    fit: (bounds, padding, duration) => cameraRef.current?.fitBounds(bounds, { duration, padding }),
+    fly: ({ lng, lat }, padding, duration) => {
+      const go = (zoom: number) =>
+        cameraRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(zoom, PLACE_ZOOM), duration, padding });
+      // It fails only while the map comes or goes.
+      void map.current?.getZoom().then(go, () => {});
+    },
+    glide: ({ lng, lat }, padding, duration) =>
+      cameraRef.current?.easeTo({ center: [lng, lat], duration, easing: 'linear', padding }),
+  });
+  const camera = useMapCamera(driver, props);
+  // The library marks the moves the user makes, pan and zoom alike.
+  const moved = ({ nativeEvent: e }: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+    if (e.userInteraction) camera.userMoved({ lng: e.center[0], lat: e.center[1], zoom: e.zoom });
+  };
+  const start = useRef(
+    view.kind === 'fit'
+      ? { bounds: boundsFor(view.region), padding: fitPadding(room) }
+      : { center: [view.lng, view.lat] as [number, number], zoom: PLACE_ZOOM, padding: centerPadding(room) },
+  ).current;
 
   // As on web, one question to the map for every layer; the sources' own presses would let the
   // topmost layer win instead of `selectionAt`.
-  const map = useRef<MapRef>(null);
   const press = async ({ point: [x, y], lngLat: [lng, lat] }: PressEvent) => {
     const r = FINGER_REACH;
     const features = await map.current?.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: PRESSABLE });
@@ -72,8 +86,12 @@ export default function NetworkMap(props: NetworkMapProps) {
         attribution={false}
         // It fails only while the map goes away.
         onPress={(e) => void press(e.nativeEvent).catch(() => {})}
+        onRegionWillChange={moved}
+        // Every frame of a move: only while there is something to stop.
+        onRegionIsChanging={follow ? moved : undefined}
+        onRegionDidChange={camera.moveEnded}
       >
-        <Camera ref={camera} initialViewState={{ bounds: boundsFor(region), padding: FIT_PADDING }} />
+        <Camera ref={cameraRef} initialViewState={start} />
         {groups.map(({ source, layers: own }) => (
           <GeoJSONSource key={source} id={source} data={json[source]}>
             {own.map((layer) => (
@@ -83,7 +101,7 @@ export default function NetworkMap(props: NetworkMapProps) {
         ))}
       </Map>
       <MapCredits {...credits} />
-      <MapControls base={base} onBase={setBase} />
+      <MapControls base={base} onBase={setBase} room={room} />
     </View>
   );
 }

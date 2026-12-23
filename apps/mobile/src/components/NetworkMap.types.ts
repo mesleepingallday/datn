@@ -1,6 +1,6 @@
 import type { IncidentSummaryDto, NetworkLineDto } from '@vr/core';
 import type { Lang } from '../lib/i18n';
-import type { Region } from '../lib/map-geometry';
+import type { MapRoom, MapView } from '../lib/map/camera';
 import type { MapSelection } from '../lib/map/map-state';
 import type { PlacedTrain } from '../lib/map/positions';
 
@@ -16,8 +16,14 @@ export type NetworkMapProps = {
   lineId: string | null;
   /** The `track` of `/network`, see `tracksGeoJson`. */
   mainTrack?: [number, number][];
-  /** The area to show; the map moves when this changes. */
-  region: Region;
+  /** What to show; the map moves when this changes. */
+  view: MapView;
+  /** What of the map is not covered. */
+  room: MapRoom;
+  /** The train to keep in the middle, where it is now; null for none. */
+  follow: PlacedTrain | null;
+  /** The user has dragged the map away from the followed train. */
+  onPan(): void;
   lang: Lang;
   /** The trains to draw, as dots coloured by status with their codes. */
   trains: readonly PlacedTrain[];
