@@ -2,7 +2,7 @@ import { Camera, type CameraRef, GeoJSONSource, Layer, Map } from '@maplibre/map
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { boundsFor } from '../lib/map-geometry';
+import { boundsFor, FIT_PADDING } from '../lib/map-geometry';
 import { layersBySource } from '../lib/map/app-layers';
 import { APP_SOURCES, type AppSource } from '../lib/map/geojson';
 import { MapControls } from './map/MapControls';
@@ -23,7 +23,7 @@ export default function NetworkMap(props: NetworkMapProps) {
   const duration = useRef(800);
   duration.current = reduceMotion ? 0 : 800;
   useEffect(() => {
-    camera.current?.fitBounds(boundsFor(region), { duration: duration.current });
+    camera.current?.fitBounds(boundsFor(region), { duration: duration.current, padding: FIT_PADDING });
   }, [region]);
 
   const selectStation = (p: Pressed) => typeof p?.code === 'string' && onSelect(p.code);
@@ -37,7 +37,7 @@ export default function NetworkMap(props: NetworkMapProps) {
   return (
     <View style={StyleSheet.absoluteFill}>
       <Map style={StyleSheet.absoluteFill} mapStyle={style} logo={false} attribution={false} onPress={() => onSelect(null)}>
-        <Camera ref={camera} initialViewState={{ bounds: boundsFor(region) }} />
+        <Camera ref={camera} initialViewState={{ bounds: boundsFor(region), padding: FIT_PADDING }} />
         {groups.map(({ source, layers: own }) => {
           const onPress = press[source];
           return (

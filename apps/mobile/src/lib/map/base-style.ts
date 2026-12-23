@@ -31,12 +31,20 @@ function inLanguage(layer: LayerSpecification, lang: Lang): LayerSpecification {
 
 const seaLabel = liberty.layers.find((l) => l.id === 'water_name_point_label') as SymbolLayerSpecification;
 
-/** The dark style as published has almost unreadable names, and none for the seas. */
+const without = (key: string, from: object) => Object.fromEntries(Object.entries(from).filter(([k]) => k !== key));
+
+/**
+ * The dark style as published has almost unreadable names, none for the seas, a sea hardly apart
+ * from the land, and asks for two images its sprite does not have.
+ */
 function streetDark(): StyleSpecification {
   const layers = dark.layers.map((l): LayerSpecification => {
+    if (l.type === 'fill' && l.id === 'water') return { ...l, paint: { ...l.paint, 'fill-color': '#17283A' } };
+    if (l.type === 'fill' && l.paint?.['fill-pattern'] === 'wood-pattern') return { ...l, paint: without('fill-pattern', l.paint) };
     if (!isSymbol(l) || !l.layout?.['text-field']) return l;
     const color = l['source-layer'] === 'place' ? '#C3CCC8' : '#8F9B96';
-    return { ...l, paint: { ...l.paint, 'text-color': color, 'text-halo-color': 'rgba(0,0,0,0.8)', 'text-halo-width': 1.2 } };
+    const layout = JSON.stringify(l.layout['icon-image'] ?? '').includes('circle-11') ? without('icon-image', l.layout) : l.layout;
+    return { ...l, layout, paint: { ...l.paint, 'text-color': color, 'text-halo-color': 'rgba(0,0,0,0.8)', 'text-halo-width': 1.2 } };
   });
   const sea: LayerSpecification = {
     ...seaLabel,

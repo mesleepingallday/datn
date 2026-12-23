@@ -77,7 +77,7 @@ describe('appLayers', () => {
     for (const [colors, onDark] of variants) {
       const base = baseStyle({ base: onDark ? 'satellite' : 'street', scheme: 'light', lang: 'vi' });
       const s = withApp(base, data, appLayers(colors, onDark));
-      expect(validateStyleMin(s).filter((e) => !/boundary_3/.test(e.message))).toEqual([]);
+      expect(validateStyleMin(s)).toEqual([]);
       expect(s.layers.slice(0, base.layers.length)).toEqual(base.layers);
       expect(s.sources[APP_SOURCES.trains]).toEqual({ type: 'geojson', data: data[APP_SOURCES.trains] });
       expect(base.sources).not.toHaveProperty(APP_SOURCES.trains);

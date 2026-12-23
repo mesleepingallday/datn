@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useTheme } from '../design/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { boundsFor } from '../lib/map-geometry';
+import { boundsFor, FIT_PADDING } from '../lib/map-geometry';
 import { withApp } from '../lib/map/app-layers';
 import { APP_SOURCES, type AppData } from '../lib/map/geojson';
 import { nearestHit } from '../lib/map/hit';
@@ -77,6 +77,7 @@ export default function NetworkMap(props: NetworkMapProps) {
         container: box.current!,
         style: withApp(shown.current.style, latest.current.data, shown.current.layers) as StyleSpecification,
         bounds: boundsFor(shown.current.region),
+        fitBoundsOptions: { padding: FIT_PADDING },
         maxZoom: MAX_ZOOM,
         attributionControl: false,
         dragRotate: false,
@@ -131,7 +132,7 @@ export default function NetworkMap(props: NetworkMapProps) {
   useEffect(() => {
     if (shown.current.region === region) return;
     shown.current = { ...shown.current, region };
-    map.current?.fitBounds(boundsFor(region), { animate: latest.current.animate, duration: 800 });
+    map.current?.fitBounds(boundsFor(region), { animate: latest.current.animate, duration: 800, padding: FIT_PADDING });
   }, [region]);
 
   if (failed)
@@ -147,7 +148,7 @@ export default function NetworkMap(props: NetworkMapProps) {
       <MapControls
         base={base}
         onBase={setBase}
-        onZoom={(by) => map.current?.zoomTo(map.current.getZoom() + by, { animate: animate })}
+        onZoom={(by) => map.current?.zoomTo(map.current.getZoom() + by, { animate })}
       />
     </View>
   );

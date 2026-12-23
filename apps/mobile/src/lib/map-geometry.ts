@@ -21,6 +21,9 @@ export function regionFor(points: Point[], focus?: Point): Region {
   };
 }
 
+/** Room around fitted bounds, in points: the credits stand at the bottom, the controls at the top right. */
+export const FIT_PADDING = { top: 24, right: 24, bottom: 88, left: 24 };
+
 /** Camera bounds for a region as [west, south, east, north] (MapLibre v11 LngLatBounds). */
 export function boundsFor(r: Region): [number, number, number, number] {
   return [

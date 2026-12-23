@@ -18,8 +18,7 @@ function text(layer: SymbolLayerSpecification, properties: Record<string, unknow
 describe('baseStyle', () => {
   it.each(VARIANTS)('$base $scheme $lang: valid, sovereign, only fonts that exist', (p) => {
     const s = baseStyle(p);
-    // liberty ships one interpolation with a stray argument; nothing else may be wrong.
-    expect(validateStyleMin(s).filter((e) => !/boundary_3/.test(e.message))).toEqual([]);
+    expect(validateStyleMin(s)).toEqual([]);
     expect(s.glyphs).toBe('https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf');
     expect(symbols(s).some(own)).toBe(true);
     for (const l of symbols(s)) {
@@ -54,6 +53,11 @@ describe('baseStyle', () => {
     expect(isOnDark('satellite', 'light')).toBe(true);
     expect(isOnDark('street', 'light')).toBe(false);
     expect(isOnDark('street', 'dark')).toBe(true);
+  });
+  it('dark street asks for no image the sprite does not have', () => {
+    const s = JSON.stringify(baseStyle({ base: 'street', scheme: 'dark', lang: 'vi' }));
+    expect(s).not.toContain('circle-11');
+    expect(s).not.toContain('wood-pattern');
   });
   it('satellite without a key is EOX, stretched past its last sharp level', () => {
     for (const arcgisKey of [undefined, '', '  ']) {
