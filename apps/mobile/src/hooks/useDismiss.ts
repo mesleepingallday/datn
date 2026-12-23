@@ -15,7 +15,10 @@ export function useDismiss(open: boolean, onDismiss: () => void) {
       return () => sub.remove();
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') latest.current();
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      latest.current();
     };
     // While it is captured: react-native-web's text fields stop their keys from bubbling.
     document.addEventListener('keydown', onKey, true);

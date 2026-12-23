@@ -62,6 +62,15 @@ describe('whereNow', () => {
     expect(whereNow(run({ atStationCode: 'HUE' }), at)).toEqual({ kind: 'at', code: 'HUE' });
     expect(whereNow(run(), new Date(iso(12)))).toEqual({ kind: 'at', code: 'DNA' });
   });
+  it('infers a stop only until the train should leave, or a minute after a stop without one', () => {
+    expect(whereNow(run(), new Date(iso(19.9)))).toEqual({ kind: 'at', code: 'DNA' });
+    expect(whereNow(run(), new Date(iso(20)))).toEqual({ kind: 'due', code: 'DNA' });
+    const end = run({ nextStop: stop({ expectedAt: iso(12) }) });
+    expect(whereNow(end, new Date(iso(12.9)))).toEqual({ kind: 'at', code: 'DNA' });
+    expect(whereNow(end, new Date(iso(13)))).toEqual({ kind: 'due', code: 'DNA' });
+    // What the server says itself has no limit.
+    expect(whereNow(run({ atStationCode: 'DNA' }), new Date(iso(500)))).toEqual({ kind: 'at', code: 'DNA' });
+  });
   it('knows no time for a train stopped without an estimate', () => {
     const r = run({ status: 'stopped', phase: 'stopped', motion: null, nextStop: stop({ expectedArriveAt: null, expectedAt: null }) });
     expect(whereNow(r, at)).toEqual({ kind: 'ahead', code: 'DNA', minutes: null, time: null });
@@ -96,6 +105,7 @@ describe('trainRows', () => {
   });
   it('says where a train stands or was stopped', () => {
     expect(rowsOf([{ atStationCode: 'HUE' }])[0]!.where).toBe('Đang dừng ở ga Huế');
+    expect(rowsOf([{}], new Date(iso(60)))[0]!.where).toBe('Dự kiến đã đến ga Đà Nẵng');
     expect(rowsOf([{ status: 'stopped', motion: null }])[0]).toMatchObject({ where: 'Giữa Lăng Cô và Đà Nẵng', tone: 'danger' });
     expect(rowsOf([{ nextStop: stop({ expectedArriveAt: null, expectedAt: null }) }])[0]!.where).toBe('Ga Đà Nẵng · chưa xác định giờ đến');
   });
@@ -107,6 +117,16 @@ describe('trainRows', () => {
     expect(rows.map((r) => r.code)).toEqual(['HD1', 'HĐ2', 'HP1', 'SE1', 'SE1', 'SE2', 'SE10']);
     expect(rows[3]!.route).toBe('Hà Nội → Sài Gòn · Chuyến ngày 22/12');
     expect(rows[5]!.route).toBe('Hà Nội → Sài Gòn');
+  });
+  it('sorts by the scheduled departure, then by code; a run without one comes last', () => {
+    const trains = [
+      { trainCode: 'SE10', departAt: iso(-60) }, { trainCode: 'SE9' }, { trainCode: 'SE4', departAt: iso(-60) },
+      { trainCode: 'SE1', departAt: iso(-30) }, { trainCode: 'SE1', serviceDate: '2026-12-22', departAt: iso(-1470) },
+    ].map(placed);
+    expect(trainRows(trains, at, vi, nameOf, 'time').map((r) => r.key)).toEqual([
+      'SE1@2026-12-22', 'SE4@2026-12-23', 'SE10@2026-12-23', 'SE1@2026-12-23', 'SE9@2026-12-23',
+    ]);
+    expect(trainRows(trains, at, vi, nameOf, 'code').map((r) => r.code)).toEqual(['SE1', 'SE1', 'SE4', 'SE9', 'SE10']);
   });
 });
 
@@ -134,6 +154,10 @@ describe('searchTrains', () => {
   it('finds stations without accents: the ends and the next one', () => {
     expect(codes('hai phong')).toEqual(['HP1']);
     expect(codes('da nang')).toEqual(['HD1', 'HĐ1', 'SE1']);
+  });
+  it('takes "ga" before a name as the rows write it', () => {
+    expect(codes('Ga Hải Phòng')).toEqual(['HP1']);
+    expect(codes('ga  da nang')).toEqual(['HD1', 'HĐ1', 'SE1']);
   });
   it('does not search in the words around the names', () => expect(codes('phut')).toEqual([]));
   it('is every train without a query, and the same list', () => expect(searchTrains(rows, '  ')).toBe(rows));
@@ -174,5 +198,12 @@ describe('stationRows', () => {
     expect(codes('hcm')).toEqual(['SGO']);
     expect(codes('hue')).toEqual(['HUE']);
     expect(codes('xyz')).toEqual([]);
+  });
+  it('takes "ga" before a name, also before one that begins with it', () => {
+    const rows = stationRows(lines, null, 'vi');
+    expect(searchStations(rows, 'ga huế').map((r) => r.code)).toEqual(['HUE']);
+    const own = [{ ...rows[0]!, code: 'GAL', search: 'ga lang' }, { ...rows[0]!, code: 'GAN', search: 'gang' }];
+    expect(searchStations(own, 'Ga Lăng').map((r) => r.code)).toEqual(['GAL']);
+    expect(searchStations(own, 'gang').map((r) => r.code)).toEqual(['GAN']);
   });
 });

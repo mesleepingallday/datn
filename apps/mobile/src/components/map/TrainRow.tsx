@@ -12,6 +12,9 @@ const TONE: Record<Tone, string> = { ok: 'text-go', warn: 'text-warn', danger: '
 const row = (selected: boolean) =>
   cn('min-h-14 border-b border-hairline px-4 py-2.5', selected ? 'bg-go-soft' : 'web:hover:bg-surface-2 active:bg-surface-2');
 
+/** To a screen reader, on the phone and (react-native-web reads only `aria-`, and a button is not "selected") on the web. */
+const chosen = (selected: boolean) => ({ accessibilityState: { selected }, 'aria-current': selected });
+
 type RowProps<T> = { row: T; selected: boolean; onPress(row: T): void };
 
 /** A train in the list: code, route, where it is and its status in words. Drawn again only when one of them changes. */
@@ -23,7 +26,7 @@ export const TrainRow = memo(function TrainRow({ row: r, selected, onPress }: Ro
       onPress={() => onPress(r)}
       accessibilityRole="button"
       accessibilityLabel={[r.code, r.route, r.status, r.where].filter(Boolean).join(', ')}
-      accessibilityState={{ selected }}
+      {...chosen(selected)}
     >
       <View className="min-w-16">
         <TrainStub code={r.code} />
@@ -55,7 +58,7 @@ export const StationRow = memo(function StationRow({ row: r, selected, onPress }
       onPress={() => onPress(r)}
       accessibilityRole="button"
       accessibilityLabel={`${r.name}, ${r.detail}`}
-      accessibilityState={{ selected }}
+      {...chosen(selected)}
     >
       <Text variant="footnote" className="font-medium">
         {r.name}

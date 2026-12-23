@@ -11,6 +11,7 @@ import { Frame, type Placement } from '../live/MapLiveSheet';
 import { StatusPill } from '../live/StatusPill';
 import { Button } from '../ui/button';
 import { Text } from '../ui/text';
+import { StaleNote, type Stale } from './StaleNote';
 
 type TrainCardProps = {
   run: RunSummaryDto;
@@ -19,8 +20,10 @@ type TrainCardProps = {
   readAt: Date;
   line: NetworkLineDto | undefined;
   nameOf(code: string): string;
+  stale: Stale | null;
   following: boolean;
-  onFollow(on: boolean): void;
+  /** Left out where there is no map to follow it on. */
+  onFollow?(on: boolean): void;
   placement: Placement;
   onClose(): void;
 };
@@ -34,15 +37,22 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 /** The selected train: its line, where it is, its next stop, its speed, and what to do with it. */
-export function TrainCard({ run, at, readAt, line, nameOf, following, onFollow, placement, onClose }: TrainCardProps) {
+export function TrainCard({ run, at, readAt, line, nameOf, stale, following, onFollow, placement, onClose }: TrainCardProps) {
   const { t } = useTranslation();
   const { lang } = useSettings();
   const where = whereNow(run, at);
   const standing = where?.kind === 'at';
-  const place = standing ? t('map.standingAt', { station: nameOf(where.code) }) : betweenText(t, run, nameOf);
+  const due = where?.kind === 'due';
+  const place = standing
+    ? t('map.standingAt', { station: nameOf(where.code) })
+    : due
+      ? t('map.dueAt', { station: nameOf(where.code) })
+      : betweenText(t, run, nameOf);
+  // The km is that of the last reading, which is not where a train is that has got to its stop since.
+  const km = (standing && !run.atStationCode) || due ? undefined : run.kmLabel?.replace(' ', '\u00a0');
   // While it stands, `nextStop` is the station it is at: its time there is the departure.
   const leaves = standing && where.code !== run.terminusCode && run.nextStop?.expectedAt ? vnTime(run.nextStop.expectedAt) : null;
-  const speed = standing ? null : legSpeed(run, readAt);
+  const speed = standing || due ? null : legSpeed(run, readAt);
   const status = runStatusText(t, run);
   return (
     <Frame
@@ -51,12 +61,14 @@ export function TrainCard({ run, at, readAt, line, nameOf, following, onFollow, 
       onClose={onClose}
       footer={
         <View className="flex-row gap-2">
-          <Button
-            variant="secondary"
-            className="flex-1 px-2"
-            label={t(following ? 'map.followStop' : 'map.follow')}
-            onPress={() => onFollow(!following)}
-          />
+          {onFollow ? (
+            <Button
+              variant="secondary"
+              className="flex-1 px-2"
+              label={t(following ? 'map.followStop' : 'map.follow')}
+              onPress={() => onFollow(!following)}
+            />
+          ) : null}
           <Button
             className="flex-1 px-2"
             label={t('map.trainDetails')}
@@ -76,10 +88,11 @@ export function TrainCard({ run, at, readAt, line, nameOf, following, onFollow, 
           .filter(Boolean)
           .join(' · ')}
       </Text>
+      {stale ? <StaleNote stale={stale} /> : null}
       <View className="gap-0.5">
-        {place || run.kmLabel ? (
+        {place || km ? (
           <Text variant="footnote" className={cn('font-medium', statusTone(run.status) === 'danger' && 'text-danger')}>
-            {[place, run.kmLabel?.replace(' ', '\u00a0')].filter(Boolean).join(', ')}
+            {[place, km].filter(Boolean).join(', ')}
           </Text>
         ) : null}
         {where?.kind === 'ahead' ? (

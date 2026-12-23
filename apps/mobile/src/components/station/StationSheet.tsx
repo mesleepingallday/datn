@@ -21,7 +21,7 @@ type StationSheetProps = {
   onClose(): void;
   /**
    * `sheet`: docked at the bottom of its parent (phones), raising the floating chat button.
-   * `panel`: a card at the top left (wide web), clear of the chat button.
+   * `panel`: a card at the top of the column beside the map or the diagram (wide web).
    */
   placement: 'sheet' | 'panel';
 };

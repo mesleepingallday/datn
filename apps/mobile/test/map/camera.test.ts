@@ -67,6 +67,21 @@ describe('UserMove', () => {
     expect(m.moved({ ...at, lng: at.lng + 10 * px, zoom: 9.2 }, 20)).toBe(false);
     expect(m.moved({ lng: at.lng + 60 * px, lat: at.lat, zoom: 9.01 }, 40)).toBe(false);
   });
+  it('is no pan while a slow zoom around a far pointer moves the middle', () => {
+    // 900 px right of the middle, as at the edge of a wide window, one small step of zoom at a time.
+    for (const way of [1, -1]) {
+      const m = new UserMove();
+      for (let step = 0; step <= 10; step++) {
+        const dz = way * step * 0.01;
+        expect(m.moved({ lng: at.lng + 900 * px * (1 - 2 ** -dz), lat: at.lat, zoom: at.zoom + dz }, step * 20)).toBe(false);
+      }
+    }
+  });
+  it('is a pan when two fingers drag far with hardly a zoom', () => {
+    const m = new UserMove();
+    m.moved(at, 0);
+    expect(m.moved({ lng: at.lng + 60 * px, lat: at.lat, zoom: 9.01 }, 20)).toBe(true);
+  });
   it('holds the camera while it lasts, and not for ever if its end is lost', () => {
     const m = new UserMove();
     expect(m.busy(0)).toBe(false);

@@ -68,6 +68,11 @@ export type CameraAt = { lng: number; lat: number; zoom: number };
 
 /** Further than this the map was dragged, not pressed. */
 const PAN_PX = 16;
+/**
+ * A zoom keeps the place under the pointer or between the fingers where it is, and so moves the
+ * middle, the more the further away that is: this far at most, to the corner of a large window.
+ */
+const REACH_PX = 1500;
 /** A change of zoom beyond this is a zoom, which may move the middle too. */
 const ZOOM_STEP = 0.05;
 /** After this long without news the end of a move was lost. */
@@ -92,7 +97,8 @@ export class UserMove {
     const pxPerDegree = (512 * 2 ** at.zoom) / 360;
     const dx = (at.lng - from.lng) * pxPerDegree;
     const dy = ((at.lat - from.lat) * pxPerDegree) / Math.cos((at.lat * Math.PI) / 180);
-    return Math.hypot(dx, dy) > PAN_PX;
+    const byZoom = REACH_PX * Math.abs(2 ** (at.zoom - from.zoom) - 1);
+    return Math.hypot(dx, dy) > PAN_PX + byZoom;
   }
 
   busy(nowMs: number): boolean {

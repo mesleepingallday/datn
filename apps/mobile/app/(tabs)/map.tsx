@@ -1,9 +1,9 @@
-import { runKey, type NetworkLineDto, type RunSummaryDto } from '@vr/core';
+import type { NetworkLineDto } from '@vr/core';
 import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Map as MapIcon, Route } from 'lucide-react-native';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import NetworkMap from '../../src/components/NetworkMap';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { LineChips } from '../../src/components/line/LineChips';
@@ -12,54 +12,39 @@ import { IncidentSheet } from '../../src/components/live/MapLiveSheet';
 import { FollowPill } from '../../src/components/map/FollowPill';
 import { COLUMN_WIDTH, MapBottom, MapColumn } from '../../src/components/map/MapPanel';
 import { TrainCard } from '../../src/components/map/TrainCard';
-import { TrainPanel, type LiveState } from '../../src/components/map/TrainPanel';
+import { TrainPanel } from '../../src/components/map/TrainPanel';
 import { StationSheet } from '../../src/components/station/StationSheet';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { Segmented } from '../../src/components/ui/segmented';
 import { useAppActive } from '../../src/hooks/useAppActive';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
-import { useDismiss } from '../../src/hooks/useDismiss';
 import { useFreshOnReturn } from '../../src/hooks/useFreshOnReturn';
-import { useTrainPositions } from '../../src/hooks/useTrainPositions';
+import { useLiveState } from '../../src/hooks/useLiveState';
+import { useMapScreen } from '../../src/hooks/useMapScreen';
 import { localName } from '../../src/lib/i18n';
-import { regionFor } from '../../src/lib/map-geometry';
-import type { MapRoom, MapView } from '../../src/lib/map/camera';
-import { initialMapState, mapReducer, selectionOnLine, type MapSelection } from '../../src/lib/map/map-state';
+import type { MapRoom } from '../../src/lib/map/camera';
 import { readAt } from '../../src/lib/map/positions';
-import { lineById, lineOfStation, stationOnNetwork } from '../../src/lib/network-lines';
+import { heightOf } from '../../src/lib/measured';
+import { lineById, lineOfStation } from '../../src/lib/network-lines';
 import { useFabLift, useFabShift } from '../../src/state/fab-lift';
 import { useIncidents, useLive, useNetwork, useStationIndex } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 
-type View_ = 'map' | 'line';
-
 const NO_LINES: NetworkLineDto[] = [];
-const NO_RUNS: RunSummaryDto[] = [];
 
 /** How often the trains and incidents are asked for. */
 const POLL_MS = 10_000;
 
-/** What the route's params ask to be selected. */
-const placeAsked = (focus?: string, incident?: string): MapSelection | null =>
-  focus ? { kind: 'station', id: focus } : incident ? { kind: 'incident', id: incident } : null;
-
 /** Room under the line diagram's last row for the docked station sheet. */
 const SHEET_ROOM = 220;
-
-/** A measured height, whole, so that a fraction of a pixel does not count as a change. */
-const heightOf = (use: (px: number) => void) => (e: LayoutChangeEvent) => use(Math.round(e.nativeEvent.layout.height));
 
 export default function MapScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
   const navigation = useNavigation();
   const wide = useBreakpoint() === 'expanded';
-  // `k` is fresh on every "Show on map", so pressing it again for the same station recenters and reselects.
-  const { focus, k, incident } = useLocalSearchParams<{ focus?: string; k?: string; incident?: string }>();
+  const params = useLocalSearchParams<{ focus?: string; k?: string; incident?: string }>();
   const network = useNetwork();
-  const [state, dispatch] = useReducer(mapReducer, { ...initialMapState, selected: placeAsked(focus, incident) });
-  const { selected } = state;
-  const [view, setView] = useState<View_>('map');
   // Poll and move the trains only while this tab is showing; the previous data stays on screen if a refetch fails.
   const focused = useIsFocused();
   const appActive = useAppActive();
@@ -68,9 +53,9 @@ export default function MapScreen() {
   const live = useLive({ refetchInterval: poll });
   const activeIncidents = useIncidents(true, { refetchInterval: poll });
   // Back after a while, the trains stand still until the new answer comes.
-  const waiting = useFreshOnReturn(live, showing, POLL_MS);
+  const { waiting, shownSince } = useFreshOnReturn(live, showing, POLL_MS);
   useFreshOnReturn(activeIncidents, showing, POLL_MS);
-  const runs = live.data?.runs ?? NO_RUNS;
+  const liveState = useLiveState(live, showing, shownSince);
   const incidents = activeIncidents.data ?? live.data?.incidents;
 
   // The segmented control takes the header's place.
@@ -78,103 +63,20 @@ export default function MapScreen() {
     navigation.setOptions({ headerShown: false });
   }, [navigation]);
 
-  // The list of a phone, and the train whose run ended while the map followed it.
-  const [listOpen, setListOpen] = useState(false);
-  const [ended, setEnded] = useState<string | null>(null);
-  const endedSeen = useCallback(() => setEnded(null), []);
-  const closeList = useCallback(() => setListOpen(false), []);
-  useDismiss(listOpen && focused && !wide && view === 'map', closeList);
-
-  // What the camera was last asked to show: a place chosen on this screen, else the place another
-  // screen named or the chosen line.
-  const [place, setPlace] = useState<MapView | null>(null);
-  const [target, setTarget] = useState<{ focus: boolean }>({ focus: true });
-  useEffect(() => {
-    dispatch({ type: 'open', selected: placeAsked(focus, incident) });
-    setTarget({ focus: true });
-    setPlace(null);
-    setListOpen(false);
-    if (focus || incident) setView('map');
-  }, [focus, k, incident]);
-
   const lines = network.data?.lines ?? NO_LINES;
-  const byId = useMemo(() => new Map(lines.map((l) => [l.id, l])), [lines]);
-  const pickLine = (line: string | null) => {
-    const keepSelection = selectionOnLine(selected, line, lines, runs);
-    dispatch({ type: 'line', line, keepSelection });
-    // The camera stays on a followed train.
-    if (keepSelection && state.following) return;
-    // A new object each time: pressing the chosen line again shows it whole again.
-    setTarget({ focus: false });
-    setPlace(null);
-  };
-  const select = useCallback((next: MapSelection | null) => {
-    dispatch({ type: 'select', selected: next });
-    // One thing at a time on a phone.
-    setListOpen(false);
-  }, []);
-
-  // The place is taken once per target: an incident that changes or ends must not move the camera.
-  const [framed, setFramed] = useState<{ target: object; place: { lat: number; lng: number } }>();
-  const found = target.focus ? (stationOnNetwork(lines, focus ?? '') ?? incidents?.find((i) => i.id === incident)) : undefined;
-  if (found && framed?.target !== target) setFramed({ target, place: { lat: found.lat, lng: found.lng } });
-  const focusPlace = framed?.target === target ? framed.place : undefined;
-  const area = useMemo<MapView>(() => {
-    const shown = state.line === null ? lines : lines.filter((l) => l.id === state.line);
-    // The track where there is one: Hải Vân and Phú Yên bulge out beyond the stations.
-    const points = shown.flatMap((l) => (l.track.length > 0 ? l.track.map(([lng, lat]) => ({ lat, lng })) : l.stations));
-    return { kind: 'fit', region: regionFor(points, focusPlace) };
-  }, [lines, state.line, focusPlace, target]);
-
-  const { trains, at: shownAt } = useTrainPositions(live.data, byId, {
-    active: showing && !waiting && view === 'map' && state.at === null,
+  const screen = useMapScreen({
+    params,
+    lines,
+    snapshot: live.data,
     receivedMs: live.dataUpdatedAt,
+    incidents,
+    // Old positions stand still, at the moment the note beside them says.
+    moving: showing && !waiting && liveState !== 'stale',
+    focused,
+    wide,
   });
-  const lineTrains = useMemo(
-    () => (state.line === null ? trains : trains.filter((t) => lineById(lines, t.run.lineId)?.id === state.line)),
-    [trains, lines, state.line],
-  );
-
-  // The rows of the list keep these; the trains change every second.
-  const latestTrains = useRef(trains);
-  latestTrains.current = trains;
-  const goTo = useCallback(({ lat, lng }: { lat: number; lng: number }) => setPlace({ kind: 'place', lat, lng }), []);
-  const pickTrain = useCallback(
-    (key: string) => {
-      const train = latestTrains.current.find((p) => p.key === key);
-      if (train) goTo(train);
-      setEnded(null);
-      select({ kind: 'train', id: key });
-    },
-    [goTo, select],
-  );
-  const pickStation = useCallback(
-    (s: { code: string; lat: number; lng: number }) => {
-      goTo(s);
-      select({ kind: 'station', id: s.code });
-    },
-    [goTo, select],
-  );
-  const pressMap = (next: MapSelection | null) => {
-    if (next?.kind === 'train') pickTrain(next.id);
-    else if (next === null && listOpen && !wide) closeList();
-    else select(next);
-  };
-
-  const trainKey = selected?.kind === 'train' ? selected.id : null;
-  const train = trainKey === null ? undefined : trains.find((p) => p.key === trainKey);
-  const follow = state.following && train ? train : null;
-  const setFollow = (on: boolean) => {
-    if (on && train) goTo(train);
-    dispatch({ type: 'follow', on });
-  };
-  // A followed train that is no longer on the line has finished its run.
-  const lost = state.following && trainKey !== null && live.data !== undefined && !train;
-  useEffect(() => {
-    if (!lost) return;
-    setEnded(trainKey?.split('@')[0] ?? null);
-    dispatch({ type: 'select', selected: null });
-  }, [lost, trainKey]);
+  const { view, line, selected, select, pickLine, listOpen, lineTrains, shownAt, train, follow } = screen;
+  const stale = liveState === 'stale' && shownAt ? { at: shownAt, onRetry: () => void live.refetch() } : null;
 
   const index = useStationIndex();
   const nameOf = useCallback(
@@ -203,7 +105,7 @@ export default function MapScreen() {
         className="my-2"
         accessibilityLabel={t('map.viewLabel')}
         value={view}
-        onChange={setView}
+        onChange={screen.setView}
         options={[
           { value: 'map', label: t('map.viewMap'), icon: MapIcon },
           { value: 'line', label: t('map.viewLine'), icon: Route },
@@ -228,10 +130,10 @@ export default function MapScreen() {
     );
 
   // The diagram shows one line: the chosen one, else the first (North–South).
-  const chosenLine = lineById(lines, state.line ?? undefined);
+  const chosenLine = lineById(lines, line ?? undefined);
   const diagramLine = chosenLine ?? lines[0];
   const stationCode = selected?.kind === 'station' ? selected.id : '';
-  const stationLine = view === 'line' ? diagramLine : state.line === null ? lineOfStation(lines, stationCode) : chosenLine;
+  const stationLine = view === 'line' ? diagramLine : line === null ? lineOfStation(lines, stationCode) : chosenLine;
   const station = stationLine?.stations.find((s) => s.code === stationCode);
   const showKm = stationLine?.kmMarkers ?? true;
   const close = () => select(null);
@@ -271,8 +173,9 @@ export default function MapScreen() {
         readAt={readAt(live.data)}
         line={lineById(lines, train.run.lineId)}
         nameOf={nameOf}
-        following={state.following}
-        onFollow={setFollow}
+        stale={stale}
+        following={screen.following}
+        onFollow={view === 'map' ? screen.setFollow : undefined}
         placement={placement}
         onClose={close}
       />
@@ -295,7 +198,6 @@ export default function MapScreen() {
       </Screen>
     );
 
-  const liveState: LiveState = live.data ? 'ready' : live.isError ? 'failed' : 'loading';
   const count =
     liveState === 'loading'
       ? t('map.trainsLoading')
@@ -310,13 +212,14 @@ export default function MapScreen() {
         trains={lineTrains}
         at={shownAt}
         live={liveState}
+        stale={stale}
         onRetry={() => void live.refetch()}
         lines={lines}
-        line={chosenLine && state.line !== null ? chosenLine : null}
+        line={chosenLine && line !== null ? chosenLine : null}
         nameOf={nameOf}
         selected={selected}
-        onTrain={pickTrain}
-        onStation={pickStation}
+        onTrain={screen.pickTrain}
+        onStation={screen.pickStation}
       />
     ) : null;
 
@@ -330,27 +233,27 @@ export default function MapScreen() {
             {measured ? (
               <NetworkMap
                 lines={lines}
-                lineId={state.line}
+                lineId={line}
                 mainTrack={network.data.track}
-                view={place ?? area}
+                view={screen.camera}
                 room={room}
                 follow={follow}
-                onPan={() => dispatch({ type: 'follow', on: false })}
+                onPan={() => screen.setFollow(false)}
                 lang={lang}
                 trains={lineTrains}
                 incidents={incidents}
                 selected={selected}
-                onSelect={pressMap}
+                onSelect={screen.pressMap}
               />
             ) : null}
             <View pointerEvents="box-none" className="absolute left-0 right-0 top-1" onLayout={heightOf(setChipsHeight)}>
-              <LineChips floating lines={lines} value={state.line} onChange={pickLine} onAll={() => pickLine(null)} />
+              <LineChips floating lines={lines} value={line} onChange={pickLine} onAll={() => pickLine(null)} />
             </View>
             <FollowPill
               code={follow?.run.trainCode ?? null}
-              ended={ended}
-              onStop={() => setFollow(false)}
-              onEndedSeen={endedSeen}
+              ended={screen.ended}
+              onStop={() => screen.setFollow(false)}
+              onEndedSeen={screen.endedSeen}
               top={Math.max(64, room.top)}
             />
           </View>
@@ -361,8 +264,9 @@ export default function MapScreen() {
               onSlotHeight={setSlotHeight}
               onHeight={setBottomHeight}
               count={count}
+              stale={stale}
               open={listOpen}
-              onOpen={setListOpen}
+              onOpen={screen.setListOpen}
               list={list}
               card={card}
             />

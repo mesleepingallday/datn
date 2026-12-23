@@ -19,18 +19,27 @@ type NameOf = (code: string) => string;
 
 /**
  * Where a train is on its way: standing at a station, or `minutes` before it arrives at its next
- * stop at `time`; both null when nobody knows.
+ * stop at `time`, both null when nobody knows; or `due`: it should have been there by now, and
+ * where it is since is not known.
  */
 export type Where =
   | { kind: 'at'; code: string }
+  | { kind: 'due'; code: string }
   | { kind: 'ahead'; code: string; minutes: number | null; time: string | null };
+
+/** A train is taken to stand at a stop at least this long after it got there. */
+const STANDS_MS = 60_000;
 
 export function whereNow(run: RunSummaryDto, at: Date): Where | null {
   if (run.atStationCode) return { kind: 'at', code: run.atStationCode };
   const stop = run.nextStop;
   if (!stop) return null;
-  // Between two answers of the server a train gets to its stop and waits there.
-  if (run.motion && at.getTime() >= Date.parse(run.motion.toAt)) return { kind: 'at', code: stop.stationCode };
+  if (run.motion) {
+    // Between two answers of the server a train gets to its stop and waits there until it should leave.
+    const there = Date.parse(run.motion.toAt);
+    const leaves = Math.max(there + STANDS_MS, stop.expectedAt ? Date.parse(stop.expectedAt) : 0);
+    if (at.getTime() >= there) return { kind: at.getTime() < leaves ? 'at' : 'due', code: stop.stationCode };
+  }
   // An API from before arrivals were given apart has one time per stop.
   const arrive = stop.expectedArriveAt ?? stop.expectedAt;
   if (!arrive) return { kind: 'ahead', code: stop.stationCode, minutes: null, time: null };
@@ -64,7 +73,7 @@ export type TrainRowData = {
   route: string;
   status: string;
   tone: Tone;
-  /** "Ga Huế · còn 12 phút", "Đang dừng ở ga Huế". */
+  /** "Ga Huế · còn 12 phút", "Đang dừng ở ga Huế", "Dự kiến đã đến ga Huế". */
   where: string;
   /** The stations a search finds it by. */
   names: string;
@@ -72,6 +81,7 @@ export type TrainRowData = {
 
 function whereText(t: TFunction, run: RunSummaryDto, where: Where | null, nameOf: NameOf): string {
   if (where?.kind === 'at') return t('map.standingAt', { station: nameOf(where.code) });
+  if (where?.kind === 'due') return t('map.dueAt', { station: nameOf(where.code) });
   if (run.status === 'stopped' || !where) return betweenText(t, run, nameOf) ?? '';
   const station = nameOf(where.code);
   return where.minutes === null
@@ -91,11 +101,19 @@ function byCode(a: PlacedTrain, b: PlacedTrain): number {
   return x.number - y.number || (a.key < b.key ? -1 : 1);
 }
 
-/** A row per train at the moment `at`, by code. */
-export function trainRows(trains: readonly PlacedTrain[], at: Date, t: TFunction, nameOf: NameOf): TrainRowData[] {
+export type TrainSort = 'code' | 'time';
+
+/** The earliest scheduled departure first. An API from before `departAt` does not send it. */
+function byTime(a: PlacedTrain, b: PlacedTrain): number {
+  const [x, y] = [a, b].map(({ run }) => (run.departAt ? Date.parse(run.departAt) : Infinity)) as [number, number];
+  return x === y ? byCode(a, b) : x - y;
+}
+
+/** A row per train at the moment `at`. */
+export function trainRows(trains: readonly PlacedTrain[], at: Date, t: TFunction, nameOf: NameOf, sort: TrainSort = 'code'): TrainRowData[] {
   const latest = new Map<string, string>();
   for (const { run } of trains) if (run.serviceDate > (latest.get(run.trainCode) ?? '')) latest.set(run.trainCode, run.serviceDate);
-  return [...trains].sort(byCode).map(({ key, run }) => {
+  return [...trains].sort(sort === 'time' ? byTime : byCode).map(({ key, run }) => {
     const where = whereNow(run, at);
     const ends = `${nameOf(run.originCode)} → ${nameOf(run.terminusCode)}`;
     const older = run.serviceDate !== latest.get(run.trainCode);
@@ -122,9 +140,12 @@ export function keepRows(prev: readonly TrainRowData[], next: readonly TrainRowD
   return rows.length === prev.length && rows.every((r, i) => r === prev[i]) ? prev : rows;
 }
 
+/** What is looked for, without the "Ga" that the rows write before a station's name. */
+const searched = (query: string) => normalizeVi(query).replace(/^ga\s+/, '');
+
 /** The trains whose code or stations have `query` in them, whatever its accents, case and spaces. */
 export function searchTrains(rows: readonly TrainRowData[], query: string): readonly TrainRowData[] {
-  const name = normalizeVi(query);
+  const name = searched(query);
   if (!name) return rows;
   const code = normalizeVi(normalizeTrainCode(query));
   return rows.filter((r) => (code !== '' && normalizeVi(r.code).includes(code)) || normalizeVi(r.names).includes(name));
@@ -170,6 +191,6 @@ export function stationRows(lines: readonly NetworkLineDto[], lineId: string | n
 }
 
 export function searchStations(rows: readonly StationRowData[], query: string): readonly StationRowData[] {
-  const q = normalizeVi(query);
+  const q = searched(query);
   return q ? rows.filter((r) => r.search.includes(q)) : rows;
 }

@@ -13,14 +13,14 @@ const ENDED_MS = 8000;
 type FollowPillProps = {
   /** The code of the train the map follows. */
   code: string | null;
-  /** The code of the train whose run has ended while it was followed. */
+  /** The code of the train that went from the map while it was followed. */
   ended: string | null;
   onStop(): void;
   onEndedSeen(): void;
   top: number;
 };
 
-/** "Đang bám theo SE7", which a press stops; for a while after its run has ended, that it has. */
+/** "Đang bám theo SE7", which a press stops; for a while after the train went from the map, that it has. */
 export function FollowPill({ code, ended, onStop, onEndedSeen, top }: FollowPillProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
