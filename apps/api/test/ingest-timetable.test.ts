@@ -222,12 +222,12 @@ describe('syncTimetable', () => {
     const before = await listStations(db);
     const without = both((t) => (t.rows = t.rows.filter((r) => r.maGa !== 'PLY')));
     const network = async () => (await createLiveService(db, { now: () => new Date() }).network()).line.map((s) => s.code);
+    const served = await network();
 
     await sync(without);
     expect((await sync(without)).outcome).toBe('applied');
     expect(await listStations(db)).toEqual(before);
-    expect(await network()).not.toContain('PLY');
-    expect(await network()).toHaveLength(before.length - 1);
+    expect(await network()).toEqual(served.filter((code) => code !== 'PLY'));
 
     await sync(official);
     expect((await sync(official)).outcome).toBe('applied');

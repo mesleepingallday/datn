@@ -31,7 +31,7 @@ const trainSchema = z.object({
   code: nonEmpty,
   nameVi: nonEmpty,
   nameEn: nonEmpty,
-  type: z.enum(['SE', 'TN']).optional(),
+  type: nonEmpty.optional(),
   lineId: nonEmpty.optional().default(MAIN_LINE_ID),
   operatingDays: z.number().int().min(1).max(127),
   stops: z.array(stopSchema).min(2),
