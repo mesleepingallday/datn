@@ -1,6 +1,6 @@
 import type { LiveSnapshotDto, NetworkLineDto, RunSummaryDto } from '@vr/core';
 import { describe, expect, it } from 'vitest';
-import { corrections, keepIfSame, moveBack, placeTrains, readAt } from '../../src/lib/map/positions';
+import { corrections, isStale, keepIfSame, moveBack, nextTick, placeTrains, readAt } from '../../src/lib/map/positions';
 
 const T0 = '2026-12-23T01:00:00.000Z';
 const after = (min: number) => new Date(Date.parse(T0) + min * 60_000);
@@ -89,5 +89,47 @@ describe('keepIfSame', () => {
     // The same place with news of the run, such as a delay.
     const c = placeTrains(snap([run({ ...s.runs[0], delayMin: 5 })]), lines, after(1));
     expect(keepIfSame(a, c)).toBe(c);
+  });
+});
+
+describe('nextTick', () => {
+  const RECEIVED = 5_000_000;
+  const T = Date.parse(T0);
+  const tick = (p: Partial<Parameters<typeof nextTick>[0]>) =>
+    nextTick({ snapshot: snap([]), receivedMs: RECEIVED, isNew: false, clock: { serverMs: T + 4000, speed: 1 }, localMs: RECEIVED + 4000, glideFromMs: null, ...p });
+
+  it('is the server’s clock, once a second', () => {
+    expect(tick({})).toEqual({ at: new Date(T + 4000), share: 0, delayMs: 1000 });
+  });
+  it('glides for a second in small steps', () => {
+    const g = (ms: number) => tick({ glideFromMs: RECEIVED + 4000 - ms });
+    expect(g(0)).toMatchObject({ share: 1, delayMs: 100 });
+    expect(g(750)).toMatchObject({ share: 0.25, delayMs: 100 });
+    expect(g(1200)).toMatchObject({ share: 0, delayMs: 1000 });
+  });
+  it('holds the trains when the clock steps, either way, until a new snapshot', () => {
+    expect(tick({ clock: { serverMs: T + 600_000, speed: 1 } }).at).toBeNull();
+    expect(tick({ clock: { serverMs: T - 600_000, speed: 1 } }).at).toBeNull();
+    expect(tick({ clock: { serverMs: T + 600_000, speed: 0 } }).at).toBeNull();
+  });
+  it('goes on with a fast or a frozen clock, and with a slow answer', () => {
+    expect(tick({ clock: { serverMs: T + 240_000, speed: 60 } }).at).toEqual(new Date(T + 240_000));
+    expect(tick({ clock: { serverMs: T, speed: 0 } }).at).toEqual(new Date(T));
+    expect(tick({ clock: { serverMs: T + 7000, speed: 1 } }).at).toEqual(new Date(T + 7000));
+    expect(tick({ localMs: RECEIVED + 3_600_000, clock: { serverMs: T + 3_600_000, speed: 1 } }).at).toEqual(new Date(T + 3_600_000));
+  });
+  it('shows a new snapshot as it was read when the clock is unknown or has not caught up with it', () => {
+    const at = after(-30).toISOString();
+    expect(tick({ clock: null, snapshot: snap([], { at }) }).at).toEqual(after(-30));
+    expect(tick({ isNew: true, clock: { serverMs: T - 600_000, speed: 1 } }).at).toEqual(after(0));
+  });
+});
+
+describe('isStale', () => {
+  it('is an answer older than one poll when the tab is shown again', () => {
+    expect(isStale(100_000, 111_000, 10_000)).toBe(true);
+    expect(isStale(105_000, 111_000, 10_000)).toBe(false);
+    // The answer that came after.
+    expect(isStale(112_000, 111_000, 10_000)).toBe(false);
   });
 });

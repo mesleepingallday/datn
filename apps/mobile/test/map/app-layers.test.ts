@@ -5,7 +5,7 @@ import { palettes } from '../../src/design/tokens';
 import { appLayers, layersBySource, withApp } from '../../src/lib/map/app-layers';
 import { baseStyle } from '../../src/lib/map/base-style';
 import { APP_SOURCES, incidentsGeoJson, stationsGeoJson, tracksGeoJson, trainsGeoJson, type AppData } from '../../src/lib/map/geojson';
-import { pickHit, selectionAt } from '../../src/lib/map/hit';
+import { pickHit, PRESSABLE, selectionAt } from '../../src/lib/map/hit';
 import type { PlacedTrain } from '../../src/lib/map/positions';
 
 const st = (code: string, lat: number, lng: number): NetworkStation => ({
@@ -158,18 +158,23 @@ describe('pickHit', () => {
 });
 
 describe('selectionAt', () => {
-  const at = (source: string, x: number, properties: Record<string, unknown>) => ({ source, x, y: 0, properties });
-  const station = at(APP_SOURCES.stations, 1, { code: 'HUE' });
-  const pin = at(APP_SOURCES.incidents, 5, { id: 'i1' });
-  const label = at(APP_SOURCES.trainLabels, 15, { key: 'SE1@d' });
+  const at = (x: number, properties: GeoJSON.GeoJsonProperties) => ({ x, y: 0, properties });
+  // What the sources really carry: an end of a line has its own label layer, above the incidents.
+  const station = at(1, stationsGeoJson(lines, null, 'vi', null).features[0]!.properties);
+  const pin = at(5, incidentsGeoJson([incident], null).features[0]!.properties);
+  const train = (code: string, x: number) => at(x, trainsGeoJson([placed(code)], null).features[0]!.properties);
   const pick = (...hits: ReturnType<typeof at>[]) => selectionAt({ x: 0, y: 0 }, hits);
   it('takes a train in reach before an incident, and both before a station that is nearer', () => {
-    expect(pick(station, pin, label)).toEqual({ kind: 'train', id: 'SE1@d' });
+    expect(pick(station, pin, train('SE1', 15))).toEqual({ kind: 'train', id: 'SE1@2026-12-10' });
     expect(pick(station, pin)).toEqual({ kind: 'incident', id: 'i1' });
-    expect(pick(station)).toEqual({ kind: 'station', id: 'HUE' });
+    expect(pick(station)).toEqual({ kind: 'station', id: 'HNO' });
     expect(pick()).toBeNull();
   });
   it('takes the nearest of two trains', () => {
-    expect(pick(label, at(APP_SOURCES.trains, 9, { key: 'SE2@d' }))).toEqual({ kind: 'train', id: 'SE2@d' });
+    expect(pick(train('SE1', 15), train('SE2', 9))).toEqual({ kind: 'train', id: 'SE2@2026-12-10' });
+  });
+  it('is asked of every dot, pin and label, and never of the track or the room for the dots', () => {
+    const ids = appLayers(palettes.light, false).map((l) => l.id);
+    expect([...PRESSABLE].sort()).toEqual(ids.filter((id) => !id.startsWith('app-track') && id !== 'app-train-room').sort());
   });
 });

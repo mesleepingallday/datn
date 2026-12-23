@@ -16,7 +16,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { boundsFor, FIT_PADDING } from '../lib/map-geometry';
 import { withApp } from '../lib/map/app-layers';
 import { APP_SOURCES, type AppData } from '../lib/map/geojson';
-import { selectionAt } from '../lib/map/hit';
+import { FINGER_REACH, PRESSABLE, selectionAt } from '../lib/map/hit';
 import { MapControls } from './map/MapControls';
 import { MapCredits } from './map/MapCredits';
 import { useMapLayers } from './map/useMapLayers';
@@ -28,18 +28,9 @@ setWorkerUrl(`${process.env.EXPO_BASE_URL ?? ''}/maplibre-gl-worker.mjs?v=${getV
 
 /** Imagery is stretched past its last level; closer than this there is nothing more to see. */
 const MAX_ZOOM = 18;
-const PRESSABLE = [
-  'app-train-label-selected',
-  'app-train-labels',
-  'app-train-dots',
-  'app-incident-pins',
-  'app-station-dots',
-  'app-station-end-labels',
-  'app-station-labels',
-];
 
 /** How far from a dot a press still counts: a 44 px target for fingers, close for a mouse. */
-const reach = () => (window.matchMedia('(pointer: coarse)').matches ? 22 : 4);
+const reach = () => (window.matchMedia('(pointer: coarse)').matches ? FINGER_REACH : 4);
 
 function pressedAt(map: GlMap, point: { x: number; y: number }) {
   const r = reach();
@@ -50,7 +41,7 @@ function pressedAt(map: GlMap, point: { x: number; y: number }) {
   const hits = map.queryRenderedFeatures(box, { layers }).flatMap((f) => {
     if (f.geometry.type !== 'Point') return [];
     const { x, y } = map.project(f.geometry.coordinates as [number, number]);
-    return [{ x, y, source: f.source, properties: f.properties }];
+    return [{ x, y, properties: f.properties }];
   });
   return selectionAt(point, hits);
 }

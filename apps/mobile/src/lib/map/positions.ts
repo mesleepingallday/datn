@@ -69,3 +69,50 @@ export function keepIfSame(prev: PlacedTrain[], next: PlacedTrain[]): PlacedTrai
     });
   return same ? prev : next;
 }
+
+const TICK_MS = 1000;
+/** A correction by the server is worked off in this time, in steps small enough to look smooth. */
+const GLIDE_MS = 1000;
+const GLIDE_STEP_MS = 100;
+/** How far the server's clock may be from where the snapshot says it should be: a slow answer, not a step. */
+const CLOCK_SLACK_MS = 5000;
+
+export type Tick = {
+  /** The moment to place the trains at; null holds them where they are. */
+  at: Date | null;
+  /** How much of a correction is still to go, for `moveBack`. */
+  share: number;
+  /** When to look again. */
+  delayMs: number;
+};
+
+/**
+ * What to draw now. A demo clock can step by minutes at once: the snapshot says nothing about that
+ * moment, so the trains wait for the next one.
+ */
+export function nextTick(p: {
+  snapshot: LiveSnapshotDto;
+  /** Local time the snapshot came. */
+  receivedMs: number;
+  /** Not drawn yet. */
+  isNew: boolean;
+  /** The server's clock now; null until it is known. */
+  clock: { serverMs: number; speed: number } | null;
+  localMs: number;
+  /** Local time a correction began, if there is one. */
+  glideFromMs: number | null;
+}): Tick {
+  const left = p.glideFromMs === null ? 0 : Math.max(0, 1 - (p.localMs - p.glideFromMs) / GLIDE_MS);
+  const timing = { share: left, delayMs: left > 0 ? GLIDE_STEP_MS : TICK_MS };
+  if (p.clock) {
+    const { serverMs, speed } = p.clock;
+    const expected = Date.parse(p.snapshot.now) + (p.localMs - p.receivedMs) * speed;
+    if (Math.abs(serverMs - expected) <= CLOCK_SLACK_MS * Math.max(1, speed)) return { at: new Date(serverMs), ...timing };
+  }
+  return { at: p.isNew || !p.clock ? readAt(p.snapshot) : null, ...timing };
+}
+
+/** Whether an answer was already older than one poll when the tab was shown again. */
+export function isStale(receivedMs: number, shownSinceMs: number, pollMs: number): boolean {
+  return shownSinceMs - receivedMs > pollMs;
+}

@@ -1,23 +1,19 @@
 import type { LiveSnapshotDto, NetworkLineDto } from '@vr/core';
 import { useEffect, useRef, useState } from 'react';
-import { corrections, keepIfSame, moveBack, placeTrains, readAt, type PlacedTrain } from '../lib/map/positions';
+import { corrections, keepIfSame, moveBack, nextTick, placeTrains, readAt, type PlacedTrain } from '../lib/map/positions';
 import { useLiveStatus } from '../state/live';
-
-const TICK_MS = 1000;
-/** A correction by the server is worked off in this time, in steps small enough to look smooth. */
-const GLIDE_MS = 1000;
-const GLIDE_STEP_MS = 100;
 
 /**
  * Where the trains are now by the server's clock, every second. The list keeps its identity while
- * no train moves. With `active: false` nothing ticks: a new snapshot is shown as it was read.
+ * no train moves. With `active: false` nothing ticks: the trains stay, and a new snapshot is shown
+ * as it was read. `receivedMs` is the local time the snapshot came.
  */
 export function useTrainPositions(
   snapshot: LiveSnapshotDto | undefined,
   lines: ReadonlyMap<string, NetworkLineDto>,
-  { active }: { active: boolean },
+  { active, receivedMs }: { active: boolean; receivedMs: number },
 ): PlacedTrain[] {
-  const { serverNow, epoch } = useLiveStatus();
+  const { serverNow, epoch, speed } = useLiveStatus();
   // Until the server's clock is known `serverNow` is the device's, which a demo clock can be days from.
   const synced = epoch !== null;
   const [trains, setTrains] = useState<PlacedTrain[]>([]);
@@ -29,23 +25,35 @@ export function useTrainPositions(
       shown.current = { trains: keepIfSame(shown.current.trains, next), snapshot };
       setTrains(shown.current.trains);
     };
-    const place = () => placeTrains(snapshot, lines, active && synced ? serverNow() : readAt(snapshot));
+    const isNew = () => shown.current.snapshot !== snapshot;
     if (!active) {
-      if (shown.current.snapshot !== snapshot) show(place());
+      if (isNew()) show(placeTrains(snapshot, lines, readAt(snapshot)));
       return;
     }
-    const off = corrections(shown.current.trains, place(), lines);
-    const start = Date.now();
+    const look = (glideFromMs: number | null) =>
+      nextTick({
+        snapshot,
+        receivedMs,
+        isNew: isNew(),
+        clock: synced ? { serverMs: serverNow().getTime(), speed } : null,
+        localMs: Date.now(),
+        glideFromMs,
+      });
+    const { at: first } = look(null);
+    const off = first ? corrections(shown.current.trains, placeTrains(snapshot, lines, first), lines) : new Map<string, number>();
+    const glideFrom = off.size > 0 ? Date.now() : null;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
-      const left = 1 - (Date.now() - start) / GLIDE_MS;
-      const gliding = off.size > 0 && left > 0;
-      show(gliding ? moveBack(place(), off, left, lines) : place());
-      timer = setTimeout(tick, gliding ? GLIDE_STEP_MS : TICK_MS);
+      const { at, share, delayMs } = look(glideFrom);
+      if (at) {
+        const placed = placeTrains(snapshot, lines, at);
+        show(share > 0 ? moveBack(placed, off, share, lines) : placed);
+      }
+      timer = setTimeout(tick, delayMs);
     };
     tick();
     return () => clearTimeout(timer);
-  }, [snapshot, lines, active, synced, serverNow]);
+  }, [snapshot, receivedMs, lines, active, synced, speed, serverNow]);
 
   return trains;
 }

@@ -1,5 +1,18 @@
-import { APP_SOURCES } from './geojson';
 import type { MapSelection } from './map-state';
+
+/** The layers a press can find; `app-train-room` only repeats the dots. */
+export const PRESSABLE = [
+  'app-train-label-selected',
+  'app-train-labels',
+  'app-train-dots',
+  'app-incident-pins',
+  'app-station-dots',
+  'app-station-end-labels',
+  'app-station-labels',
+];
+
+/** How far around a finger is looked, in points: a 44 pt target. */
+export const FINGER_REACH = 22;
 
 type Point = { x: number; y: number };
 
@@ -23,31 +36,22 @@ export function pickHit<T extends Point>(press: Point, hits: readonly T[], rank:
   return best;
 }
 
-type Hit = Point & { source: string; properties: Record<string, unknown> | null };
+type Hit = Point & { properties: GeoJSON.GeoJsonProperties };
 
-const RANK: Record<string, number> = {
-  [APP_SOURCES.trainRoom]: 0,
-  [APP_SOURCES.trainLabels]: 0,
-  [APP_SOURCES.trains]: 0,
-  [APP_SOURCES.incidents]: 1,
-};
+const RANK: Record<MapSelection['kind'], number> = { train: 0, incident: 1, station: 2 };
+
+/** What a feature of the app's sources stands for: only trains have a `key`, only incidents an `id`. */
+function selectionOf(p: GeoJSON.GeoJsonProperties): MapSelection {
+  if (p?.key !== undefined) return { kind: 'train', id: String(p.key) };
+  if (p?.id !== undefined) return { kind: 'incident', id: String(p.id) };
+  return { kind: 'station', id: String(p?.code) };
+}
 
 /**
- * The thing a press selects. A train or an incident in reach comes before a station, as on the
- * phone, whose map asks the topmost source first: zoomed out, a station is never far.
+ * The thing a press selects, on web and phone. A train in reach comes before an incident, and both
+ * before a station: zoomed out, a station is never far.
  */
 export function selectionAt(press: Point, hits: readonly Hit[]): MapSelection | null {
-  const hit = pickHit(press, hits, (h) => RANK[h.source] ?? 2);
-  if (!hit) return null;
-  const p = hit.properties;
-  switch (hit.source) {
-    case APP_SOURCES.trains:
-    case APP_SOURCES.trainLabels:
-    case APP_SOURCES.trainRoom:
-      return { kind: 'train', id: String(p?.key) };
-    case APP_SOURCES.incidents:
-      return { kind: 'incident', id: String(p?.id) };
-    default:
-      return { kind: 'station', id: String(p?.code) };
-  }
+  const hit = pickHit(press, hits, (h) => RANK[selectionOf(h.properties).kind]);
+  return hit ? selectionOf(hit.properties) : null;
 }

@@ -14,6 +14,7 @@ import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { Segmented } from '../../src/components/ui/segmented';
 import { useAppActive } from '../../src/hooks/useAppActive';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
+import { useFreshOnReturn } from '../../src/hooks/useFreshOnReturn';
 import { useTrainPositions } from '../../src/hooks/useTrainPositions';
 import { regionFor } from '../../src/lib/map-geometry';
 import { initialMapState, mapReducer, selectionOnLine, type MapSelection } from '../../src/lib/map/map-state';
@@ -25,6 +26,9 @@ type View_ = 'map' | 'line';
 
 const NO_LINES: NetworkLineDto[] = [];
 const NO_RUNS: RunSummaryDto[] = [];
+
+/** How often the trains and incidents are asked for. */
+const POLL_MS = 10_000;
 
 /** What the route's params ask to be selected. */
 const placeAsked = (focus?: string, incident?: string): MapSelection | null =>
@@ -60,9 +64,12 @@ export default function MapScreen() {
   const focused = useIsFocused();
   const appActive = useAppActive();
   const showing = focused && appActive;
-  const poll = showing ? 10_000 : false;
+  const poll = showing ? POLL_MS : false;
   const live = useLive({ refetchInterval: poll });
   const activeIncidents = useIncidents(true, { refetchInterval: poll });
+  // Back after a while, the trains stand still until the new answer comes.
+  const waiting = useFreshOnReturn(live, showing, POLL_MS);
+  useFreshOnReturn(activeIncidents, showing, POLL_MS);
   const runs = live.data?.runs ?? NO_RUNS;
   const incidents = activeIncidents.data ?? live.data?.incidents;
 
@@ -88,9 +95,11 @@ export default function MapScreen() {
   };
   const select = (next: MapSelection | null) => dispatch({ type: 'select', selected: next });
 
-  const focusPlace = target.focus
-    ? (stationOnNetwork(lines, focus ?? '') ?? incidents?.find((i) => i.id === incident))
-    : undefined;
+  // The place is taken once per target: an incident that changes or ends must not move the camera.
+  const [framed, setFramed] = useState<{ target: object; place: { lat: number; lng: number } }>();
+  const found = target.focus ? (stationOnNetwork(lines, focus ?? '') ?? incidents?.find((i) => i.id === incident)) : undefined;
+  if (found && framed?.target !== target) setFramed({ target, place: { lat: found.lat, lng: found.lng } });
+  const focusPlace = framed?.target === target ? framed.place : undefined;
   const region = useMemo(() => {
     const shown = state.line === null ? lines : lines.filter((l) => l.id === state.line);
     // The track where there is one: Hải Vân and Phú Yên bulge out beyond the stations.
@@ -98,7 +107,10 @@ export default function MapScreen() {
     return regionFor(points, focusPlace);
   }, [lines, state.line, focusPlace, target]);
 
-  const trains = useTrainPositions(live.data, byId, { active: showing && view === 'map' && state.at === null });
+  const trains = useTrainPositions(live.data, byId, {
+    active: showing && !waiting && view === 'map' && state.at === null,
+    receivedMs: live.dataUpdatedAt,
+  });
   const lineTrains = useMemo(
     () => (state.line === null ? trains : trains.filter((t) => lineById(lines, t.run.lineId)?.id === state.line)),
     [trains, lines, state.line],
