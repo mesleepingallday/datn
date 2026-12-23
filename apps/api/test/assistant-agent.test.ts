@@ -439,6 +439,14 @@ describe('system prompt', () => {
     expect(p).toMatch(/never guess coordinates/i);
   });
 
+  it('names the seven lines, tells look-alike codes apart and says where positions come from', () => {
+    const p = systemPrompt({ lang: 'vi', today: '2026-12-02', stations: st });
+    for (const end of ['Lào Cai', 'Hải Phòng', 'Đồng Đăng', 'Thái Nguyên', 'Phan Thiết', 'Quy Nhơn']) expect(p).toContain(end);
+    expect(p).toMatch(/seven lines/);
+    expect(p).toMatch(/HĐ1 and HD2 are different trains/);
+    expect(p).toMatch(/positions .*timetable plus a simulated/i);
+  });
+
   it('is pure', () => {
     const a = systemPrompt({ lang: 'vi', today: '2026-12-02', stations: st });
     expect(systemPrompt({ lang: 'vi', today: '2026-12-02', stations: st })).toBe(a);

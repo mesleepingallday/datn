@@ -149,7 +149,7 @@ describe('get_station', () => {
       facilities: [],
       calls: [
         { train: 'SE1', origin: 'HN', terminus: 'SG', dayOffset: 1, arr: '08:00', dep: '08:10' },
-        { train: 'SE3', origin: 'HUE', terminus: 'SG', dayOffset: 0, arr: null, dep: '09:00' },
+        { train: 'SE3', origin: 'HUE', terminus: 'SG', dayOffset: 0, arr: null, dep: '09:00', operatingDays: 'Mon, Wed, Fri' },
       ],
     });
   });

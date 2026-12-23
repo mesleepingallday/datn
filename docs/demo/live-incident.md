@@ -14,7 +14,7 @@ This script demos M4's live status. Vietnam Railways publishes no live data, so 
 | # | Time | From T0 | What happens | Notice for an SE1 follower |
 |---|---|---|---|---|
 | 1 | 12:32 | −22 | Heavy rain: SE1 is reported 10 min late | "SE1 chậm 10 phút" |
-| 2 | 12:54 | 0 | Fallen tree at Km 765+200 (đèo Hải Vân). SE1 stops just before it | "SE1 đang dừng giữa Huế và Đà Nẵng …" |
+| 2 | 12:54 | 0 | Fallen tree at Km 765+200 (đèo Hải Vân). SE1 stops just before it | "SE1 đang dừng giữa Lăng Cô và Đà Nẵng …" |
 | 3 | 12:56 | +2 | SE4, northbound, stops on the line south of the site | – |
 | 4 | 13:06 | +12 | Being handled, reopening expected 13:39 | stage notice |
 | 5 | 13:21 | +27 | SE2 is held at Đà Nẵng | – |

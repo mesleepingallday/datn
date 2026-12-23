@@ -164,7 +164,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
 
   app.get('/trains', async (c) => {
     const all = await listTrains(db);
-    return c.json(all.map((t) => ({ code: t.code, nameVi: t.nameVi, nameEn: t.nameEn })));
+    return c.json(all.map((t) => ({ code: t.code, nameVi: t.nameVi, nameEn: t.nameEn, lineId: t.lineId })));
   });
 
   app.get('/trains/:code', async (c) => {

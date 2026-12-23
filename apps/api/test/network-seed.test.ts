@@ -70,21 +70,66 @@ describe('the API with the whole network', () => {
     expect([...new Set(calls.map((c) => c.lineId))].sort()).toEqual(['BN', 'DD', 'HP', 'LC', 'TN']);
   });
 
-  it('still gives the North–South line and its synced trains on /network and /live', async () => {
-    const { line, track } = await get('/network');
+  it('gives the North–South line as before on /network, and all seven lines', async () => {
+    const { line, track, lines } = await get('/network');
     const main = data.network.lines.find((l) => l.id === 'BN')!;
     const km = new Map(main.stations.map((s) => [s.code, s.km]));
-    expect(line.length).toBeGreaterThan(30);
+    expect(line).toHaveLength(38);
     for (const s of line) expect(s.km, s.code).toBeCloseTo(km.get(s.code)!, 3);
     expect(track).toEqual(data.network.tracks.BN!.map((p) => [p.lng, p.lat]));
 
-    const { runs } = await get('/live');
-    expect(runs.length).toBeGreaterThan(0);
-    for (const run of runs) expect(NORTH_SOUTH).toContain(run.trainCode);
+    expect(lines.map((l: any) => l.id)).toEqual(['BN', 'LC', 'HP', 'DD', 'TN', 'PT', 'QN']);
+    expect(lines[0].stations).toHaveLength(42);
+    for (const l of lines) expect(l.track, l.id).toHaveLength(data.network.tracks[l.id]!.length);
   });
+
+  it('answers /trains/:code/live for each of the 72 trains', async () => {
+    const codes = (await get('/trains')).map((t: any) => t.code);
+    expect(codes).toHaveLength(72);
+    const everyDay = codes.filter((code: string) => code !== 'SP9'); // Mondays only
+    for (const code of everyDay) {
+      const run = await get(`/trains/${encodeURIComponent(code)}/live`);
+      expect(run.kmLabel === null, code).toBe(['PT', 'QN'].includes(run.lineId));
+    }
+  });
+
+  const runAt = async (local: string, code: string) => {
+    const at = new Date(`${local}:00+07:00`).toISOString();
+    return (await get(`/live?at=${at}`)).runs.find((r: any) => r.trainCode === code);
+  };
+
+  it('has SP3 standing at Yên Bái at 01:57', async () => {
+    expect(await runAt('2026-12-29T01:57', 'SP3')).toMatchObject({
+      serviceDate: '2026-12-28',
+      lineId: 'LC',
+      status: 'on_time',
+      atStationCode: 'YBA',
+      km: 155,
+      kmLabel: 'Km 155+000',
+      motion: { toKm: 155, toAt: '2026-12-28T19:00:00.000Z' },
+    });
+  });
+
+  it('has HĐ1 between Lăng Cô and Đà Nẵng at 09:30', async () => {
+    const run = await runAt('2026-12-28T09:30', 'HĐ1');
+    expect(run).toMatchObject({ lineId: 'BN', atStationCode: null, prev: { code: 'LCO' }, next: { code: 'DNA' }, motion: { toKm: 791 } });
+    expect(run.lat).toBeGreaterThan(16.05);
+    expect(run.lat).toBeLessThan(16.25);
+  });
+
+  it('has SE1–SE10 where they are without the other trains', async () => {
+    const { stations, trains, network } = data;
+    const alone = createApp(await networkDb({ stations, trains, track: network.tracks.BN! }), { now: () => now });
+    // The other trains' stations split some sections.
+    const bare = ({ prev: _p, next: _n, ...run }: any) => run;
+    const before = ((await (await alone.request('/live')).json()) as any).runs.map(bare);
+    const after = (await get('/live')).runs.map(bare).filter((r: any) => NORTH_SOUTH.includes(r.trainCode));
+    expect(before.length).toBeGreaterThan(5);
+    expect(after).toEqual(before);
+  }, 60_000);
 });
 
-it('runs the demo scenario as it does without the network', async () => {
+it('runs the demo scenario as it does without the network, or with a synced train that ends mid-line', async () => {
   const start = async (db: Db) => {
     const app = createApp(db, { clock: new DemoClock(), opsKey: 'k' });
     const res = await app.request('/ops/scenario/start', {
@@ -99,7 +144,12 @@ it('runs the demo scenario as it does without the network', async () => {
   };
   const { stations, trains, network } = data;
   const alone = await networkDb({ stations, trains, track: network.tracks.BN! });
-  expect(await start(await networkDb())).toEqual(await start(alone));
+  const expected = await start(alone);
+  expect(await start(await networkDb())).toEqual(expected);
+
+  const se2 = trains.find((t) => t.code === 'SE2')!;
+  const SE22 = { ...se2, code: 'SE22', stops: se2.stops.slice(0, se2.stops.findIndex((s) => s.stationCode === 'DNA') + 1) };
+  expect(await start(await networkDb({ ...data, trains: [...trains, SE22] }))).toEqual(expected);
 }, 60_000);
 
 describe('the timetable sync with the whole network', () => {

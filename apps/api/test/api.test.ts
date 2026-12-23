@@ -151,7 +151,7 @@ describe('GET /trains', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { code: string; nameVi: string; nameEn: string }[];
     expect(body.map((t) => t.code)).toEqual(['SE1', 'SE10', 'SE2']);
-    expect(body[0]).toEqual({ code: 'SE1', nameVi: 'Tàu SE1', nameEn: 'Train SE1' });
+    expect(body[0]).toEqual({ code: 'SE1', nameVi: 'Tàu SE1', nameEn: 'Train SE1', lineId: 'BN' });
   });
 });
 

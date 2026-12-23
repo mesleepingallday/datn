@@ -131,7 +131,8 @@ const getStation = defineTool({
   name: 'get_station',
   description:
     'Get a station: names, province, facilities and every train calling there with arrival/departure as Vietnam ' +
-    'local HH:mm. dayOffset is days after the date the train left its origin; null times are not published.',
+    'local HH:mm. dayOffset is days after the date the train left its origin; null times are not published. ' +
+    'operatingDays (the days it leaves its origin) is given only for a train that is not daily.',
   input: z.object({ code_or_name: stationArg('The') }),
   async run(db, args) {
     const r = await stationDetail(db, args.code_or_name);
@@ -150,6 +151,7 @@ const getStation = defineTool({
         dayOffset: c.dayOffset,
         arr: hhmm(c.arrMin),
         dep: hhmm(c.depMin),
+        ...((c.operatingDays & 127) !== 127 && { operatingDays: operatingDaysText(c.operatingDays) }),
       })),
     };
   },
@@ -242,8 +244,8 @@ const NEXT_STOPS = 3;
 const trainStatus = defineTool({
   name: 'train_status',
   description:
-    'Live status of one train run now: status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
-    'estimated position as a km marker and the section between two stations (or the station it is at), the next ' +
+    'Live status of one train run now: its rail line, status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
+    'estimated position as a km marker (on lines that have them) and the section between two stations (or the station it is at), the next ' +
     'stops with scheduled and expected Vietnam local times (dd/MM HH:mm), incidents affecting it and the time of the last report. ' +
     'Use for "where is the train", "is it late", "when will it arrive".',
   input: z.object({
@@ -261,17 +263,18 @@ const trainStatus = defineTool({
     const r = await live.trainLive(args.code, args.date || undefined);
     if (!r.ok) return toolError(r);
     const v = r.value;
-    const name = await stationNamer(db);
+    const [name, line] = await Promise.all([stationNamer(db), live.railLine(v.lineId)]);
     const at = name(v.atStationCode);
     return {
       train: v.trainCode,
+      line: line?.nameVi ?? v.lineId,
       serviceDate: v.serviceDate,
       from: name(v.originCode),
       to: name(v.terminusCode),
       status: v.status,
       phase: v.phase,
       delayMin: v.delayMin,
-      kmLabel: v.kmLabel,
+      ...(v.kmLabel !== null && { kmLabel: v.kmLabel }),
       ...(at ? { atStation: at } : { section: { prev: name(v.prev?.code), next: name(v.next?.code) } }),
       ...(v.phase === 'stopped' && {
         stoppedSince: vnTime(v.stoppedSince),

@@ -7,13 +7,13 @@
  * restart between steps continues where it stopped.
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { lineOrder, vnToday, type LocalDate, type NoticeDto } from '@vr/core';
+import { MAIN_LINE_ID, vnToday, type LocalDate, type NoticeDto } from '@vr/core';
 import {
   deleteScenarioRows,
   insertIncident,
   insertIncidentUpdates,
   insertRunEvents,
-  listStations,
+  listNetworkLines,
   listTrains,
   storedScenarioId,
   visibleIncidents,
@@ -68,8 +68,8 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
   });
 
   async function scenarioInput(serviceDate: LocalDate, nonce: string) {
-    const [trains, stations] = await Promise.all([listTrains(db, { source: 'thongnhat' }), listStations(db)]);
-    return { trains, line: lineOrder(trains, stations), serviceDate, nonce };
+    const [trains, lines] = await Promise.all([listTrains(db, { source: 'thongnhat' }), listNetworkLines(db)]);
+    return { trains, line: lines.find((l) => l.id === MAIN_LINE_ID)?.stations ?? [], serviceDate, nonce };
   }
 
   /** Every distinct stored row instant, ascending. */

@@ -169,15 +169,20 @@ export type StopEstimateDto = {
 export type RunSummaryDto = {
   trainCode: string;
   serviceDate: LocalDate;
+  /** The rail line `km` is on. */
+  lineId: string;
   originCode: string;
   terminusCode: string;
   phase: RunPhase;
   status: RunStatus;
   delayMin: number;
   km: number;
-  kmLabel: string;
+  /** Null on a line without km markers. */
+  kmLabel: string | null;
   lat: number;
   lng: number;
+  /** For `positionAt`, from the moment of the answer; null unless running. */
+  motion: RunMotionDto | null;
   direction: 'south' | 'north';
   prev: StationRef | null;
   next: StationRef | null;
@@ -238,7 +243,10 @@ export type RunDetailDto = RunSummaryDto & {
 
 /** `GET /live`. */
 export type LiveSnapshotDto = {
+  /** The server's clock. */
   now: Iso;
+  /** The moment shown: `?at=`, else `now`. */
+  at: Iso;
   demo: boolean;
   runs: RunSummaryDto[];
   /** Incidents not yet at stage `normal`. */

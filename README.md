@@ -37,7 +37,7 @@ Station codes are the official Vietnam Railways codes (Ha Noi `HNO`, Sai Gon `SG
 | `GET /stations/:code/trains` | `/stations/DNA/trains` |
 | `GET /network` | `/network` |
 | `GET /trains/:code` | `/trains/SE1` |
-| `GET /trains` | `/trains` (code and names of every train) |
+| `GET /trains` | `/trains` (code, names and line of every train) |
 | `GET /search?from=&to=&date=` | `/search?from=HNO&to=SGO&date=2026-12-01` |
 | `GET /data/status` | `/data/status`, see [Real data](#real-data) |
 | `POST /chat` | SSE stream, see [Assistant](#assistant) |
@@ -76,7 +76,7 @@ Live status shows where a train is, its delay, the expected times ahead, and any
 | Endpoint | What it returns |
 |---|---|
 | `GET /clock` | Server time, demo flag, speed, scenario epoch |
-| `GET /live` | Every run on the line, plus the active incidents |
+| `GET /live?at=` | Every run on the line, plus the active incidents, now or at an ISO time within 24 h of now |
 | `GET /trains/:code/runs` | Runs of one train that are on the line or leave next |
 | `GET /trains/:code/live?date=` | One run: position, stops with expected times, incidents |
 | `GET /incidents?active=1` | Incidents and their stage |
