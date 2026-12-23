@@ -16,7 +16,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { boundsFor, FIT_PADDING } from '../lib/map-geometry';
 import { withApp } from '../lib/map/app-layers';
 import { APP_SOURCES, type AppData } from '../lib/map/geojson';
-import { nearestHit } from '../lib/map/hit';
+import { selectionAt } from '../lib/map/hit';
 import { MapControls } from './map/MapControls';
 import { MapCredits } from './map/MapCredits';
 import { useMapLayers } from './map/useMapLayers';
@@ -28,23 +28,31 @@ setWorkerUrl(`${process.env.EXPO_BASE_URL ?? ''}/maplibre-gl-worker.mjs?v=${getV
 
 /** Imagery is stretched past its last level; closer than this there is nothing more to see. */
 const MAX_ZOOM = 18;
-const PRESSABLE = ['app-train-dots', 'app-incident-pins', 'app-station-dots', 'app-station-labels'];
+const PRESSABLE = [
+  'app-train-label-selected',
+  'app-train-labels',
+  'app-train-dots',
+  'app-incident-pins',
+  'app-station-dots',
+  'app-station-end-labels',
+  'app-station-labels',
+];
 
 /** How far from a dot a press still counts: a 44 px target for fingers, close for a mouse. */
 const reach = () => (window.matchMedia('(pointer: coarse)').matches ? 22 : 4);
 
-function hitAt(map: GlMap, point: { x: number; y: number }) {
+function pressedAt(map: GlMap, point: { x: number; y: number }) {
   const r = reach();
   const box: [PointLike, PointLike] = [[point.x - r, point.y - r], [point.x + r, point.y + r]];
   // None of them exist for a moment while the base map changes.
   const layers = PRESSABLE.filter((id) => map.getLayer(id));
-  if (layers.length === 0) return undefined;
+  if (layers.length === 0) return null;
   const hits = map.queryRenderedFeatures(box, { layers }).flatMap((f) => {
     if (f.geometry.type !== 'Point') return [];
     const { x, y } = map.project(f.geometry.coordinates as [number, number]);
     return [{ x, y, source: f.source, properties: f.properties }];
   });
-  return nearestHit(point, hits);
+  return selectionAt(point, hits);
 }
 
 function push(map: GlMap, id: keyof AppData, data: AppData) {
@@ -98,15 +106,10 @@ export default function NetworkMap(props: NetworkMapProps) {
       zoomTarget.current = null;
     });
     m.on('click', (e) => {
-      const { onSelect, onSelectTrain, onSelectIncident } = latest.current.props;
-      const hit = hitAt(m, e.point);
-      if (!hit) onSelect(null);
-      else if (hit.source === APP_SOURCES.trains) onSelectTrain?.(String(hit.properties.key));
-      else if (hit.source === APP_SOURCES.incidents) onSelectIncident?.(String(hit.properties.id));
-      else onSelect(String(hit.properties.code));
+      latest.current.props.onSelect(pressedAt(m, e.point));
     });
     m.on('mousemove', (e) => {
-      m.getCanvas().style.cursor = hitAt(m, e.point) ? 'pointer' : '';
+      m.getCanvas().style.cursor = pressedAt(m, e.point) ? 'pointer' : '';
     });
     return () => {
       map.current = null;

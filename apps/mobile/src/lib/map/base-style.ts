@@ -29,6 +29,23 @@ function inLanguage(layer: LayerSpecification, lang: Lang): LayerSpecification {
   return { ...layer, layout: { ...layer.layout, 'text-field': name as never } };
 }
 
+const CITY_LABELS = new Set(['label_city', 'label_city_capital', 'place_city', 'place_city_large']);
+
+/** Trains and stations stand where the cities are: their names move to a free side instead of going away. */
+function besideTrains(layer: LayerSpecification): LayerSpecification {
+  if (!isSymbol(layer) || !CITY_LABELS.has(layer.id)) return layer;
+  const { 'text-anchor': _, 'text-offset': __, ...layout } = layer.layout ?? {};
+  return {
+    ...layer,
+    layout: {
+      ...layout,
+      'text-variable-anchor': ['bottom', 'left', 'right', 'top', 'bottom-left', 'bottom-right', 'top-left', 'top-right'],
+      'text-radial-offset': 0.8,
+      'text-justify': 'auto',
+    },
+  };
+}
+
 const seaLabel = liberty.layers.find((l) => l.id === 'water_name_point_label') as SymbolLayerSpecification;
 
 const without = (key: string, from: object) => Object.fromEntries(Object.entries(from).filter(([k]) => k !== key));
@@ -109,7 +126,7 @@ function satellite(arcgisKey: string | undefined): StyleSpecification {
 /** The base map, without the railway: `withApp` (web) or the native layers add that. Pure. */
 export function baseStyle(p: { base: BaseMap; scheme: Scheme; lang: Lang; arcgisKey?: string }): StyleSpecification {
   const style = p.base === 'satellite' ? satellite(p.arcgisKey) : p.scheme === 'dark' ? streetDark() : liberty;
-  return applySovereignty({ ...style, layers: style.layers.map((l) => inLanguage(l, p.lang)) }, isOnDark(p.base, p.scheme));
+  return applySovereignty({ ...style, layers: style.layers.map((l) => besideTrains(inLanguage(l, p.lang))) }, isOnDark(p.base, p.scheme));
 }
 
 export type Credit = { label: string; url: string };

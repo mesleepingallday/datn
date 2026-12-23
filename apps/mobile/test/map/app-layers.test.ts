@@ -1,11 +1,12 @@
-import type { IncidentSummaryDto, NetworkStation, RunSummaryDto } from '@vr/core';
+import type { IncidentSummaryDto, NetworkLineDto, NetworkStation, RunSummaryDto } from '@vr/core';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, it } from 'vitest';
 import { palettes } from '../../src/design/tokens';
 import { appLayers, layersBySource, withApp } from '../../src/lib/map/app-layers';
 import { baseStyle } from '../../src/lib/map/base-style';
-import { APP_SOURCES, incidentsGeoJson, stationsGeoJson, trackGeoJson, trainsGeoJson, type AppData } from '../../src/lib/map/geojson';
-import { nearestHit } from '../../src/lib/map/hit';
+import { APP_SOURCES, incidentsGeoJson, stationsGeoJson, tracksGeoJson, trainsGeoJson, type AppData } from '../../src/lib/map/geojson';
+import { pickHit, selectionAt } from '../../src/lib/map/hit';
+import type { PlacedTrain } from '../../src/lib/map/positions';
 
 const st = (code: string, lat: number, lng: number): NetworkStation => ({
   code,
@@ -18,20 +19,59 @@ const st = (code: string, lat: number, lng: number): NetworkStation => ({
   aliases: [],
   km: 0,
 });
-const line = [st('HNO', 21, 105.8), st('DNA', 16, 108.2), st('SGO', 10.8, 106.7)];
+const rail = (id: string, stations: NetworkStation[], track: [number, number, number][] = [[1, 2, 0], [3, 4, 1]]) =>
+  ({ id, stations, track }) as unknown as NetworkLineDto;
+const lines = [
+  rail('BN', [st('HNO', 21, 105.8), st('DNA', 16, 108.2), st('SGO', 10.8, 106.7)]),
+  rail('HP', [st('HNO', 21, 105.8), st('GLA', 21, 105.9), st('HPG', 20.9, 106.7)]),
+  rail('QN', [st('QNH', 13.8, 109.2), st('SGO', 10.8, 106.7)]),
+];
 const run = { trainCode: 'SE3', serviceDate: '2026-12-10', status: 'delayed', lat: 1, lng: 2 } as RunSummaryDto;
+const placed = (code: string, lng = 2): PlacedTrain => ({ key: `${code}@2026-12-10`, run: { ...run, trainCode: code }, lat: 1, lng, km: 0 });
 const incident = { id: 'i1', kind: 'flood', stage: 'reported', lat: 1, lng: 2 } as unknown as IncidentSummaryDto;
 
-describe('geojson', () => {
-  it('marks only the selected station and uses the language', () => {
-    const fc = stationsGeoJson(line, 'en', 'DNA');
-    expect(fc.features.map((f) => f.properties)).toEqual([
-      { code: 'HNO', title: 'HNO Station', selected: false },
-      { code: 'DNA', title: 'DNA Station', selected: true },
-      { code: 'SGO', title: 'SGO Station', selected: false },
+describe('stationsGeoJson', () => {
+  const props = (id: string | null, selected: string | null = null) => stationsGeoJson(lines, id, 'en', selected).features.map((f) => f.properties);
+  it('has every station once, in the language, and marks the selected one and the ends of lines', () => {
+    expect(props(null, 'DNA')).toEqual([
+      { code: 'HNO', title: 'HNO Station', selected: false, end: true },
+      { code: 'DNA', title: 'DNA Station', selected: true, end: false },
+      { code: 'SGO', title: 'SGO Station', selected: false, end: true },
+      { code: 'GLA', title: 'GLA Station', selected: false, end: false },
+      { code: 'HPG', title: 'HPG Station', selected: false, end: true },
+      { code: 'QNH', title: 'QNH Station', selected: false, end: true },
     ]);
-    expect(fc.features[0]!.geometry).toEqual({ type: 'Point', coordinates: [105.8, 21] });
-    expect(stationsGeoJson(line, 'vi', null).features[0]!.properties!.title).toBe('Ga HNO');
+    expect(stationsGeoJson(lines, null, 'en', null).features[0]!.geometry).toEqual({ type: 'Point', coordinates: [105.8, 21] });
+    expect(stationsGeoJson(lines, null, 'vi', null).features[0]!.properties.title).toBe('Ga HNO');
+  });
+  it('has only those of the chosen line', () => expect(props('HP').map((p) => p.code)).toEqual(['HNO', 'GLA', 'HPG']));
+});
+
+describe('tracksGeoJson', () => {
+  const order = (id: string | null) => tracksGeoJson(lines, id).features.map((f) => [f.properties.line, f.properties.faded]);
+  it('draws the North–South line over those that share its track, all alike', () => {
+    expect(order(null)).toEqual([['HP', false], ['QN', false], ['BN', false]]);
+  });
+  it('draws the chosen line on top and fades the others', () => {
+    expect(order('QN')).toEqual([['HP', true], ['BN', true], ['QN', false]]);
+    expect(order('BN')).toEqual([['HP', true], ['QN', true], ['BN', false]]);
+  });
+  it('drops the km, prefers the old field’s track for the North–South line, and falls back to its stations', () => {
+    const coords = (l: NetworkLineDto[], main?: [number, number][]) => tracksGeoJson(l, null, main).features.at(-1)!.geometry.coordinates;
+    expect(coords(lines)).toEqual([[1, 2], [3, 4]]);
+    expect(coords(lines, [[7, 8], [9, 10], [11, 12]])).toEqual([[7, 8], [9, 10], [11, 12]]);
+    expect(coords([rail('BN', lines[0]!.stations, [])], [])).toEqual([[105.8, 21], [108.2, 16], [106.7, 10.8]]);
+  });
+});
+
+describe('trainsGeoJson', () => {
+  it('has the code, the tone and the place, with the selected train last, on top', () => {
+    const fc = trainsGeoJson([placed('SE1', 5), placed('SE3')], 'SE1@2026-12-10');
+    expect(fc.features.map((f) => [f.properties.code, f.properties.selected, f.geometry.coordinates])).toEqual([
+      ['SE3', false, [2, 1]],
+      ['SE1', true, [5, 1]],
+    ]);
+    expect(fc.features[0]!.properties).toMatchObject({ key: 'SE3@2026-12-10', status: 'delayed', tone: 'warn' });
   });
 });
 
@@ -70,14 +110,32 @@ describe('appLayers', () => {
     expect(label(true)['text-color']).toBe('#FFFFFF');
     expect(label(false)['text-color']).toBe(palettes.light.ink);
   });
+  it('gives labels their room, from the top down: selected train, dots, ends of lines, trains, stations', () => {
+    const symbols = appLayers(palettes.light, false).filter((l) => l.type === 'symbol').map((l) => l.id);
+    expect(symbols.reverse()).toEqual([
+      'app-train-label-selected',
+      'app-train-room',
+      'app-station-end-labels',
+      'app-train-labels',
+      'app-station-labels',
+    ]);
+  });
+  it('always shows the selected train’s code, above every other label', () => {
+    const last = appLayers(palettes.light, false).at(-1)!;
+    expect(last).toMatchObject({ id: 'app-train-label-selected', filter: ['get', 'selected'], layout: { 'text-allow-overlap': true } });
+  });
   it('makes a valid style on top of every base', () => {
-    const stations = stationsGeoJson(line, 'vi', null);
+    const stations = stationsGeoJson(lines, null, 'vi', 'DNA');
+    const trains = trainsGeoJson([placed('SE3')], null);
     const data: AppData = {
-      [APP_SOURCES.track]: trackGeoJson([[1, 2], [3, 4]]),
+      [APP_SOURCES.track]: tracksGeoJson(lines, 'HP'),
       [APP_SOURCES.stations]: stations,
       [APP_SOURCES.stationLabels]: stations,
       [APP_SOURCES.incidents]: incidentsGeoJson([incident], null),
-      [APP_SOURCES.trains]: trainsGeoJson([run], null),
+      [APP_SOURCES.trains]: trains,
+      [APP_SOURCES.trainLabels]: trains,
+      [APP_SOURCES.endLabels]: stations,
+      [APP_SOURCES.trainRoom]: trains,
     };
     for (const [colors, onDark] of variants) {
       const base = baseStyle({ base: onDark ? 'satellite' : 'street', scheme: 'light', lang: 'vi' });
@@ -90,11 +148,28 @@ describe('appLayers', () => {
   });
 });
 
-describe('nearestHit', () => {
+describe('pickHit', () => {
   it('takes the nearest, and the topmost (first) of two at one place', () => {
-    const hits = [{ id: 'train', x: 10, y: 0 }, { id: 'station', x: 10, y: 0 }, { id: 'near', x: 3, y: 0 }];
-    expect(nearestHit({ x: 0, y: 0 }, hits)?.id).toBe('near');
-    expect(nearestHit({ x: 10, y: 0 }, hits)?.id).toBe('train');
-    expect(nearestHit({ x: 0, y: 0 }, [])).toBeUndefined();
+    const hits = [{ id: 'a', x: 10, y: 0 }, { id: 'b', x: 10, y: 0 }, { id: 'near', x: 3, y: 0 }];
+    expect(pickHit({ x: 0, y: 0 }, hits)?.id).toBe('near');
+    expect(pickHit({ x: 10, y: 0 }, hits)?.id).toBe('a');
+    expect(pickHit({ x: 0, y: 0 }, [])).toBeUndefined();
+  });
+});
+
+describe('selectionAt', () => {
+  const at = (source: string, x: number, properties: Record<string, unknown>) => ({ source, x, y: 0, properties });
+  const station = at(APP_SOURCES.stations, 1, { code: 'HUE' });
+  const pin = at(APP_SOURCES.incidents, 5, { id: 'i1' });
+  const label = at(APP_SOURCES.trainLabels, 15, { key: 'SE1@d' });
+  const pick = (...hits: ReturnType<typeof at>[]) => selectionAt({ x: 0, y: 0 }, hits);
+  it('takes a train in reach before an incident, and both before a station that is nearer', () => {
+    expect(pick(station, pin, label)).toEqual({ kind: 'train', id: 'SE1@d' });
+    expect(pick(station, pin)).toEqual({ kind: 'incident', id: 'i1' });
+    expect(pick(station)).toEqual({ kind: 'station', id: 'HUE' });
+    expect(pick()).toBeNull();
+  });
+  it('takes the nearest of two trains', () => {
+    expect(pick(label, at(APP_SOURCES.trains, 9, { key: 'SE2@d' }))).toEqual({ kind: 'train', id: 'SE2@d' });
   });
 });

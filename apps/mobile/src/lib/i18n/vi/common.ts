@@ -12,5 +12,6 @@ export const common = {
   locator: '{{name}}, km {{km}} trên tuyến {{line}}',
   locatorNoKm: '{{name}} trên tuyến {{line}}',
   pickLine: 'Chọn tuyến',
+  allLines: 'Tất cả',
   pickDate: 'Chọn ngày',
 } as const;

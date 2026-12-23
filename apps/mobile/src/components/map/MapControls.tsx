@@ -28,7 +28,7 @@ type MapControlsProps = {
   onZoom?(by: 1 | -1): void;
 };
 
-/** The map's own controls, top right: the choice of base map and, on web, zoom. */
+/** The map's own controls, top right under the line chips: the choice of base map and, on web, zoom. */
 export function MapControls({ base, onBase, onZoom }: MapControlsProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -39,7 +39,7 @@ export function MapControls({ base, onBase, onZoom }: MapControlsProps) {
     { value: 'street', label: t('map.baseStreet') },
   ];
   return (
-    <View pointerEvents="box-none" className="absolute right-3 top-3 items-end gap-2">
+    <View pointerEvents="box-none" className="absolute right-3 top-16 items-end gap-2">
       <View className="overflow-hidden rounded-control border-hairline" style={floating}>
         <Tap
           className={cn('min-h-12 flex-row items-center justify-center gap-2 px-3', HOVER)}

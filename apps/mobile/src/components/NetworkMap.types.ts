@@ -1,32 +1,29 @@
-import type { IncidentSummaryDto, NetworkStation, RunSummaryDto } from '@vr/core';
+import type { IncidentSummaryDto, NetworkLineDto } from '@vr/core';
 import type { Lang } from '../lib/i18n';
 import type { Region } from '../lib/map-geometry';
+import type { MapSelection } from '../lib/map/map-state';
+import type { PlacedTrain } from '../lib/map/positions';
 
 /**
  * Props shared by NetworkMap.native.tsx (MapLibre React Native) and NetworkMap.web.tsx (MapLibre
  * GL JS). What they draw comes from lib/map; colours come from the theme, not from props.
  *
- * The live layers are optional props, so callers without live data keep compiling.
+ * `trains` changes every second. The others must keep their identity, or their sources are sent again.
  */
 export type NetworkMapProps = {
-  /** Stations in north-to-south line order; the line is drawn through them in this order. */
-  line: NetworkStation[];
+  lines: readonly NetworkLineDto[];
+  /** The chosen line: drawn strong, and only its stations. Null for every line alike. */
+  lineId: string | null;
+  /** The `track` of `/network`, see `tracksGeoJson`. */
+  mainTrack?: [number, number][];
   /** The area to show; the map moves when this changes. */
   region: Region;
-  selectedCode: string | null;
-  /** A station code when its marker is pressed, null when the map itself is pressed. */
-  onSelect(code: string | null): void;
   lang: Lang;
-  /** The OSM railway track as [lng, lat] pairs; the straight station line is drawn when absent. */
-  track?: [number, number][];
-  /** Live runs, drawn as dots coloured by status. */
-  trains?: RunSummaryDto[];
+  /** The trains to draw, as dots coloured by status with their codes. */
+  trains: readonly PlacedTrain[];
   /** Active incidents, drawn as pins. */
-  incidents?: IncidentSummaryDto[];
-  /** `runKey` of the selected train. */
-  selectedTrainKey?: string | null;
-  selectedIncidentId?: string | null;
-  /** A run key when a train dot is pressed. */
-  onSelectTrain?(key: string): void;
-  onSelectIncident?(id: string): void;
+  incidents?: readonly IncidentSummaryDto[];
+  selected: MapSelection | null;
+  /** What was pressed; null when the map itself is. */
+  onSelect(selected: MapSelection | null): void;
 };

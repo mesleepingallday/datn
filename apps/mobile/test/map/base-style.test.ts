@@ -67,6 +67,21 @@ describe('baseStyle', () => {
         expect(featureFilter(l.filter, 'layers[0].filter' as never).filter({ zoom: 10 } as never, { type: 3, properties: { class: kind, subclass: kind } } as never), l.id).toBe(false);
     }
   });
+  it('lets the names of cities stand on any side, so that trains and the track do not push them off', () => {
+    for (const [base, scheme, ids] of [
+      ['satellite', 'light', ['label_city', 'label_city_capital']],
+      ['street', 'light', ['label_city', 'label_city_capital']],
+      ['street', 'dark', ['place_city', 'place_city_large']],
+    ] as const) {
+      const { layers } = baseStyle({ base, scheme, lang: 'vi' });
+      for (const id of ids) {
+        const layout = layers.find((l) => l.id === id)!.layout as Record<string, unknown>;
+        expect(layout['text-variable-anchor'], id).toEqual(expect.arrayContaining(['top', 'bottom', 'left', 'right']));
+        expect(layout).not.toHaveProperty('text-anchor');
+        expect(layout).not.toHaveProperty('text-offset');
+      }
+    }
+  });
   it('follows the scheme on street only', () => {
     const at = (base: BaseMap, scheme: 'light' | 'dark') => JSON.stringify(baseStyle({ base, scheme, lang: 'vi' }));
     expect(at('street', 'light')).not.toBe(at('street', 'dark'));

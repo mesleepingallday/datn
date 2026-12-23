@@ -1,22 +1,26 @@
 import {
-  runKey,
+  MAIN_LINE_ID,
   type IncidentKind,
   type IncidentStage,
   type IncidentSummaryDto,
-  type NetworkStation,
+  type NetworkLineDto,
   type RunStatus,
-  type RunSummaryDto,
 } from '@vr/core';
 import { localName, type Lang } from '../i18n';
 import { statusTone, type Tone } from '../live-format';
+import { trackCoordinates } from '../map-live';
+import type { PlacedTrain } from './positions';
 
-/** The app's own sources, bottom to top. `stationLabels` is apart so that missing fonts cannot hide the dots. */
+/** The app's own sources, bottom to top. Labels are apart so that missing fonts cannot hide the dots. */
 export const APP_SOURCES = {
   track: 'app-track',
   stations: 'app-stations',
   stationLabels: 'app-station-labels',
   incidents: 'app-incidents',
   trains: 'app-trains',
+  trainLabels: 'app-train-labels',
+  endLabels: 'app-end-labels',
+  trainRoom: 'app-train-room',
 } as const;
 export type AppSource = (typeof APP_SOURCES)[keyof typeof APP_SOURCES];
 /** The data of every app source. */
@@ -27,47 +31,79 @@ type Geo<P> = {
   features: { type: 'Feature'; properties: P; geometry: { type: 'Point'; coordinates: [number, number] } }[];
 };
 
-export type StationProps = { code: string; title: string; selected: boolean };
+/** `end`: the first or last station of a line shown. */
+export type StationProps = { code: string; title: string; selected: boolean; end: boolean };
 
-export function stationsGeoJson(line: NetworkStation[], lang: Lang, selectedCode: string | null): Geo<StationProps> {
+/** The stations of the chosen line, or of every line; one that several lines share is there once. */
+export function stationsGeoJson(
+  lines: readonly NetworkLineDto[],
+  lineId: string | null,
+  lang: Lang,
+  selectedCode: string | null,
+): Geo<StationProps> {
+  const shown = lines.filter((l) => lineId === null || l.id === lineId);
+  const ends = new Set(shown.flatMap((l) => [l.stations[0]?.code, l.stations.at(-1)?.code]));
+  const stations = new Map(shown.flatMap((l) => l.stations).map((s) => [s.code, s]));
   return {
     type: 'FeatureCollection',
-    features: line.map((s) => ({
+    features: [...stations.values()].map((s) => ({
       type: 'Feature',
-      properties: { code: s.code, title: localName(s, lang), selected: s.code === selectedCode },
+      properties: { code: s.code, title: localName(s, lang), selected: s.code === selectedCode, end: ends.has(s.code) },
       geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
     })),
   };
 }
 
-/** The railway track as one LineString; `track` is [lng, lat] pairs. */
-export function trackGeoJson(track: [number, number][]): {
-  type: 'Feature';
-  properties: Record<string, never>;
-  geometry: { type: 'LineString'; coordinates: [number, number][] };
+export type TrackProps = { line: string; faded: boolean };
+
+/**
+ * Every line's track, in drawing order: the chosen line last, on top, and the North–South line over
+ * the lines that share its track. `mainTrack` is the older `track` of `/network`: a server without
+ * `lines` has the real North–South track only there.
+ */
+export function tracksGeoJson(
+  lines: readonly NetworkLineDto[],
+  lineId: string | null,
+  mainTrack?: [number, number][],
+): {
+  type: 'FeatureCollection';
+  features: { type: 'Feature'; properties: TrackProps; geometry: { type: 'LineString'; coordinates: [number, number][] } }[];
 } {
-  return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: track } };
+  const height = (l: NetworkLineDto) => (l.id === lineId ? 2 : l.id === MAIN_LINE_ID ? 1 : 0);
+  return {
+    type: 'FeatureCollection',
+    features: [...lines]
+      .sort((a, b) => height(a) - height(b))
+      .map((l) => {
+        const own = l.track.map(([lng, lat]): [number, number] => [lng, lat]);
+        const main = l.id === MAIN_LINE_ID && mainTrack && mainTrack.length > own.length ? mainTrack : own;
+        return {
+          type: 'Feature',
+          properties: { line: l.id, faded: lineId !== null && l.id !== lineId },
+          geometry: { type: 'LineString', coordinates: trackCoordinates(main, l.stations) },
+        };
+      }),
+  };
 }
 
 export type TrainProps = { key: string; code: string; status: RunStatus; tone: Tone; selected: boolean };
 
-export function trainsGeoJson(runs: RunSummaryDto[], selectedKey: string | null): Geo<TrainProps> {
+/** The trains, the selected one last, on top. */
+export function trainsGeoJson(trains: readonly PlacedTrain[], selectedKey: string | null): Geo<TrainProps> {
+  const selected = (t: PlacedTrain) => t.key === selectedKey;
   return {
     type: 'FeatureCollection',
-    features: runs.map((r) => {
-      const key = runKey(r.trainCode, r.serviceDate);
-      return {
-        type: 'Feature',
-        properties: { key, code: r.trainCode, status: r.status, tone: statusTone(r.status), selected: key === selectedKey },
-        geometry: { type: 'Point', coordinates: [r.lng, r.lat] },
-      };
-    }),
+    features: [...trains.filter((t) => !selected(t)), ...trains.filter(selected)].map((t) => ({
+      type: 'Feature',
+      properties: { key: t.key, code: t.run.trainCode, status: t.run.status, tone: statusTone(t.run.status), selected: selected(t) },
+      geometry: { type: 'Point', coordinates: [t.lng, t.lat] },
+    })),
   };
 }
 
 export type IncidentProps = { id: string; kind: IncidentKind; stage: IncidentStage; selected: boolean };
 
-export function incidentsGeoJson(incidents: IncidentSummaryDto[], selectedId: string | null): Geo<IncidentProps> {
+export function incidentsGeoJson(incidents: readonly IncidentSummaryDto[], selectedId: string | null): Geo<IncidentProps> {
   return {
     type: 'FeatureCollection',
     features: incidents.map((i) => ({

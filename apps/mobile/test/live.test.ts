@@ -5,7 +5,7 @@ import { ApiError, createApi } from '../src/lib/api';
 import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serializeFollows, type Follow } from '../src/lib/follows';
 import { capitalize, delayText, statusLabel, minutesBetween, placeLabel, runPlace, unaskedDate, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
 import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
-import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/map/geojson';
+import { incidentsGeoJson } from '../src/lib/map/geojson';
 import { createI18n } from '../src/lib/i18n';
 import { alertData, alertFor, alertFromData, alertHref } from '../src/lib/notify';
 
@@ -294,13 +294,7 @@ describe('runPlace', () => {
 });
 
 describe('live geojson', () => {
-  const run = { trainCode: 'SE3', serviceDate: '2026-12-10', status: 'delayed', lat: 16, lng: 108 } as RunSummaryDto;
-  it('builds track, trains, incidents', () => {
-    expect(trackGeoJson([[1, 2], [3, 4]]).geometry).toEqual({ type: 'LineString', coordinates: [[1, 2], [3, 4]] });
-    const t = trainsGeoJson([run], 'SE3@2026-12-10').features[0]!;
-    expect(t.geometry.coordinates).toEqual([108, 16]);
-    expect(t.properties).toEqual({ key: 'SE3@2026-12-10', code: 'SE3', status: 'delayed', tone: 'warn', selected: true });
-    expect(trainsGeoJson([run], null).features[0]!.properties.selected).toBe(false);
+  it('builds incidents', () => {
     const inc = { id: 'i1', kind: 'flooding', stage: 'handling', lat: 15, lng: 107 } as IncidentSummaryDto;
     expect(incidentsGeoJson([inc], 'i1').features[0]).toMatchObject({
       properties: { id: 'i1', selected: true },
