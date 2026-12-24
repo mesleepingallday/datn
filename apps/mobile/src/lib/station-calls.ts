@@ -30,6 +30,8 @@ export type CallRow = StationCall & {
   terminates: boolean;
   /** Minutes past midnight to show: departure, else arrival (the reverse when it terminates); null when neither is published. */
   timeMin: number | null;
+  /** The station whose board this is. */
+  stationCode: string;
 };
 
 export type CallGroups = { south: CallRow[]; north: CallRow[] };
@@ -43,6 +45,7 @@ export function groupCalls(calls: readonly StationCall[], stationCode: string, k
       ...c,
       direction: directionOf(c, kmOf),
       terminates,
+      stationCode,
       timeMin: terminates ? (c.arrMin ?? c.depMin) : (c.depMin ?? c.arrMin),
     };
     groups[row.direction].push(row);
@@ -54,4 +57,11 @@ export function groupCalls(calls: readonly StationCall[], stationCode: string, k
 export function locatorFraction(km: number | undefined, totalKm: number): number {
   if (km === undefined || !Number.isFinite(km) || !(totalKm > 0)) return 0;
   return Math.min(1, Math.max(0, km / totalKm));
+}
+
+/** Opens the train as boarded at this station, which is where a reminder is then for; nobody boards where it ends. */
+export function trainLink({ trainCode, stationCode, terminates }: Pick<CallRow, 'trainCode' | 'stationCode' | 'terminates'>) {
+  const params: { code: string; from?: string } = { code: trainCode };
+  if (!terminates) params.from = stationCode;
+  return { pathname: '/train/[code]' as const, params };
 }

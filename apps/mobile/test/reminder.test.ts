@@ -4,6 +4,7 @@ import { addFollow, markReminded, parseFollows, serializeFollows, type Follow } 
 import { createI18n } from '../src/lib/i18n';
 import { alertTag, queueAlert, type Alert } from '../src/lib/notify';
 import { boardingStop, reminderFor } from '../src/lib/reminder';
+import { trainLink } from '../src/lib/station-calls';
 
 /** A time on 25/12 in Vietnam. */
 const at = (hhmm: string) => new Date(`2026-12-25T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}+07:00`);
@@ -163,5 +164,21 @@ describe('alerts waiting for the banner', () => {
 
   it('gives every run its own reminder', () => {
     expect(ids(queueAlert([remind()], remind('SE3@2026-12-24')))).toEqual(['SE1@2026-12-24|remind', 'SE3@2026-12-24|remind']);
+  });
+});
+
+describe("a train opened from a station's board", () => {
+  it('boards at that station', () => {
+    expect(trainLink({ trainCode: 'SE1', stationCode: 'HUE', terminates: false })).toEqual({
+      pathname: '/train/[code]',
+      params: { code: 'SE1', from: 'HUE' },
+    });
+  });
+
+  it('has no boarding station when it ends there', () => {
+    expect(trainLink({ trainCode: 'SE1', stationCode: 'SGO', terminates: true })).toEqual({
+      pathname: '/train/[code]',
+      params: { code: 'SE1' },
+    });
   });
 });
