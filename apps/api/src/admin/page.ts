@@ -55,10 +55,17 @@ export function registerAdminPage(app: Hono, distDir: string): void {
     (c) => c.notFound(),
   );
 
-  app.get('/admin/*', async (c, next) => {
-    if (extname(c.req.path) !== '') return file(c, next);
-    const index = await readIndex(distDir);
-    c.header('Cache-Control', 'no-store');
-    return index === null ? c.html(NOT_BUILT, 503) : c.html(index);
-  });
+  app.get(
+    '/admin/*',
+    async (c, next) => {
+      await next();
+      // Also for /admin/index.html, which is served as a file.
+      if (c.res.headers.get('content-type')?.startsWith('text/html')) c.header('Cache-Control', 'no-store');
+    },
+    async (c, next) => {
+      if (extname(c.req.path) !== '') return file(c, next);
+      const index = await readIndex(distDir);
+      return index === null ? c.html(NOT_BUILT, 503) : c.html(index);
+    },
+  );
 }

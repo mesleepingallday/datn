@@ -11,8 +11,8 @@ import { requireSession } from '../auth/session';
 import { ApiError } from '../http';
 
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
-/** Headers that a proxy or a tunnel adds. */
-const PROXY_HEADERS = ['x-forwarded-for', 'forwarded', 'cf-connecting-ip', 'x-real-ip', 'x-forwarded-host'];
+/** Headers that a proxy or a tunnel adds, by their lower-case name. */
+const PROXY_HEADER = /^(?:x-forwarded-.*|forwarded|via|cf-connecting-ip|x-real-ip)$/;
 
 /** 127.0.0.0/8, also IPv4-mapped (`::ffff:127.0.0.1`), and `::1`. */
 export function isLoopback(ip: string | undefined): boolean {
@@ -25,7 +25,7 @@ export function isLoopback(ip: string | undefined): boolean {
  * True if a proxy or a tunnel carried the request. Those connect from loopback, so the socket address proves nothing
  * then. The page is for a browser that talks to this server directly, whatever `TRUST_PROXY_HOPS` is.
  */
-const isProxied = (c: Context): boolean => PROXY_HEADERS.some((name) => c.req.header(name) !== undefined);
+const isProxied = (c: Context): boolean => [...c.req.raw.headers.keys()].some((name) => PROXY_HEADER.test(name));
 
 /** For `/admin/*`: listed operators exist, the caller is on this machine, and the request is not from another site. */
 export function adminGate(deps: { emails: string[]; clientIp: (c: Context) => string | undefined }): MiddlewareHandler {

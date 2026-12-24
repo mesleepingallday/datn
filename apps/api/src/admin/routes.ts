@@ -23,7 +23,14 @@ export type AdminDeps = {
 
 /** `/admin/api/*`. Register it after `adminGate` and before the page. */
 export function registerAdminRoutes(app: Hono, deps: AdminDeps): void {
-  app.use('/admin/api/*', requireAdmin(deps));
+  app.use(
+    '/admin/api/*',
+    async (c, next) => {
+      await next();
+      c.header('Cache-Control', 'no-store'); // accounts and the log are personal data; errors too
+    },
+    requireAdmin(deps),
+  );
 
   app.get('/admin/api/me', (c) => {
     const { name, email } = c.get('user');

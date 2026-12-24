@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDb, migrate, type Db } from '@vr/db';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isLoopback } from '../src/admin/access';
 import { createApp, type AppOptions } from '../src/app';
 import type { Auth } from '../src/auth/auth';
@@ -56,6 +56,8 @@ describe('ADMIN_EMAILS', () => {
     const sorted = (env: Record<string, string>) => adminOrigins({ ADMIN_EMAILS: 'boss@example.com', ...env }).sort();
     expect(sorted({})).toEqual(['http://127.0.0.1:3000', 'http://127.0.0.1:5174', 'http://localhost:3000', 'http://localhost:5174']);
     expect(sorted({ PORT: '4000' })).toEqual(['http://127.0.0.1:4000', 'http://127.0.0.1:5174', 'http://localhost:4000', 'http://localhost:5174']);
+    // A browser leaves the default port out of Origin.
+    expect(sorted({ PORT: '80' })).toEqual(['http://127.0.0.1', 'http://127.0.0.1:5174', 'http://localhost', 'http://localhost:5174']);
   });
 });
 
@@ -88,7 +90,7 @@ describe.each(PATHS)('%s', (path) => {
   const viaSocket = (hops: number, headers: Record<string, string> = {}, remoteAddress = '127.0.0.1') =>
     appWith({ clientIp: undefined, trustProxyHops: hops }).request(path, { headers: { cookie: operator, ...headers } }, { incoming: { socket: { remoteAddress } } });
 
-  it.each(['X-Forwarded-For', 'Forwarded', 'CF-Connecting-IP', 'X-Real-IP', 'X-Forwarded-Host'])('is an unknown route through a proxy (%s), declared or not', async (header) => {
+  it.each(['X-Forwarded-For', 'Forwarded', 'CF-Connecting-IP', 'X-Real-IP', 'X-Forwarded-Host', 'X-Forwarded-Proto', 'x-forwarded-anything', 'Via'])('is an unknown route through a proxy (%s), declared or not', async (header) => {
     for (const hops of [0, 1, 2]) {
       for (const value of ['127.0.0.1', '192.168.1.5', '127.0.0.1, 127.0.0.1', '']) await expectUnknownRoute(await viaSocket(hops, { [header]: value }));
     }
@@ -175,6 +177,27 @@ describe('/admin/api', () => {
     const res = await get('/admin/api/me', {}, { auth: null });
     expect(res.status).toBe(503);
     expect(await codeOf(res)).toBe('AUTH_NOT_CONFIGURED');
+  });
+
+  it('lets no answer be cached, errors included', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken: Auth = { handler: async () => new Response(null), api: { getSession: async () => { throw new Error('broken'); } } };
+    const answers: [number, Response][] = [
+      [200, await get('/admin/api/me')],
+      [400, await get('/admin/api/accounts?page=0')],
+      [401, await get('/admin/api/me', { cookie: '' })],
+      [403, await get('/admin/api/me', { cookie: passenger })],
+      [404, await get('/admin/api/nope')],
+      [404, await appWith().request('/admin/api/accounts/nobody/unban', { method: 'POST', headers: { cookie: operator } })],
+      [500, await get('/admin/api/me', {}, { auth: broken })],
+      [503, await get('/admin/api/me', {}, { auth: null })],
+    ];
+    vi.restoreAllMocks();
+    for (const [status, res] of answers) {
+      expect(res.status).toBe(status);
+      expect(res.headers.get('cache-control'), String(status)).toBe('no-store');
+    }
+    expect((await get('/admin/api/me', { origin: 'http://localhost:8081' })).headers.get('cache-control')).toBeNull(); // the gate's own refusal
   });
 
   it('answers a JSON 404 for an unknown path, never the page', async () => {

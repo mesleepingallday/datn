@@ -24,7 +24,7 @@ export function parseAdminEmails(env: Env): string[] {
 /** Where the admin page is opened from: this server, or its Vite dev server (5174). None without `ADMIN_EMAILS`. */
 export function adminOrigins(env: Env): string[] {
   if (parseAdminEmails(env).length === 0) return [];
-  return [parsePort(env.PORT), 5174].flatMap((port) => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]);
+  return [parsePort(env.PORT), 5174].flatMap((port) => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]).map((url) => new URL(url).origin);
 }
 
 /**

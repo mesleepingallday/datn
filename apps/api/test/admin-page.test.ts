@@ -29,7 +29,7 @@ function build(): void {
 const page = () => createApp({} as Db, { clientIp: () => '127.0.0.1', trustProxyHops: 0, admin: { emails: ['boss@example.com'], distDir } });
 
 describe('the built page', () => {
-  it.each(['/admin', '/admin/', '/admin/accounts', '/admin/accounts/abc'])('serves index.html at %s, never cached', async (path) => {
+  it.each(['/admin', '/admin/', '/admin/accounts', '/admin/accounts/abc', '/admin/index.html'])('serves index.html at %s, never cached', async (path) => {
     build();
     const res = await page().request(path);
     expect(res.status).toBe(200);
