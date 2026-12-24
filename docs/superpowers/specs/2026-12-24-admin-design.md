@@ -46,7 +46,7 @@ Every request to `/admin` and `/admin/*` passes these checks in order. `/admin/a
 Vietnamese only. Brand colours and Be Vietnam Pro, light or dark by the system, no text under 14 px, usable by keyboard. No charts.
 
 - **Tổng quan**: what needs attention first; when there is nothing, it says so. Then what is running, how fresh the data is, and the latest actions. One failing part must not blank the page.
-- **Tài khoản**: search by name, email or phone, with or without accents; pages of 20; sign-in methods; number of live sessions. Actions: sign out everywhere, ban with a reason, lift a ban, delete after typing the email again (or the phone number for an account that has only one). Admin accounts cannot be acted on. Tokens, password hashes, IP addresses and user agents are never returned.
+- **Tài khoản**: search by name, email or phone, with or without accents, a phone number also by a part of it and with any separators (a leading 0 or 84 is the start of the number, other digits may be anywhere in it); pages of 20; sign-in methods; number of live sessions. Actions: sign out everywhere, ban with a reason, lift a ban, delete after typing the email again (or the phone number for an account that has only one). Admin accounts cannot be acted on. Tokens, password hashes, IP addresses and user agents are never returned.
 - **Nhật ký**: who, when, what, on what.
 
 ### What needs attention (PR 1)

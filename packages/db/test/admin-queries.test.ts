@@ -119,6 +119,10 @@ describe('searching accounts', () => {
     await addUser('dung', { name: 'Đặng Dũng' });
     await addUser('umlaut', { name: 'Jürgen Müller' });
     await addPhoneUser('phone', '+84912345678', { name: 'Khach' });
+    // It holds 0912 and 8491, but does not start with them.
+    await addPhoneUser('middle', '+84309128491', { name: 'Khach' });
+    await addUser('year', { name: 'Minh 1998' });
+    await addUser('dotted', { email: 'lan.19-98@example.com' });
     await addUser('percent', { name: '100% Cotton' });
     await addUser('under', { name: 'snake_case' });
     await addUser('slash', { name: 'back\\slash' });
@@ -142,8 +146,31 @@ describe('searching accounts', () => {
   it('matches a part of the email or of the phone number', async () => {
     expect(await found('Traveller@Exam')).toEqual(['an']);
     expect(await found('345678')).toEqual(['phone']);
-    expect(await found('0912345678')).toEqual(['phone']);
-    expect(await found('0912 345 678')).toEqual(['phone']);
+  });
+
+  it.each(['0912', '0912345', '0912345678', '0912 345 678', '0912.345-6', '(0912) 345 678', '84912', '+84 912 345', '(+84) 912', '+84912345678', '912 345', '345 678', '345-678', '[345].678'])(
+    'finds a phone number by the part %j',
+    async (typed) => expect(await found(typed)).toEqual(['phone']),
+  );
+
+  it('takes a number that starts with 0 or 84 from its start, and any other digits from anywhere', async () => {
+    expect(await found('8491')).toEqual(['phone']);
+    expect(await found('309 128')).toEqual(['middle']);
+    expect(await found('128491')).toEqual(['middle']);
+    expect(await found('0913')).toEqual([]);
+    expect(await found('+1912')).toEqual([]);
+  });
+
+  it('still finds digits in names and emails, as they are typed', async () => {
+    expect(await found('1998')).toEqual(['year']);
+    expect(await found('.19-98')).toEqual(['dotted']);
+    expect(await found('19 98')).toEqual([]);
+  });
+
+  it('finds no phone number by separators alone', async () => {
+    expect(await found('+')).toEqual([]);
+    expect(await found('()')).toEqual([]);
+    expect(await found('-')).toEqual(['dotted']);
   });
 
   it('takes %, _ and \\ literally', async () => {
@@ -158,7 +185,7 @@ describe('searching accounts', () => {
 
   it('counts only what matches, and takes a blank search as none', async () => {
     expect((await listAccounts(db, { search: 'nguyen', limit: 1, offset: 0, now })).total).toBe(1);
-    expect((await listAccounts(db, { search: '  ', limit: 1, offset: 0, now })).total).toBe(8);
+    expect((await listAccounts(db, { search: '  ', limit: 1, offset: 0, now })).total).toBe(11);
   });
 });
 

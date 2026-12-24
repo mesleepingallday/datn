@@ -1,4 +1,4 @@
-import { maskEmail, normalizeVnPhone, PHONE_EMAIL_DOMAIN } from '@vr/core';
+import { isPlaceholderEmail, maskEmail, PHONE_EMAIL_DOMAIN } from '@vr/core';
 import { and, asc, count, desc, eq, gt, inArray, like, lt, max, notLike, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { Db, Tx } from './client';
 import { account, adminAudit, session, user } from './schema';
@@ -25,9 +25,6 @@ export type AccountRow = {
   /** When the newest of those sessions was last updated. */
   lastActiveAt: Date | null;
 };
-
-/** The end of the placeholder address of a phone-only account. */
-const PHONE_EMAIL = `@${PHONE_EMAIL_DOMAIN}`;
 
 /** Takes the transaction of the change it records, so that neither happens without the other. */
 export async function recordAudit(
@@ -67,16 +64,26 @@ const folded = (x: SQLWrapper | string) => sql`translate(lower(regexp_replace(no
 /** A LIKE pattern for text that holds `s` as it is. */
 const holding = (s: string) => `%${s.replace(/[\\%_]/g, '\\$&')}%`;
 
+/**
+ * The LIKE pattern of the phone numbers (+84…) that a typed part of one can mean, or null if it is no such part.
+ * A leading 0 or 84 is the start of a number; other digits may be anywhere in it.
+ */
+function phonePattern(typed: string): string | null {
+  const [, digits] = /^\+?(\d+)$/.exec(typed.replace(/[\s.()[\]-]/g, '')) ?? [];
+  if (!digits) return null;
+  if (digits.startsWith('0')) return `+84${digits.slice(1)}%`;
+  return digits.startsWith('84') ? `+${digits}%` : `%${digits}%`;
+}
+
 function matching(search: string): SQL | undefined {
   const needle = search.trim();
   if (!needle) return undefined;
   const pattern = holding(needle);
-  const phone = normalizeVnPhone(search);
+  const phone = phonePattern(needle);
   return or(
     like(folded(user.name), folded(pattern)),
-    and(notLike(user.email, `%${PHONE_EMAIL}`), like(folded(user.email), folded(pattern))),
-    like(user.phoneNumber, pattern),
-    phone ? like(user.phoneNumber, holding(phone)) : undefined,
+    and(notLike(user.email, `%@${PHONE_EMAIL_DOMAIN}`), like(folded(user.email), folded(pattern))),
+    phone ? like(user.phoneNumber, phone) : undefined,
   );
 }
 
@@ -132,7 +139,7 @@ type Named = { id: string; email: string; phoneNumber: string | null };
 const named = { id: user.id, email: user.email, phoneNumber: user.phoneNumber };
 
 function targetOf(u: Named): AuditTarget {
-  const label = u.email.endsWith(PHONE_EMAIL) ? `•••${u.phoneNumber?.slice(-3) ?? ''}` : maskEmail(u.email);
+  const label = isPlaceholderEmail(u.email) ? `•••${u.phoneNumber?.slice(-3) ?? ''}` : maskEmail(u.email);
   return { type: 'account', id: u.id, label };
 }
 
