@@ -65,6 +65,8 @@ A part of the overview that cannot be read is named as unreadable, and the page 
 
 `admin_audit` has no foreign key to `user`, so an entry outlives the account. The action and its entry are written in one transaction: an action that fails leaves none. *(call)* The account an entry is about is named by its id and a masked email (`ng•••@gmail.com`) or phone number, so deleting an account does not leave the person's address in the log. The operator's own email is stored in full.
 
+The console is a log too: a failed query is printed with its SQL and the reason, never with its values, which can be emails, phone numbers and ban reasons.
+
 ## 7. PR 2 and PR 3
 
 PR 2 moves the logic of `/ops/scenario/*` and `/ops/ingest/*` into functions that both the CLI routes and the admin routes call, and adds the Dữ liệu and Demo screens and a banner while the demo clock is on. A refused timetable can be seen, not forced in.

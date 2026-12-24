@@ -1,7 +1,8 @@
 import type { AdminAccountDto, AdminAccountPageDto, AuditPageDto } from '@vr/core';
 import { account, adminAudit, createDb, listAudit, migrate, session, user, type Db } from '@vr/db';
 import type { Hono } from 'hono';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { inspect } from 'node:util';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { signUpAndConfirm, testAuth } from './auth-helpers';
 
@@ -138,7 +139,7 @@ describe('GET /admin/api/accounts', () => {
     expect((await get(`/accounts?page=${Number.MAX_SAFE_INTEGER}`)).status).toBe(200);
   });
 
-  it.each(['page=0', 'page=-1', 'page=1.5', 'page=x', 'page=', `q=${'a'.repeat(101)}`])('refuses ?%s', async (query) => {
+  it.each(['page=0', 'page=-1', 'page=1.5', 'page=x', 'page=', `q=${'a'.repeat(101)}`, 'q=lan%00', 'q=lan%09nguyen', 'q=%7F', 'q=lan%C2%85nguyen'])('refuses ?%s', async (query) => {
     expect(await get(`/accounts?${query}`)).toMatchObject(refusal(400, 'INVALID_QUERY'));
   });
 
@@ -195,7 +196,7 @@ describe('an action', () => {
     expect(await audit()).toMatchObject([entry('account.unban'), entry('account.ban')]);
   });
 
-  it.each([undefined, '{', {}, { reason: 5 }, { reason: '' }, { reason: ' \n ' }, { reason: 'a'.repeat(201) }])('refuses the ban %j', async (body) => {
+  it.each([undefined, '{', {}, { reason: 5 }, { reason: '' }, { reason: ' \n ' }, { reason: 'a'.repeat(201) }, { reason: 'spam\u0000' }, { reason: 'spam\nagain' }, { reason: '\u001b[31mspam' }])('refuses the ban %j', async (body) => {
     expect(await post('lan', 'ban', body)).toMatchObject(refusal(400, 'INVALID_BODY'));
     expect((await get('/accounts/lan')).body).toEqual(lan);
     expect(await audit()).toEqual([]);
@@ -251,6 +252,21 @@ describe('an action', () => {
 
 it('GET /admin/api/accounts/:id does not know an unknown account', async () => {
   expect(await get('/accounts/nobody')).toMatchObject(refusal(404, 'ACCOUNT_NOT_FOUND'));
+});
+
+it('an error of the database is logged without the reason and the emails', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await db.$client.exec('alter table admin_audit rename to hidden');
+  try {
+    expect(await post('lan', 'ban', { reason: 'secret reason' })).toMatchObject(refusal(500, 'INTERNAL'));
+    const logged = inspect(log.mock.calls, { depth: 10 });
+    expect(logged).toMatch(/Failed query: insert into "admin_audit"[^]*does not exist/);
+    expect(logged).not.toMatch(/secret reason|example\.com/);
+  } finally {
+    log.mockRestore();
+    await db.$client.exec('alter table hidden rename to admin_audit');
+  }
+  expect((await get('/accounts/lan')).body).toEqual(lan);
 });
 
 describe('GET /admin/api/audit', () => {

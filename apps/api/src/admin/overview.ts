@@ -3,6 +3,7 @@ import type { AdminOverviewDto, AttentionDto, OverviewPart } from '@vr/core';
 import { latestVersion, listAudit, listSourceStates, listTrains, type SourceState, type TimetableVersion } from '@vr/db';
 import type { Hono } from 'hono';
 import { SOURCES, TIMETABLE_SOURCE, type Source } from '../ingest/sources';
+import { loggable } from '../log';
 import { auditDto } from './accounts';
 import type { AdminDeps } from './routes';
 
@@ -56,7 +57,7 @@ async function readPart<T>(part: OverviewPart, read: () => Promise<T>): Promise<
   try {
     return await read();
   } catch (err) {
-    console.error(`Admin overview: could not read ${part}`, err);
+    console.error(`Admin overview: could not read ${part}`, loggable(err));
     return null;
   }
 }

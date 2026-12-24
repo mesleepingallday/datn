@@ -22,6 +22,7 @@ import { LiveBus } from './live/bus';
 import { registerOpsRoutes } from './live/ops';
 import { registerLiveRoutes } from './live/routes';
 import { createLiveService, type LiveService } from './live/service';
+import { loggable } from './log';
 import { filterStations } from './stations';
 
 const nearestQuery = z.object({
@@ -219,7 +220,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
       const candidates = err.candidates ? { candidates: err.candidates } : {};
       return c.json({ error: { code: err.code, message: err.message, ...candidates } }, err.status);
     }
-    console.error(err);
+    console.error(loggable(err));
     return c.json({ error: { code: 'INTERNAL', message: 'Internal error' } }, 500);
   });
 

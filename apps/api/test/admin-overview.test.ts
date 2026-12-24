@@ -1,6 +1,7 @@
 import type { AdminOverviewDto, AttentionDto } from '@vr/core';
 import { adminAudit, createDb, insertRunEvents, insertVersion, migrate, recordAttempt, sources, timetableVersions, upsertSource, type Db } from '@vr/db';
 import type { Hono } from 'hono';
+import { inspect } from 'node:util';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attention, type AttentionInput } from '../src/admin/overview';
 import { createApp } from '../src/app';
@@ -291,6 +292,9 @@ describe('GET /admin/api/overview', () => {
       expect(body.sources).toMatchObject([{ id: TIMETABLE, enabled: true }]);
       expect(body.recent).toHaveLength(table === 'admin_audit' ? 0 : 1);
       expect(log).toHaveBeenCalled();
+      const logged = inspect(log.mock.calls, { depth: 10 });
+      expect(logged).toMatch(/could not read \w+[^]*Failed query[^]*does not exist/);
+      expect(logged).not.toContain('params:');
     } finally {
       await db.$client.exec(`alter table hidden rename to ${table}`);
     }

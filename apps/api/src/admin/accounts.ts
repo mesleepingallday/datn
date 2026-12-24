@@ -28,15 +28,18 @@ import type { AdminDeps } from './routes';
 
 const PAGE_SIZE = 20;
 
+/** Text on one line. Postgres cannot store NUL; the page makes a space of the others. */
+const line = z.string().trim().regex(/^\P{Cc}*$/u, 'must not contain control characters');
+
 const accountsQuery = z.object({
-  q: z.string().trim().max(100).optional(),
+  q: line.max(100).optional(),
   page: numberParam(z.number().int().min(1)).default(1),
 });
 const auditQuery = z.object({
   before: numberParam(z.number().int().min(1)).optional(),
   limit: numberParam(z.number().int().min(1).max(100)).default(50),
 });
-const banBody = z.object({ reason: z.string().trim().min(1).max(200) });
+const banBody = z.object({ reason: line.min(1).max(200) });
 const deleteBody = z.object({ confirm: z.string().trim() });
 
 const notFound = () => new ApiError(404, 'ACCOUNT_NOT_FOUND', 'Account not found');
@@ -129,7 +132,7 @@ export function registerAccountRoutes(app: Hono, deps: Pick<AdminDeps, 'db' | 'e
 
   app.post('/admin/api/accounts/:id/ban', async (c) => {
     const { id } = await targetOf(c.req.param('id'));
-    const { reason } = await readBody(c, banBody, '{ reason }, of 1 to 200 characters');
+    const { reason } = await readBody(c, banBody, '{ reason }, of 1 to 200 characters without control characters');
     const done = await banAccount(db, id, reason, by(c));
     const account = await find(id); // 404 if it was deleted meanwhile
     if (!done) throw new ApiError(409, 'ALREADY_BANNED', 'The account is already banned');
