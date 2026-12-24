@@ -13,7 +13,7 @@ Running the service means commands with one shared key. Nobody can see that a so
 ## Decision
 
 1. **A separate web app, `apps/admin`,** built with Vite and served by the API at `/admin`. It is not part of the Expo app, so passengers never download it.
-2. **Local only.** Off unless `ADMIN_EMAILS` is set, and then only for loopback connections with a local `Host` and a matching `Origin`. Anything else gets the 404 of an unknown route.
+2. **Local only.** Off unless `ADMIN_EMAILS` is set, and then only for loopback connections with a local `Host` and a matching `Origin`. Anything else gets the 404 of an unknown route, except that a local request with a foreign `Origin` gets 403 `ADMIN_ORIGIN`.
 3. **Permission is a list in `.env`.** Operators sign in with an ordinary account whose verified email is on the list. No API can grant permission.
 4. **Better Auth's `admin` plugin for bans, without its routes.** All of them are disabled; our routes do the work and log it.
 5. **Every action leaves an audit entry,** in the same transaction, without a foreign key to the account.
