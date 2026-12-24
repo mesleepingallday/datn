@@ -281,11 +281,11 @@ export type Score = {
   rejected: number;
   rejectedPublished: number;
   incidents: number;
-  /** Incidents published within `GOALS.maxKmError`. */
+  /** Incidents published within `GOALS.maxKmError`, and rightly as open or closed. */
   accepted: number;
   /** Of those, how many are published as a section of over `WIDE_KM`. */
   wide: number;
-  /** Of those, how many are said to be open when closed, or closed when open. */
+  /** Published at the right place but said to be open when closed, or closed when open: not accepted. */
   wrongState: number;
   published: number;
   /** `accepted` of all that is published; null when nothing is. */
@@ -302,9 +302,11 @@ export function score(cases: ArticleCase[], outcomes: Record<string, Outcome>): 
   const measured = cases.flatMap(({ id: caseId, expected }) => (outcomes[caseId] ? [{ expected, outcome: outcomes[caseId] }] : []));
   const incidents = measured.filter((m) => m.expected.publish);
   const published = measured.filter((m) => m.outcome.published);
-  const accepted = published.flatMap(({ expected, outcome }) =>
+  const placed = published.flatMap(({ expected, outcome }) =>
     expected.publish && outcome.published && kmError(expected, outcome) <= GOALS.maxKmError ? [{ expected, outcome }] : [],
   );
+  const isStateRight = (a: (typeof placed)[number]) => isOpen(a.expected.stage) === isOpen(a.outcome.stage);
+  const accepted = placed.filter(isStateRight);
   const rejectedPublished = published.filter((m) => !m.expected.publish).length;
   return {
     total: cases.length,
@@ -314,7 +316,7 @@ export function score(cases: ArticleCase[], outcomes: Record<string, Outcome>): 
     incidents: incidents.length,
     accepted: accepted.length,
     wide: accepted.filter((a) => widthOf(a.outcome) > WIDE_KM).length,
-    wrongState: accepted.filter((a) => isOpen(a.expected.stage) !== isOpen(a.outcome.stage)).length,
+    wrongState: placed.length - accepted.length,
     published: published.length,
     precision: ratio(accepted.length, published.length),
     recall: ratio(accepted.length, incidents.length),
@@ -367,7 +369,7 @@ export function report({ model, calls, articles, sentences, rows, stopped, left 
       `Articles measured: ${s.done} of ${s.total}`,
       `Rejected articles published: ${s.rejectedPublished} of ${s.rejected} (goal ${GOALS.rejectedPublished} of 15)`,
       `Incidents accepted within ${GOALS.maxKmError} km: ${s.accepted} of ${s.incidents} (goal ${GOALS.accepted} of 15)`,
-      `  of these, only as a section of over ${WIDE_KM} km: ${s.wide}; open and closed mixed up: ${s.wrongState}`,
+      `  of these, only as a section of over ${WIDE_KM} km: ${s.wide}. Not accepted for mixing up open and closed: ${s.wrongState}`,
       `Precision ${percent(s.precision)} (${s.accepted} of ${s.published} published), recall ${percent(s.recall)}`,
     );
   }

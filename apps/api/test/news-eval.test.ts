@@ -98,8 +98,8 @@ describe('score', () => {
     expect(score(cases, outcomes)).toMatchObject({ rejectedPublished: 1, accepted: 1, published: 3, precision: 1 / 3, recall: 1 / 3, done: 5, goalsMet: false });
   });
 
-  it('counts a line said to be open while it is closed', () => {
-    expect(score([incident('a', 700)], { a: published(700, null, 'reopened') })).toMatchObject({ accepted: 1, wrongState: 1 });
+  it('does not accept a line said to be open while it is closed', () => {
+    expect(score([incident('a', 700)], { a: published(700, null, 'reopened') })).toMatchObject({ accepted: 0, wrongState: 1, precision: 0 });
     expect(score([incident('a', 700)], { a: published(700) })).toMatchObject({ accepted: 1, wrongState: 0 });
   });
 
