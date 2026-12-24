@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INCIDENT_STAGES, kmLabel, type IncidentStage, type NetworkStation } from '@vr/core';
+import { INCIDENT_STAGES, kmLabel, type IncidentStage } from '@vr/core';
 import { createDb, migrate, readCurated, seedDataset } from '@vr/db';
 import { z } from 'zod';
 import { LlmError, type LlmClient } from '../src/assistant/llm';
@@ -18,6 +18,7 @@ import type { Article } from '../src/ingest/news-llm';
 import { parseArticle } from '../src/ingest/news-parse';
 import { verifyDraft } from '../src/ingest/news-verify';
 import { SOURCES } from '../src/ingest/sources';
+import { withSmallStations, type LinePlace } from '../src/ingest/places';
 import { loadMainLine } from '../src/live/main-line';
 
 const at = (path: string): string => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
@@ -79,7 +80,7 @@ export const readCases = (): z.infer<typeof evalFile> => evalFile.parse(readJson
 export const hostsFor = (url: string): readonly string[] =>
   SOURCES.find((s) => s.kind !== 'timetable' && s.hosts.includes(new URL(url).hostname))?.hosts ?? [];
 
-export type Network = { line: NetworkStation[]; trainCodes: ReadonlySet<string>; otherStations: string[] };
+export type Network = { line: LinePlace[]; trainCodes: ReadonlySet<string>; otherStations: string[] };
 
 /** The North–South line and its trains, read as `newsJob` reads them, from a database with the curated data. */
 export async function northSouth(): Promise<Network> {
@@ -90,7 +91,7 @@ export async function northSouth(): Promise<Network> {
     await migrate(db);
     await seedDataset(db, curated.data);
     const { line, trains, otherStations } = await loadMainLine(db);
-    return { line, trainCodes: new Set(trains.map((t) => t.code)), otherStations };
+    return { line: withSmallStations(line), trainCodes: new Set(trains.map((t) => t.code)), otherStations };
   } finally {
     await db.$client.close();
   }

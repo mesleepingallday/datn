@@ -1,6 +1,7 @@
-import { kmLabel, type NetworkStation } from '@vr/core';
+import { kmLabel } from '@vr/core';
 import type { Extraction } from './news-extract';
 import { cleanText, lowerVi, phrase, type Passage } from './news-text';
+import type { LinePlace } from './places';
 
 /** Line km of Sài Gòn station, the southern end (Hà Nội is 0). */
 const LINE_END_KM = 1726;
@@ -163,7 +164,7 @@ const wholeOf = (text: string): Passage => ({ text, start: 0, end: text.length }
  * count only when the location sentence gives no station of `line` as the place:
  * an incident at Diêu Trì may mention the branch to Quy Nhơn.
  */
-export function isAtOtherStation(title: string, passages: Passage[], line: NetworkStation[], otherStations: string[]): boolean {
+export function isAtOtherStation(title: string, passages: Passage[], line: LinePlace[], otherStations: string[]): boolean {
   const others = otherStations.filter((n) => n.length >= MIN_ALIAS_LENGTH).map((n) => lowerVi(cleanText(n)));
   const own = new Set(line.flatMap(namesOf));
   const isOther = (name: string) => !own.has(name) && others.some((n) => name === n || name.startsWith(`${n} `));
@@ -179,13 +180,13 @@ const nameOnly = (name: string): string =>
   lowerVi(cleanText(name.replace(/\([^)]*\)/g, ' '))).replace(/^(?:nhà )?ga /, '');
 
 /** What a station may be called in a text, as `lowerVi`. */
-const namesOf = (s: NetworkStation): string[] => [s.nameVi, ...s.aliases.filter((a) => a.length >= MIN_ALIAS_LENGTH)].map((n) => lowerVi(cleanText(n)));
+const namesOf = (s: LinePlace): string[] => [s.nameVi, ...s.aliases.filter((a) => a.length >= MIN_ALIAS_LENGTH)].map((n) => lowerVi(cleanText(n)));
 
 /**
  * The stations the model named that every passage gives as the place, north to
  * south. City names are also station names, so a name counts only as a station.
  */
-function namedStations(e: Extraction, line: NetworkStation[], passages: Passage[]): NetworkStation[] {
+function namedStations(e: Extraction, line: LinePlace[], passages: Passage[]): LinePlace[] {
   const wanted = [e.stationFrom, e.stationTo].flatMap((name) => (name ? [nameOnly(name)] : []));
   const placed = passages.map(placedNames);
   return line
@@ -196,7 +197,7 @@ function namedStations(e: Extraction, line: NetworkStation[], passages: Passage[
     .sort((a, b) => a.km - b.km);
 }
 
-function placeName(stations: NetworkStation[], at: KmRange): { placeVi: string; placeEn: string } {
+function placeName(stations: LinePlace[], at: KmRange): { placeVi: string; placeEn: string } {
   const [a, b] = stations;
   if (a && b) return { placeVi: `đoạn ga ${a.nameVi} – ga ${b.nameVi}`, placeEn: `between ${a.nameEn} and ${b.nameEn} stations` };
   if (a) return { placeVi: `khu vực ga ${a.nameVi}`, placeEn: `near ${a.nameEn} station` };
@@ -205,7 +206,7 @@ function placeName(stations: NetworkStation[], at: KmRange): { placeVi: string; 
 }
 
 /** The section between two stations, or around one: to the next station each way, at most `NEAR_KM`. */
-function sectionOf(stations: NetworkStation[], line: NetworkStation[]): KmRange | null {
+function sectionOf(stations: LinePlace[], line: LinePlace[]): KmRange | null {
   const [a, b] = stations;
   if (!a) return null;
   if (b) return { km: a.km, kmEnd: b.km };
@@ -223,7 +224,7 @@ function sectionOf(stations: NetworkStation[], line: NetworkStation[]): KmRange 
  */
 export function resolveLocation(
   e: Extraction,
-  line: NetworkStation[],
+  line: LinePlace[],
   passages?: Passage[],
 ): { km: number; kmEnd: number | null; placeVi: string; placeEn: string } | null {
   const stations = namedStations(e, line, passages ?? alone(e));
@@ -240,7 +241,7 @@ const tooFar = (a: number, b: number, limitKm: number): boolean => Math.round(Ma
  * that belongs to a road, lies off the line or far from the station named with
  * it, or a km range or section too long for one incident.
  */
-export function hasLocationConflict(e: Extraction, line: NetworkStation[], passages: Passage[] = alone(e)): boolean {
+export function hasLocationConflict(e: Extraction, line: LinePlace[], passages: Passage[] = alone(e)): boolean {
   if (passages.some((p) => hasRoadKm(p.text))) return true;
   const stations = namedStations(e, line, passages);
   const first = stations[0];

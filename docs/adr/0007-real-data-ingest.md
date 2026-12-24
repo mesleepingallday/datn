@@ -47,7 +47,7 @@ To be filled in after the trial: news items found, published and rejected, wrong
 
 - With no reviewer, a wrong extraction can reach passengers. `pnpm ingest retract` withdraws it.
 - Coverage depends on what newspapers report, and on their pages and feeds keeping their shape. Article text is read only from the known layout of each outlet: a redesign stops that outlet until the code follows.
-- An article that names only a small station missing from our station list, and no km, is not published.
+- Small stations come from OpenStreetMap (`data/curated/main-line-places.json`). An article that names only a station missing there, and no km, is not published.
 - News marks the trains that had the place ahead of them when it came out. The newspaper rarely says which trains are held up, so the app says "may be affected".
 - An update that keeps the stage sends no notice. If a blockage lasts longer than a day, followers of trains that leave more than 24 hours after the first notice see it on the train's page only.
 - After a line has reopened, a second incident at the same place within 6 hours is taken for an old report and missed.

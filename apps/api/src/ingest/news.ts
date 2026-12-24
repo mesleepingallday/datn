@@ -26,6 +26,7 @@ import { extractIncident } from './news-extract';
 import { gate, type IncidentDraft } from './news-gate';
 import { isRailCandidate, parseArticle, parseRss, parseVrHome, type NewsEntry } from './news-parse';
 import { verifyDraft } from './news-verify';
+import { withSmallStations } from './places';
 import type { Source } from './sources';
 
 export type NewsMode = 'shadow' | 'on';
@@ -147,6 +148,7 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
   const startedAt = now().getTime();
   const dateOnly = source.kind === 'html';
   const trainCodes = new Set(trains.map((t) => t.code));
+  const places = withSmallStations(line);
 
   const entries = readEntries(source, await fetchText(source.url, source.hosts)).filter(isRailCandidate);
   for (const { url, title, summary, publishedAt } of entries) {
@@ -204,7 +206,7 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
       publishedAt: published,
       dateOnly,
       now: now(),
-      line,
+      line: places,
       trainCodes,
       otherStations,
     });

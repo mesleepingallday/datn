@@ -1,4 +1,4 @@
-import { normalizeTrainCode, vnToday, type IncidentKind, type IncidentStage, type LocalDate, type NetworkStation } from '@vr/core';
+import { normalizeTrainCode, vnToday, type IncidentKind, type IncidentStage, type LocalDate } from '@vr/core';
 import { hasLocationConflict, isAtOtherStation, parseKm, resolveLocation } from './location';
 import {
   isDoubtfulDelay, isForecast, isForTomorrow, isNotLive, isOtherDay, isWarning, MAX_DAYS_SINCE, namesDisruption, namesOtherDay, namesOtherLine,
@@ -6,6 +6,7 @@ import {
 } from './news-claims';
 import { MAX_QUOTE_LENGTH, MAX_TRAINS, type Extraction } from './news-extract';
 import { cleanText, passagesOf, type Passage } from './news-text';
+import type { LinePlace } from './places';
 
 /**
  * News is published with no human review. These checks decide in code what the
@@ -45,7 +46,7 @@ export type GateInput = {
   /** The real time, never the demo clock. */
   now: Date;
   /** The stations of the line, ordered by km. */
-  line: NetworkStation[];
+  line: LinePlace[];
   trainCodes: ReadonlySet<string>;
   /** Names of the stations that only other lines have. */
   otherStations: string[];
