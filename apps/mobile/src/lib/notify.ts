@@ -82,3 +82,12 @@ export function alertFromData(data: unknown): AlertTarget | null {
 export function alertTag(a: Pick<Alert, 'runKey' | 'reminder'>): string {
   return a.reminder ? `${a.runKey}|remind` : a.runKey;
 }
+
+/**
+ * The alerts for the banner, the one on screen first. A notice takes the place of the last one, as in
+ * the tray; a reminder waits its turn and is not cut short.
+ */
+export function queueAlert(queue: readonly Alert[], a: Alert): Alert[] {
+  const i = a.reminder ? -1 : queue.findIndex((x) => !x.reminder);
+  return i < 0 ? [...queue, a] : queue.map((x, j) => (j === i ? a : x));
+}

@@ -2,7 +2,7 @@ import type { StopEstimateDto } from '@vr/core';
 import { describe, expect, it } from 'vitest';
 import { addFollow, markReminded, parseFollows, serializeFollows, type Follow } from '../src/lib/follows';
 import { createI18n } from '../src/lib/i18n';
-import { alertTag } from '../src/lib/notify';
+import { alertTag, queueAlert, type Alert } from '../src/lib/notify';
 import { boardingStop, reminderFor } from '../src/lib/reminder';
 
 /** A time on 25/12 in Vietnam. */
@@ -139,5 +139,29 @@ describe('the reminded mark', () => {
   it('is gone when the run is followed again', () => {
     const list = addFollow(markReminded([se1], 'SE1', '2026-12-24', ''), { ...se1, addedAt: 'b' });
     expect(list[0]?.remindedIn).toBeUndefined();
+  });
+});
+
+describe('alerts waiting for the banner', () => {
+  const notice = (id: string, runKey = 'SE1@2026-12-24'): Alert => ({ id, runKey, title: id, body: '', trainCode: 'SE1', serviceDate: '2026-12-24' });
+  const remind = (runKey = 'SE1@2026-12-24'): Alert => ({ ...notice(`${runKey}|remind`, runKey), reminder: true });
+  const ids = (queue: readonly Alert[]) => queue.map((a) => a.id);
+
+  it('shows the reminder after the notice on screen, not over it', () => {
+    expect(ids(queueAlert([notice('moving again')], remind()))).toEqual(['moving again', 'SE1@2026-12-24|remind']);
+  });
+
+  it('shows a newer notice at once in place of the last one, as before', () => {
+    expect(ids(queueAlert([notice('late')], notice('stopped')))).toEqual(['stopped']);
+    expect(ids(queueAlert([notice('late')], notice('SE3 late', 'SE3@2026-12-24')))).toEqual(['SE3 late']);
+    expect(ids(queueAlert([notice('late'), remind()], notice('stopped')))).toEqual(['stopped', 'SE1@2026-12-24|remind']);
+  });
+
+  it('lets a reminder be read before the next notice', () => {
+    expect(ids(queueAlert([remind()], notice('late')))).toEqual(['SE1@2026-12-24|remind', 'late']);
+  });
+
+  it('gives every run its own reminder', () => {
+    expect(ids(queueAlert([remind()], remind('SE3@2026-12-24')))).toEqual(['SE1@2026-12-24|remind', 'SE3@2026-12-24|remind']);
   });
 });

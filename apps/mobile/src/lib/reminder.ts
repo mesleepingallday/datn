@@ -15,8 +15,10 @@ export function boardingStop(stops: readonly StopEstimateDto[], fromCode?: strin
 }
 
 export type Reminder =
-  /** The train has left the station, or nobody knows yet when it will. */
-  | { state: 'left' | 'unknown' }
+  /** The train has left the station. */
+  | { state: 'left' }
+  /** Nobody knows yet when it will. */
+  | { state: 'unknown' }
   /** `at` is when to remind, in server ms. */
   | { state: 'wait' | 'due'; at: number; alert: Alert };
 

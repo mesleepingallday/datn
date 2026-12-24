@@ -1,13 +1,13 @@
 import { router, usePathname } from 'expo-router';
 import { BellRing, X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shadow } from '../design/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { alertHref, type Alert } from '../lib/notify';
+import { alertHref, queueAlert, type Alert } from '../lib/notify';
 import { useFollowedAlerts } from '../state/alerts';
 import { useSettings } from '../state/settings';
 import { Icon } from './ui/icon';
@@ -18,30 +18,34 @@ import { Text } from './ui/text';
 const SHOW_MS = 8000;
 const SLIDE_MS = 220;
 
-/** The in-app alert for a fresh notice on a followed run (native and web): slides in at the top, tap opens the run. */
+/**
+ * The in-app alert for a fresh notice on a followed run or its boarding reminder (native and web):
+ * slides in at the top, tap opens the run.
+ */
 export function LiveBanner() {
   const { t } = useTranslation();
   const { onboarded } = useSettings();
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
   const pathname = usePathname();
-  const [alert, setAlert] = useState<Alert | null>(null);
+  const [queue, setQueue] = useState<readonly Alert[]>([]);
+  const alert = queue[0];
   const offset = useSharedValue(-24);
   const opacity = useSharedValue(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const hide = useCallback(() => {
-    clearTimeout(timer.current);
-    setAlert(null);
-  }, []);
+  /** Takes the alert down; the next one, if any, follows. */
+  const hide = useCallback((a: Alert) => setQueue((q) => q.filter((x) => x !== a)), []);
 
-  useFollowedAlerts((a) => {
-    setAlert(a);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setAlert(null), SHOW_MS);
-  }, hide);
+  useFollowedAlerts(
+    (a) => setQueue((q) => queueAlert(q, a)),
+    () => setQueue([]),
+  );
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!alert) return;
+    const timer = setTimeout(() => hide(alert), SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [alert, hide]);
 
   useEffect(() => {
     if (!alert) return;
@@ -73,7 +77,7 @@ export function LiveBanner() {
           accessibilityRole="button"
           accessibilityLabel={`${alert.title}. ${alert.body}. ${t('notify.banner', { train: alert.trainCode })}`}
           onPress={() => {
-            hide();
+            hide(alert);
             if (!here) router.push(href);
           }}
         >
@@ -92,7 +96,7 @@ export function LiveBanner() {
           ring="inside"
           accessibilityRole="button"
           accessibilityLabel={t('live.banner.dismiss')}
-          onPress={hide}
+          onPress={() => hide(alert)}
         >
           <Icon as={X} size={18} className="text-ink-3" />
         </Tap>
