@@ -2,7 +2,7 @@ import { router, usePathname } from 'expo-router';
 import { BellRing, X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shadow } from '../design/tokens';
@@ -17,6 +17,11 @@ import { Text } from './ui/text';
 /** How long an alert stays up when left alone. */
 const SHOW_MS = 8000;
 const SLIDE_MS = 220;
+
+// className does not reach an Animated.View.
+const styles = StyleSheet.create({
+  place: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 16 },
+});
 
 /**
  * The in-app alert for a fresh notice on a followed run or its boarding reminder (native and web):
@@ -66,8 +71,7 @@ export function LiveBanner() {
   return (
     <Animated.View
       pointerEvents="box-none"
-      className="absolute left-0 right-0 items-center px-4"
-      style={[{ top: insets.top + 8 }, style]}
+      style={[styles.place, { top: insets.top + 8 }, style]}
       accessibilityLiveRegion="polite"
     >
       <View className="w-full max-w-xl flex-row items-center rounded-card border-hairline bg-surface" style={shadow}>
