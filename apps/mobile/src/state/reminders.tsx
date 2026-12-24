@@ -47,8 +47,10 @@ function BoardingReminder({ follow, epoch }: { follow: Follow; epoch: string }) 
   const { markReminded } = useFollows();
   const index = useStationIndex();
   const live = useTrainLive(follow.trainCode, follow.serviceDate);
-  // Right after a clock step the run in hand is still the old one; with the new time it would remind wrongly.
-  const run = live.isFetching || live.isPlaceholderData ? undefined : live.data;
+  // Right after a clock step the run in hand is still the old one, and stays so when fetching it fails; with the
+  // new time it would remind wrongly.
+  const stale = live.isFetching || live.isPlaceholderData || (demo && live.isError);
+  const run = stale ? undefined : live.data;
   // A step can also move the clock and leave the run as it was.
   const { dataUpdatedAt: clockRead } = useClock();
   const [look, setLook] = useState(0);
