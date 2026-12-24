@@ -1,9 +1,11 @@
 export type { LocalDate } from './time';
 export { addDays, formatVnLocal, isOperating, isValidLocalDate, toInstant, vnToday } from './time';
 export type { Journey, Station, Stop, Train } from './schedule';
-export type { NetworkStation, StationCall } from './network';
-export { lineOrder, stationCalls } from './network';
+export type { NetworkDto, NetworkLine, NetworkLineDto, NetworkStation, RailLine, RailLineId, StationCall } from './network';
+export { lineOrder, MAIN_LINE_ID, stationCalls } from './network';
 export { geoAtKm, sectionAt, trackFromStations } from './line';
+export type { Moving } from './position';
+export { kmAtTime, positionAt } from './position';
 export type { RunInput } from './live';
 export { candidateServiceDates, isOnLine, runState, timeAtKm } from './live';
 export type { FeedItem, NoticeContext } from './notices';
@@ -12,7 +14,7 @@ export type { FeedEnv } from './feed';
 export { noticesFromFeed } from './feed';
 export { affectedRuns, facesIncident, runsStoppedBy } from './route-impact';
 export { searchJourneys } from './search';
-export { normalizeVi } from './text';
+export { normalizeTrainCode, normalizeVi } from './text';
 export type { StopChange, TimetableDiff } from './timetable-diff';
 export { diffTimetable, isEmptyDiff, tenthsOfKm } from './timetable-diff';
 export { formatVnPhone, maskEmail, normalizeVnPhone } from './phone';
@@ -36,6 +38,8 @@ export type {
   RunDetailDto,
   RunEvent,
   RunKey,
+  RunMotion,
+  RunMotionDto,
   RunPhase,
   RunState,
   RunStatus,

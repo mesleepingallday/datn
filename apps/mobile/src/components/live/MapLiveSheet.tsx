@@ -6,9 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useTheme } from '../../design/theme';
 import { shadow } from '../../design/tokens';
-import { sectionLabel } from '../../lib/live-format';
+import { localName } from '../../lib/i18n';
+import { capitalize, placeLabel, runPlace, sectionLabel } from '../../lib/live-format';
 import { cn } from '../../lib/utils';
 import { useFabLift } from '../../state/fab-lift';
+import { useStationIndex } from '../../state/queries';
 import { useSettings } from '../../state/settings';
 import { Button } from '../ui/button';
 import { Text } from '../ui/text';
@@ -56,18 +58,27 @@ function Frame({
   );
 }
 
-/** The selected train on the map: code, live status, link to its detail. */
+/** The selected train on the map: code, live status, km or section, link to its detail. */
 function TrainSheet({ run, placement, onClose }: { run: RunSummaryDto; placement: Placement; onClose(): void }) {
   const { t } = useTranslation();
+  const { lang } = useSettings();
+  const index = useStationIndex();
+  const place = runPlace(run);
+  const nameOf = (code: string) => {
+    const s = index.get(code);
+    return s ? localName(s, lang) : code;
+  };
   return (
     <Frame placement={placement} label={run.trainCode} onClose={onClose}>
       <Text variant="title" accessibilityRole="header">
         {run.trainCode}
       </Text>
       <StatusPill status={run.status} basis={run.basis} delayMin={run.delayMin} />
-      <Text variant="footnote" className="text-ink-2">
-        {run.kmLabel}
-      </Text>
+      {place ? (
+        <Text variant="footnote" className="text-ink-2">
+          {capitalize(placeLabel(t, place, nameOf))}
+        </Text>
+      ) : null}
       <Button
         label={t('map.trainDetails')}
         onPress={() =>

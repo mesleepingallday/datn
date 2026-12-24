@@ -18,7 +18,7 @@ const trains = new Map<string, Train>([
   ['SE3', liveSE3],
   ['SE4', liveSE4],
 ]);
-const env = { trains, line: liveLine };
+const env = { trains, lineOf: () => liveLine };
 
 const upd = (at: string, stage: IncidentUpdate['stage']): IncidentUpdate => ({
   at: vn(at),
@@ -122,6 +122,18 @@ describe('affectedRuns', () => {
   it('news: none once the incident has expired', () => {
     const incident = news('2026-12-11 09:20');
     expect(affectedRuns([], incident, env, incident.expiresAt!)).toEqual([]);
+  });
+
+  it('news: only trains of the North–South line, though another line has the same km', () => {
+    const SE29: Train = { ...liveSE3, code: 'SE29', lineId: 'QN' };
+    const both = { ...env, trains: new Map([...trains, ['SE29', SE29]]) };
+    const incident = news('2026-12-11 09:20');
+    expect(affectedRuns([], incident, both, incident.announcedAt)).toEqual(affectedRuns([], incident, env, incident.announcedAt));
+    const at = incident.announcedAt;
+    const stop: FeedItem = {
+      id: 'e1', at, kind: 'run', trainCode: 'SE29', serviceDate: DATE, event: { kind: 'stop', at, incidentId: 'news-1', expectedResumeAt: null },
+    };
+    expect(affectedRuns([stop], { ...incident, origin: 'scenario' }, both, at)).toEqual([{ trainCode: 'SE29', serviceDate: DATE }]);
   });
 
   it('scenario, or no origin: only the runs a stop report ties to it', () => {

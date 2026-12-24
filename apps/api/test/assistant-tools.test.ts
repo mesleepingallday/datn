@@ -15,6 +15,7 @@ const trains: Train[] = [
     code: 'SE1',
     nameVi: 'Thống Nhất SE1',
     nameEn: 'Reunification SE1',
+    lineId: 'BN',
     operatingDays: 127,
     stops: [
       { stationCode: 'HN', seq: 1, dayOffset: 0, arrMin: null, depMin: 19 * 60, km: 0 },
@@ -27,6 +28,7 @@ const trains: Train[] = [
     code: 'SE3',
     nameVi: 'SE3',
     nameEn: 'SE3',
+    lineId: 'BN',
     operatingDays: 0b10101,
     stops: [
       { stationCode: 'HUE', seq: 1, dayOffset: 0, arrMin: null, depMin: 6 * 60, km: 0 },
@@ -147,7 +149,7 @@ describe('get_station', () => {
       facilities: [],
       calls: [
         { train: 'SE1', origin: 'HN', terminus: 'SG', dayOffset: 1, arr: '08:00', dep: '08:10' },
-        { train: 'SE3', origin: 'HUE', terminus: 'SG', dayOffset: 0, arr: null, dep: '09:00' },
+        { train: 'SE3', origin: 'HUE', terminus: 'SG', dayOffset: 0, arr: null, dep: '09:00', operatingDays: 'Mon, Wed, Fri' },
       ],
     });
   });

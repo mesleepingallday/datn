@@ -90,17 +90,17 @@ describe('curated dataset', () => {
 
   it('resolves common real-world names', async () => {
     const one = async (q: string) => (await search(q, 'HNO')).status;
-    for (const q of ['DN', 'Danang', 'Đà Nẵng', 'Mương Mán', 'Phan Thiết', 'Bình Thuận', 'Thành phố Hồ Chí Minh', 'TPHCM']) {
+    for (const q of ['DN', 'Danang', 'Đà Nẵng', 'Mương Mán', 'Bình Thuận', 'Thành phố Hồ Chí Minh', 'TPHCM']) {
       expect(await one(q), q).toBe(200);
     }
     expect((await get('/stations?q=Hanoi')).body.map((s: any) => s.code)).toEqual(['HNO']);
-    expect((await get(`/stations?q=${encodeURIComponent('Phan Thiết')}`)).body.map((s: any) => s.code)).toEqual(['MMA']);
+    expect((await get(`/stations?q=${encodeURIComponent('Phan Thiết')}`)).body.map((s: any) => s.code)).toEqual(['PTH']);
   });
 
-  it('"Đồng" is ambiguous (Đông Hà, Đồng Hới, Đồng Lê)', async () => {
+  it('"Đồng" is ambiguous (Đông Anh, Đồng Đăng, Đông Hà, Đồng Hới, Đồng Lê)', async () => {
     const { status, body } = await search('Đồng', 'Sài Gòn');
     expect(status).toBe(400);
     expect(body.error.code).toBe('AMBIGUOUS_STATION');
-    expect(body.error.candidates.map((c: any) => c.code)).toEqual(['DHA', 'DHO', 'DLE']);
+    expect(body.error.candidates.map((c: any) => c.code)).toEqual(['DAN', 'DDA', 'DHA', 'DHO', 'DLE']);
   });
 });

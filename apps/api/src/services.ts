@@ -1,4 +1,4 @@
-import { isValidLocalDate, searchJourneys, stationCalls, vnToday, type Journey, type StationCall } from '@vr/core';
+import { isValidLocalDate, normalizeTrainCode, searchJourneys, stationCalls, vnToday, type Journey, type StationCall } from '@vr/core';
 import { getTrain, listStations, listTrains, loadTrainsServing, type Db, type Station } from '@vr/db';
 import { haversineKm, resolveStation } from './stations';
 
@@ -50,10 +50,7 @@ export async function searchTrips(
   });
 }
 
-/** "SE 1", "se-1" -> "SE1". */
-export function normalizeTrainCode(code: string): string {
-  return code.replace(/[\s-]+/g, '').toUpperCase();
-}
+export { normalizeTrainCode };
 
 /** Look up a train by code; "SE 1", "se-1" -> "SE1". */
 export async function trainByCode(db: Db, code: string) {

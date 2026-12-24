@@ -1,4 +1,4 @@
-import type { Station } from '@vr/core';
+import { MAIN_LINE_ID, type Station } from '@vr/core';
 import { Search } from 'lucide-react-native';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,10 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { localName } from '../lib/i18n';
 import { CONTENT_MAX_WIDTH } from '../lib/breakpoints';
 import { MAJOR_STATIONS } from '../lib/line-diagram';
+import { lineById } from '../lib/network-lines';
 import { recentStations } from '../lib/recents';
 import { useNetwork, useStationIndex, useStations } from '../state/queries';
 import { useRecents } from '../state/search-draft';
 import { useSettings } from '../state/settings';
+import { LineChips } from './line/LineChips';
 import { LineDiagram } from './line/LineDiagram';
 import { Skeleton } from './ui/skeleton';
 import { Input } from './ui/input';
@@ -79,11 +81,15 @@ function StationGroup({ title, stations, otherSide, onPick }: { title?: string; 
   );
 }
 
-/** Empty query: recent stations, the major stations, then the whole line north to south. */
+/** Empty query: recent stations, the major stations, then one rail line in full, to choose. */
 function Browse({ otherSide, onPick }: { otherSide?: string | null; onPick(code: string): void }) {
   const { t } = useTranslation();
+  const { lang } = useSettings();
   const index = useStationIndex();
   const network = useNetwork();
+  const [lineId, setLineId] = useState(MAIN_LINE_ID);
+  const lines = network.data?.lines ?? [];
+  const line = lineById(lines, lineId) ?? lines[0];
   const { recents } = useRecents();
   const pick = (codes: readonly string[]) => codes.map((c) => index.get(c)).filter((s): s is Station => s !== undefined);
   const recent = pick(recentStations(recents));
@@ -93,17 +99,18 @@ function Browse({ otherSide, onPick }: { otherSide?: string | null; onPick(code:
       <StationGroup title={t('picker.recent')} stations={recent} otherSide={otherSide} onPick={onPick} />
       <StationGroup title={t('picker.major')} stations={major} otherSide={otherSide} onPick={onPick} />
       <View className="gap-2">
-        <Text variant="footnote" className="px-4 text-ink-2" accessibilityRole="header">
-          {t('picker.line')}
-        </Text>
+        {line ? (
+          <Text variant="footnote" className="px-4 text-ink-2" accessibilityRole="header">
+            {t('picker.line', { line: localName(line, lang) })}
+          </Text>
+        ) : null}
         {network.isError ? (
           <ErrorView error={network.error} onRetry={() => void network.refetch()} />
-        ) : network.data ? (
-          <LineDiagram
-            stations={network.data}
-            onPick={onPick}
-            disabled={otherSide ? [otherSide] : []}
-          />
+        ) : line ? (
+          <>
+            <LineChips lines={lines} value={line.id} onChange={setLineId} />
+            <LineDiagram line={line} onPick={onPick} disabled={otherSide ? [otherSide] : []} />
+          </>
         ) : (
           <View className="gap-2">
             {[0, 1, 2, 3, 4].map((i) => (

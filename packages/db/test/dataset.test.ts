@@ -22,6 +22,7 @@ const train = (stops: object[], code = 'SE1') => ({
   code,
   nameVi: 'Tàu',
   nameEn: 'Train',
+  lineId: 'BN',
   operatingDays: 127,
   stops,
 });
@@ -53,6 +54,13 @@ describe('validateDataset', () => {
       expect(r.data.stations).toHaveLength(3);
       expect(r.data.trains[0]!.stops).toHaveLength(3);
     }
+  });
+
+  it('keeps the line of a train, and requires one', () => {
+    const r = validateDataset(stations(), [train(goodStops()), { ...train(goodStops(), 'SE29'), lineId: 'QN' }]);
+    expect(r.ok && r.data.trains.map((t) => t.lineId)).toEqual(['BN', 'QN']);
+    const { lineId: _lineId, ...without } = train(goodStops());
+    expect(errorsOf(stations(), [without])).toEqual(['train[0] lineId: Invalid input: expected string, received undefined']);
   });
 
   it('accepts optional aliases and defaults them to []', () => {
@@ -135,6 +143,8 @@ describe('validateDataset', () => {
   it('keeps the optional train type', () => {
     const r = validateDataset(stations(), [{ ...train(goodStops()), type: 'SE' }]);
     expect(r.ok && r.data.trains[0]).toMatchObject({ type: 'SE' });
+    expect(validateDataset(stations(), [{ ...train(goodStops(), 'HĐ1'), type: 'HĐ' }]).ok).toBe(true);
+    expect(errorsOf(stations(), [{ ...train(goodStops()), type: '' }])).toHaveLength(1);
   });
 
   const one = (stops: object[], extra: object = {}) => errorsOf(stations(), [{ ...train(stops), ...extra }]);
@@ -186,11 +196,35 @@ describe('validateDataset', () => {
   });
 });
 
-describe('data:check CLI', () => {
-  const run = (stationsData: unknown, trainsData: unknown) => {
+// Each test starts a process, which is slow on a busy machine.
+describe('data:check CLI', { timeout: 30_000 }, () => {
+  const line = {
+    id: 'BN',
+    nameVi: 'Bắc–Nam',
+    nameEn: 'North–South',
+    shortVi: 'BN',
+    shortEn: 'BN',
+    kmMarkers: true,
+    timetableDate: null,
+    stations: goodStops().map((s) => ({ code: s.stationCode, km: s.km })),
+  };
+  const points = [
+    { lat: 21.02, lng: 105.84, km: 0 },
+    { lat: 10.78, lng: 106.67, km: 1726 },
+  ];
+  const run = (over: Record<string, unknown> = {}) => {
     const dir = mkdtempSync(join(tmpdir(), 'vr-data-'));
-    writeFileSync(join(dir, 'stations.json'), JSON.stringify(stationsData));
-    writeFileSync(join(dir, 'trains.json'), JSON.stringify(trainsData));
+    const files = {
+      'stations.json': stations(),
+      'trains.json': [train(goodStops())],
+      'network-trains.json': [train(goodStops().slice(1).map((s, i) => (i === 0 ? { ...s, arrMin: null } : s)), 'SNT1')],
+      'lines.json': { lines: [line] },
+      'line-tracks.json': { lines: { BN: { points } } },
+      ...over,
+    };
+    for (const [name, content] of Object.entries(files)) {
+      if (content !== undefined) writeFileSync(join(dir, name), JSON.stringify(content));
+    }
     return spawnSync(process.execPath, ['--import', 'tsx', 'src/data-check-cli.ts'], {
       cwd: join(import.meta.dirname, '..'),
       env: { ...process.env, VR_DATA_DIR: dir },
@@ -199,14 +233,33 @@ describe('data:check CLI', () => {
   };
 
   it('exits 0 on valid data', () => {
-    const r = run(stations(), [train(goodStops())]);
+    const r = run();
+    expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain('OK: 3 stations, 1 trains');
+    expect(r.stdout).toBe('OK: 3 stations, 1 + 1 trains, 1 line\nBN: 2 trains, 3 stations, 2 track points\n');
   });
 
   it('exits 1 and prints errors on bad data', () => {
-    const r = run(stations(), [train(withStop(2, { stationCode: 'XYZ' }))]);
+    const r = run({ 'trains.json': [train(withStop(2, { stationCode: 'XYZ' }))] });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('SE1 stop 3: unknown station XYZ');
+  });
+
+  it('names the files that are missing', () => {
+    const r = run({ 'lines.json': undefined, 'trains.json': undefined });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('trains.json: file not found\nlines.json: file not found\n');
+  });
+
+  it('takes only trains of the main line in trains.json', () => {
+    const r = run({ 'trains.json': [{ ...train(goodStops()), lineId: 'HP' }] });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('trains.json: SE1 is on line HP, not BN\n');
+  });
+
+  it('checks the network files too', () => {
+    const r = run({ 'line-tracks.json': { lines: {} } });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('line BN: no track');
   });
 });

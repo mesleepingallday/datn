@@ -2,6 +2,7 @@ import type { Translations } from '../vi';
 
 export const train: Translations = {
   title: 'Train details',
+  line: '{{name}} line',
   timetable: 'Timetable',
   station: 'Station',
   arrive: 'Arr',
@@ -12,6 +13,10 @@ export const train: Translations = {
   noArrivalNote: 'A — in the arrival time means the operator publishes departures only.',
   legend: '~ estimated time · — not published',
   arrivesAt: 'arr {{time}}',
+  expectedBoth: 'Expected arr {{arrive}}, dep {{leave}}',
+  expectedLeave: 'Expected dep {{time}}',
+  leaveUnknown: 'Departure not yet known',
+  atThisStation: 'The train is at this station',
   segmentFacts: '{{duration}} · {{km}} km',
   segmentLabel: 'Leaves {{from}} at {{dep}}, arrives {{to}} {{arr}}, {{duration}}, {{km}} km',
   book: 'Book on dsvn.vn',
@@ -20,7 +25,7 @@ export const train: Translations = {
   after_one: '{{count}} later stop',
   after_other: '{{count}} later stops',
   collapse: 'Collapse',
-  here: 'Train is here · {{km}}',
+  here: 'Train is here · {{place}}',
   openStation: 'Open {{name}} station',
   bookingTitle: 'Book on the official site',
   bookingBody: "You'll finish booking on dsvn.vn: choose {{from}} → {{to}}, {{date}}, train {{code}}.",

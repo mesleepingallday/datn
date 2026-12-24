@@ -2,10 +2,12 @@
  * Which runs an incident concerns. A scenario's operations feed names the runs
  * it stops. News names a place on the line and rarely a train, so for news it
  * is every run that still had the place ahead of it when the news came out.
+ * News is about the North–South line; the km of the other lines are not its km.
  */
 import type { FeedEnv } from './feed';
 import { candidateServiceDates, runState, type RunInput } from './live';
 import { runKey, type Incident, type RunEvent } from './live-types';
+import { MAIN_LINE_ID } from './network';
 import type { FeedItem } from './notices';
 import type { Train } from './schedule';
 import type { LocalDate } from './time';
@@ -51,9 +53,9 @@ export function facesIncident(input: RunInput, incident: Incident, now: Date): b
 
 /**
  * The runs the incident concerns at `now`. Scenario: those it stopped. News:
- * the runs not yet arrived that leave less than 24 h after `now` and face it, by
- * train and then date; none once it has expired. Reports in `items` after `now` do not count
- * for news.
+ * the runs on the North–South line not yet arrived that leave less than 24 h
+ * after `now` and face it, by train and then date; none once it has expired.
+ * Reports in `items` after `now` do not count for news.
  */
 export function affectedRuns(items: readonly FeedItem[], incident: Incident, env: FeedEnv, now: Date): RunRef[] {
   if (incident.origin !== 'news') return runsStoppedBy(items, incident.id, env.trains);
@@ -67,11 +69,12 @@ export function affectedRuns(items: readonly FeedItem[], incident: Incident, env
     if (events) events.push(h.event);
     else eventsByRun.set(key, [h.event]);
   }
-  return [...env.trains.values()].flatMap((train) =>
+  const trains = [...env.trains.values()].filter((train) => train.lineId === MAIN_LINE_ID);
+  return trains.flatMap((train) =>
     candidateServiceDates(train, now, NEWS_AHEAD_MS)
       .filter((serviceDate) => {
         const events = eventsByRun.get(runKey(train.code, serviceDate)) ?? [];
-        return facesIncident({ train, serviceDate, line: env.line, events }, incident, now);
+        return facesIncident({ train, serviceDate, line: env.lineOf(train), events }, incident, now);
       })
       .map((serviceDate) => ({ trainCode: train.code, serviceDate })),
   );

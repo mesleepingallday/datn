@@ -7,14 +7,12 @@
  * restart between steps continues where it stopped.
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { lineOrder, vnToday, type LocalDate, type NoticeDto } from '@vr/core';
+import { vnToday, type LocalDate, type NoticeDto } from '@vr/core';
 import {
   deleteScenarioRows,
   insertIncident,
   insertIncidentUpdates,
   insertRunEvents,
-  listStations,
-  listTrains,
   storedScenarioId,
   visibleIncidents,
   visibleIncidentUpdates,
@@ -26,6 +24,7 @@ import { z } from 'zod';
 import { saveClock, type DemoClock } from '../clock';
 import { ApiError } from '../http';
 import type { LiveBus } from './bus';
+import { loadMainLine } from './main-line';
 import { buildScenario, isScenarioId, SCENARIO_IDS, type ScenarioStep } from './scenarios';
 import type { LiveService } from './service';
 
@@ -68,8 +67,7 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
   });
 
   async function scenarioInput(serviceDate: LocalDate, nonce: string) {
-    const [trains, stations] = await Promise.all([listTrains(db), listStations(db)]);
-    return { trains, line: lineOrder(trains, stations), serviceDate, nonce };
+    return { ...(await loadMainLine(db)), serviceDate, nonce };
   }
 
   /** Every distinct instant of the stored scenario rows, ascending. Real news is no step. */
@@ -127,9 +125,10 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
     const { id } = parsed.data;
     if (!isScenarioId(id)) throw new ApiError(400, 'UNKNOWN_SCENARIO', `Unknown scenario ${id}; known: ${SCENARIO_IDS.join(', ')}`);
 
-    await resetRows();
     const nonce = randomUUID().replace(/-/g, '').slice(0, 8);
     const sc = buildScenario(id, await scenarioInput(vnToday(realNow()), nonce));
+    // Only now: a start that fails leaves the running scenario.
+    await resetRows();
     for (const incident of sc.incidents) await insertIncident(db, incident);
     await insertIncidentUpdates(db, sc.updates);
     await insertRunEvents(db, sc.events);

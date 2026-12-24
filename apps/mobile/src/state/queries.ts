@@ -45,17 +45,11 @@ export function useSearch(params: { from: string; to: string; date?: LocalDate; 
   });
 }
 
+/** Every line with its stations and track; they rarely change, so they are kept for the session. */
 export function useNetwork() {
   const { apiUrl } = useSettings();
   const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'network'], queryFn: () => api.network(), retry: false });
-}
-
-/** `/network` with the OSM track; the polyline rarely changes, so it is kept for the session. */
-export function useNetworkTrack() {
-  const { apiUrl } = useSettings();
-  const api = useApi();
-  return useQuery({ queryKey: [apiUrl, 'network-track'], queryFn: () => api.networkWithTrack(), retry: false, staleTime: Infinity });
+  return useQuery({ queryKey: [apiUrl, 'network'], queryFn: () => api.network(), retry: false, staleTime: Infinity });
 }
 
 /** Query-key roots (after the apiUrl) of live data, for invalidation. */

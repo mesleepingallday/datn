@@ -1,8 +1,8 @@
-import { lineOrder } from '@vr/core';
-import { listStations, listTrains, type Db } from '@vr/db';
+import type { Db } from '@vr/db';
 import type { LlmClient } from '../assistant/llm';
 import type { DemoClock } from '../clock';
 import type { LiveBus } from '../live/bus';
+import { loadMainLine } from '../live/main-line';
 import type { LiveService } from '../live/service';
 import type { FetchText } from './http';
 import { syncNews, type NewsMode } from './news';
@@ -60,7 +60,7 @@ export function timetableJob(deps: {
   };
 }
 
-/** Publishes incidents from one news source. `now` is real time, never the demo clock. */
+/** Publishes incidents on the North–South line from one news source. `now` is real time, never the demo clock. */
 export function newsJob(deps: {
   source: Source;
   db: Db;
@@ -76,8 +76,7 @@ export function newsJob(deps: {
   return {
     source,
     async run(stopping) {
-      const [trains, stations] = await Promise.all([listTrains(db), listStations(db)]);
-      const line = lineOrder(trains, stations);
+      const { line, trains } = await loadMainLine(db);
       const onPublished = async (at: Date) => {
         if (clock.demo) return; // a scenario is on: its viewers get only its own notices
         for (const notice of await live.notices(new Date(at.getTime() - 1), at)) bus.publish({ type: 'notice', notice });

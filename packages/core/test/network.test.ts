@@ -53,6 +53,11 @@ describe('stationCalls', () => {
     expect(call?.arrMin).toBe(5 * 60 + 5);
   });
 
+  it('carries the line and the operating days of the train', () => {
+    const [call] = stationCalls([{ ...SE1, lineId: 'HP', operatingDays: 0b1100000 }], 'DN');
+    expect(call).toMatchObject({ lineId: 'HP', operatingDays: 0b1100000 });
+  });
+
   it('returns nothing where no train stops', () => {
     expect(stationCalls([SE1], 'HP')).toEqual([]);
   });

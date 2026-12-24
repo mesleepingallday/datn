@@ -57,6 +57,7 @@ describe('queries', () => {
       code: 'SE1',
       nameVi: 'SE1',
       nameEn: 'SE1',
+      lineId: 'BN',
       operatingDays: 127,
       stops: [
         { stationCode: 'HN', seq: 1, dayOffset: 0, arrMin: null, depMin: 1170, km: 0 },

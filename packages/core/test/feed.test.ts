@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noticesFromFeed, runsStoppedBy, type FeedItem, type Incident, type IncidentUpdate, type Train } from '../src/index';
+import { kmLabel, noticesFromFeed, runsStoppedBy, type FeedEnv, type FeedItem, type Incident, type IncidentUpdate, type Train } from '../src/index';
 import { liveLine, liveSE3, liveSE4, vn } from './fixtures';
 
 const DATE = '2026-12-10';
@@ -7,7 +7,7 @@ const trains = new Map<string, Train>([
   ['SE3', liveSE3],
   ['SE4', liveSE4],
 ]);
-const env = { trains, line: liveLine };
+const env = { trains, lineOf: () => liveLine };
 
 const upd = (at: string, stage: IncidentUpdate['stage'], clear: string | null = null): IncidentUpdate => ({
   at: vn(at),
@@ -82,6 +82,43 @@ describe('noticesFromFeed', () => {
 
   it('gives no run notices for unknown trains', () => {
     expect(noticesFromFeed([{ ...(feed[3] as FeedItem), trainCode: 'ZZ9' } as FeedItem], env)).toEqual([]);
+  });
+
+  it('puts each run on the line of its train, without a km where the line has no markers', () => {
+    // Quy Nhơn trains: km from Quy Nhơn, so Nha Trang is not at its North–South km.
+    const at = (code: string, km: number) => ({ ...liveLine.find((s) => s.code === code)!, km });
+    const quyNhon = [{ ...at('DTR', 0), code: 'QNH', nameVi: 'Quy Nhơn', nameEn: 'Quy Nhon' }, at('NTR', 229), at('SGO', 640)];
+    const SE29: Train = {
+      ...liveSE3,
+      code: 'SE29',
+      lineId: 'QN',
+      stops: [
+        { stationCode: 'QNH', seq: 1, dayOffset: 0, arrMin: null, depMin: 19 * 60, km: 0 },
+        { stationCode: 'SGO', seq: 2, dayOffset: 1, arrMin: 7 * 60, depMin: null, km: 640 },
+      ],
+    };
+    const both: FeedEnv = {
+      trains: new Map([...trains, ['SE29', SE29]]),
+      lineOf: (t) => (t.lineId === 'QN' ? quyNhon : liveLine),
+      kmText: (s) => (s.trainCode === 'SE29' ? null : kmLabel(s.km)),
+    };
+    const stopped = { kind: 'stop', incidentId: null, expectedResumeAt: null };
+    const notices = noticesFromFeed(
+      [
+        { ...run('e1', '2026-12-10 20:00', stopped), trainCode: 'SE29' } as FeedItem,
+        run('e2', '2026-12-11 09:00', stopped),
+      ],
+      both,
+    );
+    expect(notices.map((n) => [n.titleVi, n.bodyVi, n.titleEn, n.bodyEn])).toEqual([
+      ['SE29 đang dừng giữa Quy Nhơn và Nha Trang', 'Chưa có giờ chạy lại.', 'SE29 stopped between Quy Nhon and Nha Trang', 'No restart time yet.'],
+      [
+        'SE3 đang dừng giữa Huế và Đà Nẵng',
+        'Tàu dừng tại Km 739+500. Chưa có giờ chạy lại.',
+        'SE3 stopped between Hue and Da Nang',
+        'Stopped at Km 739+500. No restart time yet.',
+      ],
+    ]);
   });
 
   it('runsStoppedBy lists each run once, known trains only', () => {
