@@ -12,7 +12,7 @@ import { ApiError } from '../http';
 
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
 /** Headers that a proxy or a tunnel adds. */
-const PROXY_HEADERS = ['x-forwarded-for', 'forwarded', 'cf-connecting-ip'];
+const PROXY_HEADERS = ['x-forwarded-for', 'forwarded', 'cf-connecting-ip', 'x-real-ip', 'x-forwarded-host'];
 
 /** 127.0.0.0/8, also IPv4-mapped (`::ffff:127.0.0.1`), and `::1`. */
 export function isLoopback(ip: string | undefined): boolean {
@@ -22,22 +22,17 @@ export function isLoopback(ip: string | undefined): boolean {
 }
 
 /**
- * True if a proxy carried the request and the caller may be elsewhere. A tunnel such as `cloudflared` connects from
- * loopback, so the socket address alone proves nothing. With declared proxies every forwarded address must be local:
- * if `TRUST_PROXY_HOPS` is too high, `forwardedClientIp` returns the proxy's own address or one the caller wrote.
+ * True if a proxy or a tunnel carried the request. Those connect from loopback, so the socket address proves nothing
+ * then. The page is for a browser that talks to this server directly, whatever `TRUST_PROXY_HOPS` is.
  */
-function mayComeFromElsewhere(c: Context, trustProxyHops: number): boolean {
-  if (trustProxyHops <= 0) return PROXY_HEADERS.some((name) => c.req.header(name) !== undefined);
-  const forwarded = c.req.header('x-forwarded-for');
-  return forwarded !== undefined && !forwarded.split(',').every((ip) => isLoopback(ip.trim()));
-}
+const isProxied = (c: Context): boolean => PROXY_HEADERS.some((name) => c.req.header(name) !== undefined);
 
 /** For `/admin/*`: listed operators exist, the caller is on this machine, and the request is not from another site. */
-export function adminGate(deps: { emails: string[]; clientIp: (c: Context) => string | undefined; trustProxyHops: number }): MiddlewareHandler {
+export function adminGate(deps: { emails: string[]; clientIp: (c: Context) => string | undefined }): MiddlewareHandler {
   return async (c, next) => {
     // A Request built in a test has no Host header; a server always has one.
     const host = (c.req.header('host') ?? new URL(c.req.url).host).toLowerCase();
-    const local = isLoopback(deps.clientIp(c)) && !mayComeFromElsewhere(c, deps.trustProxyHops);
+    const local = isLoopback(deps.clientIp(c)) && !isProxied(c);
     // The Host check stops DNS rebinding.
     if (deps.emails.length === 0 || !local || !LOCAL_HOST.test(host)) throw new ApiError(404, 'NOT_FOUND', 'Route not found');
     // Another site, or another port of localhost such as the passenger web, may not call or read the admin API.

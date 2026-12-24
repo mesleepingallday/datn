@@ -190,7 +190,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   }
 
   const { emails = [], distDir = ADMIN_DIST, realNow = () => new Date() } = opts.admin ?? {};
-  app.use('/admin/*', adminGate({ emails, clientIp, trustProxyHops: hops }), adminHeaders); // `/admin` too
+  app.use('/admin/*', adminGate({ emails, clientIp }), adminHeaders); // `/admin` too
   registerAdminRoutes(app, { db, auth, emails, realNow, live, clock, ingest: opts.ingest });
   registerAdminPage(app, distDir);
 

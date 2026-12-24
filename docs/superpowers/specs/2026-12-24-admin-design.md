@@ -25,7 +25,7 @@ Out of scope: use from another machine or the Internet (needs HTTPS and a second
 Every request to `/admin` and `/admin/*` passes these checks in order. `/admin/api/*` also passes the fourth.
 
 1. `ADMIN_EMAILS` is empty: 404. Off by default, like `OPS_KEY`.
-2. The connection does not come from a loopback address: 404. The address is `forwardedClientIp` over `socketIp`. *(call)* With `TRUST_PROXY_HOPS` 0, a request that carries `X-Forwarded-For`, `Forwarded` or `CF-Connecting-IP` is also refused: a tunnel such as `cloudflared` connects from loopback, and the README tells people to use one.
+2. The connection does not come from a loopback address: 404. The address is `forwardedClientIp` over `socketIp`. *(call)* A request that carries `X-Forwarded-For`, `Forwarded`, `CF-Connecting-IP`, `X-Real-IP` or `X-Forwarded-Host` is also refused, whatever `TRUST_PROXY_HOPS` is: a tunnel such as `cloudflared` connects from loopback, and the README tells people to use one. The page is for a browser that talks to the server directly.
 3. `Host` is not `localhost` or `127.0.0.1` (any port): 404. This stops DNS rebinding. An `Origin` that is not `http://<Host>`: 403 `ADMIN_ORIGIN`. This stops cross-site requests, also from the passenger web on port 8081.
 4. No valid session: 401 `UNAUTHENTICATED`. The session's email is not verified or not in `ADMIN_EMAILS`: 403 `ADMIN_ONLY`.
 

@@ -84,22 +84,21 @@ describe.each(PATHS)('%s', (path) => {
     expect((await get(path, {}, { clientIp: () => ip })).status).toBe(200);
   });
 
-  it.each(['X-Forwarded-For', 'Forwarded', 'CF-Connecting-IP'])('is an unknown route through an undeclared proxy (%s)', async (header) => {
-    for (const value of ['127.0.0.1', '']) await expectUnknownRoute(await get(path, { [header]: value }));
+  // The address comes from a (faked) socket here, as in production: a local proxy or tunnel connects from loopback.
+  const viaSocket = (hops: number, headers: Record<string, string> = {}, remoteAddress = '127.0.0.1') =>
+    appWith({ clientIp: undefined, trustProxyHops: hops }).request(path, { headers: { cookie: operator, ...headers } }, { incoming: { socket: { remoteAddress } } });
+
+  it.each(['X-Forwarded-For', 'Forwarded', 'CF-Connecting-IP', 'X-Real-IP', 'X-Forwarded-Host'])('is an unknown route through a proxy (%s), declared or not', async (header) => {
+    for (const hops of [0, 1, 2]) {
+      for (const value of ['127.0.0.1', '192.168.1.5', '127.0.0.1, 127.0.0.1', '']) await expectUnknownRoute(await viaSocket(hops, { [header]: value }));
+    }
   });
 
-  // The address comes from a real (faked) socket here, as in production: a local proxy connects from loopback.
-  it('behind declared proxies, uses the address they saw', async () => {
-    const via = (hops: number, headers: Record<string, string>, remoteAddress = '127.0.0.1') =>
-      appWith({ clientIp: undefined, trustProxyHops: hops }).request(path, { headers: { cookie: operator, ...headers } }, { incoming: { socket: { remoteAddress } } });
-    await expectUnknownRoute(await via(1, { 'X-Forwarded-For': '192.168.1.5' }));
-    await expectUnknownRoute(await via(1, { 'X-Forwarded-For': '127.0.0.1, 192.168.1.5' }));
-    expect((await via(1, { 'X-Forwarded-For': '127.0.0.1' })).status).toBe(200);
-    expect((await via(1, {})).status).toBe(200); // straight to the port, past the proxy
-    await expectUnknownRoute(await via(1, {}, '192.168.1.5'));
-    // TRUST_PROXY_HOPS set too high: the count then points at nothing (the socket is used), or at what the client wrote.
-    await expectUnknownRoute(await via(2, { 'X-Forwarded-For': '192.168.1.5' }));
-    await expectUnknownRoute(await via(2, { 'X-Forwarded-For': '127.0.0.1, 192.168.1.5' }));
+  it('opens straight from this machine, and only from it, with TRUST_PROXY_HOPS set too', async () => {
+    for (const hops of [0, 1]) {
+      expect((await viaSocket(hops)).status).toBe(200);
+      await expectUnknownRoute(await viaSocket(hops, {}, '192.168.1.5'));
+    }
   });
 
   it.each(['evil.example:3000', 'localhost.evil.example', 'localhost@evil.example', '192.168.1.5:3000', '0.0.0.0:3000'])('is an unknown route for Host %s', async (host) => {
