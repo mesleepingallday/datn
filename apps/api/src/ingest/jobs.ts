@@ -35,6 +35,9 @@ export const parseSwitch = (name: string, raw: string | undefined, warn: Warn = 
 export const parseNewsMode = (raw: string | undefined, warn: Warn = console.warn): NewsMode | 'off' =>
   parseChoice('INGEST_NEWS', raw, ['shadow', 'on'], warn);
 
+/** The Gemini model that reads the news: `GEMINI_MODEL_NEWS`, else the one of the assistant. */
+export const newsModel = (env: NodeJS.ProcessEnv): string | undefined => env.GEMINI_MODEL_NEWS?.trim() || env.GEMINI_MODEL;
+
 /** Keeps the official timetable in sync. `now` is real time, never the demo clock. */
 export function timetableJob(deps: {
   db: Db;

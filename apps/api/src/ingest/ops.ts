@@ -13,12 +13,12 @@ const retractBody = z.object({ incidentId: z.string().min(1) });
 /** How many of the latest articles the status shows. */
 const RECENT_NEWS = 10;
 
-/** `/data/status`: how fresh the data is. Public, so it says nothing about errors. */
-export function registerDataStatusRoute(app: Hono, db: Db): void {
+/** `/data/status`: how fresh the data is, without the news sources when nothing of them is published. Public, so it says nothing about errors. */
+export function registerDataStatusRoute(app: Hono, db: Db, publishesNews: boolean): void {
   app.get('/data/status', async (c) => {
     const [states, active] = await Promise.all([listSourceStates(db), latestVersion(db, TIMETABLE_SOURCE.id, 'active')]);
     return c.json({
-      sources: states.map(({ id, name, kind, lastSuccessAt }) => ({ id, name, kind, lastSuccessAt })),
+      sources: states.filter((s) => publishesNews || s.kind === 'timetable').map(({ id, name, kind, lastSuccessAt }) => ({ id, name, kind, lastSuccessAt })),
       // changedAt is when the change was first seen. There is no diff when the version matched the data
       // already in use: the first one, or one adopted after a reseed.
       timetable: active && { lastSeenAt: active.lastSeenAt, changedAt: active.diff === null ? null : active.fetchedAt },

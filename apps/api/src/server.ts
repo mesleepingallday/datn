@@ -8,7 +8,7 @@ import { createApp } from './app';
 import { geminiFromEnv } from './assistant/gemini';
 import { loadClock } from './clock';
 import { createFetchText } from './ingest/http';
-import { newsJob, parseNewsMode, parseSwitch, timetableJob } from './ingest/jobs';
+import { newsJob, newsModel, parseNewsMode, parseSwitch, timetableJob } from './ingest/jobs';
 import { createIngestRunner, type Job } from './ingest/runner';
 import { SOURCES } from './ingest/sources';
 import { LiveBus } from './live/bus';
@@ -65,18 +65,19 @@ if (parseSwitch('INGEST_TIMETABLE', env.INGEST_TIMETABLE)) {
 } else console.log('Timetable sync: disabled (set INGEST_TIMETABLE=on in apps/api/.env)');
 
 const newsMode = parseNewsMode(env.INGEST_NEWS);
+const newsLlm = geminiFromEnv({ ...env, GEMINI_MODEL: newsModel(env) });
 if (newsMode === 'off') console.log('Incident news: disabled (set INGEST_NEWS=shadow or on in apps/api/.env)');
-else if (!llm) console.log(`Incident news: disabled (INGEST_NEWS=${newsMode} needs GEMINI_API_KEY in apps/api/.env to read the articles)`);
+else if (!newsLlm) console.log(`Incident news: disabled (INGEST_NEWS=${newsMode} needs GEMINI_API_KEY in apps/api/.env to read the articles)`);
 else {
   for (const source of SOURCES) {
-    if (source.kind !== 'timetable') jobs.push(newsJob({ source, db, fetchText, llm, mode: newsMode, now: realNow, clock, live, bus }));
+    if (source.kind !== 'timetable') jobs.push(newsJob({ source, db, fetchText, llm: newsLlm, mode: newsMode, now: realNow, clock, live, bus }));
   }
-  console.log(newsMode === 'on' ? 'Incident news: enabled, published automatically' : 'Incident news: shadow (nothing is published)');
+  console.log(`Incident news: ${newsMode === 'on' ? 'enabled, published automatically' : 'shadow (nothing is published)'}, read by Gemini ${newsModel(env)}`);
 }
 const ingest = createIngestRunner({ db, jobs, now: realNow });
 ingest.start();
 
-const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, bus, opsKey: process.env.OPS_KEY, auth, webOrigins }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, publishesNews: newsMode === 'on', bus, opsKey: process.env.OPS_KEY, auth, webOrigins }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 

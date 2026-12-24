@@ -68,6 +68,8 @@ export type AppOptions = {
   live?: LiveService;
   /** Real-data ingestion, for `/ops/ingest/*`. */
   ingest?: IngestRunner;
+  /** Whether incidents from the news are published: `INGEST_NEWS=on`. */
+  publishesNews?: boolean;
   /** Interval of SSE heartbeats on `/live/stream` (default 15 s). */
   heartbeatMs?: number;
   /** `OPS_KEY` for `/ops/*` (header `x-ops-key`); unset or empty answers 404 there. */
@@ -177,7 +179,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   });
 
   registerLiveRoutes(app, { live, now, bus, heartbeatMs });
-  registerDataStatusRoute(app, db);
+  registerDataStatusRoute(app, db, opts.publishesNews ?? false);
   if (clock) {
     registerOpsRoutes(app, { db, live, clock, bus, opsKey }); // checks the key for all of /ops/*
     registerIngestOpsRoutes(app, { db, ingest: opts.ingest, live, bus });

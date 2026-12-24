@@ -16,7 +16,7 @@ import { ScriptedLlm, type ScriptedStep } from '../src/assistant/fake-llm';
 import { LlmError, type LlmClient } from '../src/assistant/llm';
 import { DemoClock } from '../src/clock';
 import { IngestHttpError, type FetchText } from '../src/ingest/http';
-import { newsJob, parseNewsMode } from '../src/ingest/jobs';
+import { newsJob, newsModel, parseNewsMode } from '../src/ingest/jobs';
 import { syncNews, vrPublishedAt } from '../src/ingest/news';
 import * as newsParse from '../src/ingest/news-parse';
 import { createIngestRunner } from '../src/ingest/runner';
@@ -725,6 +725,14 @@ describe('parseNewsMode', () => {
     expect(warn).not.toHaveBeenCalled();
     expect(parseNewsMode('true', warn)).toBe('off');
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('newsModel', () => {
+  it('is the own model of the news agent, else that of the assistant', () => {
+    expect(newsModel({ GEMINI_MODEL: 'a', GEMINI_MODEL_NEWS: ' b ' })).toBe('b');
+    for (const unset of [undefined, '', ' ']) expect(newsModel({ GEMINI_MODEL: 'a', GEMINI_MODEL_NEWS: unset })).toBe('a');
+    expect(newsModel({})).toBeUndefined();
   });
 });
 
