@@ -9,3 +9,6 @@ apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/dist/
 .env.local
+# News accuracy set: saved article pages (never published) and measurements
+data/eval/news/pages/
+data/eval/news/results/
