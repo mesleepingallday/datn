@@ -22,6 +22,11 @@ export async function requestNotifyPermission(_t: TFunction): Promise<NotifyPerm
 /** On the first follow: explains, then asks, if the OS has not been asked yet. */
 export async function askOnFirstFollow(_t: TFunction): Promise<void> {}
 
+/** While the passenger is asked whether the app may notify: never on the web. */
+export function openQuestion(): Promise<unknown> | null {
+  return null;
+}
+
 export function openNotificationSettings(): void {}
 
 /** No alarms on the web: an open page reminds by itself. */

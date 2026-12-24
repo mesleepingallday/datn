@@ -32,6 +32,7 @@ const app = vi.hoisted(() => {
     mark: (_code: string, _date: string, _epoch: string) => {},
     show: (_alert: Alert) => {},
     alarms: undefined as unknown as ReminderAlarms,
+    question: null as Promise<void> | null,
     stations: new Map([['HUE', { nameVi: 'Huế' }], ['DNA', { nameVi: 'Đà Nẵng' }]]),
     t: undefined as unknown,
   };
@@ -49,6 +50,7 @@ vi.mock('../src/state/follows', () => {
 });
 vi.mock('../src/state/alerts', () => ({ sendReminder: (alert: Alert) => app.show(alert) }));
 vi.mock('../src/state/notifications', () => ({
+  openQuestion: () => app.question,
   reminderAlarms: {
     set: (...a: Parameters<ReminderAlarms['set']>) => app.alarms.set(...a),
     cancel: (...a: Parameters<ReminderAlarms['cancel']>) => app.alarms.cancel(...a),
@@ -150,6 +152,7 @@ beforeEach(() => {
   phone.tray = [];
   phone.notes = null;
   app.live = { demo: false, speed: 1, epoch: '', serverNow: () => new Date() };
+  app.question = null;
   app.alertsOn = true;
   app.follows = [se1('HUE')];
   app.run = answer(stop('HUE', '10:30'));
@@ -332,6 +335,66 @@ describe('the boarding reminder when the phone has not given it', () => {
     away(at('09:43'));
     await open(at('09:47'));
     expect(got).toEqual(['09:44:55 the app: SE1 rời Huế lúc 10:30']);
+  });
+});
+
+describe('the boarding reminder while the passenger is asked whether the app may notify', () => {
+  /** The question is on screen from now on; gives how to answer it. */
+  const ask = () => {
+    let done = () => {};
+    app.question = new Promise((resolve) => (done = resolve));
+    return () =>
+      act(async () => {
+        app.question = null;
+        done();
+      });
+  };
+
+  it('waits for the answer, and then comes once', async () => {
+    vi.setSystemTime(at('09:50'));
+    const answered = ask();
+    await open(at('09:53'));
+    expect([got, app.follows[0]!.remindedIn]).toEqual([[], undefined]);
+    await answered();
+    await open(at('09:55'));
+    expect(got).toEqual(['09:53:00 the app: SE1 rời Huế lúc 10:30']);
+  });
+
+  it('does not come when the train has left by the time they answer', async () => {
+    vi.setSystemTime(at('10:28'));
+    const answered = ask();
+    await open(at('10:31'));
+    await answered();
+    await open(at('10:33'));
+    expect(got).toEqual([]);
+  });
+
+  it('goes by the time the train is expected at when they answer', async () => {
+    vi.setSystemTime(at('09:50'));
+    const answered = ask();
+    await open(at('09:51'));
+    app.run = answer(stop('HUE', '10:50', 20));
+    await open(at('09:52'));
+    await answered();
+    await open(at('10:06'));
+    expect(got).toEqual(['10:04:55 the app: SE1 rời Huế lúc 10:50']);
+  });
+
+  it('comes for every run that is due by then', async () => {
+    vi.setSystemTime(at('09:50'));
+    app.follows = [se1('HUE'), { ...se1('HUE'), trainCode: 'SE3' }];
+    const answered = ask();
+    await open(at('09:51'));
+    await answered();
+    await open(at('09:52'));
+    expect(got).toEqual(['09:51:00 the app: SE1 rời Huế lúc 10:30', '09:51:00 the app: SE3 rời Huế lúc 10:30']);
+  });
+
+  it('does not keep the phone from holding the alarm of a run that is not due yet', async () => {
+    vi.setSystemTime(at('09:00'));
+    ask();
+    await open(at('09:01'));
+    expect(phone.alarms.size).toBe(1);
   });
 });
 

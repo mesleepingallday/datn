@@ -7,7 +7,7 @@ import { EARLY_MS, reminderFor } from '../lib/reminder';
 import { sendReminder } from './alerts';
 import { useFollows } from './follows';
 import { useLiveStatus } from './live';
-import { reminderAlarms } from './notifications';
+import { openQuestion, reminderAlarms } from './notifications';
 import { useClock, useStationIndex, useTrainLive } from './queries';
 import { useSettings } from './settings';
 
@@ -79,6 +79,12 @@ function BoardingReminder({ follow, epoch }: { follow: Follow; epoch: string }) 
       return;
     }
     if (r.state === 'due') {
+      // Behind the question whether the app may notify nobody sees the banner, and the tray takes nothing yet.
+      const question = openQuestion();
+      if (question) {
+        void question.then(() => setLook((n) => n + 1));
+        return;
+      }
       // Marked first, so that looking again cannot remind twice.
       mark();
       void reminderAlarms.claim(tag).then((showIn) => {

@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert as RNAlert, Linking, Platform } from 'react-native';
+import { Alert as RNAlert, AppState, Linking, Platform } from 'react-native';
 import { alertData, alertFromData, alertHref, alertTag, type Alert } from '../lib/notify';
 import { REMIND_BEFORE_MIN } from '../lib/reminder';
 import { createReminderAlarms, shownWhileOpen } from '../lib/reminder-alarm';
@@ -45,8 +45,23 @@ async function ensureChannel(t: TFunction): Promise<void> {
   });
 }
 
+let question: Promise<unknown> | null = null;
+
+/** While the passenger is asked whether the app may notify, by the app or the phone: settles once that is over. */
+export function openQuestion(): Promise<unknown> | null {
+  return question;
+}
+
+function whileOpen<T>(asking: Promise<T>): Promise<T> {
+  const done = asking.finally(() => {
+    if (question === done) question = null;
+  });
+  question = done;
+  return done;
+}
+
 /** Creates the Android channel first (Android 13+ needs one before it will prompt), then asks. */
-export async function requestNotifyPermission(t: TFunction): Promise<NotifyPermission> {
+async function ask(t: TFunction): Promise<NotifyPermission> {
   try {
     await ensureChannel(t);
     return toNotifyPermission(await Notifications.requestPermissionsAsync(), { runtimePrompt: RUNTIME_PROMPT });
@@ -55,13 +70,30 @@ export async function requestNotifyPermission(t: TFunction): Promise<NotifyPermi
   }
 }
 
-/** On the first follow: explains, then asks, if the OS has not been asked yet. */
-export async function askOnFirstFollow(t: TFunction): Promise<void> {
+async function explainAndAsk(t: TFunction): Promise<void> {
   if ((await getNotifyPermission()) !== 'undetermined') return;
-  RNAlert.alert(t('notify.permissionTitle'), t('notify.permissionBody', { min: REMIND_BEFORE_MIN }), [
-    { text: t('notify.permissionLater'), style: 'cancel' },
-    { text: t('notify.permissionAllow'), onPress: () => void requestNotifyPermission(t) },
-  ]);
+  // React Native drops a dialog for an app that is not on screen without a word: the question would stay open.
+  if (AppState.currentState !== 'active') return;
+  await new Promise<void>((done) => {
+    RNAlert.alert(
+      t('notify.permissionTitle'),
+      t('notify.permissionBody', { min: REMIND_BEFORE_MIN }),
+      [
+        { text: t('notify.permissionLater'), style: 'cancel', onPress: () => done() },
+        { text: t('notify.permissionAllow'), onPress: () => void ask(t).then(() => done()) },
+      ],
+      { onDismiss: () => done() },
+    );
+  });
+}
+
+export function requestNotifyPermission(t: TFunction): Promise<NotifyPermission> {
+  return whileOpen(ask(t));
+}
+
+/** On the first follow: explains, then asks, if the OS has not been asked yet. */
+export function askOnFirstFollow(t: TFunction): Promise<void> {
+  return whileOpen(explainAndAsk(t));
 }
 
 export function openNotificationSettings(): void {
