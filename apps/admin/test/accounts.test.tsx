@@ -1,0 +1,274 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import type { AdminAccountDto } from '@vr/core';
+import { describe, expect, it } from 'vitest';
+import { account, held, open, refusal, serve, type Reply, type Request, type Routes } from './server';
+
+/** Pages of 2 of `accounts`; the search is by name. */
+const listOf = (accounts: () => AdminAccountDto[]) => ({ query }: Request): Reply => {
+  const page = Number(query.get('page') ?? 1);
+  const found = accounts().filter((a) => a.name.includes(query.get('q') ?? ''));
+  return { body: { accounts: found.slice((page - 1) * 2, page * 2), total: found.length, page, pageSize: 2 } };
+};
+
+const LAN = account();
+const PHONE = account({ id: 'a2', name: 'Khách', email: null, phone: '+84912345678', methods: ['phone'] });
+
+function show(accounts: AdminAccountDto[], path = '/accounts', more: Routes = {}) {
+  const store = { accounts };
+  const routes: Routes = { 'GET /accounts': listOf(() => store.accounts), ...more };
+  const requests = serve(routes);
+  return { store, routes, requests, user: open(path) };
+}
+type User = ReturnType<typeof open>;
+
+const params = () => Object.fromEntries(new URLSearchParams(window.location.search));
+const row = (name: string) => screen.findByRole('row', { name: new RegExp(name) });
+const menuButton = (name: string) => screen.findByRole('button', { name: `Thao tác với ${name}` });
+async function choose(user: User, name: string, item: string) {
+  await user.click(await menuButton(name));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+}
+const sent = (requests: Request[], action: string) => requests.filter((r) => r.route === `POST /accounts/${action}`);
+const searchBox = () => screen.getByRole<HTMLInputElement>('searchbox', { name: /Tìm/ });
+
+describe('the list', () => {
+  it('shows what there is to know of an account', async () => {
+    show([account({ methods: ['password', 'google'], ban: { reason: 'Gửi thư rác' }, emailVerified: false }), PHONE]);
+    const lan = (await row('Trần Thị Lan')).textContent!;
+    for (const text of ['Lan@example.com', 'chưa xác minh', 'Mật khẩu, Google', 'Bị khóa', 'Gửi thư rác']) expect(lan).toContain(text);
+    const phone = (await row('Khách')).textContent!;
+    expect(phone).toContain('0912 345 678');
+    expect(phone).not.toContain('chưa xác minh');
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Tài khoản', 'Cách đăng nhập', 'Phiên', 'Hoạt động gần nhất', 'Tạo lúc', 'Trạng thái', 'Thao tác',
+    ]);
+  });
+
+  it('gives an operator no menu', async () => {
+    show([account({ isAdmin: true })]);
+    const admin = within(await row('Trần Thị Lan'));
+    expect(admin.getByText('Quản trị')).toBeTruthy();
+    expect(admin.queryByRole('button')).toBeNull();
+  });
+
+  it('offers to lift a ban in place of banning', async () => {
+    const { user } = show([account({ ban: { reason: null } })]);
+    await user.click(await menuButton('Trần Thị Lan'));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Đăng xuất khỏi mọi thiết bị', 'Mở khóa', 'Xóa…']);
+  });
+
+  it('says why it could not be read, and tries again', async () => {
+    const { user, routes } = show([LAN], '/accounts', { 'GET /accounts': { status: 500, body: {} } });
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Máy chủ gặp lỗi/);
+    routes['GET /accounts'] = listOf(() => [LAN]);
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await row('Trần Thị Lan');
+  });
+});
+
+describe('search and pages', () => {
+  const MANY = ['Anh', 'Bình', 'Lan 1', 'Lan 2', 'Lan 3'].map((name, i) => account({ id: `m${i}`, name }));
+
+  it('puts the search in the address once typing stops, and goes back to page 1', async () => {
+    const { user, requests } = show(MANY, '/accounts?page=2');
+    await row('Lan 1');
+    await user.type(searchBox(), ' Lan ');
+    expect(params()).toEqual({ page: '2' });
+    await waitFor(() => expect(params()).toEqual({ q: 'Lan' }));
+    await screen.findByText('3 tài khoản khớp với “Lan”');
+    expect(searchBox().value).toBe(' Lan '); // what is typed is left alone
+    expect(requests.filter((r) => r.route === 'GET /accounts').map((r) => r.query.get('q'))).toEqual([null, 'Lan']);
+  });
+
+  it('starts from the address, and follows it', async () => {
+    const { user } = show(MANY, '/accounts?q=Lan&page=2');
+    await row('Lan 3');
+    expect(searchBox().value).toBe('Lan');
+    await user.click(screen.getByRole('link', { name: 'Tài khoản' }));
+    await row('Anh');
+    expect(searchBox().value).toBe('');
+    expect(params()).toEqual({});
+  });
+
+  it('goes through the pages', async () => {
+    const { user } = show(MANY, '/accounts?q=Lan');
+    await row('Lan 1');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Trang trước' }).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Trang sau' }));
+    await row('Lan 3');
+    expect(params()).toEqual({ q: 'Lan', page: '2' });
+    expect(screen.getByText('Trang 2/2')).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Trang sau' }).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Trang trước' }));
+    await row('Lan 1');
+    expect(params()).toEqual({ q: 'Lan' });
+  });
+
+  it('goes to the last page there is when the results have shrunk', async () => {
+    show(MANY, '/accounts?page=9');
+    await row('Lan 3');
+    expect(params()).toEqual({ page: '3' });
+  });
+
+  it.each(['0', '-1', 'x', '1.5'])('takes page %s for the first', async (page) => {
+    const { requests } = show(MANY, `/accounts?page=${page}`);
+    await row('Anh');
+    expect(requests.find((r) => r.route === 'GET /accounts')!.query.get('page')).toBe('1');
+  });
+
+  it('says that nothing matches', async () => {
+    show(MANY, '/accounts?q=Zoe&page=3');
+    await screen.findByText('Không có tài khoản nào khớp với “Zoe”');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('signing out everywhere', () => {
+  it('says how many sessions ended, and refreshes the list', async () => {
+    const { user, store, requests } = show([LAN], '/accounts', {
+      'POST /accounts/a1/revoke-sessions': () => {
+        store.accounts = [{ ...LAN, sessions: 0, lastActiveAt: null }];
+        return { body: { sessions: 2 } };
+      },
+    });
+    await choose(user, LAN.name, 'Đăng xuất khỏi mọi thiết bị');
+    await screen.findByText('Đã đăng xuất Trần Thị Lan khỏi mọi thiết bị (2 phiên).');
+    expect(screen.getByText(/Đã đăng xuất/).closest('[role=status]')).toBeTruthy();
+    expect(sent(requests, 'a1/revoke-sessions').length).toBe(1);
+    await waitFor(() => expect(requests.filter((r) => r.route === 'GET /accounts').length).toBe(2));
+    expect(document.activeElement).toBe(await menuButton(LAN.name));
+  });
+
+  it('says what went wrong', async () => {
+    const { user } = show([LAN], '/accounts', { 'POST /accounts/a1/revoke-sessions': refusal(403, 'TARGET_IS_ADMIN') });
+    await choose(user, LAN.name, 'Đăng xuất khỏi mọi thiết bị');
+    await screen.findByText(/Đây là tài khoản quản trị/);
+  });
+});
+
+describe('banning', () => {
+  it('sends the trimmed reason once on a double click, then closes and says so', async () => {
+    const { reply, send } = held();
+    const { user, store, requests } = show([LAN], '/accounts', { 'POST /accounts/a1/ban': () => reply });
+    await choose(user, LAN.name, 'Khóa…');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Khóa Trần Thị Lan?' }));
+    const reason = dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Lý do' });
+    expect(document.activeElement).toBe(reason);
+    expect(reason.maxLength).toBe(200);
+    await user.type(reason, '  Gửi thư rác ');
+    expect(dialog.getByText('14/200')).toBeTruthy();
+    const press = dialog.getByRole('button', { name: 'Khóa tài khoản' });
+    await user.dblClick(press);
+    expect(press.getAttribute('aria-disabled')).toBe('true');
+    await user.click(press);
+    await user.keyboard('{Escape}'); // the request is running
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(sent(requests, 'a1/ban').map((r) => r.body)).toEqual([{ reason: 'Gửi thư rác' }]);
+
+    store.accounts = [{ ...LAN, ban: { reason: 'Gửi thư rác' } }];
+    await act(async () => send({ body: store.accounts[0] }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Đã khóa Trần Thị Lan.').closest('[role=status]')).toBeTruthy();
+    await screen.findByText('Bị khóa');
+    const button = await menuButton(LAN.name);
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it('asks for a reason without a request', async () => {
+    const { user, requests } = show([LAN]);
+    await choose(user, LAN.name, 'Khóa…');
+    await user.type(await screen.findByRole('textbox', { name: 'Lý do' }), '   ');
+    await user.click(screen.getByRole('button', { name: 'Khóa tài khoản' }));
+    const reason = screen.getByRole('textbox', { name: 'Lý do' });
+    expect(reason.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Hãy nhập lý do.')).toBeTruthy();
+    expect(document.activeElement).toBe(reason);
+    expect(sent(requests, 'a1/ban')).toEqual([]);
+  });
+
+  it('keeps a 409 in the dialog, in Vietnamese, and refreshes the list', async () => {
+    const { user, requests } = show([LAN], '/accounts', { 'POST /accounts/a1/ban': refusal(409, 'ALREADY_BANNED') });
+    await choose(user, LAN.name, 'Khóa…');
+    await user.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Spam');
+    await user.click(screen.getByRole('button', { name: 'Khóa tài khoản' }));
+    const dialog = screen.getByRole('dialog');
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Tài khoản này đã bị khóa từ trước.');
+    await waitFor(() => expect(requests.filter((r) => r.route === 'GET /accounts').length).toBe(2));
+    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    const button = await menuButton(LAN.name);
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it('lifts a ban without a dialog', async () => {
+    const { user, store } = show([account({ ban: { reason: 'Spam' } })], '/accounts', {
+      'POST /accounts/a1/unban': () => {
+        store.accounts = [LAN];
+        return { body: LAN };
+      },
+    });
+    await choose(user, LAN.name, 'Mở khóa');
+    await screen.findByText('Đã mở khóa Trần Thị Lan.');
+    await waitFor(() => expect(screen.queryByText('Bị khóa')).toBeNull());
+  });
+});
+
+describe('deleting', () => {
+  async function openDelete(user: User, name: string) {
+    await choose(user, name, 'Xóa…');
+    const dialog = within(await screen.findByRole('dialog', { name: `Xóa ${name}?` }));
+    return { dialog, field: dialog.getByRole('textbox'), press: dialog.getByRole<HTMLButtonElement>('button', { name: 'Xóa tài khoản' }) };
+  }
+
+  it('needs the email, in any letter case', async () => {
+    const { user, store, requests } = show([LAN, PHONE], '/accounts', {
+      'POST /accounts/a1/delete': () => {
+        store.accounts = [PHONE];
+        return { body: { ok: true } };
+      },
+    });
+    const { dialog, field, press } = await openDelete(user, LAN.name);
+    expect(dialog.getByText(/không thể hoàn tác/i)).toBeTruthy();
+    expect(press.disabled).toBe(true);
+    await user.type(field, 'lan@example.co');
+    expect(press.disabled).toBe(true);
+    await user.type(field, '{Enter}');
+    expect(sent(requests, 'a1/delete')).toEqual([]);
+    await user.type(field, 'M ');
+    expect(press.disabled).toBe(false);
+    await user.dblClick(press);
+    await screen.findByText('Đã xóa Trần Thị Lan.');
+    expect(sent(requests, 'a1/delete').map((r) => r.body)).toEqual([{ confirm: 'lan@example.coM' }]);
+    await waitFor(() => expect(screen.queryByRole('row', { name: /Trần Thị Lan/ })).toBeNull());
+    expect(document.activeElement).toBe(searchBox()); // the row and its button are gone
+  });
+
+  it('takes the phone number of an account that has no email, in any form', async () => {
+    const { user } = show([PHONE]);
+    const { field, press } = await openDelete(user, PHONE.name);
+    await user.type(field, '091 234 567');
+    expect(press.disabled).toBe(true);
+    for (const typed of ['0912345678', '0912 345 678', '+84 912.345.678']) {
+      await user.clear(field);
+      await user.type(field, typed);
+      expect(press.disabled, typed).toBe(false);
+    }
+  });
+
+  it('takes only the email of an account that has both', async () => {
+    const { user } = show([account({ phone: '+84912345678' })]);
+    const { field, press } = await openDelete(user, LAN.name);
+    await user.type(field, '0912345678');
+    expect(press.disabled).toBe(true);
+  });
+});
+
+it('signs the operator out of the page when the session has ended', async () => {
+  const { user, routes } = show([LAN], '/accounts?q=Lan', { 'POST /accounts/a1/ban': refusal(401, 'UNAUTHENTICATED') });
+  await choose(user, LAN.name, 'Khóa…');
+  await user.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Spam');
+  routes['GET /me'] = refusal(401, 'UNAUTHENTICATED');
+  await user.click(screen.getByRole('button', { name: 'Khóa tài khoản' }));
+  await screen.findByRole('heading', { name: 'Đăng nhập' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(params()).toEqual({ q: 'Lan' });
+});

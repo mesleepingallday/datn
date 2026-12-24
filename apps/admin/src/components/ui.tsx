@@ -2,6 +2,7 @@ import { LoaderCircle } from 'lucide-react';
 import { Dialog as Radix } from 'radix-ui';
 import { useEffect, useId, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { errorText } from '../lib/api';
+import { ago, dateTime } from '../lib/format';
 
 const cx = (...classes: (string | false | undefined)[]) => classes.filter(Boolean).join(' ');
 
@@ -38,30 +39,43 @@ export function Button({ variant = 'plain', busy = false, type = 'button', class
   );
 }
 
-type TextFieldProps = Omit<ComponentProps<'input'>, 'id'> & {
+type FieldProps = {
   label: string;
   hint?: ReactNode;
   /** Takes the place of the hint. */
   error?: string | undefined;
+  /** For the whole field; the other props go to the control. */
+  className?: string | undefined;
 };
 
-/** `className` is for the whole field; the rest goes to the `<input>`. */
-export function TextField({ label, hint, error, className, ...input }: TextFieldProps) {
+function useField({ label, hint, error, className }: FieldProps) {
   const id = useId();
   const note = error ?? hint;
-  return (
-    <div className={cx('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="font-medium">{label}</label>
-      <input
-        {...input}
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note ? `${id}-note` : undefined}
-        className={cx('min-h-10 w-full rounded-md border bg-surface px-3 py-1.5 text-lg placeholder:text-ink-3', error ? 'border-danger' : 'border-ink-3')}
-      />
-      {note && <p id={`${id}-note`} className={cx('text-sm', error ? 'text-danger' : 'text-ink-2')}>{note}</p>}
-    </div>
-  );
+  return {
+    control: {
+      id,
+      'aria-invalid': error ? true : undefined,
+      'aria-describedby': note ? `${id}-note` : undefined,
+      className: cx('min-h-10 w-full rounded-md border bg-surface px-3 py-1.5 text-lg placeholder:text-ink-3', error ? 'border-danger' : 'border-ink-3'),
+    },
+    around: (control: ReactNode) => (
+      <div className={cx('flex flex-col gap-1.5', className)}>
+        <label htmlFor={id} className="font-medium">{label}</label>
+        {control}
+        {note && <div id={`${id}-note`} className={cx('text-sm', error ? 'text-danger' : 'text-ink-2')}>{note}</div>}
+      </div>
+    ),
+  };
+}
+
+export function TextField({ label, hint, error, className, ...input }: Omit<ComponentProps<'input'>, 'id'> & FieldProps) {
+  const { control, around } = useField({ label, hint, error, className });
+  return around(<input {...input} {...control} />);
+}
+
+export function TextArea({ label, hint, error, className, ...textarea }: Omit<ComponentProps<'textarea'>, 'id'> & FieldProps) {
+  const { control, around } = useField({ label, hint, error, className });
+  return around(<textarea {...textarea} {...control} />);
 }
 
 const TONES = {
@@ -151,6 +165,23 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
       <Button onClick={onRetry}>Thử lại</Button>
     </div>
   );
+}
+
+/** Above what an earlier request brought, when a newer one failed. `at`: when that earlier one was, in ms. */
+export function RefreshFailed({ error, at, onRetry }: { error: unknown; at: number; onRetry: () => void }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md bg-warn-soft px-4 py-3">
+      <p role="alert" className="max-w-[70ch] text-warn">
+        Không làm mới được, đang hiện dữ liệu lúc {dateTime(new Date(at).toISOString())}. {errorText(error)}
+      </p>
+      <Button onClick={onRetry}>Thử lại</Button>
+    </div>
+  );
+}
+
+/** How long ago; the exact time shows on hover. */
+export function Ago({ at }: { at: string }) {
+  return <time dateTime={at} title={dateTime(at)}>{ago(at)}</time>;
 }
 
 export function Loading({ label = 'Đang tải…' }: { label?: string }) {
