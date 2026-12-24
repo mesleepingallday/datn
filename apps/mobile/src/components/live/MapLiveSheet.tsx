@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useTheme } from '../../design/theme';
 import { shadow } from '../../design/tokens';
+import { sectionLabel } from '../../lib/live-format';
 import { cn } from '../../lib/utils';
 import { useFabLift } from '../../state/fab-lift';
 import { useSettings } from '../../state/settings';
@@ -63,7 +64,7 @@ function TrainSheet({ run, placement, onClose }: { run: RunSummaryDto; placement
       <Text variant="title" accessibilityRole="header">
         {run.trainCode}
       </Text>
-      <StatusPill status={run.status} delayMin={run.delayMin} />
+      <StatusPill status={run.status} basis={run.basis} delayMin={run.delayMin} />
       <Text variant="footnote" className="text-ink-2">
         {run.kmLabel}
       </Text>
@@ -96,7 +97,7 @@ function IncidentSheet({
         {title}
       </Text>
       <Text variant="footnote" className="text-ink-2">
-        {[t(`incident.kind.${incident.kind}`), incident.kmLabel].filter(Boolean).join(', ')}
+        {[t(`incident.kind.${incident.kind}`), sectionLabel(incident.km, incident.kmEnd)].filter(Boolean).join(', ')}
       </Text>
       <Button
         label={t('map.incidentDetails')}

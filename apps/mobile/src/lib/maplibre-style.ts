@@ -96,7 +96,7 @@ export function trainsGeoJson(runs: RunSummaryDto[], selectedKey: string | null)
       const key = runKey(r.trainCode, r.serviceDate);
       return {
         type: 'Feature',
-        properties: { key, code: r.trainCode, status: r.status, tone: statusTone(r.status), selected: key === selectedKey },
+        properties: { key, code: r.trainCode, status: r.status, tone: statusTone(r.status, r.basis), selected: key === selectedKey },
         geometry: { type: 'Point', coordinates: [r.lng, r.lat] },
       };
     }),

@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { ApiError, createApi } from '../src/lib/api';
 import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serializeFollows, type Follow } from '../src/lib/follows';
-import { delayText, statusLabel, minutesBetween, statusTone, vnDayMonth, vnTime } from '../src/lib/live-format';
+import { delayText, newsSource, sectionLabel, statusLabel, minutesBetween, statusTone, vnDayMonth, vnStamp, vnTime } from '../src/lib/live-format';
 import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
 import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/maplibre-style';
 import { createI18n } from '../src/lib/i18n';
@@ -221,7 +221,7 @@ describe('alertFor', () => {
 describe('live-format', () => {
   it('tones, delay, times', () => {
     expect(['on_time', 'delayed', 'stopped', 'not_started', 'arrived'].map((s) => statusTone(s as never))).toEqual([
-      'ok',
+      'muted',
       'warn',
       'danger',
       'muted',
@@ -232,11 +232,51 @@ describe('live-format', () => {
     const t = ((k: string, o?: { count: number }) => (o ? `${k}:${o.count}` : k)) as unknown as TFunction;
     expect(statusLabel(t, 'delayed', 0.2)).toBe('live.status.delayed:1');
     expect(statusLabel(t, 'delayed', 24.6)).toBe('live.status.delayed:25');
-    expect(statusLabel(t, 'on_time', 0)).toBe('live.status.on_time');
+    expect(statusLabel(t, 'on_time', 0)).toBe('live.scheduled');
     expect(vnTime('2026-12-11T17:05:00.000Z')).toBe('00:05');
     expect(vnTime('2026-12-11T03:52:00.000Z')).toBe('10:52');
     expect(vnDayMonth('2026-12-10')).toBe('10/12');
     expect(minutesBetween('2026-12-11T03:00:00.000Z', '2026-12-11T03:25:30.000Z')).toBe(26);
+  });
+});
+
+describe('data basis', () => {
+  const t = ((k: string) => k) as unknown as TFunction;
+  it('calls an on_time run scheduled and keeps it grey until somebody reported on it', () => {
+    expect(statusLabel(t, 'on_time', 0, 'timetable')).toBe('live.scheduled');
+    expect(statusTone('on_time', 'timetable')).toBe('muted');
+    expect(statusLabel(t, 'on_time', 0, 'reported')).toBe('live.status.on_time');
+    expect(statusTone('on_time', 'reported')).toBe('ok');
+  });
+  it('treats a missing basis (old server or cache) as the timetable', () => {
+    expect(statusLabel(t, 'on_time', 0, undefined)).toBe('live.scheduled');
+    expect(statusTone('on_time', undefined)).toBe('muted');
+  });
+});
+
+describe('news formatting', () => {
+  const t = ((k: string, o?: { name: string; time?: string }) => `${k}|${o?.name}|${o?.time ?? ''}`) as unknown as TFunction;
+  const source = { name: 'VnExpress', url: 'https://vnexpress.net/a', publishedAt: '2026-12-21T18:30:00.000Z' };
+  it('stamps an instant with the Vietnam time and day', () => {
+    expect(vnStamp('2026-12-21T18:30:00.000Z')).toBe('01:30, 22/12');
+    expect(vnStamp('nope')).toBe('');
+  });
+  it('shows day and time, only the day, or only the name', () => {
+    expect(newsSource(t, source)).toEqual({ label: 'incident.source|VnExpress|01:30, 22/12', url: source.url });
+    expect(newsSource(t, { ...source, dateOnly: true })!.label).toBe('incident.source|VnExpress|22/12');
+    expect(newsSource(t, { ...source, publishedAt: null })!.label).toBe('incident.sourceNoTime|VnExpress|');
+  });
+  it('links only https and is nothing without a source', () => {
+    expect(newsSource(t, { ...source, url: 'http://vnexpress.net/a' })!.url).toBeNull();
+    expect(newsSource(t, { ...source, url: 'javascript:alert(1)' })!.url).toBeNull();
+    expect(newsSource(t, null)).toBeNull();
+    expect(newsSource(t, undefined)).toBeNull();
+  });
+  it('labels a section by both ends, in line order, and a point by its km', () => {
+    expect(sectionLabel(765.2, 780)).toBe('Km 765+200 – Km 780+000');
+    expect(sectionLabel(780, 765.2)).toBe('Km 765+200 – Km 780+000');
+    expect(sectionLabel(765.2, null)).toBe('Km 765+200');
+    expect(sectionLabel(765.2, undefined)).toBe('Km 765+200');
   });
 });
 
@@ -248,6 +288,9 @@ describe('live geojson', () => {
     expect(t.geometry.coordinates).toEqual([108, 16]);
     expect(t.properties).toEqual({ key: 'SE3@2026-12-10', code: 'SE3', status: 'delayed', tone: 'warn', selected: true });
     expect(trainsGeoJson([run], null).features[0]!.properties.selected).toBe(false);
+    const quiet = { ...run, status: 'on_time' } as RunSummaryDto;
+    expect(trainsGeoJson([quiet], null).features[0]!.properties.tone).toBe('muted');
+    expect(trainsGeoJson([{ ...quiet, basis: 'reported' }], null).features[0]!.properties.tone).toBe('ok');
     const inc = { id: 'i1', kind: 'flooding', stage: 'handling', lat: 15, lng: 107 } as IncidentSummaryDto;
     expect(incidentsGeoJson([inc], 'i1').features[0]).toMatchObject({
       properties: { id: 'i1', selected: true },

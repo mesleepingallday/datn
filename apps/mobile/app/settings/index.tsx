@@ -1,11 +1,12 @@
 import Constants from 'expo-constants';
 import { router, Stack } from 'expo-router';
-import { Bell, Database, Info, RotateCcw, Server, Settings2, ShieldCheck } from 'lucide-react-native';
+import { Bell, Info, RotateCcw, Server, Settings2, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../src/components/auth/Avatar';
+import { DataSources } from '../../src/components/settings/DataSources';
 import { InsetGroup, ListRow } from '../../src/components/ui/list';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { ScreenHeader } from '../../src/components/ui/screen-header';
@@ -23,9 +24,6 @@ import {
 import { formatVnPhone } from '@vr/core';
 import { useAuth } from '../../src/state/auth';
 import { useSettings } from '../../src/state/settings';
-
-/** The official timetable the data is scraped from. */
-const DATA_SOURCE = 'giotaugiave.dsvn.vn';
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
@@ -123,9 +121,10 @@ export default function SettingsScreen() {
             />
           </InsetGroup>
 
-          <InsetGroup title={t('settings.about')} footer={t('settings.dataSourceNote')}>
+          <DataSources />
+
+          <InsetGroup title={t('settings.about')}>
             <ListRow icon={Info} title={t('settings.version')} value={version} />
-            <ListRow icon={Database} title={t('settings.dataSource')} value={DATA_SOURCE} />
             <ListRow icon={ShieldCheck} title={t('settings.privacy')} onPress={() => router.push('/privacy')} />
           </InsetGroup>
 

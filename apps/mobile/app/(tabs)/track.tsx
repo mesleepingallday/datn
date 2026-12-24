@@ -18,7 +18,7 @@ import { Text } from '../../src/components/ui/text';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { localName } from '../../src/lib/i18n';
 import { arrivalStop } from '../../src/lib/live-join';
-import { vnDayMonth, vnTime } from '../../src/lib/live-format';
+import { sectionLabel, vnDayMonth, vnTime } from '../../src/lib/live-format';
 import { normalizeTrainCode, QUICK_TRAINS } from '../../src/lib/incident';
 import type { Follow } from '../../src/lib/follows';
 import { useFollows } from '../../src/state/follows';
@@ -52,7 +52,7 @@ function FollowRow({ follow }: { follow: Follow }) {
       subtitle={[t('live.runDate', { date: vnDayMonth(follow.serviceDate) }), arrival].filter(Boolean).join('\n')}
       trailing={
         <View className="flex-row items-center gap-1">
-          {run ? <StatusPill status={run.status} delayMin={run.delayMin} /> : null}
+          {run ? <StatusPill status={run.status} basis={run.basis} delayMin={run.delayMin} /> : null}
           <Icon as={ChevronRight} size={18} className="text-ink-3" />
         </View>
       }
@@ -69,7 +69,7 @@ function IncidentRow({ incident, lang }: { incident: IncidentSummaryDto; lang: s
       icon={TriangleAlert}
       tone="danger"
       title={title}
-      subtitle={`${t(`incident.stage.${incident.stage}`)} · ${incident.kmLabel}`}
+      subtitle={`${t(`incident.stage.${incident.stage}`)} · ${sectionLabel(incident.km, incident.kmEnd)}`}
       onPress={() => router.push({ pathname: '/incident/[id]', params: { id: incident.id } })}
     />
   );

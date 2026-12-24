@@ -34,5 +34,7 @@ export const live: Translations = {
   runPickerHint: 'Train {{code}} has several trips running or coming up.',
   viewOnMap: 'View on map',
   openTrain: 'View trip',
+  incidentAhead: 'There is an incident ahead. Scheduled times and position may no longer be right.',
+  incidentsAhead: '{{count}} incidents ahead. Scheduled times and position may no longer be right.',
   banner: { dismiss: 'Dismiss notification' },
 };

@@ -36,6 +36,18 @@ describe('createApi', () => {
     expect(urls[0]).toBe(`${base}/trains`);
   });
 
+  it('reads the data status', async () => {
+    const body = { sources: [], timetable: null };
+    const { urls, fetchImpl } = recorder(() => json(200, body));
+    await expect(createApi(base, fetchImpl).dataStatus()).resolves.toEqual(body);
+    expect(urls[0]).toBe(`${base}/data/status`);
+  });
+
+  it('reports an old server without /data/status as 404', async () => {
+    const { fetchImpl } = recorder(() => new Response('404 Not Found', { status: 404 }));
+    await expect(createApi(base, fetchImpl).dataStatus()).rejects.toMatchObject({ status: 404 });
+  });
+
   it('unwraps network line', async () => {
     const { urls, fetchImpl } = recorder(() => json(200, { line: [{ code: 'HNO' }] }));
     await expect(createApi(base, fetchImpl).network()).resolves.toEqual([{ code: 'HNO' }]);

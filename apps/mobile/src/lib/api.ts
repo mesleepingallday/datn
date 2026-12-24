@@ -54,6 +54,13 @@ export type Api = {
   incidents(active?: boolean): Promise<IncidentSummaryDto[]>;
   incident(id: string): Promise<IncidentDetailDto>;
   notices(since: string): Promise<NoticeDto[]>;
+  dataStatus(): Promise<DataStatusDto>;
+};
+
+/** `GET /data/status`: how fresh the server's data is. */
+export type DataStatusDto = {
+  sources: { id: string; name: string; kind: string; lastSuccessAt: string | null }[];
+  timetable: { lastSeenAt: string; changedAt: string | null } | null;
 };
 
 export type NetworkResponse = { line: NetworkStation[]; track?: [number, number][] };
@@ -174,5 +181,6 @@ export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, time
     incidents: (active) => request('/incidents', { active: active ? '1' : undefined }),
     incident: (id) => request(`/incidents/${seg(id)}`),
     notices: (since) => request('/notices', { since }),
+    dataStatus: () => request('/data/status'),
   };
 }

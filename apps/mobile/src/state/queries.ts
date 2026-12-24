@@ -123,6 +123,12 @@ export function useIncident(id: string, opts?: LiveOpts) {
   });
 }
 
+export function useDataStatus() {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({ queryKey: [apiUrl, 'data-status'], queryFn: () => api.dataStatus(), retry: false });
+}
+
 const EMPTY = new Map<string, Station>();
 
 /** All stations by code, for resolving names. Empty until loaded. */

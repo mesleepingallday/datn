@@ -136,7 +136,7 @@ export default function NetworkMap({
             center={[r.lat, r.lng]}
             radius={key === selectedTrainKey ? 11 : 8}
             bubblingMouseEvents={false}
-            pathOptions={{ color: colors.surface, fillColor: toneFill(statusTone(r.status), colors), fillOpacity: 1, weight: 3 }}
+            pathOptions={{ color: colors.surface, fillColor: toneFill(statusTone(r.status, r.basis), colors), fillOpacity: 1, weight: 3 }}
             eventHandlers={{ click: () => onSelectTrain?.(key) }}
           />
         );
