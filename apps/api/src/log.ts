@@ -18,9 +18,11 @@ function reasonOf(err: Error): string {
 
 /**
  * `err` to give to `console.error`. A failed query, also one that is the cause of `err`, becomes text with its SQL,
- * whose values are `$1`, `$2`, …, the reason and the stack; any other error stays as it is.
+ * whose values are `$1`, `$2`, …, the reason and the stack; any other error stays as it is. A text loses the values
+ * that Drizzle puts at the end of its message.
  */
 export function loggable(err: unknown): unknown {
+  if (typeof err === 'string') return err.replace(/(Failed query: [^]*?)\nparams: [^]*/, '$1');
   if (!(err instanceof Error)) return err;
   // Drizzle's error, with the driver's as its cause, or the driver's own: both carry the values.
   if ('query' in err && 'params' in err) {

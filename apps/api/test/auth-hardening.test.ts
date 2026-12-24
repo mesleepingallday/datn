@@ -1,5 +1,6 @@
-import { createDb, migrate, type Db } from '@vr/db';
+import { createDb, migrate, user, type Db } from '@vr/db';
 import type { Hono } from 'hono';
+import { format } from 'node:util';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { createAuth } from '../src/auth/auth';
@@ -177,6 +178,57 @@ describe('the breach check comes after the rate limit and the length rule', () =
     const r = await post('/api/auth/email-otp/reset-password', { email: 'short2@example.com', otp, password: 'abc1234' }, a);
     expect(r.status).toBe(400);
     expect(pwned).toHaveBeenCalledTimes(1); // only the good-length sign-up password
+  });
+});
+
+describe('the console gets no values of a failed query', () => {
+  /** What is printed while `run` runs, one text per call. */
+  async function printed(run: () => unknown): Promise<string[]> {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await run();
+      await sleep(100); // for the background
+      return log.mock.calls.map((args) => format(...args));
+    } finally {
+      log.mockRestore();
+    }
+  }
+  async function without(table: string, run: () => unknown) {
+    await db.$client.exec(`alter table "${table}" rename to hidden`);
+    try {
+      await run();
+    } finally {
+      await db.$client.exec(`alter table hidden rename to "${table}"`);
+    }
+  }
+  // Better Auth prints the error itself, or only its message when that holds a word such as "table".
+  it.each(['secret@example.com', 'table.secret@example.com'])("in Better Auth's log, for %s", async (email) => {
+    const lines = await printed(() => without('user', () => post('/api/auth/sign-in/email', { email, password: 'correct horse battery' })));
+    const own = lines.filter((line) => line.includes('[Better Auth]:'));
+    expect(own).toHaveLength(1);
+    expect(own[0]).toMatch(/^\S*\d{4}-\d\d-\d\dT.*ERROR.*\[Better Auth\]:.*Failed query: select .* from "user"/);
+    expect(own[0]).not.toMatch(/secret|params/);
+  });
+
+  const dup = { id: 'dup', name: 'Dup', email: 'dup@example.com', phoneNumber: '+84973000001' };
+  const again = async () => void (await db.insert(user).values(dup));
+  const appWithSms = (send: SmsSender['send']) => createApp(db, { auth: createAuth(db, { mailer: t.mailer, sms: { send }, env: TEST_ENV }) });
+  const sendCode = (send: SmsSender['send']) => printed(() => post('/api/auth/phone-number/send-otp', { phoneNumber: '+84973000002' }, appWithSms(send)));
+
+  it('when a background task fails', async () => {
+    await db.insert(user).values(dup);
+    const { runInBackground } = await (t.auth as unknown as { $context: Promise<{ runInBackground: (task: Promise<void>) => void }> }).$context;
+    const lines = [...(await sendCode(again)), ...(await printed(async () => runInBackground(again())))];
+    expect(lines).toEqual([
+      expect.stringMatching(/\[Better Auth\]:.* Failed to run background task: Failed query: insert into "user"[^]*duplicate key/),
+      expect.stringMatching(/^\[auth\] background task failed: Failed query: insert into "user"[^]*duplicate key/),
+    ]);
+    expect(lines.join()).not.toMatch(/dup@example\.com|84973000001/);
+  });
+
+  it('and other errors are printed as they are', async () => {
+    const lines = await sendCode(async () => { throw new Error('gateway down'); });
+    expect(lines).toEqual([expect.stringMatching(/\[Better Auth\]:.* Failed to run background task: Error: gateway down\n\s+at /)]);
   });
 });
 

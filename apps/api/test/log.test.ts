@@ -52,6 +52,13 @@ describe('loggable', () => {
     expect(text).not.toContain('secret');
   });
 
+  it("leaves the values out of the text of Drizzle's message", async () => {
+    const { message } = (await thrown(() => listAccounts(db, { search: 'secret\u0000', limit: 1, offset: 0, now: new Date() }))) as Error;
+    expect(message).toContain('secret');
+    expect(loggable(message)).toMatch(/^Failed query: select[^]*\$1/);
+    expect(loggable(message)).not.toMatch(/secret|params/);
+  });
+
   it('keeps every other error as it is', () => {
     for (const err of [new Error('x', { cause: new Error('y') }), new TypeError('z'), 'text', undefined, null]) expect(loggable(err)).toBe(err);
   });

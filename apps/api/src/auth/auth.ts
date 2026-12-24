@@ -1,13 +1,14 @@
 import { deleteUnverifiedUserByEmail, type Db } from '@vr/db';
 import * as schema from '@vr/db';
 import { expo } from '@better-auth/expo';
-import { betterAuth } from 'better-auth';
+import { betterAuth, createLogger } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { admin, emailOTP, phoneNumber } from 'better-auth/plugins';
 import { isPasswordCompromised } from 'better-auth/plugins/haveibeenpwned';
 import { isPlaceholderEmail, normalizeVnPhone, PHONE_EMAIL_DOMAIN } from '@vr/core';
 import { adminOrigins, isLocalDev, parseWebOrigins, type Env } from './env';
+import { loggable } from '../log';
 import { createCodeLimiter } from './code-limit';
 import { codeEmail, existingAccountEmail, langFrom, phoneCodeSms } from './messages';
 import type { Mailer } from './mailer';
@@ -53,6 +54,8 @@ export const DISABLED_ADMIN_PATHS = [
   '/admin/set-user-password',
   '/admin/has-permission',
 ];
+/** Better Auth's own log, which keeps its levels and its look. */
+const authLog = createLogger();
 const DAY = 60 * 60 * 24;
 /** Paths whose body carries a password that is about to be stored, and the field that holds it. */
 const PASSWORD_FIELDS: Record<string, string> = {
@@ -134,6 +137,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
 
   const auth = betterAuth({
     appName: 'Tra cứu Đường sắt',
+    logger: { log: (level, message, ...args) => authLog[level](String(loggable(message)), ...args.map(loggable)) },
     baseURL: env.BETTER_AUTH_URL || `http://localhost:${port}`,
     basePath: '/api/auth',
     secret,
@@ -258,7 +262,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
       // Mail goes out after the response, so a real account and an unknown one answer in the same time.
       backgroundTasks: {
-        handler: (p) => void p.catch((err) => console.error('[auth] background task failed:', err)),
+        handler: (p) => void p.catch((err) => console.error('[auth] background task failed:', loggable(err))),
       },
     },
     rateLimit: {
