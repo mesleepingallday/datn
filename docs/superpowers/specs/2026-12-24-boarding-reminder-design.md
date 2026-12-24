@@ -19,7 +19,7 @@ The title gives the clock time, not "in 45 minutes", so it stays true when the p
 
 ## Rules
 
-- **Boarding station:** the one chosen when following. A search gives it, and so does opening a train from a station's board. A train looked up by its code has none, so its first station counts.
+- **Boarding station:** the one chosen when following. A search gives it, and so does opening a train from a station's board, which opens the run that leaves there next, a late one included. A train looked up by its code has none, so its first station counts; the run shown has left that station, so there is no reminder unless the passenger picks a later run.
 - **Late train:** the reminder moves with the expected time.
 - **Train stopped with no known restart time:** no reminder until there is a time again.
 - **Followed with less than 45 minutes left:** reminds at once.
@@ -46,13 +46,14 @@ A also keeps a timer (B) while the app is open, because it needs one there anywa
 ## How it works
 
 - `reminderFor` (pure) turns a follow, the live run and the server time into one of: left, unknown, wait, due.
-- Real time: while waiting, the phone holds the alarm. Five seconds before it would go off, an open app takes it back and shows the reminder itself. If it cannot, for example without a connection, the phone shows the alarm with its sound, although the app is open. An app opened after that time looks whether the phone has shown it, and stays quiet if so.
-- Demo time: no phone alarm. The app looks again at every clock step and reminds when due. It never judges a run that is still being fetched, because the old times with the new clock would remind wrongly.
+- Real time: while waiting, the phone holds the alarm. Five seconds before it would go off, an open app takes it back and shows the reminder itself. An app started without a connection knows no times, so there the phone shows the alarm with its sound, although the app is open.
+- An app opened after that time asks the phone. A reminder that is still in the tray, or was opened from there, is not shown again. One that is gone was swiped away, or never came because the phone was off. The two look the same, so the app shows only its banner then and puts nothing in the tray.
+- Demo time: no phone alarm. The app looks again at every clock step and reminds when due. It never judges a run that is still being fetched, or could not be, because the old times with the new clock would remind wrongly.
 - "Reminded" is stored on the follow with the epoch it belongs to, so a restart does not repeat it.
 
 ## Limits
 
 - Android 12 and later deliver an alarm up to an hour late unless the app may set exact alarms. The permission is declared in this change and works from the next EAS build. Until then the reminder is on time only while the app is open.
 - `USE_EXACT_ALARM` is allowed on Google Play only for alarm and calendar apps. This app is not on Play; before publishing there, drop it and ask the user for `SCHEDULE_EXACT_ALARM` instead.
-- A phone that is off at that moment does not remind later. Opening the app before the train leaves still does.
+- A phone that is off at that moment does not remind later. Opening the app before the train leaves still does, in its banner. So does it for a passenger who swiped the reminder away, once.
 - With real time and a stop with no known restart, an alarm already set stays: coming too early is better than not at all.
