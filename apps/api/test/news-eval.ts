@@ -74,7 +74,8 @@ export type ArticleCase = z.infer<typeof articleCase>;
 export type SentenceCase = z.infer<typeof sentenceCase>;
 
 /** Throws when the file does not have the shape above. */
-export const readCases = (): z.infer<typeof evalFile> => evalFile.parse(readJson('data/eval/news/cases.json'));
+/** `holdout`: articles nobody tuned the agent on, to be measured once. */
+export const readCases = (set: 'cases' | 'holdout' = 'cases'): z.infer<typeof evalFile> => evalFile.parse(readJson(`data/eval/news/${set}.json`));
 
 /** The hosts that a fetch of `url` may reach, from the news source it belongs to; none for another site. */
 export const hostsFor = (url: string): readonly string[] =>

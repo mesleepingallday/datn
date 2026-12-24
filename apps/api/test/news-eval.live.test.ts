@@ -29,13 +29,14 @@ describe.skipIf(!process.env.GEMINI_LIVE)('News agent accuracy, live', () => {
     const only = process.env.EVAL_ONLY || null;
     if (only !== null && !PARTS.includes(only)) throw new Error(`EVAL_ONLY must be one of ${PARTS.join(', ')}`);
 
-    const cases = readCases();
+    const isHoldout = process.env.EVAL_SET === 'holdout';
+    const cases = readCases(isHoldout ? 'holdout' : 'cases');
     const articles = only === 'sentences' ? [] : cases.articles;
     const sentences = only === 'articles' ? [] : cases.sentences;
     const read = pageReader({ dir: PAGES_DIR, fetchText: createFetchText() });
     const network = await northSouth();
     const llm = paced(gemini, rpm);
-    const file = join(RESULTS_DIR, model.replace(/[^\w.-]/g, '_'));
+    const file = join(RESULTS_DIR, model.replace(/[^\w.-]/g, '_') + (isHoldout ? '-holdout' : ''));
     const run = await runEval({
       llm,
       inputs: [...articles.map((c) => articleInput(c, read)), ...sentences.map((c) => sentenceInput(c, cases.sentencesPublishedAt))],
@@ -50,7 +51,8 @@ describe.skipIf(!process.env.GEMINI_LIVE)('News agent accuracy, live', () => {
     writeFileSync(`${file}.txt`, `${out}\n`);
 
     if (run.stopped) ctx.skip(`incomplete: ${run.left} cases left after ${run.stopped}`);
-    if (articles.length === 0) return;
+    // The goals are for the 30 cases; the held-out set is only reported.
+    if (articles.length === 0 || isHoldout) return;
     const { rejectedPublished, accepted } = score(articles, outcomesOf(run.rows));
     expect(rejectedPublished, 'rejected articles published').toBeLessThanOrEqual(GOALS.rejectedPublished);
     expect(accepted, `incidents accepted within ${GOALS.maxKmError} km`).toBeGreaterThanOrEqual(GOALS.accepted);

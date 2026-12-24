@@ -60,6 +60,19 @@ describe('data/eval/news/cases.json', () => {
   });
 });
 
+describe('data/eval/news/holdout.json', () => {
+  it('has the same shape, short excerpts, and no article of the main set', () => {
+    const held = readCases('holdout').articles;
+    const used = new Set(articles.flatMap((c) => [c.id, c.url]));
+    expect(held.length).toBeGreaterThan(0);
+    for (const c of held) {
+      expect(c.excerpt.length, c.id).toBeLessThanOrEqual(MAX_EXCERPT);
+      expect([used.has(c.id), used.has(c.url)], c.id).toEqual([false, false]);
+      expect(hostsFor(c.url), c.url).toContain(new URL(c.url).hostname);
+    }
+  });
+});
+
 describe('northSouth', () => {
   it('runs from Hà Nội to Sài Gòn, without the trains of other lines', () => {
     const { line, trainCodes, otherStations } = network;
