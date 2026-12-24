@@ -110,6 +110,11 @@ describe('appLayers', () => {
     expect(label(true)['text-color']).toBe('#FFFFFF');
     expect(label(false)['text-color']).toBe(palettes.light.ink);
   });
+  it('writes no label smaller than 14 px, and the selected train’s larger than the others', () => {
+    const size = (id: string) => (appLayers(palettes.light, true).find((l) => l.id === id)!.layout as Record<string, unknown>)['text-size'];
+    for (const id of ['app-station-labels', 'app-station-end-labels', 'app-train-labels']) expect(size(id)).toBe(14);
+    expect(size('app-train-label-selected')).toBe(16);
+  });
   it('gives labels their room, from the top down: selected train, dots, ends of lines, trains, stations', () => {
     const symbols = appLayers(palettes.light, false).filter((l) => l.type === 'symbol').map((l) => l.id);
     expect(symbols.reverse()).toEqual([

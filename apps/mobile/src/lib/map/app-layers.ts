@@ -29,6 +29,9 @@ const trainColor = (colors: Palette): ExpressionSpecification => [
   toneFill('muted', colors),
 ];
 
+/** No text on the map is smaller, whatever the zoom: labels that do not fit are left out instead. */
+const LABEL_SIZE = 14;
+
 /**
  * The railway on top of the base map, bottom to top, the same on phone and web. Layers of one
  * source stand together, so the phone can nest them in their source without changing the order.
@@ -43,9 +46,9 @@ export const appLayers = (colors: Palette, onDark: boolean): LayerSpecification[
     layout: {
       'text-font': LABEL_FONT,
       'text-field': ['get', 'title'],
-      'text-size': 12,
+      'text-size': LABEL_SIZE,
       'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
-      'text-radial-offset': 0.9,
+      'text-radial-offset': 0.8,
       'text-justify': 'auto',
     },
     paint: {
@@ -123,7 +126,7 @@ export const appLayers = (colors: Palette, onDark: boolean): LayerSpecification[
       ...trainLabel,
       id: 'app-train-labels',
       filter: ['!', ['get', 'selected']],
-      layout: { ...trainText, 'text-size': byZoom(10, 12, 12), 'text-radial-offset': byZoom(0.65, 0.85, 1.05) },
+      layout: { ...trainText, 'text-size': LABEL_SIZE, 'text-radial-offset': byZoom(0.5, 0.75, 0.9) },
     },
     {
       ...stationLabel,
@@ -153,7 +156,7 @@ export const appLayers = (colors: Palette, onDark: boolean): LayerSpecification[
       id: 'app-train-label-selected',
       source: APP_SOURCES.trainRoom,
       filter: ['get', 'selected'],
-      layout: { ...trainText, 'text-size': 14, 'text-radial-offset': byZoom(0.85, 1, 1.15), 'text-allow-overlap': true },
+      layout: { ...trainText, 'text-size': 16, 'text-radial-offset': byZoom(0.75, 0.9, 1), 'text-allow-overlap': true },
     },
   ] as LayerSpecification[];
 };

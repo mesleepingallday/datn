@@ -86,7 +86,7 @@ function labels(onDark: boolean): LayerSpecification[] {
     layout: {
       'text-field': ['get', 'label'],
       'text-font': ['Noto Sans Bold'],
-      'text-size': ['interpolate', ['linear'], ['zoom'], 4, 11, 8, 14],
+      'text-size': 14,
       'text-max-width': 8,
     },
     paint: onDark
