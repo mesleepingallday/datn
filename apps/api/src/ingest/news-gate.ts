@@ -24,7 +24,7 @@ export type IncidentDraft = {
   placeEn: string;
   /** The section is only the way to the next stations around the one that the article names. */
   oneStation?: true;
-  /** The day on which trains passed again, when the stage sentence names it; null for a closed line. */
+  /** The day on which trains passed again: as the stage sentence names it, else that of the event, as it was not before. Null when neither is known, and for a closed line. */
   reopenedOn: LocalDate | null;
   /** The place is known from stations alone where no passenger train stops. */
   smallStations?: true;
@@ -150,9 +150,6 @@ function acceptedDelays({ extraction, articleText, publishedAt, dateOnly, now, t
   });
 }
 
-/** The day of the event: as the location sentence names it, else as the model does. */
-const eventDay = (e: Extraction, places: Passage[], today: LocalDate): LocalDate | null => earliestDay(places.map((p) => p.text).join(' '), today) ?? e.occurredOn;
-
 /** Whether the publish time is too long ago or in the future. Written so that an invalid date is stale. */
 function isOldArticle(publishedAt: Date, now: Date): boolean {
   const age = now.getTime() - publishedAt.getTime();
@@ -219,10 +216,11 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   if (open && stages.some((p) => isElsewhere(withoutSpeaker(p.text), location, line, places))) return reject('location_conflict', 'stage_elsewhere');
   const smallStations = isAtSmallStations(e, line, places) && { smallStations: true as const };
   const oneStation = isAroundOneStation(e, line, places) && { oneStation: true as const };
-  // With several sentences the earliest day counts, which opens the least.
   const publishedOn = vnToday(asOf);
-  const days = open ? stages.flatMap((p) => reopeningDay(p.text, publishedOn, eventDay(e, places, publishedOn)) ?? []) : [];
-  const reopenedOn = days.sort()[0] ?? null;
+  // Without a time of day the model may have taken the date of the article for that of the event.
+  const eventDay = earliestDay(places.map((p) => p.text).join(' '), publishedOn, dateOnly) ?? (dateOnly ? null : e.occurredOn);
+  const days = open ? stages.map((p) => reopeningDay(p.text, publishedOn, dateOnly) ?? eventDay) : [null];
+  const reopenedOn = days.includes(null) ? null : days.sort()[0]!;
   const kmReported = parseKm(e.locationQuote, places.map((p) => p.text)) !== null;
   return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported, reopenedOn, ...oneStation, ...smallStations, delays: acceptedDelays(input) } };
 }

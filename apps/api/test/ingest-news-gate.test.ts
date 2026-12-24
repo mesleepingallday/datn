@@ -369,6 +369,7 @@ describe('gate, a stage that says trains may pass', () => {
 
   it('needs "bình thường" for normal', () => {
     expect(says('normal', 'Tàu đã chạy bình thường')).toMatchObject({ ok: true });
+    expect(says('normal', 'Các tàu đã chạy bình thường qua Km 750+200')).toMatchObject({ ok: true });
     expect(says('normal', 'Đường sắt đã hoạt động trở lại bình thường')).toMatchObject({ ok: true });
     expect(says('normal', 'Đường sắt đã thông tuyến')).toEqual(rejected('ungrounded'));
     expect(says('normal', 'Đường sắt đã thông tuyến, hành khách ăn uống bình thường')).toEqual(rejected('ungrounded'));
@@ -596,6 +597,15 @@ describe('gate, a section of which the model gave one station', () => {
     expect(at(quote, null, 'Huế')).toEqual(section);
     expect(at(quote, 'Huế', 'Huế')).toEqual(section);
     expect(at(quote, 'Đông Hà', 'Huế')).toEqual(section);
+  });
+
+  it.each(['Nước ngập đường ray đoạn ga Đông Hà - ga Huế - ga Đà Nẵng.', 'Nước ngập đường sắt đoạn Đông Hà - Phò Trạch - Huế.'])('is unclear with one of three: %s', (quote) => {
+    const withSmall = [...line, { nameVi: 'Phò Trạch', nameEn: 'Pho Trach', km: 640, aliases: [], isSmall: true as const }].sort((a, b) => a.km - b.km);
+    const names = quote.match(/Đông Hà|Phò Trạch|Huế|Đà Nẵng/g)!;
+    for (const name of names) {
+      const r = run({ locationQuote: quote, stationFrom: name, stationTo: null }, { articleText: `${articleText}\n${quote}`, line: withSmall });
+      expect(r).toEqual({ ok: false, reason: 'location_conflict', problems: ['unclear_place'] });
+    }
   });
 
   it('is one station when the other is not joined to it, or not on the line', () => {
@@ -875,8 +885,10 @@ describe('gate, the day of a reopening', () => {
   };
 
   it.each([
-    ['Đường sắt đã thông tuyến.', null],
-    ['Đường sắt đã thông tuyến lúc 9h.', null],
+    // no day of its own: at the earliest that of the event
+    ['Đường sắt đã thông tuyến.', '2026-12-21'],
+    ['Đường sắt đã thông tuyến lúc 9h.', '2026-12-21'],
+    ['Đến 9h cùng ngày, đường sắt đã thông tuyến.', '2026-12-21'],
     ['Đường sắt đã thông tuyến lúc 9h sáng nay.', '2026-12-22'],
     ['Khoảng 9h ngày 22/12, đường sắt đã thông tuyến.', '2026-12-22'],
     ['Đường sắt đã thông tuyến lúc 20h hôm qua.', '2026-12-21'],
@@ -890,18 +902,26 @@ describe('gate, the day of a reopening', () => {
     ['Đường sắt đã thông tuyến sau khi sự cố sạt lở được khắc phục tối qua.', '2026-12-21'],
     // the day of the event is not that of its end
     ['Đường sắt đã thông tuyến lúc 9h sáng nay sau khi bị sạt lở tối qua.', '2026-12-22'],
-    ['Đường sắt đã thông tuyến sau khi bị sạt lở tối qua.', null],
+    ['Đường sắt đã thông tuyến sau khi bị sạt lở tối qua.', '2026-12-21'],
   ])('"%s": %s', (stage, day) => {
     expect(dayOf(stage)).toBe(day);
   });
 
-  it('takes "cùng ngày" for the day of the event', () => {
-    const quote = 'Đến 9h cùng ngày, đường sắt đã thông tuyến.';
-    expect(dayOf(quote)).toBe('2026-12-21');
+  it.each(['Đường sắt đã thông tuyến lúc 9h.', 'Đến 9h cùng ngày, đường sắt đã thông tuyến.'])('takes the day of the event for "%s"', (quote) => {
+    const noDay = place.replace('Ngày 21/12, đ', 'Đ');
     expect(dayOf(quote, {}, place.replace('Ngày 21/12', 'Sáng nay'))).toBe('2026-12-22');
-    expect(dayOf(quote, {}, place.replace('Ngày 21/12, đ', 'Đ'), '2026-12-21')).toBe('2026-12-21');
-    expect(dayOf(quote, {}, place.replace('Ngày 21/12, đ', 'Đ'))).toBeNull();
-    expect(dayOf('Đến 9h ngày 22/12, đường sắt đã thông tuyến trở lại.')).toBe('2026-12-22');
+    expect(dayOf(quote, {}, noDay, '2026-12-21')).toBe('2026-12-21');
+    expect(dayOf(quote, {}, noDay)).toBeNull();
+  });
+
+  it('takes only a day given by its number when the article has only a date', () => {
+    const noDay = place.replace('Ngày 21/12, đ', 'Đ');
+    expect(dayOf('Đường sắt đã thông tuyến.', { dateOnly: true }, noDay, '2026-12-22')).toBeNull();
+    expect(dayOf('Đường sắt đã thông tuyến.', { dateOnly: true })).toBe('2026-12-21');
+    expect(dayOf('Đường sắt đã thông tuyến ngày 22/12.', { dateOnly: true }, noDay)).toBe('2026-12-22');
+    // "Today" would be the date of the article.
+    expect(dayOf('Đường sắt đã thông tuyến hôm nay.', { dateOnly: true }, noDay)).toBeNull();
+    expect(dayOf('Đường sắt đã thông tuyến.', { dateOnly: true }, noDay.replace('Đ', 'Hôm nay, đ'))).toBeNull();
   });
 
   it('counts from the day of the article, not from that of its reading', () => {
@@ -993,6 +1013,7 @@ describe('gate, "open again" by whom and for whom', () => {
     'Theo ông Nam hứa, đường sắt đã thông tuyến.',
     'Theo cam kết của ông Nam, đường sắt đã thông tuyến.',
     'Theo Công ty Đường sắt Hà Hải hứa, đường sắt đã thông tuyến.',
+    'Theo bộ phận quản lý, đường sắt đã thông tuyến.',
     'Theo lãnh đạo ngành đường sắt mong muốn, đường sắt đã thông tuyến.',
     'Nhiều người cho biết đường sắt đã thông tuyến.',
     'Mạng xã hội cho hay, đường sắt đã thông tuyến.',
@@ -1014,7 +1035,7 @@ describe('gate, "open again" by whom and for whom', () => {
     expect(says(quote)).toEqual(rejected('ungrounded'));
   });
 
-  it.each(['Tàu SE1 đã chạy bình thường.', 'Đoàn tàu đã chạy bình thường.', 'Tàu này đã hoạt động bình thường.'])('refuses "%s" as normal', (quote) => {
+  it.each(['Tàu SE1 đã chạy bình thường.', 'Đoàn tàu đã chạy bình thường.', 'Tàu này đã hoạt động bình thường.', 'Tàu 7 đã chạy bình thường.', 'Các tàu 7 và 8 đã chạy bình thường.'])('refuses "%s" as normal', (quote) => {
     expect(says(quote, 'normal')).toEqual(rejected('ungrounded'));
   });
 
@@ -1027,6 +1048,8 @@ describe('gate, "open again" by whom and for whom', () => {
     'Theo đại diện Cục Đường sắt Việt Nam, đường sắt đã thông tuyến.',
     'Trưởng ga Huế cho biết đường sắt đã thông tuyến.',
     'Theo UBND tỉnh Thừa Thiên Huế, đường sắt đã thông tuyến.',
+    'Theo Bộ Xây dựng, đường sắt đã thông tuyến.',
+    'Đại diện Bộ Giao thông Vận tải cho biết đường sắt đã thông tuyến.',
     'Theo ngành đường sắt, đường sắt đã thông tuyến.',
     'Lãnh đạo Công an phường cho hay, đường sắt đã thông tuyến.',
     'Sau khi khắc phục xong điểm sạt lở, đường sắt đã thông tuyến.',

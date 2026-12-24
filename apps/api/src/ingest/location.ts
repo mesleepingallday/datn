@@ -156,7 +156,7 @@ function placedGroups({ text, start, end }: Passage): string[][] {
 const placedNames = (passage: Passage): Set<string> => new Set(placedGroups(passage).flat());
 
 /** "Đoạn Hòa Duyệt - Thanh Luyện", "cung đường từ ga A đến ga B": a section when both are stations of `line` at most `NEAR_KM` apart, else maybe two cities. */
-const NEAR_SECTIONS = new RegExp(`(?<!\\p{L})(?:[Đđ]oạn|[Cc]ung|[Qq]uãng)\\s+(?:đường\\s+(?:sắt\\s+)?)?(?:từ\\s+|giữa\\s+)?(${GA})?(${NAME})${JOIN}(${NAME})`, 'gu');
+const NEAR_SECTIONS = new RegExp(`(?<!\\p{L})(?:[Đđ]oạn|[Cc]ung|[Qq]uãng)\\s+(?:đường\\s+(?:sắt\\s+)?)?(?:từ\\s+|giữa\\s+)?(${GA})?(${NAME})${JOIN}(${NAME})((?:${JOIN}${NAME})*)`, 'gu');
 function nearSections({ text, start, end }: Passage, line: LinePlace[]): string[][] {
   if (ROAD_BEFORE.test(lowerVi(text))) return [];
   return [...text.matchAll(NEAR_SECTIONS)].flatMap((m) => {
@@ -164,7 +164,7 @@ function nearSections({ text, start, end }: Passage, line: LinePlace[]): string[
     const names = [lowerVi(m[2]!), lowerVi(m[3]!)] as const;
     const [as, bs] = names.map((name) => line.filter((s) => namesOf(s).includes(name))) as [LinePlace[], LinePlace[]];
     const isNear = as.some((a) => bs.some((b) => !tooFar(a.km, b.km, NEAR_KM)));
-    return isNear && m.index >= start && m.index + m[0].length <= end ? [[...names]] : [];
+    return isNear && m.index >= start && m.index + m[0].length <= end ? [[...names, ...(m[4]!.match(NAMES) ?? []).map(lowerVi)]] : [];
   });
 }
 
@@ -230,19 +230,25 @@ const nameOnly = (name: string): string =>
 /** What a station may be called in a text, as `lowerVi`. */
 const namesOf = (s: LinePlace): string[] => [s.nameVi, ...s.aliases.filter((a) => a.length >= MIN_ALIAS_LENGTH)].map((n) => lowerVi(cleanText(n)));
 
+const groupsIn = (passage: Passage, line: LinePlace[]): string[][] => [...placedGroups(passage), ...nearSections(passage, line)];
+
+/** The names that the model gave, and when it gave only one: the names joined to that station in the quote. */
+function givenNames(e: Extraction, line: LinePlace[], passages: Passage[]): { given: string[]; joined: string[][] } {
+  const given = [...new Set([e.stationFrom, e.stationTo].flatMap((name) => (name ? [nameOnly(name)] : [])))];
+  if (given.length !== 1) return { given, joined: [] };
+  const same = line.map(namesOf).filter((names) => names.includes(given[0]!)).flat();
+  return { given, joined: passages.flatMap((p) => groupsIn(p, line)).filter((group) => group.length > 1 && group.some((name) => same.includes(name))) };
+}
+
 /**
  * The stations the model named that every passage gives as the place, north to
  * south. City names are also station names, so a name counts only as a station.
  * When the model named one end of a section, the other end is meant too.
  */
 function namedStations(e: Extraction, line: LinePlace[], passages: Passage[]): LinePlace[] {
-  const groups = passages.map((p) => [...placedGroups(p), ...nearSections(p, line)]);
-  const placed = groups.map((g) => new Set(g.flat()));
-  const wanted = [...new Set([e.stationFrom, e.stationTo].flatMap((name) => (name ? [nameOnly(name)] : [])))];
-  if (wanted.length === 1) {
-    const given = line.map(namesOf).filter((names) => names.includes(wanted[0]!)).flat();
-    wanted.push(...groups.flat().filter((g) => g.length === 2 && g.some((name) => given.includes(name))).flat());
-  }
+  const { given, joined } = givenNames(e, line, passages);
+  const wanted = [...given, ...joined.flat()];
+  const placed = passages.map((p) => new Set(groupsIn(p, line).flat()));
   const found = line
     .filter((s) => {
       const names = namesOf(s);
@@ -319,10 +325,11 @@ const ON_THE_WAY = /(?<!\p{L})(?:(?:đến|về|tới|từ|đi|ra|rời|khỏi|q
 /**
  * Whether the location quote contradicts itself or is too vague: a km marker
  * that belongs to a road, lies off the line or far from the station named with
- * it, or a km range or section too long for one incident.
+ * it, a km range or section too long for one incident, or one of three or more
+ * stations that the quote joins.
  */
 export function hasLocationConflict(e: Extraction, line: LinePlace[], passages: Passage[] = alone(e)): boolean {
-  if (passages.some((p) => hasRoadKm(p.text))) return true;
+  if (passages.some((p) => hasRoadKm(p.text)) || givenNames(e, line, passages).joined.some((group) => group.length > 2)) return true;
   const stations = namedStations(e, line, passages);
   const first = stations[0];
   const last = stations.at(-1);

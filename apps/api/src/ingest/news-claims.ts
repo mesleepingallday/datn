@@ -151,7 +151,8 @@ const TRACK_SUBJECT = new RegExp(`^(?:(?:toàn(?: bộ)?|cả|các|hai|những) 
 /** One train that goes on does not show that the line is open. "Tàu đã chạy bình thường" is of all trains, "tàu đã chạy lại" may be of one. */
 const TRAINS = /^(?:các|những) (?:đoàn )?tàu(?!\p{L})/u;
 const ANY_TRAIN = /^tàu(?!\p{L})/u;
-const CERTAIN_TRAINS = /\p{Lu}{1,4} ?\d{1,3}(?![\d+])|(?<!\p{L})này(?!\p{L})/u;
+/** "SE1", "SE 1", "tàu 7", "tàu này"; a km is no train. */
+const CERTAIN_TRAINS = /(?<![Kk][Mm] ?|[\d+.,])\d{1,3}(?![\d+.,])|(?<!\p{L})này(?!\p{L})/u;
 const WORKERS =
   '(?:(?:các|nhiều|hàng chục|hàng trăm|\\d+) )?(?:đơn vị|lực lượng|công nhân|cảnh sát|nhân viên|kỹ sư|cán bộ|đội|ngành)(?: (?:chức năng|cứu hộ|cứu nạn|sửa chữa|đường sắt))*';
 const WORKERS_ONLY = new RegExp(`^${WORKERS}$`, 'u');
@@ -220,7 +221,7 @@ const PERSON = /^(?:[Ôô]ng|[Bb]à|[Aa]nh|[Cc]hị)(?: \p{Lu}\p{Ll}*)+$/u;
 /** Who has to know: someone in office at the railway, an authority or a company, or that body itself. */
 const AUTHORITY = phrase(
   '(?:phó )?(?:tổng )?giám đốc', '(?:phó )?cục trưởng', '(?:phó )?trưởng ga', '(?:phó )?chủ tịch', 'lãnh đạo', 'đại diện',
-  '(?:tổng )?công ty', 'chi nhánh', 'xí nghiệp', 'trung tâm', 'cục', 'ngành đường sắt', 'ga', 'sở', 'bộ', 'ủy ban', 'ubnd', 'công an', 'cảnh sát', 'csgt',
+  '(?:tổng )?công ty', 'chi nhánh', 'xí nghiệp', 'trung tâm', 'cục', 'ngành đường sắt', 'ga', 'sở', 'bộ (?:xây dựng|giao thông)', 'ủy ban', 'ubnd', 'công an', 'cảnh sát', 'csgt',
 );
 /** The words of their titles and names. Any other ("hứa", "cam kết") could turn the sense. */
 const AUTHORITY_WORDS = new Set([
@@ -495,12 +496,12 @@ export function namesReopeningDay(sentence: string, today: LocalDate): boolean {
 
 const ANY_DATE = new RegExp(`(?<![\\d/.,+-])${DATE}(?![\\d/-])`, 'gu');
 
-/** The earliest day that `text` names, by number or as "tối qua". */
-export function earliestDay(text: string, today: LocalDate): LocalDate | null {
+/** The earliest day that `text` names, by number or as "tối qua". An article with only a date may be from before that date, so then not by "tối qua" alone. */
+export function earliestDay(text: string, today: LocalDate, dateOnly: boolean): LocalDate | null {
   const s = withoutRanges(lower(text));
   const byNumber = [...daysIn(s, today), ...(s.match(ANY_DATE) ?? []).flatMap((date) => dayNamed(date, today) ?? [])];
   const near = [...s.matchAll(NEAR_DAY)].map((m) => (m[1] === 'nay' ? today : addDays(today, -1)));
-  return [...byNumber, ...near].sort()[0] ?? null;
+  return dateOnly && byNumber.length === 0 ? null : ([...byNumber, ...near].sort()[0] ?? null);
 }
 
 /** The event before a reopening: "sau khi bị sạt lở tối qua". */
@@ -509,13 +510,11 @@ const FIXED = phrase('khắc phục', 'xử lý', 'sửa', 'dọn', 'giải tỏ
 
 /**
  * The day on which trains passed again by `sentence`, null when it names none.
- * Of several days the earliest, but not that of the event itself. `eventDay`
- * is what "cùng ngày" means.
+ * Of several days the earliest, but not that of the event itself.
  */
-export function reopeningDay(sentence: string, today: LocalDate, eventDay: LocalDate | null): LocalDate | null {
+export function reopeningDay(sentence: string, today: LocalDate, dateOnly: boolean): LocalDate | null {
   const withoutEvent = (clause: string) => clause.replace(SINCE, (part) => (DISRUPTION.test(part) && !FIXED.test(part) ? '' : part));
-  const text = clausesOf(lower(sentence)).map(withoutEvent).join(', ');
-  return earliestDay(text, today) ?? (text.includes('cùng ngày') ? eventDay : null);
+  return earliestDay(clausesOf(lower(sentence)).map(withoutEvent).join(', '), today, dateOnly);
 }
 
 const TOMORROW = '(?:ngày|sáng|trưa|chiều|tối|đêm) mai';
