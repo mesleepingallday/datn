@@ -29,7 +29,7 @@ const trainColor = (colors: Palette): ExpressionSpecification => [
   toneFill('muted', colors),
 ];
 
-/** No text on the map is smaller, whatever the zoom: labels that do not fit are left out instead. */
+/** The app's own labels are no smaller at any zoom: those that do not fit are left out instead. */
 const LABEL_SIZE = 14;
 
 /**

@@ -1,7 +1,7 @@
 import { parseRunKey, type NetworkLineDto } from '@vr/core';
 import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Map as MapIcon, Route } from 'lucide-react-native';
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import NetworkMap from '../../src/components/NetworkMap';
@@ -47,10 +47,15 @@ export default function MapScreen() {
   const network = useNetwork();
   const focused = useIsFocused();
   const appActive = useAppActive();
-  const isChosenTab = useCallback(() => {
-    const tabs = navigation.getState();
-    return tabs?.routes[tabs.index ?? 0]?.name === 'map';
-  }, [navigation]);
+  // Not the focus: a page over the tabs takes that, and can choose another tab as it closes.
+  const isChosenTab = useSyncExternalStore(
+    useCallback((changed) => navigation.addListener('state', changed), [navigation]),
+    () => {
+      const tabs = navigation.getState();
+      return tabs?.routes[tabs.index ?? 0]?.name === 'map';
+    },
+    () => true,
+  );
 
   // The segmented control takes the header's place.
   useLayoutEffect(() => {

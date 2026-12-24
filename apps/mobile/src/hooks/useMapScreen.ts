@@ -30,7 +30,7 @@ type MapScreenInput = {
   focused: boolean;
   appActive: boolean;
   /** Whether this tab is still the chosen one while a page over it is shown. */
-  isChosenTab(): boolean;
+  isChosenTab: boolean;
   wide: boolean;
 };
 
@@ -74,7 +74,7 @@ export function useMapScreen({ params, lines, focused, appActive, isChosenTab, w
   const setAt = useCallback((next: Date | null) => dispatch({ type: 'at', at: next }), []);
   const onMap = focused && view === 'map';
   useEffect(() => {
-    if (onMap || (view === 'map' && isChosenTab())) return;
+    if (onMap || (view === 'map' && isChosenTab)) return;
     setAt(null);
     setTimeOpen(false);
   }, [onMap, view, isChosenTab, setAt]);
@@ -85,13 +85,13 @@ export function useMapScreen({ params, lines, focused, appActive, isChosenTab, w
   useEffect(() => subscribeEpoch(() => setAt(null)), [subscribeEpoch, setAt]);
   useEffect(() => {
     if (!at || !showing) return;
-    const check = () => {
+    if (!canAsk(at, serverNow())) return setAt(null);
+    // Asking waits for the timer: each answer runs this again, and a device's clock may be ahead.
+    const timer = setInterval(() => {
       const now = serverNow();
       if (!canAsk(at, now)) setAt(null);
       else if (snapshot && snapshotAt === at.getTime() && hasCome(snapshot, now)) latestRefetch.current();
-    };
-    check();
-    const timer = setInterval(check, RANGE_CHECK_MS);
+    }, RANGE_CHECK_MS);
     return () => clearInterval(timer);
   }, [at, showing, serverNow, setAt, snapshot, snapshotAt]);
   useEffect(() => {
