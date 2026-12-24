@@ -1,4 +1,4 @@
-import { banAccount, createDb, migrate, unbanAccount, type Db } from '@vr/db';
+import { banAccount, createDb, migrate, unbanAccount, user, type Db } from '@vr/db';
 import { admin } from 'better-auth/plugins';
 import type { Hono } from 'hono';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -88,6 +88,36 @@ describe('a banned account', () => {
     expect(await codeOf(refused)).toBe('BANNED_USER');
     expect(cookieOf(refused)).toBe('');
   });
+});
+
+it('a session made while the ban was written gives no access as long as the ban lasts', async () => {
+  const HOUR = 3_600_000;
+  const cookie = await signUpAndConfirm(app, t.mailer, 'late@example.com', PASSWORD);
+  // The demo clock is far ahead: a ban ends by the real clock.
+  const later = createApp(db, { auth: t.auth, now: () => new Date('2099-01-01'), clientIp: () => '127.0.0.1', trustProxyHops: 0, admin: { emails: ['late@example.com'] } });
+  const answers = async () => {
+    const all = [
+      await later.request('/admin/api/me', { headers: { cookie } }),
+      await later.request('/admin/api/accounts', { headers: { cookie } }),
+      await jsonPost(later, '/chat', {}, { cookie }),
+    ];
+    return Promise.all(all.map(async (res) => [res.status, ((await res.json()) as { error?: { code: string } }).error?.code]));
+  };
+  const allowed = [[200, undefined], [200, undefined], [503, 'ASSISTANT_UNAVAILABLE']];
+  const refused = Array.from({ length: 3 }, () => [401, 'UNAUTHENTICATED']);
+  const ban = (banned: boolean | null, banExpires: Date | null) => db.update(user).set({ banned, banExpires }); // the sessions stay
+
+  expect(await answers()).toEqual(allowed);
+  await ban(true, null);
+  expect(await answers()).toEqual(refused);
+  await ban(true, new Date(Date.now() + HOUR));
+  expect(await answers()).toEqual(refused);
+  await ban(true, new Date(Date.now() - HOUR));
+  expect(await answers()).toEqual(allowed);
+  for (const none of [false, null]) {
+    await ban(none, null);
+    expect(await answers()).toEqual(allowed);
+  }
 });
 
 it('sign-in from the admin page works when BETTER_AUTH_URL is a LAN address, only with ADMIN_EMAILS set', async () => {

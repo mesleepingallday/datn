@@ -39,7 +39,7 @@ Every request to `/admin` and `/admin/*` passes these checks in order. `/admin/a
 - Better Auth's `admin` plugin supplies the columns and refuses a new session for a banned account (`BANNED_USER`).
 - All 15 of its HTTP routes are switched off with `disabledPaths`, among them impersonation and set-password. A test compares that list with the plugin's endpoints, so an upgrade cannot open one.
 - Our own routes do the work, so every action is logged.
-- A ban deletes the account's sessions in the same transaction.
+- A ban deletes the account's sessions in the same transaction. A sign-in under way at that moment can still leave a session, so `/chat` and `/admin/api` refuse a banned user (by the real clock) like a request without a session.
 
 ## 5. Screens (PR 1)
 

@@ -325,5 +325,9 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
  */
 export interface Auth {
   handler(request: Request): Promise<Response>;
-  api: { getSession(ctx: { headers: Headers }): Promise<{ user: { id: string; name: string; email: string; emailVerified: boolean } } | null> };
+  api: {
+    getSession(ctx: { headers: Headers }): Promise<{
+      user: { id: string; name: string; email: string; emailVerified: boolean; banned?: boolean | null | undefined; banExpires?: Date | null | undefined };
+    } | null>;
+  };
 }
