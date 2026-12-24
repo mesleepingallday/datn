@@ -213,6 +213,7 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 - [ ] Swipe that reminder away and open the app before the train leaves: its banner shows once, and nothing comes back to the tray
 - [ ] The same with the app closed, then opened again in airplane mode before that moment: the phone shows the reminder, with its sound
 - [ ] Unfollow such a train, or turn Thông báo off, before then: no reminder
+- [ ] On Android 13 or later, with the app's data cleared: from a station's board follow a train that leaves there in less than 45 minutes. The question comes first and no banner shows behind it. After "Cho phép" and the phone's own question the banner shows and one reminder is in the tray; after "Để sau" (clear the data again) only the banner shows
 - [ ] Font scale 1.3 and dark mode: the live card and banner stay readable
 - [ ] Stop the API: the last data stays on screen, then it recovers when the API is back
 - [ ] `pnpm demo reset` at the end; the notification goes away
