@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   addFollow,
   findFollow,
+  markReminded as withReminded,
   mergeLateStore,
   parseFollowsStore,
   pruneFollows,
@@ -23,6 +24,8 @@ type FollowsValue = {
   follow(f: Omit<Follow, 'addedAt'>): void;
   unfollow(trainCode: string, serviceDate: string): void;
   isFollowing(trainCode: string, serviceDate: string): boolean;
+  /** Notes that a run's boarding reminder was given in `epoch`, so it is not given again. */
+  markReminded(trainCode: string, serviceDate: string, epoch: string): void;
   /** The notice cursor, owned by LiveProvider; kept in a ref (no re-render) and persisted with the follows. */
   getCursor(): NoticeCursor | null;
   setCursor(c: NoticeCursor | null): void;
@@ -106,6 +109,11 @@ export function FollowsProvider({ children }: { children: ReactNode }) {
     (trainCode: string, serviceDate: string) => findFollow(follows, trainCode, serviceDate) !== undefined,
     [follows],
   );
+  const markReminded = useCallback(
+    (trainCode: string, serviceDate: string, epoch: string) =>
+      update(withReminded(followsRef.current, trainCode, serviceDate, epoch)),
+    [update],
+  );
   const getCursor = useCallback(() => cursorRef.current, []);
   const setCursor = useCallback(
     (c: NoticeCursor | null) => {
@@ -123,10 +131,11 @@ export function FollowsProvider({ children }: { children: ReactNode }) {
       follow,
       unfollow,
       isFollowing,
+      markReminded,
       getCursor,
       setCursor,
     }),
-    [follows, ready, follow, unfollow, isFollowing, getCursor, setCursor],
+    [follows, ready, follow, unfollow, isFollowing, markReminded, getCursor, setCursor],
   );
   return <FollowsContext.Provider value={value}>{children}</FollowsContext.Provider>;
 }

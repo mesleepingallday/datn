@@ -1,6 +1,6 @@
 import type { StopEstimateDto } from '@vr/core';
 import { describe, expect, it } from 'vitest';
-import type { Follow } from '../src/lib/follows';
+import { addFollow, markReminded, parseFollows, serializeFollows, type Follow } from '../src/lib/follows';
 import { createI18n } from '../src/lib/i18n';
 import { alertTag } from '../src/lib/notify';
 import { boardingStop, reminderFor } from '../src/lib/reminder';
@@ -113,5 +113,29 @@ describe('reminderFor', () => {
     ];
     const seen = steps.map(([now, expected]) => state(now, [stop('HUE', '10:30', { passed: true }), stop('DNA', expected), stop('SGO', '23:59')], 'DNA'));
     expect(seen).toEqual(['wait', 'wait', 'unknown', 'unknown', 'wait', 'wait', 'wait', 'wait', 'due']);
+  });
+});
+
+describe('the reminded mark', () => {
+  const se1 = follow('HUE');
+  const se3: Follow = { trainCode: 'SE3', serviceDate: '2026-12-24', addedAt: 'a' };
+
+  it('goes on that run only', () => {
+    const list = markReminded([se1, se3], 'SE1', '2026-12-24', 'hai-van-x1');
+    expect(list.map((f) => f.remindedIn)).toEqual(['hai-van-x1', undefined]);
+    expect(markReminded([se1], 'SE1', '2026-12-25', 'hai-van-x1')).toEqual([se1]);
+  });
+
+  it('survives a restart of the app, also for real time, whose epoch is empty', () => {
+    for (const epoch of ['hai-van-x1', '']) {
+      const stored = serializeFollows(markReminded([se1], 'SE1', '2026-12-24', epoch));
+      expect(parseFollows(stored)[0]?.remindedIn).toBe(epoch);
+    }
+    expect(parseFollows(JSON.stringify([{ ...se1, remindedIn: 7 }]))[0]?.remindedIn).toBeUndefined();
+  });
+
+  it('is gone when the run is followed again', () => {
+    const list = addFollow(markReminded([se1], 'SE1', '2026-12-24', ''), { ...se1, addedAt: 'b' });
+    expect(list[0]?.remindedIn).toBeUndefined();
   });
 });
