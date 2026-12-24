@@ -1,9 +1,14 @@
 /** Reading Vietnamese news text: quotes, the sentences around them, and whole-phrase tests. */
 
-/** One form for dash and quote mark variants and Unicode composition. Keeps spacing. */
+/** The letters of passenger train codes, for finding a code in a text. */
+export const TRAIN_PREFIXES = ['SE', 'TN', 'SP', 'SPT', 'SNT', 'SQN', 'NA', 'QB', 'LP', 'HP', 'HĐ', 'HQ', 'PL'];
+
+/** One form for dash and quote mark variants, for Ð (U+00D0) and Đ, and for Unicode composition. Keeps spacing. */
 const fold = (s: string): string =>
   s
     .normalize('NFC')
+    .replace(/\u00d0/g, 'Đ')
+    .replace(/\u00f0/g, 'đ')
     .replace(/[‐‑‒–—―−]/g, '-')
     .replace(/[“”„‟«»]/g, '"')
     .replace(/[‘’‚‛]/g, "'");

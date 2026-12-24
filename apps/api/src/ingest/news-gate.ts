@@ -1,7 +1,8 @@
-import { vnToday, type IncidentKind, type IncidentStage, type LocalDate, type NetworkStation } from '@vr/core';
-import { hasLocationConflict, parseKm, resolveLocation } from './location';
+import { normalizeTrainCode, vnToday, type IncidentKind, type IncidentStage, type LocalDate, type NetworkStation } from '@vr/core';
+import { hasLocationConflict, isAtOtherStation, parseKm, resolveLocation } from './location';
 import {
-  isDoubtfulDelay, isForecast, isForTomorrow, isNotLive, isOtherDay, isWarning, namesDisruption, namesOtherDay, namesOtherLine, saysReopened, saysUnaffected,
+  isDoubtfulDelay, isForecast, isForTomorrow, isNotLive, isOtherDay, isWarning, MAX_DAYS_SINCE, namesDisruption, namesOtherDay, namesOtherLine,
+  namesReopeningDay, plansDisruption, saysReopened, saysUnaffected, statesDisruption,
 } from './news-claims';
 import { MAX_QUOTE_LENGTH, MAX_TRAINS, type Extraction } from './news-extract';
 import { cleanText, passagesOf, type Passage } from './news-text';
@@ -46,6 +47,8 @@ export type GateInput = {
   /** The stations of the line, ordered by km. */
   line: NetworkStation[];
   trainCodes: ReadonlySet<string>;
+  /** Names of the stations that only other lines have. */
+  otherStations: string[];
 };
 
 const MINUTE = 60_000;
@@ -54,6 +57,8 @@ const MAX_AHEAD_MS = 10 * MINUTE;
 const DELAY_MAX_AGE_MS = 60 * MINUTE;
 const MIN_DELAY_MIN = 5;
 const MAX_DELAY_MIN = 1440;
+/** How long ago a closure that has just ended may have begun. */
+const MAX_CLOSURE_DAYS = 30;
 
 const HOUR_UNIT = '(?:giờ|tiếng|h)';
 const MINUTE_UNIT = "(?:phút|ph|p|')";
@@ -105,7 +110,7 @@ const find = (quote: string, article: string): Passage[] => (quote.length > MAX_
 function isFirmDelay({ text, start, end }: Passage, today: LocalDate): boolean {
   const s = text.toLowerCase();
   if (MORE_TIME.test(s.slice(end)) || RANGE_BEFORE.test(s.slice(0, start))) return false;
-  return !NOT_LATE.test(s) && !isDoubtfulDelay(text) && !namesOtherDay(text, today, true);
+  return !NOT_LATE.test(s) && !isDoubtfulDelay(text) && !namesOtherDay(text, today, { todayOnly: true });
 }
 
 /** The delays that may be published. A train reported twice is kept only if all its reports hold and agree. */
@@ -114,7 +119,7 @@ function acceptedDelays({ extraction, articleText, publishedAt, dateOnly, now, t
   const today = vnToday(now);
   const reports = new Map<string, Set<number | null>>();
   for (const { code, delayQuote } of extraction.trains) {
-    const trainCode = code.trim();
+    const trainCode = normalizeTrainCode(code);
     const passages = find(delayQuote, articleText);
     const holds =
       trainCodes.has(trainCode) && isAboutTrain(delayQuote, trainCode) && passages.length > 0 && passages.every((p) => isFirmDelay(p, today));
@@ -140,7 +145,7 @@ function isOldArticle(publishedAt: Date, now: Date): boolean {
  * title and of every sentence that holds a quote, wherever the quote occurs.
  */
 export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { ok: false; reason: RejectReason } {
-  const { extraction: e, articleText, line, publishedAt, now } = input;
+  const { extraction: e, articleText, line, otherStations, publishedAt, now } = input;
   const reject = (reason: RejectReason) => ({ ok: false as const, reason });
 
   if (!e.isCurrentIncident) return reject('not_incident');
@@ -153,22 +158,32 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   const texts = [title, ...places.map((p) => p.text), ...stages.map((p) => p.text)];
   if (texts.some(isNotLive) || isWarning(title) || places.some(isForecast)) return reject('not_incident');
   if ([title, ...places.map((p) => p.text)].some(isForTomorrow)) return reject('not_incident');
+  // A plan for the repair is no doubt about an event that the location sentence states as a fact.
+  const isFact = places.length > 0 && places.every((p) => statesDisruption(p.text));
+  const isRepairPlan = (text: string) => isFact && !plansDisruption(text);
   // Repairs come with plans, and the reopened stages have a stricter check below.
-  if (e.stage === 'announced' && stages.some((p) => isForecast(p) || isForTomorrow(p.text))) return reject('not_incident');
+  if (e.stage === 'announced' && stages.some((p) => isForTomorrow(p.text) || (isForecast(p) && !isRepairPlan(p.text)))) return reject('not_incident');
   if (texts.some(saysUnaffected)) return reject('no_disruption');
   if (namesOtherLine(title) || places.some((p) => namesOtherLine(p.text))) return reject('other_line');
+  if (isAtOtherStation(title, places, line, otherStations)) return reject('other_line');
 
   if (isOldArticle(publishedAt, now)) return reject('stale');
   const today = vnToday(now);
-  if ((e.occurredOn !== null && isOtherDay(e.occurredOn, today)) || texts.some((t) => namesOtherDay(t, today))) return reject('stale');
+  const open = e.stage === 'reopened' || e.stage === 'normal';
+  const isReopened = stages.length > 0 && stages.every((p) => saysReopened(p.text, title, e.stage === 'normal', now));
+  // The news is then the reopening, not the event.
+  const maxDays = open && isReopened && stages.every((p) => namesReopeningDay(p.text, today)) ? MAX_CLOSURE_DAYS : MAX_DAYS_SINCE;
+  if (e.occurredOn !== null && isOtherDay(e.occurredOn, today, maxDays)) return reject('stale');
+  if (namesOtherDay(title, today) || places.some((p) => namesOtherDay(p.text, today, { maxDays }))) return reject('stale');
+  if (stages.some((p) => namesOtherDay(p.text, today, { withPlans: !open && isRepairPlan(p.text) }))) return reject('stale');
 
   if (places.length === 0 || stages.length === 0) return reject('ungrounded');
-  const open = e.stage === 'reopened' || e.stage === 'normal';
-  if (open && !stages.every((p) => saysReopened(p.text, title, e.stage === 'normal'))) return reject('ungrounded');
+  if (open && !isReopened) return reject('ungrounded');
   if (!texts.some(namesDisruption)) return reject('not_incident');
 
   const location = resolveLocation(e, line, places);
   if (!location) return reject('no_location');
   if (hasLocationConflict(e, line, places)) return reject('location_conflict');
-  return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported: parseKm(e.locationQuote) !== null, delays: acceptedDelays(input) } };
+  const kmReported = parseKm(e.locationQuote, places.map((p) => p.text)) !== null;
+  return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported, delays: acceptedDelays(input) } };
 }

@@ -62,10 +62,13 @@ describe('data/eval/news/cases.json', () => {
 
 describe('northSouth', () => {
   it('runs from Hà Nội to Sài Gòn, without the trains of other lines', () => {
-    const { line, trainCodes } = network;
+    const { line, trainCodes, otherStations } = network;
     expect([line[0]!.nameVi, line[0]!.km, line.at(-1)!.nameVi, line.at(-1)!.km]).toEqual(['Hà Nội', 0, 'Sài Gòn', 1726]);
     expect(trainCodes).toContain('SE1');
-    expect(trainCodes).not.toContain('SP3');
+    expect(trainCodes).toContain('HĐ1');
+    for (const code of ['SP3', 'SE29', 'SE30', 'SPT1']) expect(trainCodes).not.toContain(code);
+    expect(otherStations).toEqual(expect.arrayContaining(['Quy Nhơn', 'Phan Thiết', 'Gia Lâm', 'Hải Phòng']));
+    for (const { nameVi } of line) expect(otherStations).not.toContain(nameVi);
   });
 });
 

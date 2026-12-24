@@ -42,6 +42,8 @@ export type NewsSyncDeps = {
   line: NetworkStation[];
   /** The trains of that line: a delay of any other train is not published. */
   trains: Train[];
+  /** Names of the stations that only other lines have. */
+  otherStations: string[];
   /** Called right after each article that was published, with its instant. A failure is only logged. */
   onPublished?: (at: Date) => Promise<void>;
   /** Read between articles: true ends the sync early. */
@@ -141,7 +143,7 @@ async function runsFor(deps: NewsSyncDeps, delays: IncidentDraft['delays'], now:
  * tried again by the next syncs; it never stops the others. Throws when the source itself cannot be read.
  */
 export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
-  const { db, source, fetchText, llm, mode, now, line, trains, onPublished, stopping = () => false } = deps;
+  const { db, source, fetchText, llm, mode, now, line, trains, otherStations, onPublished, stopping = () => false } = deps;
   const startedAt = now().getTime();
   const dateOnly = source.kind === 'html';
   const trainCodes = new Set(trains.map((t) => t.code));
@@ -204,11 +206,12 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
       now: now(),
       line,
       trainCodes,
+      otherStations,
     });
     if (!verdict.ok) return finish('rejected', verdict.reason, published, bounded(extraction));
     if (stopping()) return 'pending';
     calls++;
-    const { confirmed, failed, delaysConfirmed } = await verifyDraft(llm, { ...read, now: now(), draft: verdict.draft });
+    const { confirmed, failed, delaysConfirmed } = await verifyDraft(llm, { ...read, now: now(), draft: verdict.draft, trainCodes });
     // Kept as published: `extraction.trains` still shows the delays that were dropped.
     const draft = delaysConfirmed ? verdict.draft : { ...verdict.draft, delays: [] };
     const kept = bounded({ ...extraction, draft });

@@ -1,8 +1,9 @@
-import { formatVnLocal, kmLabel, type IncidentKind, type IncidentStage } from '@vr/core';
+import { formatVnLocal, kmLabel, normalizeTrainCode, type IncidentKind, type IncidentStage } from '@vr/core';
 import { z } from 'zod';
 import type { LlmClient } from '../assistant/llm';
 import type { IncidentDraft } from './news-gate';
-import { articleMessage, callTool, UNTRUSTED_ARTICLE } from './news-llm';
+import { articleMessage, callTool, UNTRUSTED_ARTICLE, type Article } from './news-llm';
+import { cleanText, TRAIN_PREFIXES } from './news-text';
 
 /**
  * A second, independent reading of an article before it is published. The model
@@ -20,9 +21,10 @@ const KIND: Record<IncidentKind, string> = {
   other: 'An incident of another kind, such as a collision with a road vehicle,',
 };
 
+/** Announced and handling read the same: an article that tells of no repair would refute one in the claim. */
 const EFFECT: Record<IncidentStage, string> = {
   announced: 'is blocking or delaying trains now.',
-  handling: 'is blocking or delaying trains now; it is being cleared or repaired.',
+  handling: 'is blocking or delaying trains now.',
   reopened: 'blocked or delayed trains; trains can pass again now.',
   normal: 'blocked or delayed trains; regular running is restored now.',
 };
@@ -41,8 +43,13 @@ export function claimOf(draft: IncidentDraft): string {
   return `${KIND[kind]} ${place} on the Hà Nội–Sài Gòn main line ${EFFECT[stage]}${late.join('')}`;
 }
 
-/** SE trains run on the main line only. */
-const SE_TRAIN = /(?<![\p{L}\d])SE ?\d{1,2}(?!\d)/u;
+const TRAIN = new RegExp(`(?<![\\p{L}\\d])(?:${TRAIN_PREFIXES.join('|')}) ?\\d{1,2}(?![\\p{L}\\d])`, 'gu');
+
+/** The main-line trains named in `text`; none when it names a train of another line too, as the event may be there. */
+function mainLineTrains(text: string, trainCodes: ReadonlySet<string>): string[] {
+  const named = [...new Set((cleanText(text).match(TRAIN) ?? []).map(normalizeTrainCode))];
+  return named.every((code) => trainCodes.has(code)) ? named : [];
+}
 
 const answer = (question: string) => z.enum(['yes', 'no', 'unclear']).describe(question);
 
@@ -54,17 +61,23 @@ const QUESTIONS = {
     'Is it going on now, or did it end within the last 24 hours? no for past news: a retrospective, a trial or investigation, an anniversary, or an event that was over more than a day ago.',
   ),
   trains_affected: answer('Does the article say that this event stopped, delayed, cancelled or rerouted trains, or blocked the track? no if trains ran as usual.'),
-  stage_correct: answer(
-    'Is what the claim says of the state of the line true now, for the whole line at that place? If it says that trains can pass again or that regular running is restored, ' +
-      'the article must say that this has already happened, and fully: no if it is planned, expected, partial, on one track only, or undone since.',
-  ),
 };
+/** For a claim that the line is closed: an article that reports the event rarely adds that trains still wait. */
+const STILL_CLOSED = answer(
+  'Going by the latest news in the article, is the line still blocked, or are trains still stopped, held back or delayed by this event? ' +
+    'yes also when the article reports the event and says nothing of trains passing again. no if it says that trains already pass again or run normally.',
+);
+/** For a claim that it is open. */
+const REALLY_OPEN = answer(
+  'Is what the claim says of the state of the line true now, for the whole line at that place? If it says that trains can pass again or that regular running is restored, ' +
+    'the article must say that this has already happened, and fully: no if it is planned, expected, partial, on one track only, or undone since.',
+);
 const MAIN_LINE_STRICT = answer(
   'Is it on the Hà Nội–Sài Gòn (North–South) railway at the place in the claim? no for a road, a street, a metro, a branch or other railway line, another place, or another country.',
 );
 /** Short reports rarely name the line, so the model is told what the code knows. */
-const MAIN_LINE_KNOWN = answer(
-  'Is it on the Hà Nội–Sài Gòn (North–South) railway at the place in the claim? It is a known fact that SE trains and the stations named in the claim belong to this railway, ' +
+const mainLineKnown = (known: string) => answer(
+  `Is it on the Hà Nội–Sài Gòn (North–South) railway at the place in the claim? It is a known fact that ${known} belong to this railway, ` +
     'so the article need not name the line: answer yes unless the article points to a road, a street, a metro, another railway line, another place or another country. In that case answer no.',
 );
 const DELAYS = answer(
@@ -77,7 +90,7 @@ Answer only by calling the tool check_report exactly once.
 Rules:
 - Try to refute the claim. Look for every reason in the article why it could be false, outdated, or about something else.
 - Answer each question on its own, from the article and the known facts given in the question. Do not fill gaps from your own knowledge.
-- yes only if the article clearly says so. no if it says otherwise. unclear if it does not say or can be read in two ways.
+- Where a question says when to answer yes or no, do that. Otherwise: yes only if the article clearly says so. no if it says otherwise. unclear if it does not say or can be read in two ways.
 - Compare dates and times in the article with the publish time and the time now.
 - ${UNTRUSTED_ARTICLE}`;
 
@@ -85,13 +98,19 @@ Rules:
  * Whether the article supports `draft`. `failed` names the questions about the
  * incident not answered with yes. The delays are judged apart: they may be
  * dropped and the incident kept. `delaysConfirmed` is false when there are none.
+ * `trainCodes` are the trains of the main line.
  */
 export async function verifyDraft(
   llm: LlmClient,
-  { title, text, publishedAt, now, draft }: { title: string; text: string; publishedAt: Date; now: Date; draft: IncidentDraft },
+  { title, text, publishedAt, now, draft, trainCodes }: Article & { now: Date; draft: IncidentDraft; trainCodes: ReadonlySet<string> },
 ): Promise<{ confirmed: boolean; failed: string[]; delaysConfirmed: boolean }> {
-  const isLineKnown = !isOnlyKm(draft) || SE_TRAIN.test(`${title}\n${text}`);
-  const incident = z.object({ ...QUESTIONS, main_line: isLineKnown ? MAIN_LINE_KNOWN : MAIN_LINE_STRICT });
+  const trains = mainLineTrains(`${title}\n${text}`, trainCodes);
+  const known = [isOnlyKm(draft) ? '' : 'the stations named in the claim', trains.length > 0 ? `the trains ${trains.join(', ')}` : ''].filter(Boolean);
+  const incident = z.object({
+    ...QUESTIONS,
+    main_line: known.length > 0 ? mainLineKnown(known.join(' and ')) : MAIN_LINE_STRICT,
+    stage_correct: draft.stage === 'reopened' || draft.stage === 'normal' ? REALLY_OPEN : STILL_CLOSED,
+  });
   const input = draft.delays.length > 0 ? incident.extend({ delays_correct: DELAYS }) : incident;
   const answers = await callTool(llm, {
     system: SYSTEM,

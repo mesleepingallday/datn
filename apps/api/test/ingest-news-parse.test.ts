@@ -185,6 +185,11 @@ describe('isRailCandidate', () => {
     'Tàu đâm ô tô ở Đồng Nai',
     'Tàu húc văng xe máy',
     'Tàu SE 4 đến muộn',
+    'HĐ1 dừng ở Lăng Cô',
+    'H\u00d01 dừng ở Lăng Cô',
+    'HQ2 chậm giờ',
+    'PL 1 chậm giờ',
+    'SNT3 chậm giờ',
     'Họp chợ trên đường tàu',
     'Ùn tắc tại đường ngang dân sinh',
   ])('keeps %s', (title) => {

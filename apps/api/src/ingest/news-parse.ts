@@ -1,6 +1,7 @@
 import { normalizeVi } from '@vr/core';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { HTMLElement, parse, TextNode } from 'node-html-parser';
+import { cleanText, TRAIN_PREFIXES } from './news-text';
 
 /** Pure readers of public news pages. Everything they get is untrusted. */
 
@@ -305,11 +306,12 @@ export function parseArticle(html: string): { text: string; date: string | null 
 
 /** Kinds of `tàu` that do not run on rails. */
 const NOT_A_TRAIN = String.raw`(?! (?:ca|thuy|bien|ngam|san bay|vu tru)\b)`;
-const CODES = 'SE|TN|SP|SPT|SNT|SQN|NA|QB|LP|HP';
+const CODES = TRAIN_PREFIXES.join('|');
+const PLAIN_CODES = normalizeVi(CODES);
 const RAIL = new RegExp(
   String.raw`\b(?:duong (?:sat|ray|ngang|tau)|trat banh|lai tau|toa tau|toa xe|tau (?:hoa|khach|hang|tong|dam|huc)` +
-    String.raw`|(?:doan|chuyen) tau${NOT_A_TRAIN}|(?:${CODES.toLowerCase()})\d{1,2}` +
-    String.raw`|tau (?:${CODES.toLowerCase()}) \d{1,2})\b`,
+    String.raw`|(?:doan|chuyen) tau${NOT_A_TRAIN}|(?:${PLAIN_CODES})\d{1,2}` +
+    String.raw`|tau (?:${PLAIN_CODES}) \d{1,2})\b`,
 );
 /** "SE 4" counts only in capitals: without its tone, "sẽ 3" reads the same. */
 const SPACED_CODE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${CODES}) \d{1,2}(?![\p{L}\p{N}])`, 'u');
@@ -319,7 +321,7 @@ const STATION_CONTEXT = new RegExp(String.raw`\b(?:ray|toa|tau${NOT_A_TRAIN})\b`
 
 /** A cheap first filter that prefers letting doubtful items through; the gate decides later. */
 export function isRailCandidate(e: Pick<NewsEntry, 'title' | 'summary'>): boolean {
-  const raw = `${e.title}\n${e.summary}`;
+  const raw = `${cleanText(e.title)}\n${cleanText(e.summary)}`;
   const text = collapse(normalizeVi(raw));
   return SPACED_CODE.test(raw) || RAIL.test(text) || (STATION.test(text) && STATION_CONTEXT.test(text));
 }

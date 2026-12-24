@@ -57,6 +57,14 @@ describe('extractIncident', () => {
     expect(JSON.stringify(tool!.parameters)).not.toMatch(/\$schema|additionalProperties/);
   });
 
+  it('asks for what is on the track, and for the sentence with the km marker first', async () => {
+    const llm = new ScriptedLlm([[call(extraction)]]);
+    await extractIncident(llm, article);
+    const { properties } = llm.requests[0]!.tools[0]!.parameters as { properties: Record<string, { description: string }> };
+    expect(properties.kind!.description).toMatch(/not (?:its|the) cause.*landslide after heavy rain is landslide/);
+    expect(properties.locationQuote!.description).toMatch(/prefer the one with a km marker, then the one with "khu gian" or a station/);
+  });
+
   it('keeps the article in the user message, between markers it cannot forge', async () => {
     const llm = new ScriptedLlm([[call(extraction)], [call(extraction)]]);
     await extractIncident(llm, article);

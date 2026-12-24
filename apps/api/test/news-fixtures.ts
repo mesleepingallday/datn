@@ -17,11 +17,15 @@ export const line: NetworkStation[] = [
   station('HUE', 'Huế', 'Hue', 688, ['Hue']),
   station('DNA', 'Đà Nẵng', 'Da Nang', 791, ['DN', 'Danang']),
   station('TKY', 'Tam Kỳ', 'Tam Ky', 865),
+  station('DTR', 'Diêu Trì', 'Dieu Tri', 1096),
   station('THA', 'Tuy Hoà', 'Tuy Hoa', 1198),
   station('GIA', 'Giã', 'Gia', 1254),
   station('BHO', 'Biên Hòa', 'Bien Hoa', 1697),
   station('SGO', 'Sài Gòn', 'Sai Gon', 1726, ['SG', 'Saigon', 'TP HCM', 'Hồ Chí Minh']),
 ];
+
+/** Stations that only other lines have. */
+export const otherStations = ['Quy Nhơn', 'Phan Thiết', 'Gia Lâm', 'Lào Cai'];
 
 /** A landslide at Km 750+200 between Huế and Đà Nẵng, with SE1 45 minutes late. */
 export const extraction: Extraction = {

@@ -20,8 +20,10 @@ ADR-0003 computes live status from the timetable and an operations feed, and lef
    - Km markers and delay minutes are read by code from the quoted sentence, not taken from the LLM's numbers.
    - A second, independent reading tries to refute what is about to be published; it does not see the first one's answers. Anything it does not confirm is not published, and a delay it does not confirm is dropped.
    - Only a current incident that disrupts trains on the North–South line is published.
-   - The article is at most 12 hours old (10 minutes of tolerance for a future time), and the date the incident occurred is within 2 days, so retrospectives and mentions of old incidents are not published.
+   - The article is at most 12 hours old (10 minutes of tolerance for a future time), and the date the incident occurred is within 2 days, so retrospectives and mentions of old incidents are not published. One exception: when the sentence on the stage dates the reopening today or yesterday, the closure may have begun up to 30 days before.
    - The quotes for the location and the stage appear verbatim in the article.
+   - "Open again" needs a completed form ("đã thông tuyến"), or a past time or the length of the closure in the same statement ("thông tuyến lúc 9h", "sau 2 giờ"). An unclear sentence is refused.
+   - A place at a station that only another line has, such as Quy Nhơn or Phan Thiết, is refused: those lines count their km from their own start.
    - A location resolves from a km marker or a station. A km marker lies within 0–1726 and, when a station is also named, at most 60 km from it.
    - A delay counts only if the train code is that of a train on the North–South line (ADR-0009) and in the quote, the quote is in the article, the delay is 5–1440 minutes, and the article is at most 60 minutes old and has a time of day. Otherwise the delay is dropped and the incident kept.
    - Reports of one event from two papers become one incident, and a late older article cannot move it back from a reopened line.

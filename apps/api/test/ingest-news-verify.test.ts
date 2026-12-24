@@ -21,6 +21,7 @@ const input = {
   publishedAt: new Date('2026-12-21T18:30:00Z'),
   now: new Date('2026-12-21T19:00:00Z'),
   draft,
+  trainCodes: new Set(['SE1', 'SE3', 'HĐ1']),
 };
 const allYes = { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes' };
 const call = (args: Record<string, unknown>, name = 'check_report'): LlmEvent => ({ type: 'tool_call', id: 'c1', name, args });
@@ -32,7 +33,8 @@ describe('claimOf', () => {
 
   it.each<[IncidentStage, string]>([
     ['announced', `A landslide, rockfall or washed-out track bed ${place} is blocking or delaying trains now.`],
-    ['handling', `A landslide, rockfall or washed-out track bed ${place} is blocking or delaying trains now; it is being cleared or repaired.`],
+    // To passengers a repair that has begun is the same: the line is closed.
+    ['handling', `A landslide, rockfall or washed-out track bed ${place} is blocking or delaying trains now.`],
     ['reopened', `A landslide, rockfall or washed-out track bed ${place} blocked or delayed trains; trains can pass again now.`],
     ['normal', `A landslide, rockfall or washed-out track bed ${place} blocked or delayed trains; regular running is restored now.`],
   ])('states the stage %s', (stage, claim) => {
@@ -47,7 +49,7 @@ describe('claimOf', () => {
     ['technical', 'A derailment, or a fault of a train, the track, a bridge, a tunnel or the signals,'],
     ['other', 'An incident of another kind, such as a collision with a road vehicle,'],
   ])('names the kind %s', (kind, words) => {
-    expect(claimOf({ ...draft, kind })).toBe(`${words} ${place} is blocking or delaying trains now; it is being cleared or repaired.`);
+    expect(claimOf({ ...draft, kind })).toBe(`${words} ${place} is blocking or delaying trains now.`);
   });
 
   it('gives the km when the article does, and the delays', () => {
@@ -91,13 +93,43 @@ describe('verifyDraft', () => {
     return Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, p.description]));
   };
 
-  it('tells what is known of the line when a station or an SE train is named', async () => {
-    const known = /belong to this railway/;
-    const onlyKm: IncidentDraft = { ...draft, km: 765.2, kmEnd: null, kmReported: true, placeVi: 'Km 765+200', placeEn: 'Km 765+200' };
+  const known = /belong to this railway/;
+  const onlyKm: IncidentDraft = { ...draft, km: 765.2, kmEnd: null, kmReported: true, placeVi: 'Km 765+200', placeEn: 'Km 765+200' };
+
+  it('tells what is known of the line when a station or a train of the line is named', async () => {
     expect((await questions()).main_line).toMatch(known);
     expect((await questions({ draft: onlyKm })).main_line).not.toMatch(known);
     expect((await questions({ draft: onlyKm, text: 'Tàu SE3 phải dừng.' })).main_line).toMatch(known);
     expect((await questions({ draft: onlyKm, text: 'SỰ CỐ LÀM TÀU SẼ 3 LẦN DỪNG' })).main_line).not.toMatch(known);
+  });
+
+  it.each(['SE29', 'SE 30', 'SPT1', 'SP3', 'SE1 và SE29', 'AH1'])('does not take train %s for proof of the main line', async (code) => {
+    expect((await questions({ draft: onlyKm, text: `Tàu ${code} trật bánh.` })).main_line).not.toMatch(known);
+  });
+
+  it('names as known only what is true', async () => {
+    const asked = (await questions({ draft: onlyKm, text: 'Tàu SE3 và H\u00d01 dừng, SE3 chậm.' })).main_line!;
+    expect(asked).toContain('the trains SE3, HĐ1 belong to this railway');
+    expect(asked).not.toMatch(/SE trains|stations named/);
+    const station = (await questions({ text: 'Tàu SE29 trật bánh.' })).main_line!;
+    expect(station).toContain('the stations named in the claim belong to this railway');
+    expect(station).not.toContain('SE29');
+  });
+
+  it('asks whether the line is still closed, or whether it is really open', async () => {
+    const closed =
+      'Going by the latest news in the article, is the line still blocked, or are trains still stopped, held back or delayed by this event? ' +
+      'yes also when the article reports the event and says nothing of trains passing again. no if it says that trains already pass again or run normally.';
+    for (const stage of ['announced', 'handling'] as const) expect((await questions({ draft: { ...draft, stage } })).stage_correct).toBe(closed);
+    for (const stage of ['reopened', 'normal'] as const) {
+      expect((await questions({ draft: { ...draft, stage } })).stage_correct).toMatch(/must say that this has already happened, and fully: no if it is planned, expected, partial/);
+    }
+  });
+
+  it('lets a question say when to answer yes', async () => {
+    const llm = new ScriptedLlm([[call(allYes)]]);
+    await verifyDraft(llm, input);
+    expect(llm.requests[0]!.system).toMatch(/Where a question says when to answer yes or no, do that\. Otherwise: yes only if the article clearly says so/);
   });
 
   it('asks for the kind, and for an event of the last 24 hours', async () => {

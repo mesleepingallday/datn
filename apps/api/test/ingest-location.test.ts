@@ -39,6 +39,46 @@ describe('parseKm', () => {
   });
 });
 
+describe('parseKm, a marker written without "km"', () => {
+  it.each([
+    ['tại đoạn đường sắt 751+620 thuộc khu gian Lăng Cô - Thừa Lưu', 751.62],
+    ['Tàu trật bánh tại 751+620, khu gian Lăng Cô - Thừa Lưu', 751.62],
+    ['Đường sắt sạt lở ở vị trí 1231+100', 1231.1],
+    ['lý trình 1.231+100 đường sắt Bắc Nam', 1231.1],
+  ])('reads "%s"', (quote, km) => {
+    expect(parseKm(quote)).toEqual({ km, kmEnd: null });
+  });
+
+  it.each([
+    'tại vị trí 751+620',
+    'tại 751+620 quốc lộ 1, gần đường sắt',
+    'đường tỉnh 751+620 giao đường sắt',
+    'tại đoạn đường sắt 751+62',
+    'tại đoạn đường sắt 751+6200',
+    'tại đoạn đường sắt 751 + 620',
+    'tại đoạn đường sắt 751+620+100',
+    'tại đoạn đường sắt 751+620 và 752+100',
+    'từ 751+620 đến 752+100 đường sắt',
+    'Số điện thoại đường sắt 190+010',
+    'Đường dây nóng của đường sắt, gọi 024+394',
+    'Đường sắt 024+394',
+    'Đường sắt chở 200+300 hành khách',
+    'Đường sắt bán thêm tại 200+300 chỗ',
+    'Chi cho đường sắt 200+300 tỷ đồng',
+    'Đội đường sắt thắng với tỷ số 100+200',
+    'Đường sắt 200+300 = 500',
+    'Đường sắt tại 100+000 dân',
+    'Từ 100+200 lên 300 chuyến đường sắt',
+  ])('does not take "%s"', (quote) => {
+    expect(parseKm(quote)).toBeNull();
+  });
+
+  it('reads the sentence around the quote', () => {
+    expect(parseKm('tại 751+620', ['Tàu trật bánh tại 751+620 đường sắt Bắc Nam'])).toEqual({ km: 751.62, kmEnd: null });
+    expect(parseKm('tại đoạn đường sắt 751+620', ['Trên quốc lộ 1, tại đoạn đường sắt 751+620'])).toBeNull();
+  });
+});
+
 describe('resolveLocation', () => {
   it('gives the section between two stations, ordered by km', () => {
     const expected = { km: 688, kmEnd: 791, placeVi: 'đoạn ga Huế – ga Đà Nẵng', placeEn: 'between Hue and Da Nang stations' };

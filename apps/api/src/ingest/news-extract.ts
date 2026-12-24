@@ -44,7 +44,8 @@ const input = z.object({
   kind: z
     .enum(KINDS)
     .describe(
-      'heavy_rain: rain or storm. flooding: water over or under the track. fallen_tree: a tree on the track. ' +
+      'What is on the track or wrong with it, not its cause: a landslide after heavy rain is landslide. ' +
+        'heavy_rain: rain or storm. flooding: water over or under the track. fallen_tree: a tree on the track. ' +
         'landslide: earth or rocks on the track, or a washed-out track bed. technical: a fault or derailment of a train, or a fault of track, bridge, tunnel or signals. ' +
         'other: anything else, such as a collision with a road vehicle.',
     ),
@@ -65,7 +66,7 @@ const input = z.object({
     .transform(orNull)
     .describe('Name of the railway station at or nearest to the incident, or the first of the two stations it lies between, as written in locationQuote, without the word "ga". Empty if none. Never a city, province or road, and never a station that people or trains only go to or come from.'),
   stationTo: z.string().transform(orNull).describe('The second station, when the incident lies between two stations. Empty otherwise.'),
-  locationQuote: quote().describe('The whole sentence that says where on the railway the incident is, with its km marker and station names. Empty if there is none.'),
+  locationQuote: quote().describe('The whole sentence that says where on the railway the incident is, with its km marker and station names. When several sentences give the place, prefer the one with a km marker, then the one with "khu gian" or a station. Empty if there is none.'),
   stageQuote: quote().describe('The whole sentence that shows the stage. Empty if there is none.'),
   trains: z
     .array(

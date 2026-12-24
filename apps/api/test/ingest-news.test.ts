@@ -25,7 +25,7 @@ import { LiveBus, type BusEvent } from '../src/live/bus';
 import { createLiveService } from '../src/live/service';
 import { printable } from '../src/printable';
 import { liveDb, trains, vn } from './live-fixtures';
-import { extraction } from './news-fixtures';
+import { extraction, otherStations } from './news-fixtures';
 
 const source = (id: string): Source => SOURCES.find((s) => s.id === id)!;
 const tuoitre = source('tuoitre');
@@ -89,7 +89,7 @@ function serve(src: Source, entries: Entry[], body?: string): void {
   for (const e of entries) pages.set(urlOf(src, e.slug), page(body));
 }
 const sync = (llm: ScriptedLlm, src = tuoitre, mode: 'shadow' | 'on' = 'on', check?: ScriptedStep) =>
-  syncNews({ db, source: src, fetchText, llm: checkedBy(llm, check), mode, now: () => clockNow, line, trains });
+  syncNews({ db, source: src, fetchText, llm: checkedBy(llm, check), mode, now: () => clockNow, line, trains, otherStations });
 const items = async () => (await db.select().from(newsItems)).sort((a, b) => a.url.localeCompare(b.url));
 
 beforeEach(async () => {
@@ -271,7 +271,7 @@ describe('syncNews', () => {
       return fetchText(url, hosts);
     };
     const run = (over: Partial<Parameters<typeof syncNews>[0]>) =>
-      syncNews({ db, source: tuoitre, fetchText: slow, llm: checkedBy(new ScriptedLlm([report(), report()])), mode: 'shadow', now: () => clockNow, line, trains, ...over });
+      syncNews({ db, source: tuoitre, fetchText: slow, llm: checkedBy(new ScriptedLlm([report(), report()])), mode: 'shadow', now: () => clockNow, line, trains, otherStations, ...over });
     expect((await run({})).counts).toEqual({ shadow: 2, pending: 1 });
     expect((await run({ stopping: () => true })).counts).toEqual({ pending: 1 });
     expect((await run({ stopping: () => false })).counts).toEqual({ shadow: 1 });
@@ -281,7 +281,7 @@ describe('syncNews', () => {
     serve(tuoitre, [{ slug: 'a' }]);
     const llm = new ScriptedLlm([report()]);
     const stopping = () => llm.requests.length > 0;
-    const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, stopping });
+    const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, otherStations, stopping });
     expect(r).toEqual({ publishedAt: [], counts: { pending: 1 } });
     expect(await items()).toMatchObject([{ status: 'pending', attempts: 0, reason: null }]);
   });
@@ -535,7 +535,7 @@ describe('news job and operator routes', () => {
       serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
       const onPublished = vi.fn(async () => Promise.reject(new Error('down')));
       const llm = checkedBy(new ScriptedLlm([report(), report()]));
-      const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, onPublished });
+      const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, otherStations, onPublished });
       expect(r.counts).toEqual({ published: 2 });
       expect(onPublished.mock.calls).toEqual([[NOW], [new Date(+NOW + 1)]]);
       expect(log).toHaveBeenCalledTimes(2);
