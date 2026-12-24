@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { authErrorCode, authErrorInfo, isNetworkError } from '../src/lib/auth-errors';
+import { createI18n } from '../src/lib/i18n';
 
 describe('authErrorInfo', () => {
   it('reads the code from either shape', () => {
@@ -51,6 +52,13 @@ describe('authErrorInfo', () => {
   it('a web origin the server does not allow', () => {
     expect(authErrorInfo({ status: 403, code: 'INVALID_ORIGIN' }).key).toBe('auth.errors.originBlocked');
     expect(authErrorInfo({ status: 403, code: 'MISSING_OR_NULL_ORIGIN' }).key).toBe('auth.errors.originBlocked');
+  });
+  it('a banned account says so, wherever it signs in', () => {
+    for (const context of ['sign-in', 'verify-code', 'other'] as const) {
+      expect(authErrorInfo({ status: 403, code: 'BANNED_USER' }, context).key).toBe('auth.errors.banned');
+    }
+    expect(createI18n('vi').t('auth.errors.banned')).toBe('Tài khoản này đã bị khóa nên không đăng nhập được.');
+    expect(createI18n('en').t('auth.errors.banned')).toBe("This account is locked, so you can't sign in.");
   });
   it('unknown errors are generic', () => {
     expect(authErrorInfo({ status: 500 }).key).toBe('auth.errors.generic');
