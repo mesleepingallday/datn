@@ -4,10 +4,10 @@ import { expo } from '@better-auth/expo';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { emailOTP, phoneNumber } from 'better-auth/plugins';
+import { admin, emailOTP, phoneNumber } from 'better-auth/plugins';
 import { isPasswordCompromised } from 'better-auth/plugins/haveibeenpwned';
 import { normalizeVnPhone, PHONE_EMAIL_DOMAIN } from '@vr/core';
-import { isLocalDev, parseWebOrigins, type Env } from './env';
+import { adminOrigins, isLocalDev, parseWebOrigins, type Env } from './env';
 import { createCodeLimiter } from './code-limit';
 import { codeEmail, existingAccountEmail, langFrom, phoneCodeSms } from './messages';
 import type { Mailer } from './mailer';
@@ -32,6 +32,27 @@ export class AuthConfigError extends Error {
 const DEV_SECRET = 'dev-only-secret-do-not-use-in-production-0123456789';
 /** Set by the server from the connection's address; never trusted from the client. */
 export const CLIENT_IP_HEADER = 'x-vr-client-ip';
+/**
+ * Every route of the `admin` plugin. It is used for its ban check only: the routes include impersonation and setting
+ * passwords, and leave no audit entry (ADR-0010). A test compares this list with the plugin's endpoints.
+ */
+export const DISABLED_ADMIN_PATHS = [
+  '/admin/set-role',
+  '/admin/get-user',
+  '/admin/create-user',
+  '/admin/update-user',
+  '/admin/list-users',
+  '/admin/list-user-sessions',
+  '/admin/unban-user',
+  '/admin/ban-user',
+  '/admin/impersonate-user',
+  '/admin/stop-impersonating',
+  '/admin/revoke-user-session',
+  '/admin/revoke-user-sessions',
+  '/admin/remove-user',
+  '/admin/set-user-password',
+  '/admin/has-permission',
+];
 const DAY = 60 * 60 * 24;
 /** Paths whose body carries a password that is about to be stored, and the field that holds it. */
 const PASSWORD_FIELDS: Record<string, string> = {
@@ -117,7 +138,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
     basePath: '/api/auth',
     secret,
     database: drizzleAdapter(db, { provider: 'pg', schema }),
-    trustedOrigins: ['vr://', ...webOrigins, ...(dev ? ['exp://**', 'exp+nguyen-hai://**'] : [])],
+    trustedOrigins: ['vr://', ...webOrigins, ...adminOrigins(env), ...(dev ? ['exp://**', 'exp+nguyen-hai://**'] : [])],
     // Not used by the app: block the sign-in-by-code and change-email flows.
     // Phone sign-in is code-only: no phone+password sign-in, no phone password reset.
     disabledPaths: [
@@ -129,6 +150,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
       '/phone-number/reset-password',
       // Deprecated alias of /email-otp/request-password-reset: it issues a fresh code without passing the send cap.
       '/forget-password/email-otp',
+      ...DISABLED_ADMIN_PATHS,
     ],
     // Google joins an existing account with the same verified address.
     account: { accountLinking: { enabled: true, trustedProviders: ['google'] } },
@@ -258,6 +280,8 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
     },
     plugins: [
       expo(),
+      // Refuses a new session for a banned account (BANNED_USER).
+      admin(),
       emailOTP({
         otpLength: 6,
         expiresIn: 600,
@@ -301,5 +325,5 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
  */
 export interface Auth {
   handler(request: Request): Promise<Response>;
-  api: { getSession(ctx: { headers: Headers }): Promise<{ user: { id: string; name: string; email: string } } | null> };
+  api: { getSession(ctx: { headers: Headers }): Promise<{ user: { id: string; name: string; email: string; emailVerified: boolean } } | null> };
 }
