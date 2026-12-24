@@ -40,7 +40,7 @@ No train crosses the site from 12:54 to 13:50. SE17 is stopped because the timet
 ## On the map
 - **Bản đồ** shows every train of the seven lines, not only those of the story. Press "Bắc–Nam" to leave the others out, and the incident pin to open its card.
 - The demo clock is frozen between steps, so the trains stand still. That is the clock, not a fault: on real time they move each second.
-- **Chọn giờ** shows the trains up to 12 hours back or ahead of the demo clock. A moment to come is worked out from what is known at the current step, and the map says so ("Dự kiến theo thông tin lúc này"). "Hiện tại" goes back.
+- **Chọn giờ** shows the trains up to 12 hours back or ahead of the demo clock. A moment to come is worked out from what is known at the current step, and the list and a train's card say so ("Dự kiến theo thông tin lúc này"). "Hiện tại" goes back.
 - The base map comes from the internet. Without it the railway, stations and trains still show on a plain ground.
 - The note under the map says that positions are estimates from the timetable, not GPS, and which day's timetable it is.
 
