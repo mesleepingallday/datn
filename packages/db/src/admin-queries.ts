@@ -65,25 +65,23 @@ const folded = (x: SQLWrapper | string) => sql`translate(lower(regexp_replace(no
 const holding = (s: string) => `%${s.replace(/[\\%_]/g, '\\$&')}%`;
 
 /**
- * The LIKE pattern of the phone numbers (+84…) that a typed part of one can mean, or null if it is no such part.
- * A leading 0 or 84 is the start of a number; other digits may be anywhere in it.
+ * The LIKE patterns of the phone numbers (+84…) that a typed part of one can mean; none if it is no such part.
+ * The digits may be anywhere in the number, and a leading 0 may also stand for the +84.
  */
-function phonePattern(typed: string): string | null {
+function phonePatterns(typed: string): string[] {
   const [, digits] = /^\+?(\d+)$/.exec(typed.replace(/[\s.()[\]-]/g, '')) ?? [];
-  if (!digits) return null;
-  if (digits.startsWith('0')) return `+84${digits.slice(1)}%`;
-  return digits.startsWith('84') ? `+${digits}%` : `%${digits}%`;
+  if (!digits) return [];
+  return [`%${digits}%`, ...(digits.startsWith('0') ? [`+84${digits.slice(1)}%`] : [])];
 }
 
 function matching(search: string): SQL | undefined {
   const needle = search.trim();
   if (!needle) return undefined;
   const pattern = holding(needle);
-  const phone = phonePattern(needle);
   return or(
     like(folded(user.name), folded(pattern)),
     and(notLike(user.email, `%@${PHONE_EMAIL_DOMAIN}`), like(folded(user.email), folded(pattern))),
-    phone ? like(user.phoneNumber, phone) : undefined,
+    ...phonePatterns(needle).map((phone) => like(user.phoneNumber, phone)),
   );
 }
 

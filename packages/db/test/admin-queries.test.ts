@@ -119,7 +119,7 @@ describe('searching accounts', () => {
     await addUser('dung', { name: 'Đặng Dũng' });
     await addUser('umlaut', { name: 'Jürgen Müller' });
     await addPhoneUser('phone', '+84912345678', { name: 'Khach' });
-    // It holds 0912 and 8491, but does not start with them.
+    // It holds 0912 and 8491, but does not start with them: 0309 128 491.
     await addPhoneUser('middle', '+84309128491', { name: 'Khach' });
     await addUser('year', { name: 'Minh 1998' });
     await addUser('dotted', { email: 'lan.19-98@example.com' });
@@ -148,13 +148,15 @@ describe('searching accounts', () => {
     expect(await found('345678')).toEqual(['phone']);
   });
 
-  it.each(['0912', '0912345', '0912345678', '0912 345 678', '0912.345-6', '(0912) 345 678', '84912', '+84 912 345', '(+84) 912', '+84912345678', '912 345', '345 678', '345-678', '[345].678'])(
+  it.each(['0912345', '0912345678', '0912 345 678', '0912.345-6', '(0912) 345 678', '84912', '+84 912 345', '(+84) 912', '+84912345678', '912 345', '345 678', '345-678', '[345].678'])(
     'finds a phone number by the part %j',
     async (typed) => expect(await found(typed)).toEqual(['phone']),
   );
 
-  it('takes a number that starts with 0 or 84 from its start, and any other digits from anywhere', async () => {
-    expect(await found('8491')).toEqual(['phone']);
+  it('finds digits from anywhere in a number, also when they could be its start', async () => {
+    for (const typed of ['0912', '8491', '84 91']) expect(await found(typed), typed).toEqual(['middle', 'phone']);
+    expect(await found('09 128')).toEqual(['middle']);
+    expect(await found('0309')).toEqual(['middle']);
     expect(await found('309 128')).toEqual(['middle']);
     expect(await found('128491')).toEqual(['middle']);
     expect(await found('0913')).toEqual([]);
