@@ -39,7 +39,7 @@ _Avoid_: Purchase link, checkout
 ### Assistant
 
 **Assistant** (Trợ lý):
-The chat feature that answers passengers' questions about trains and stations in natural language, using only timetable data.
+The chat feature that answers passengers' questions about trains and stations in natural language, using only the app's own data: timetables, live status and incidents. It is one of the two agents.
 _Avoid_: Chatbot, bot
 
 **Bol**:
@@ -53,6 +53,20 @@ _Avoid_: Session, thread
 **Turn** (lượt):
 One passenger message and the assistant's reply to it.
 _Avoid_: Message pair, exchange
+
+### Agents
+
+**Agent**:
+A part of the server that uses an AI model to do one job. There are two: the news agent and the **Assistant**. An agent reads and explains; it never makes up data.
+_Avoid_: AI (for one of the two), orchestrator (there is none)
+
+**News agent** (agent đọc tin):
+The agent that turns news items into incidents, in fixed steps: a first reading, checks by code, a second reading, publication.
+_Avoid_: Crawler (that only fetches), scraper
+
+**Shadow mode** (chạy thử):
+Running every step of the news agent without publishing, to see what it would have done.
+_Avoid_: Dry run, test mode
 
 ### Live status
 
