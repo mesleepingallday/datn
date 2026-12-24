@@ -38,6 +38,8 @@ export async function readNews(
 
   let extraction = await extractIncident(llm, article);
   let verdict = check(extraction);
+  // The article tells of an event on another line. A station of ours in it proves little then, and the line that is open may be the other.
+  const strictLine = !verdict.ok && verdict.problems.includes('other_line_place');
   if (!verdict.ok && verdict.problems.length > 0) {
     if (stopping()) return null;
     extraction = await extractIncident(llm, article, verdict.problems.map((p) => HINTS[p]).join(' '));
@@ -45,9 +47,11 @@ export async function readNews(
   }
   if (!verdict.ok) return { extraction, draft: null, reason: verdict.reason };
 
-  if (stopping()) return null;
   const { draft } = verdict;
-  const { confirmed, failed, delaysConfirmed } = await verifyDraft(llm, { ...article, now: now(), draft, trainCodes: network.trainCodes });
+  if (strictLine && (draft.stage === 'reopened' || draft.stage === 'normal')) return { extraction, draft: null, reason: 'other_line' };
+
+  if (stopping()) return null;
+  const { confirmed, failed, delaysConfirmed } = await verifyDraft(llm, { ...article, now: now(), draft, trainCodes: network.trainCodes, strictLine });
   return {
     extraction,
     draft: delaysConfirmed ? draft : { ...draft, delays: [] },

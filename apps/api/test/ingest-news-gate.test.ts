@@ -580,6 +580,30 @@ describe('gate, a place from the list of small stations', () => {
   });
 });
 
+describe('gate, a section of which the model gave one station', () => {
+  const at = (locationQuote: string, stationFrom: string | null, stationTo: string | null = null) => {
+    const r = saying({ locationQuote, stationFrom, stationTo }, locationQuote);
+    return r.ok ? [r.draft.placeVi, r.draft.km, r.draft.kmEnd] : r.reason;
+  };
+  const section = ['đoạn ga Đông Hà – ga Huế', 622, 688];
+
+  it.each([
+    'Nước ngập đường ray đoạn từ ga Đông Hà đến ga Huế.',
+    'Nước ngập đường sắt, khu gian Đông Hà - Huế.',
+    'Nước ngập đường ray giữa ga Đông Hà và ga Huế.',
+  ])('is the whole section: %s', (quote) => {
+    expect(at(quote, 'Đông Hà')).toEqual(section);
+    expect(at(quote, null, 'Huế')).toEqual(section);
+    expect(at(quote, 'Huế', 'Huế')).toEqual(section);
+    expect(at(quote, 'Đông Hà', 'Huế')).toEqual(section);
+  });
+
+  it('is one station when the other is not joined to it, or not on the line', () => {
+    expect(at('Nước ngập đường ray gần ga Huế, tàu dừng tại ga Đông Hà.', 'Huế')).toEqual(['khu vực ga Huế', 658, 718]);
+    expect(at('Nước ngập đường ray đoạn từ ga Huế đến ga Hiền Sỹ.', 'Huế')).toEqual(['khu vực ga Huế', 658, 718]);
+  });
+});
+
 describe('gate, delays', () => {
   const delays = (r: ReturnType<typeof gate>) => (r.ok ? r.draft.delays : r.reason);
   const se1 = (delayQuote: string) => ({ code: 'SE1', delayQuote });

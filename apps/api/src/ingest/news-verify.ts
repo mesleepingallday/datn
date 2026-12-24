@@ -113,11 +113,12 @@ Rules:
  * Whether the article supports `draft`. `failed` names the questions about the
  * incident not answered with yes. The delays are judged apart: they may be
  * dropped and the incident kept. `delaysConfirmed` is false when there are none.
- * `trainCodes` are the trains of the main line.
+ * `trainCodes` are the trains of the main line. With `strictLine` the model is
+ * not told what is known of the line.
  */
 export async function verifyDraft(
   llm: LlmClient,
-  { title, text, publishedAt, now, draft, trainCodes }: Article & { now: Date; draft: IncidentDraft; trainCodes: ReadonlySet<string> },
+  { title, text, publishedAt, now, draft, trainCodes, strictLine = false }: Article & { now: Date; draft: IncidentDraft; trainCodes: ReadonlySet<string>; strictLine?: boolean },
 ): Promise<{ confirmed: boolean; failed: string[]; delaysConfirmed: boolean }> {
   const trains = mainLineTrains(`${title}\n${text}`, trainCodes);
   const isOpen = draft.stage === 'reopened' || draft.stage === 'normal';
@@ -125,7 +126,7 @@ export async function verifyDraft(
   const known = [isOnlyKm(draft) || draft.smallStations ? '' : 'the stations named in the claim', trains.length > 0 ? `the trains ${trains.join(', ')}` : ''].filter(Boolean);
   const incident = z.object({
     ...QUESTIONS,
-    main_line: known.length > 0 ? mainLineKnown(known.join(' and ')) : MAIN_LINE_STRICT,
+    main_line: known.length > 0 && !strictLine ? mainLineKnown(known.join(' and ')) : MAIN_LINE_STRICT,
     ...(isOpen ? { current: REOPENED_NOW, ...OPEN_QUESTIONS } : { stage_correct: STILL_CLOSED }),
   });
   const input = draft.delays.length > 0 ? incident.extend({ delays_correct: DELAYS }) : incident;

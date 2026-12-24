@@ -60,6 +60,33 @@ describe('readNews', () => {
     expect(titled.requests).toHaveLength(1);
   });
 
+  describe('after a quoted place on another line', () => {
+    const branch = 'Cây đổ chắn đường sắt giữa ga Diêu Trì và ga Quy Nhơn.';
+    const elsewhere = report({ locationQuote: branch, stationFrom: 'Diêu Trì', stationTo: 'Quy Nhơn' });
+    const readAll = (llm: ScriptedLlm, opened = '') =>
+      readNews(llm, { ...article, text: `${branch} ${place} ${work} ${opened}` }, { ...network, dateOnly: false, now: () => now });
+    const mainLine = (llm: ScriptedLlm) => (llm.requests.at(-1)!.tools[0]!.parameters as { properties: Record<string, { description: string }> }).properties.main_line!.description;
+
+    it('does not tell the second reading that the station is of the main line', async () => {
+      const llm = new ScriptedLlm([elsewhere, report(), check()]);
+      expect(await readAll(llm)).toMatchObject({ reason: null });
+      expect(mainLine(llm)).not.toContain('known fact');
+      const usual = new ScriptedLlm([report(), check()]);
+      await readAll(usual);
+      expect(mainLine(usual)).toContain('known fact');
+    });
+
+    it('refuses a line that is open again', async () => {
+      const opened = 'Đường sắt đã thông tuyến lúc 9h.';
+      const again = report({ stage: 'reopened', stageQuote: opened });
+      const llm = new ScriptedLlm([elsewhere, again, check()]);
+      expect(await readAll(llm, opened)).toMatchObject({ reason: 'other_line', draft: null });
+      expect(llm.requests).toHaveLength(2);
+      const usual = new ScriptedLlm([again, check({ already_open: 'yes', fully_open: 'yes', still_open: 'yes', same_place: 'yes' })]);
+      expect(await readAll(usual, opened)).toMatchObject({ reason: null, draft: { stage: 'reopened' } });
+    });
+  });
+
   it('never merges two answers, and never tries a third time', async () => {
     const llm = new ScriptedLlm([report({ locationQuote: work }), report({ stageQuote: 'Không có câu này' }), report()]);
     expect(await read(llm)).toMatchObject({ reason: 'ungrounded', draft: null, extraction: { locationQuote: place, stageQuote: 'Không có câu này' } });

@@ -127,9 +127,9 @@ const NOT_THERE = new RegExp(`${ELSEWHERE}\\s+$`, 'u');
 const SECTION_FROM = /(?<!\p{L})(?:đoạn|quãng)\s+từ\s+$/u;
 const DISTANCE_AFTER = /^\s*(?:khoảng|chừng|hơn|gần)?\s*(\d+)(?:[.,]\d+)?\s*km(?!\p{L})/u;
 
-/** The station names (as `lowerVi`) that `passage` gives as a place, inside its quote. */
-function placedNames({ text, start, end }: Passage): Set<string> {
-  const names = new Set<string>();
+/** The station names (as `lowerVi`) that `passage` gives as a place, inside its quote. Those joined to each other are in one group. */
+function placedGroups({ text, start, end }: Passage): string[][] {
+  const groups: string[][] = [];
   for (const m of text.matchAll(STATIONS)) {
     const before = lowerVi(text.slice(0, m.index));
     const isSection = JOINED.test(m[0]);
@@ -137,31 +137,34 @@ function placedNames({ text, start, end }: Passage): Set<string> {
     const away = /(?<!\p{L})cách\s+$/u.test(before) ? DISTANCE_AFTER.exec(lowerVi(text.slice(m.index + m[0].length))) : null;
     if (away && Number(away[1]) > NEAR_KM) continue;
 
+    const names: string[] = [];
+    groups.push(names);
     let at = LEAD.exec(m[0])![0].length;
     for (;;) {
       NEXT_NAME.lastIndex = at;
       const name = NEXT_NAME.exec(m[0]);
       if (!name) break;
       const from = m.index + name.index;
-      if (from >= start && from + name[0].length <= end) names.add(lowerVi(name[0]));
+      if (from >= start && from + name[0].length <= end) names.push(lowerVi(name[0]));
       const next = JOINED.exec(m[0].slice(NEXT_NAME.lastIndex));
       if (!next) break;
       at = NEXT_NAME.lastIndex + next.index + next[0].length;
     }
   }
-  return names;
+  return groups;
 }
+const placedNames = (passage: Passage): Set<string> => new Set(placedGroups(passage).flat());
 
 /** "Đoạn Hòa Duyệt - Thanh Luyện", "cung đường từ ga A đến ga B": a section when both are stations of `line` at most `NEAR_KM` apart, else maybe two cities. */
 const NEAR_SECTIONS = new RegExp(`(?<!\\p{L})(?:[Đđ]oạn|[Cc]ung|[Qq]uãng)\\s+(?:đường\\s+(?:sắt\\s+)?)?(?:từ\\s+|giữa\\s+)?(${GA})?(${NAME})${JOIN}(${NAME})`, 'gu');
-function nearSections({ text, start, end }: Passage, line: LinePlace[]): string[] {
+function nearSections({ text, start, end }: Passage, line: LinePlace[]): string[][] {
   if (ROAD_BEFORE.test(lowerVi(text))) return [];
   return [...text.matchAll(NEAR_SECTIONS)].flatMap((m) => {
     if (!m[1] && !ON_RAILS.test(lowerVi(text))) return [];
     const names = [lowerVi(m[2]!), lowerVi(m[3]!)] as const;
     const [as, bs] = names.map((name) => line.filter((s) => namesOf(s).includes(name))) as [LinePlace[], LinePlace[]];
     const isNear = as.some((a) => bs.some((b) => !tooFar(a.km, b.km, NEAR_KM)));
-    return isNear && m.index >= start && m.index + m[0].length <= end ? names : [];
+    return isNear && m.index >= start && m.index + m[0].length <= end ? [[...names]] : [];
   });
 }
 
@@ -230,10 +233,16 @@ const namesOf = (s: LinePlace): string[] => [s.nameVi, ...s.aliases.filter((a) =
 /**
  * The stations the model named that every passage gives as the place, north to
  * south. City names are also station names, so a name counts only as a station.
+ * When the model named one end of a section, the other end is meant too.
  */
 function namedStations(e: Extraction, line: LinePlace[], passages: Passage[]): LinePlace[] {
-  const wanted = [e.stationFrom, e.stationTo].flatMap((name) => (name ? [nameOnly(name)] : []));
-  const placed = passages.map((p) => new Set([...placedNames(p), ...nearSections(p, line)]));
+  const groups = passages.map((p) => [...placedGroups(p), ...nearSections(p, line)]);
+  const placed = groups.map((g) => new Set(g.flat()));
+  const wanted = [...new Set([e.stationFrom, e.stationTo].flatMap((name) => (name ? [nameOnly(name)] : [])))];
+  if (wanted.length === 1) {
+    const given = line.map(namesOf).filter((names) => names.includes(wanted[0]!)).flat();
+    wanted.push(...groups.flat().filter((g) => g.length === 2 && g.some((name) => given.includes(name))).flat());
+  }
   const found = line
     .filter((s) => {
       const names = namesOf(s);
