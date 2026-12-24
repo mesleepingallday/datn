@@ -37,6 +37,13 @@ No train crosses the site from 12:54 to 13:50. SE17 is stopped because the timet
 - **Ask the assistant** "Tàu SE1 đang ở đâu?" during steps 2–8. It answers from the same engine (`train_status`).
 - **Limitation.** The line between Huế and Đà Nẵng is single track. The data has no passing loops, so the simulation doesn't model how SE1 and SE4 would actually cross.
 
+## On the map
+- **Bản đồ** shows every train of the seven lines, not only those of the story. Press "Bắc–Nam" to leave the others out, and the incident pin to open its card.
+- The demo clock is frozen between steps, so the trains stand still. That is the clock, not a fault: on real time they move each second.
+- **Chọn giờ** shows the trains up to 12 hours back or ahead of the demo clock. A moment to come is worked out from what is known at the current step, and the map says so ("Dự kiến theo thông tin lúc này"). "Hiện tại" goes back.
+- The base map comes from the internet. Without it the railway, stations and trains still show on a plain ground.
+- The note under the map says that positions are estimates from the timetable, not GPS, and which day's timetable it is.
+
 ## Checking without the app
 ```bash
 curl -s localhost:3000/trains/SE1/live | head -c 600
