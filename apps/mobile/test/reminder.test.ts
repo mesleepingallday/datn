@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addFollow, markReminded, parseFollows, serializeFollows, type Follow } from '../src/lib/follows';
 import { createI18n } from '../src/lib/i18n';
 import { alertTag, queueAlert, type Alert } from '../src/lib/notify';
-import { boardingStop, reminderFor } from '../src/lib/reminder';
+import { boardingStop, REMIND_BEFORE_MIN, reminderFor } from '../src/lib/reminder';
 import { trainLink } from '../src/lib/station-calls';
 
 /** A time on 25/12 in Vietnam. */
@@ -180,5 +180,13 @@ describe("a train opened from a station's board", () => {
       pathname: '/train/[code]',
       params: { code: 'SE1' },
     });
+  });
+});
+
+describe('the question before the permission', () => {
+  it('says that the app also reminds you to leave for the station, and how long before', () => {
+    const ask = (lang: 'vi' | 'en') => createI18n(lang).t('notify.permissionBody', { min: REMIND_BEFORE_MIN });
+    expect(ask('vi')).toContain('nhắc bạn ra ga trước 45 phút');
+    expect(ask('en')).toContain('remind you to leave for the station 45 minutes ahead');
   });
 });

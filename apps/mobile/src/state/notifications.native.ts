@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert as RNAlert, Linking, Platform } from 'react-native';
 import { alertData, alertFromData, alertHref, alertTag, type Alert } from '../lib/notify';
+import { REMIND_BEFORE_MIN } from '../lib/reminder';
 import { createReminderAlarms } from '../lib/reminder-alarm';
 import { useFollowedAlerts } from './alerts';
 
@@ -59,7 +60,7 @@ export async function requestNotifyPermission(t: TFunction): Promise<NotifyPermi
 /** On the first follow: explains, then asks, if the OS has not been asked yet. */
 export async function askOnFirstFollow(t: TFunction): Promise<void> {
   if ((await getNotifyPermission()) !== 'undetermined') return;
-  RNAlert.alert(t('notify.permissionTitle'), t('notify.permissionBody'), [
+  RNAlert.alert(t('notify.permissionTitle'), t('notify.permissionBody', { min: REMIND_BEFORE_MIN }), [
     { text: t('notify.permissionLater'), style: 'cancel' },
     { text: t('notify.permissionAllow'), onPress: () => void requestNotifyPermission(t) },
   ]);

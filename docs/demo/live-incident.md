@@ -31,6 +31,7 @@ This script demos M4's live status. Vietnam Railways publishes no live data, so 
 - **Step 11 is the "no noise" rule.** The report still updates the times, but it isn't worth a notification.
 - **Ask the assistant** "Tàu SE1 đang ở đâu?" during steps 2–7. It answers from the same engine (`train_status`).
 - **Limitation.** The line between Huế and Đà Nẵng is single track. The data has no passing loops, so the simulation doesn't model how SE1 and SE4 would actually cross.
+- **Optional: the boarding reminder.** Follow SE1 after opening it from Đà Nẵng's board, so the app knows you board there. When SE1 moves again (13:52) it is due to leave Đà Nẵng at 14:37, 45 minutes later, and the app reminds you to go to the station, right after the notice.
 
 ## Checking without the app
 ```bash
