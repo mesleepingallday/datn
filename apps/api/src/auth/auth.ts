@@ -6,7 +6,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { admin, emailOTP, phoneNumber } from 'better-auth/plugins';
 import { isPasswordCompromised } from 'better-auth/plugins/haveibeenpwned';
-import { normalizeVnPhone, PHONE_EMAIL_DOMAIN } from '@vr/core';
+import { isPlaceholderEmail, normalizeVnPhone, PHONE_EMAIL_DOMAIN } from '@vr/core';
 import { adminOrigins, isLocalDev, parseWebOrigins, type Env } from './env';
 import { createCodeLimiter } from './code-limit';
 import { codeEmail, existingAccountEmail, langFrom, phoneCodeSms } from './messages';
@@ -202,7 +202,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
         }
 
         // The placeholder email of phone accounts must not be claimable by email sign-up.
-        if (typeof body?.email === 'string' && body.email.trim().toLowerCase().endsWith(`@${PHONE_EMAIL_DOMAIN}`)) {
+        if (typeof body?.email === 'string' && isPlaceholderEmail(body.email.trim())) {
           throw APIError.from('BAD_REQUEST', { code: 'INVALID_EMAIL', message: 'Invalid email' });
         }
 
@@ -289,7 +289,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
         overrideDefaultEmailVerification: true,
         async sendVerificationOTP({ email, otp, type }, ctx) {
           if (type === 'sign-in' || type === 'change-email') return;
-          if (email.toLowerCase().endsWith(`@${PHONE_EMAIL_DOMAIN}`)) return;
+          if (isPlaceholderEmail(email)) return;
           // The email-OTP routes were capped in the before-hook; sign-up and sign-in sends are counted here.
           // Over the cap: send nothing (the response is already the same).
           // (Sign-up reaches /email-otp/send-verification-otp internally, without the hooks: compare with the URL requested.)

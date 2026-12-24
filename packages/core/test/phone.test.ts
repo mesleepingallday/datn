@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { confirmsAccount, formatVnPhone, maskEmail, normalizeVnPhone } from '../src/index';
+import { confirmsAccount, formatVnPhone, isPlaceholderEmail, maskEmail, normalizeVnPhone } from '../src/index';
 
 describe('normalizeVnPhone', () => {
   it.each(['0912345678', '84912345678', '+84912345678', '+84 912 345 678', '0912.345.678', '091-234-5678', ' 0912 345 678 '])(
@@ -18,6 +18,13 @@ describe('normalizeVnPhone', () => {
 describe('formatVnPhone', () => {
   it('formats E.164 as national', () => expect(formatVnPhone('+84912345678')).toBe('0912 345 678'));
   it('returns the input unchanged when it is not a +84 mobile number', () => expect(formatVnPhone('+14155552671')).toBe('+14155552671'));
+});
+
+describe('isPlaceholderEmail', () => {
+  it.each(['84912345678@phone.invalid', '84912345678@PHONE.invalid'])('is true of %s', (email) => expect(isPlaceholderEmail(email)).toBe(true));
+  it.each(['lan@example.com', 'phone.invalid@example.com', 'lan@telephone.invalid', 'phone.invalid', ''])('is false of %j', (email) =>
+    expect(isPlaceholderEmail(email)).toBe(false),
+  );
 });
 
 describe('confirmsAccount', () => {

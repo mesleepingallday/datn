@@ -1,6 +1,9 @@
 /** RFC 2606 reserves `.invalid`: a phone-only account's placeholder email can never receive mail. */
 export const PHONE_EMAIL_DOMAIN = 'phone.invalid';
 
+/** Whether an address is the placeholder of a phone-only account, which nobody may see and no mail may go to. */
+export const isPlaceholderEmail = (email: string): boolean => email.toLowerCase().endsWith(`@${PHONE_EMAIL_DOMAIN}`);
+
 /**
  * Vietnamese mobile number to E.164 (`+84XXXXXXXXX`), or null.
  * Accepts a leading 0, 84 or +84 and spaces, dots and dashes. The first digit after the

@@ -1,7 +1,7 @@
 /** `/admin/api/accounts` and `/admin/api/audit` (admin spec, sections 5 and 6). */
 import {
   confirmsAccount,
-  PHONE_EMAIL_DOMAIN,
+  isPlaceholderEmail,
   type AdminAccountDto,
   type AdminAccountPageDto,
   type AuditAction,
@@ -61,7 +61,7 @@ function accountDto(row: AccountRow, admins: ReadonlySet<string>): AdminAccountD
     id: row.id,
     name: row.name,
     // A phone-only account has a placeholder address, which nobody may see.
-    email: row.email.endsWith(`@${PHONE_EMAIL_DOMAIN}`) ? null : row.email,
+    email: isPlaceholderEmail(row.email) ? null : row.email,
     emailVerified: row.emailVerified,
     phone: row.phoneNumber,
     methods: methodsOf(row),
