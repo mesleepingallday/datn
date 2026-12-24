@@ -78,10 +78,16 @@ export type TravelPhase = 'now' | 'loading' | 'ready' | 'failed';
 export function travelPhase(p: { at: Date | null; asked: Date | null; hasData: boolean; isError: boolean }): TravelPhase {
   if (!p.at) return 'now';
   if (!p.asked) return 'loading';
-  return p.hasData ? 'ready' : p.isError ? 'failed' : 'loading';
+  // An error beside data: asking again failed, and what is there may be out of date.
+  return p.isError ? 'failed' : p.hasData ? 'ready' : 'loading';
 }
 
 /** Whether a snapshot is of a moment still to come: worked out from what is known now. */
 export function isForecast({ now, at }: Pick<LiveSnapshotDto, 'now' | 'at'>): boolean {
   return Date.parse(at) > Date.parse(now);
+}
+
+/** Whether the clock has reached the moment of a forecast: what the server says of it now is no longer one. */
+export function hasCome(snapshot: Pick<LiveSnapshotDto, 'now' | 'at'>, now: Date): boolean {
+  return isForecast(snapshot) && now.getTime() >= Date.parse(snapshot.at);
 }

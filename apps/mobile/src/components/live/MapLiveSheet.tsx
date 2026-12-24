@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTheme } from '../../design/theme';
 import { shadow } from '../../design/tokens';
 import { momentText } from '../../lib/map/time-slider';
@@ -19,7 +19,7 @@ type Placement = 'sheet' | 'panel';
 /** Space between the sheet's top and the chat button. */
 const FAB_GAP = 12;
 
-/** The surface of what is selected on the map, with its close button. */
+/** The surface of what is selected on the map, with its close button. Where it may not be as high as its text, that scrolls. */
 function Frame({
   placement,
   label,
@@ -41,17 +41,19 @@ function Frame({
   return (
     <View
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-      className={cn('gap-4 bg-surface p-5', placement === 'sheet' ? 'rounded-t-sheet' : 'rounded-card')}
+      className={cn('shrink gap-4 bg-surface p-5', placement === 'sheet' ? 'rounded-t-sheet' : 'rounded-card')}
       style={[shadow, { backgroundColor: colors.surface, zIndex: 1000 }]}
       accessibilityLabel={label}
     >
-      <View className="flex-row items-start gap-2">
-        <View className="flex-1 gap-2">{children}</View>
+      <View className="shrink flex-row gap-2">
+        <ScrollView className="flex-1" contentContainerClassName="gap-2" alwaysBounceVertical={false}>
+          {children}
+        </ScrollView>
         <Button
           variant="ghost"
           size="icon"
           icon={X}
-          className="-mr-2 -mt-2"
+          className="-mr-2 -mt-2 self-start"
           onPress={onClose}
           accessibilityLabel={t('map.clearSelection')}
         />

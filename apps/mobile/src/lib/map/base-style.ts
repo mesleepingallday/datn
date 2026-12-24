@@ -46,6 +46,13 @@ function besideTrains(layer: LayerSpecification): LayerSpecification {
   };
 }
 
+/** Road shields ask for the length of a number that many roads here do not have; the renderer warns of each. */
+function withRoadNumber(layer: LayerSpecification): LayerSpecification {
+  if (!isSymbol(layer) || !layer.id.includes('shield')) return layer;
+  const filter = JSON.stringify(layer.filter).replaceAll('["get","ref_length"]', '["coalesce",["get","ref_length"],99]');
+  return { ...layer, filter: JSON.parse(filter) };
+}
+
 const seaLabel = liberty.layers.find((l) => l.id === 'water_name_point_label') as SymbolLayerSpecification;
 
 const without = (key: string, from: object) => Object.fromEntries(Object.entries(from).filter(([k]) => k !== key));
@@ -125,7 +132,7 @@ function satellite(arcgisKey: string | undefined): StyleSpecification {
 
 /** The base map, without the railway: `withApp` (web) or the native layers add that. Pure. */
 export function baseStyle(p: { base: BaseMap; scheme: Scheme; lang: Lang; arcgisKey?: string }): StyleSpecification {
-  const style = p.base === 'satellite' ? satellite(p.arcgisKey) : p.scheme === 'dark' ? streetDark() : liberty;
+  const style = p.base === 'satellite' ? satellite(p.arcgisKey) : p.scheme === 'dark' ? streetDark() : { ...liberty, layers: liberty.layers.map(withRoadNumber) };
   return applySovereignty({ ...style, layers: style.layers.map((l) => besideTrains(inLanguage(l, p.lang))) }, isOnDark(p.base, p.scheme));
 }
 

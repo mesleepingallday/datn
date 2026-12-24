@@ -154,3 +154,12 @@ describe('parseBaseMap', () => {
     for (const v of ['satellite', 'x', '', null]) expect(parseBaseMap(v)).toBe('satellite');
   });
 });
+
+describe('road shields', () => {
+  it('are not asked about a road number the tiles do not have, which the renderer would warn of', () => {
+    const { layers } = baseStyle({ base: 'street', scheme: 'light', lang: 'vi' });
+    const shields = layers.filter((l) => l.id.includes('shield'));
+    expect(shields.length).toBeGreaterThan(0);
+    for (const l of shields) expect(JSON.stringify((l as { filter?: unknown }).filter), l.id).toContain('["<=",["coalesce",["get","ref_length"],99],6]');
+  });
+});

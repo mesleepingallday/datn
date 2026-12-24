@@ -4,6 +4,7 @@ import {
   isForecast,
   keyMove,
   momentAt,
+  hasCome,
   momentText,
   RANGE_MS,
   shareOf,
@@ -117,7 +118,19 @@ describe('travelPhase', () => {
     expect(travelPhase(p)).toBe('loading');
     expect(travelPhase({ ...p, isError: true })).toBe('failed');
     expect(travelPhase({ ...p, hasData: true })).toBe('ready');
-    expect(travelPhase({ ...p, hasData: true, isError: true })).toBe('ready');
+    // It was there, and asking again failed: what is shown may be out of date.
+    expect(travelPhase({ ...p, hasData: true, isError: true })).toBe('failed');
+  });
+});
+
+describe('hasCome', () => {
+  const snapshot = { now: now.toISOString(), at: '2026-12-24T07:05:00Z' };
+  it('is true once the clock reaches a moment that was a forecast', () => {
+    expect(hasCome(snapshot, new Date('2026-12-24T07:04:59Z'))).toBe(false);
+    expect(hasCome(snapshot, new Date('2026-12-24T07:05:00Z'))).toBe(true);
+  });
+  it('is false for a moment that was already past when it was asked for', () => {
+    expect(hasCome({ ...snapshot, at: '2026-12-24T06:00:00Z' }, new Date('2026-12-24T08:00:00Z'))).toBe(false);
   });
 });
 

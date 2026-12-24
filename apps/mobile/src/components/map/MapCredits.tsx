@@ -16,7 +16,7 @@ const linkProps = (url: string) =>
 
 function CreditLink({ credit, className }: { credit: Credit; className?: string }) {
   return (
-    <Text variant="caption" className={`font-sans text-ink-2 underline ${className ?? ''}`} accessibilityRole="link" {...linkProps(credit.url)}>
+    <Text variant="footnote" className={`text-ink-2 underline ${className ?? ''}`} accessibilityRole="link" {...linkProps(credit.url)}>
       {credit.label.replaceAll('© ', '©\u00a0')}
     </Text>
   );
@@ -34,7 +34,7 @@ export function MapCredits({ short, all }: { short: string; all: Credit[] }) {
   if (wide)
     return (
       <View pointerEvents="box-none" className="absolute left-2 right-24 items-start" style={{ bottom: 8 + lift }}>
-        <Text variant="caption" className="rounded bg-surface px-2 py-1 font-sans text-ink-2">
+        <Text variant="footnote" className="rounded bg-surface px-2 py-1 text-ink-2">
           {all.map((c, i) => (
             <Fragment key={c.label}>
               {i > 0 ? ', ' : null}
@@ -62,7 +62,7 @@ export function MapCredits({ short, all }: { short: string; all: Credit[] }) {
         aria-expanded={open}
         onPress={() => setOpen(!open)}
       >
-        <Text variant="caption" className="rounded bg-surface px-2 py-1 font-sans text-ink-2 underline">
+        <Text variant="footnote" className="rounded bg-surface px-2 py-1 text-ink-2 underline">
           {short}
         </Text>
       </Tap>

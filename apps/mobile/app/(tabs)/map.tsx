@@ -9,9 +9,10 @@ import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { LineChips } from '../../src/components/line/LineChips';
 import { LineDiagram } from '../../src/components/line/LineDiagram';
 import { IncidentSheet } from '../../src/components/live/MapLiveSheet';
+import { EstimateNote } from '../../src/components/map/EstimateNote';
 import { FollowPill } from '../../src/components/map/FollowPill';
 import { COLUMN_WIDTH, MapBottom, MapColumn } from '../../src/components/map/MapPanel';
-import { TimeCard, TimeStrip } from '../../src/components/map/TimeBar';
+import { SlotCard, TimeRows, TimeStrip } from '../../src/components/map/TimeBar';
 import { AbsentCard, TrainCard } from '../../src/components/map/TrainCard';
 import { TrainPanel } from '../../src/components/map/TrainPanel';
 import { StationSheet } from '../../src/components/station/StationSheet';
@@ -24,6 +25,7 @@ import { localName } from '../../src/lib/i18n';
 import { vnTime } from '../../src/lib/live-format';
 import type { MapRoom } from '../../src/lib/map/camera';
 import { readAt } from '../../src/lib/map/positions';
+import { timetableDateOf } from '../../src/lib/map/timetable-date';
 import { heightOf } from '../../src/lib/measured';
 import { lineById, lineOfStation } from '../../src/lib/network-lines';
 import { useFabLift, useFabShift } from '../../src/state/fab-lift';
@@ -45,6 +47,10 @@ export default function MapScreen() {
   const network = useNetwork();
   const focused = useIsFocused();
   const appActive = useAppActive();
+  const isChosenTab = useCallback(() => {
+    const tabs = navigation.getState();
+    return tabs?.routes[tabs.index ?? 0]?.name === 'map';
+  }, [navigation]);
 
   // The segmented control takes the header's place.
   useLayoutEffect(() => {
@@ -52,7 +58,7 @@ export default function MapScreen() {
   }, [navigation]);
 
   const lines = network.data?.lines ?? NO_LINES;
-  const screen = useMapScreen({ params, lines, focused, appActive, wide });
+  const screen = useMapScreen({ params, lines, focused, appActive, isChosenTab, wide });
   const { view, line, selected, select, pickLine, listOpen, lineTrains, shownAt, train, follow, at, live, retry, forecast } = screen;
   const { snapshot, incidents, state: liveState } = live;
   const stale = liveState === 'stale' && shownAt ? { at: shownAt, onRetry: retry } : null;
@@ -206,11 +212,12 @@ export default function MapScreen() {
           : lineTrains.length > 0
             ? t('map.trainsRunning', { count: lineTrains.length })
             : t('map.noTrainsRunning');
+  const timetableDate = timetableDateOf(lines, line);
   const time = { at, phase: live.phase, shownAt, onChange: screen.setAt, onRetry: retry };
   // The label is there as long as the map is not at now; the slider when it is open and there is room.
-  const timeCard =
+  const timeRows =
     synced && (at || (screen.timeOpen && !listOpen)) ? (
-      <TimeCard {...time} open={screen.timeOpen && !listOpen} onOpen={listOpen ? undefined : screen.setTimeOpen} />
+      <TimeRows {...time} open={screen.timeOpen && !listOpen} onOpen={listOpen ? undefined : screen.setTimeOpen} />
     ) : null;
   const list =
     wide || listOpen ? (
@@ -271,6 +278,7 @@ export default function MapScreen() {
             // What stands under the map in a wide window; the chat button and the credits are above it.
             <View className="absolute bottom-0 left-0 right-0 min-h-14 bg-surface" style={{ zIndex: 1000 }} onLayout={heightOf(setStripHeight)}>
               {synced ? <TimeStrip {...time} /> : null}
+              <EstimateNote timetableDate={timetableDate} className="px-4 pb-2" />
             </View>
           ) : (
             <MapBottom
@@ -278,7 +286,12 @@ export default function MapScreen() {
               slotHeight={slotHeight}
               onSlotHeight={setSlotHeight}
               onHeight={setBottomHeight}
-              aboveBar={timeCard}
+              aboveBar={
+                <SlotCard>
+                  {timeRows}
+                  <EstimateNote timetableDate={timetableDate} className="py-1.5" />
+                </SlotCard>
+              }
               count={count}
               stale={train ? null : stale}
               open={listOpen}

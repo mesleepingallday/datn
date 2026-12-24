@@ -27,7 +27,7 @@ type TimeSliderProps = {
  */
 export function TimeSlider({ at, onChange, className }: TimeSliderProps) {
   const { t } = useTranslation();
-  const { serverNow, speed } = useLiveStatus();
+  const { serverNow, speed, epoch } = useLiveStatus();
   const [now, setNow] = useState(serverNow);
   // During a drag the track stands for the same hours all the time.
   const [dragging, setDragging] = useState(false);
@@ -36,13 +36,13 @@ export function TimeSlider({ at, onChange, className }: TimeSliderProps) {
     setNow(serverNow());
     const timer = setInterval(() => setNow(serverNow()), speed > 1 ? 1000 : CLOCK_MS);
     return () => clearInterval(timer);
-  }, [dragging, serverNow, speed]);
+  }, [dragging, serverNow, speed, epoch]);
 
   const [width, setWidth] = useState(0);
   const length = Math.max(1, width - THUMB);
   const share = shareOf(at, now);
-  const latest = useRef({ at, onChange, now, length, share });
-  latest.current = { at, onChange, now, length, share };
+  const latest = useRef({ at, onChange, now, length, serverNow });
+  latest.current = { at, onChange, now, length, serverNow };
 
   const pan = useMemo(() => {
     let fromPx = 0;
@@ -56,8 +56,13 @@ export function TimeSlider({ at, onChange, className }: TimeSliderProps) {
       // Neither the map nor a swipe of the page may take the drag over.
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
+        // The clock may have been set since the last look.
+        const { at: from, length: l, serverNow: clock } = latest.current;
+        const start = clock();
+        latest.current.now = start;
+        setNow(start);
         setDragging(true);
-        const thumb = latest.current.share * latest.current.length;
+        const thumb = shareOf(from, start) * l;
         const pressed = e.nativeEvent.locationX - THUMB / 2;
         fromPx = Math.abs(pressed - thumb) <= GRAB ? thumb : pressed;
         if (fromPx !== thumb) moveTo(fromPx);

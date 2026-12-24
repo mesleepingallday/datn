@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { regionFor } from '../lib/map-geometry';
 import type { MapView } from '../lib/map/camera';
 import { initialMapState, mapReducer, selectionOnLine, type MapSelection } from '../lib/map/map-state';
-import { canAsk, isForecast } from '../lib/map/time-slider';
+import { canAsk, hasCome, isForecast } from '../lib/map/time-slider';
 import type { TrainSort } from '../lib/map/train-list';
 import { lineById, stationOnNetwork } from '../lib/network-lines';
 import { useLiveStatus } from '../state/live';
@@ -15,7 +15,7 @@ export type MapTab = 'map' | 'line';
 
 const NO_RUNS: RunSummaryDto[] = [];
 
-/** How often to look whether the server still answers for the chosen moment. */
+/** How often to look whether the server still answers for the chosen moment, or that moment has come. */
 const RANGE_CHECK_MS = 5000;
 
 /** What the route's params ask to be selected. */
@@ -29,6 +29,8 @@ type MapScreenInput = {
   /** The tab is the one shown, and the app is in front. */
   focused: boolean;
   appActive: boolean;
+  /** Whether this tab is still the chosen one while a page over it is shown. */
+  isChosenTab(): boolean;
   wide: boolean;
 };
 
@@ -36,7 +38,7 @@ type MapScreenInput = {
  * What the map screen shows and where its camera looks: the chosen line, the selection, the open
  * list, the followed train, and the trains where they are now, or at the moment chosen on the slider.
  */
-export function useMapScreen({ params, lines, focused, appActive, wide }: MapScreenInput) {
+export function useMapScreen({ params, lines, focused, appActive, isChosenTab, wide }: MapScreenInput) {
   const { focus, k, incident } = params;
   const [state, dispatch] = useReducer(mapReducer, { ...initialMapState, selected: placeAsked(focus, incident) });
   const { selected, at } = state;
@@ -67,26 +69,31 @@ export function useMapScreen({ params, lines, focused, appActive, wide }: MapScr
   }, [focus, k, incident]);
 
   // The chosen moment, and on a phone whether the slider is open. It is the map's own: on another
-  // tab, or in the view of one line, it is now again.
+  // tab, or in the view of one line, it is now again; not on the way back from a train's page.
   const [timeOpen, setTimeOpen] = useState(false);
   const setAt = useCallback((next: Date | null) => dispatch({ type: 'at', at: next }), []);
   const onMap = focused && view === 'map';
   useEffect(() => {
-    if (onMap) return;
+    if (onMap || (view === 'map' && isChosenTab())) return;
     setAt(null);
     setTimeOpen(false);
-  }, [onMap, setAt]);
+  }, [onMap, view, isChosenTab, setAt]);
   const { serverNow, subscribeEpoch } = useLiveStatus();
+  const latestRefetch = useRef(live.refetch);
+  latestRefetch.current = live.refetch;
+  const snapshotAt = snapshot ? Date.parse(snapshot.at) : null;
   useEffect(() => subscribeEpoch(() => setAt(null)), [subscribeEpoch, setAt]);
   useEffect(() => {
     if (!at || !showing) return;
     const check = () => {
-      if (!canAsk(at, serverNow())) setAt(null);
+      const now = serverNow();
+      if (!canAsk(at, now)) setAt(null);
+      else if (snapshot && snapshotAt === at.getTime() && hasCome(snapshot, now)) latestRefetch.current();
     };
     check();
     const timer = setInterval(check, RANGE_CHECK_MS);
     return () => clearInterval(timer);
-  }, [at, showing, serverNow, setAt]);
+  }, [at, showing, serverNow, setAt, snapshot, snapshotAt]);
   useEffect(() => {
     if (live.outOfRange) setAt(null);
   }, [live.outOfRange, setAt]);

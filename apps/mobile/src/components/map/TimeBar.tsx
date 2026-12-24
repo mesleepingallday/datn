@@ -48,9 +48,11 @@ function Label({ at, phase, shownAt, onRetry, className }: Omit<TimeBarProps, 'o
         ? t('map.timeLoading', { time })
         : phase === 'ready'
           ? t('map.timeAt', { time })
-          : shownAt
-            ? t('map.timeFailedShown', { time, shown: momentText(shownAt) })
-            : t('map.timeFailed', { time });
+          : shownAt?.getTime() === at?.getTime()
+            ? t('map.timeNotRefreshed', { time })
+            : shownAt
+              ? t('map.timeFailedShown', { time, shown: momentText(shownAt) })
+              : t('map.timeFailed', { time });
   return (
     <View className={cn('flex-row items-center gap-2', className)}>
       {phase === 'loading' ? <ActivityIndicator size="small" color={colors.go} /> : null}
@@ -82,11 +84,11 @@ function NowButton({ onPress }: { onPress(): void }) {
   );
 }
 
-/** Phones: the label with "Hiện tại" and, while `open`, the slider under it, so that it stays under the finger. */
-export function TimeCard({ open, onOpen, ...bar }: TimeBarProps & { open: boolean; onOpen?(open: boolean): void }) {
+/** Phones, in the slot's card: the label with "Hiện tại" and, while `open`, the slider under it, so that it stays under the finger. */
+export function TimeRows({ open, onOpen, ...bar }: TimeBarProps & { open: boolean; onOpen?(open: boolean): void }) {
   const { t } = useTranslation();
   return (
-    <SlotCard>
+    <>
       <View className="min-h-11 flex-row items-center">
         <Label {...bar} className="flex-1" />
         {bar.at ? <NowButton onPress={() => bar.onChange(null)} /> : null}
@@ -105,7 +107,7 @@ export function TimeCard({ open, onOpen, ...bar }: TimeBarProps & { open: boolea
         ) : null}
       </View>
       {open ? <TimeSlider at={bar.at} onChange={bar.onChange} /> : null}
-    </SlotCard>
+    </>
   );
 }
 

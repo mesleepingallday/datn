@@ -58,10 +58,20 @@ export function useMapCamera(driver: RefObject<CameraDriver | null>, props: Pick
   const user = useRef(new UserMove()).current;
   const glidedMs = useRef(0);
   const zoomedMs = useRef(0);
+  const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(later.current), []);
   const glide = (place: Place) => {
+    clearTimeout(later.current);
     const now = Date.now();
-    // The flight to the train and any zoom go first; the next second takes over.
-    if (now - sent.current.atMs < FLIGHT_MS || now - zoomedMs.current < BUTTON_MS || user.busy(now)) return;
+    // The flight to the train and any zoom go first. At a chosen moment no next second comes to take over.
+    const wait = Math.max(sent.current.atMs + FLIGHT_MS, zoomedMs.current + BUTTON_MS) - now;
+    if (wait > 0) {
+      later.current = setTimeout(() => {
+        if (latest.current.follow) glide(latest.current.follow);
+      }, wait);
+      return;
+    }
+    if (user.busy(now)) return;
     const { room: r, reduceMotion: jump } = latest.current;
     driver.current?.glide(place, centerPadding(r), jump ? 0 : glideMs(now - glidedMs.current));
     glidedMs.current = now;

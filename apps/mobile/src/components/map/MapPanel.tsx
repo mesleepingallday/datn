@@ -5,6 +5,7 @@ import { PanResponder, View } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useTheme } from '../../design/theme';
 import { shadow } from '../../design/tokens';
+import { cardMaxHeight, listHeight } from '../../lib/map/bottom-room';
 import { heightOf } from '../../lib/measured';
 import { Icon } from '../ui/icon';
 import { Tap } from '../ui/tap';
@@ -12,13 +13,11 @@ import { Text } from '../ui/text';
 import { StaleNote, type Stale } from './StaleNote';
 import { SlotCard } from './TimeBar';
 
-/** Under the chips, while the keyboard is open. */
-const CHIPS = 60;
 /** Dragged down this far, the panel closes. */
 const CLOSE_DRAG = 40;
 
 type MapBottomProps = {
-  /** The height of the map, of which the open list leaves a third free. */
+  /** The height of the map, of which the list and the cards leave some free. */
   mapHeight: number;
   /** The height of `aboveBar`, once measured. */
   slotHeight: number;
@@ -49,7 +48,7 @@ export function MapBottom({ mapHeight, slotHeight, onSlotHeight, onHeight, above
   const { t } = useTranslation();
   const { colors } = useTheme();
   const keyboard = useKeyboardState((s) => (s.isVisible ? s.height : 0));
-  const height = Math.min(Math.floor((mapHeight * 2) / 3) - slotHeight, mapHeight - keyboard - Math.max(slotHeight, CHIPS));
+  const height = listHeight({ map: mapHeight, slot: slotHeight, keyboard });
   const drag = useMemo(
     () =>
       PanResponder.create({
@@ -87,7 +86,9 @@ export function MapBottom({ mapHeight, slotHeight, onSlotHeight, onHeight, above
           {list}
         </View>
       ) : (
-        (card ?? (
+        (card ? (
+          <View style={{ maxHeight: cardMaxHeight({ map: mapHeight, slot: slotHeight }) }}>{card}</View>
+        ) : (
           <View className="rounded-t-card" style={surface}>
             {stale ? <StaleNote stale={stale} className="border-b border-hairline pl-5 pr-3" /> : null}
             <View className="flex-row">

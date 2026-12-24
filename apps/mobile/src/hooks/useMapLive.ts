@@ -46,7 +46,7 @@ export type MapLive = Shown & {
 
 /**
  * What the map shows: the trains of now, asked for again and again while it is showing, or those of
- * the moment `at`, asked for once.
+ * the moment `at`, asked for once and again when something is announced.
  */
 export function useMapLive(at: Date | null, showing: boolean): MapLive {
   const { epoch } = useLiveStatus();
@@ -66,7 +66,7 @@ export function useMapLive(at: Date | null, showing: boolean): MapLive {
   const shown = useRef<Shown>({ snapshot: undefined, receivedMs: 0, incidents: undefined });
   if (phase === 'now')
     shown.current = { snapshot: live.data, receivedMs: live.dataUpdatedAt, incidents: active.data ?? live.data?.incidents };
-  else if (phase === 'ready')
+  else if (phase !== 'loading' && travel.data)
     shown.current = { snapshot: travel.data, receivedMs: travel.dataUpdatedAt, incidents: travel.data?.incidents };
 
   return {
@@ -77,6 +77,7 @@ export function useMapLive(at: Date | null, showing: boolean): MapLive {
     waiting,
     phase,
     outOfRange: phase === 'failed' && (travel.error as { code?: string } | null)?.code === 'TIME_OUT_OF_RANGE',
-    refetch: () => void (at === null ? live : travel).refetch(),
+    // A slow answer on its way is waited for.
+    refetch: () => void (at === null ? live : travel).refetch({ cancelRefetch: false }),
   };
 }
