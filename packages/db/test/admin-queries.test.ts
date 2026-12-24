@@ -1,6 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
 import { migrate as drizzleMigrate } from 'drizzle-orm/pglite/migrator';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -20,6 +18,7 @@ import {
   type AuditBy,
   type Db,
 } from '../src/index';
+import { migrationsBefore } from './older-migrations';
 
 const day = (d: number, hour = 0) => new Date(Date.UTC(2026, 11, d, hour));
 const now = day(20);
@@ -48,19 +47,9 @@ async function freshDb() {
 }
 
 describe('migration 0007', () => {
-  /** The migrations as they were before this one. */
-  function olderMigrations(): string {
-    const dir = mkdtempSync(join(tmpdir(), 'vr-drizzle-'));
-    cpSync(join(import.meta.dirname, '../drizzle'), dir, { recursive: true });
-    const file = join(dir, 'meta/_journal.json');
-    const journal = JSON.parse(readFileSync(file, 'utf8')) as { entries: { idx: number }[] };
-    writeFileSync(file, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx < 7) }));
-    return dir;
-  }
-
   it('keeps the accounts of an existing database, none of them banned', async () => {
     db = await createDb('pglite:memory');
-    await drizzleMigrate(db, { migrationsFolder: olderMigrations() });
+    await drizzleMigrate(db, { migrationsFolder: migrationsBefore(7) });
     await db.$client.exec(`insert into "user" (id, name, email) values ('old', 'Old', 'old@example.com')`);
 
     await migrate(db);
@@ -128,6 +117,7 @@ describe('searching accounts', () => {
     await addUser('an', { name: 'Nguyễn Văn An', email: 'traveller@example.com' });
     await addUser('nfd', { name: 'Trần Thị Huệ'.normalize('NFD') });
     await addUser('dung', { name: 'Đặng Dũng' });
+    await addUser('umlaut', { name: 'Jürgen Müller' });
     await addPhoneUser('phone', '+84912345678', { name: 'Khach' });
     await addUser('percent', { name: '100% Cotton' });
     await addUser('under', { name: 'snake_case' });
@@ -141,6 +131,12 @@ describe('searching accounts', () => {
     expect(await found('dung')).toEqual(['dung']);
     expect(await found('đặng')).toEqual(['dung']);
     expect(await found('thi hue')).toEqual(['nfd']);
+  });
+
+  it('ignores the marks of other languages too', async () => {
+    expect(await found('Müller')).toEqual(['umlaut']);
+    expect(await found('muller')).toEqual(['umlaut']);
+    expect(await found('MÜLLER'.normalize('NFD'))).toEqual(['umlaut']);
   });
 
   it('matches a part of the email or of the phone number', async () => {
@@ -162,7 +158,7 @@ describe('searching accounts', () => {
 
   it('counts only what matches, and takes a blank search as none', async () => {
     expect((await listAccounts(db, { search: 'nguyen', limit: 1, offset: 0, now })).total).toBe(1);
-    expect((await listAccounts(db, { search: '  ', limit: 1, offset: 0, now })).total).toBe(7);
+    expect((await listAccounts(db, { search: '  ', limit: 1, offset: 0, now })).total).toBe(8);
   });
 });
 
@@ -250,13 +246,24 @@ describe('acting on accounts', () => {
     expect(await sessionIds()).toEqual(['s1', 's2', 's3']);
   });
 
-  it('does not ban when the log cannot be written', async () => {
+  it.each([
+    ['ban', () => banAccount(db, 'nguyen', 'spam', by)],
+    ['unban', () => unbanAccount(db, 'other', by)],
+    ['revoke of sessions', () => revokeAccountSessions(db, 'nguyen', by)],
+    ['delete', () => deleteAccount(db, 'nguyen', by)],
+  ])('undoes a %s when the log cannot be written', async (_, act) => {
+    await db.update(user).set({ banned: true, banReason: 'spam' }).where(eq(user.id, 'other'));
+    const state = async () => [
+      await db.select().from(user).orderBy(user.id),
+      await db.select().from(account).orderBy(account.id),
+      await db.select().from(session).orderBy(session.id),
+    ];
+    const before = await state();
     await db.$client.exec('drop table admin_audit');
 
-    await expect(banAccount(db, 'nguyen', 'spam', by)).rejects.toThrow();
+    await expect(act()).rejects.toThrow();
 
-    expect(await getAccount(db, 'nguyen', now)).toMatchObject({ banned: false, banReason: null });
-    expect(await sessionIds()).toEqual(['s1', 's2', 's3']);
+    expect(await state()).toEqual(before);
   });
 
   it('pages the log newest first, before an entry', async () => {

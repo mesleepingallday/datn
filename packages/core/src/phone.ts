@@ -1,3 +1,6 @@
+/** RFC 2606 reserves `.invalid`: a phone-only account's placeholder email can never receive mail. */
+export const PHONE_EMAIL_DOMAIN = 'phone.invalid';
+
 /**
  * Vietnamese mobile number to E.164 (`+84XXXXXXXXX`), or null.
  * Accepts a leading 0, 84 or +84 and spaces, dots and dashes. The first digit after the

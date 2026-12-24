@@ -6,7 +6,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { emailOTP, phoneNumber } from 'better-auth/plugins';
 import { isPasswordCompromised } from 'better-auth/plugins/haveibeenpwned';
-import { normalizeVnPhone } from '@vr/core';
+import { normalizeVnPhone, PHONE_EMAIL_DOMAIN } from '@vr/core';
 import { isLocalDev, parseWebOrigins, type Env } from './env';
 import { createCodeLimiter } from './code-limit';
 import { codeEmail, existingAccountEmail, langFrom, phoneCodeSms } from './messages';
@@ -33,8 +33,6 @@ const DEV_SECRET = 'dev-only-secret-do-not-use-in-production-0123456789';
 /** Set by the server from the connection's address; never trusted from the client. */
 export const CLIENT_IP_HEADER = 'x-vr-client-ip';
 const DAY = 60 * 60 * 24;
-/** RFC 2606 reserves `.invalid`: a phone-only account's placeholder email can never receive mail. */
-const PHONE_EMAIL_DOMAIN = 'phone.invalid';
 /** Paths whose body carries a password that is about to be stored, and the field that holds it. */
 const PASSWORD_FIELDS: Record<string, string> = {
   '/sign-up/email': 'password',

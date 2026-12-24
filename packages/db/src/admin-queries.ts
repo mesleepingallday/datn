@@ -1,4 +1,4 @@
-import { maskEmail, normalizeVi, normalizeVnPhone } from '@vr/core';
+import { maskEmail, normalizeVnPhone, PHONE_EMAIL_DOMAIN } from '@vr/core';
 import { and, asc, count, desc, eq, gt, inArray, like, lt, max, notLike, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { Db, Tx } from './client';
 import { account, adminAudit, session, user } from './schema';
@@ -27,7 +27,7 @@ export type AccountRow = {
 };
 
 /** The end of the placeholder address of a phone-only account. */
-const PHONE_EMAIL = '@phone.invalid';
+const PHONE_EMAIL = `@${PHONE_EMAIL_DOMAIN}`;
 
 /** Takes the transaction of the change it records, so that neither happens without the other. */
 export async function recordAudit(
@@ -55,23 +55,26 @@ export async function listAudit(db: Db, q: { before?: number; limit: number }): 
     .limit(q.limit);
 }
 
-const ACCENTED = 'àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ';
-const PLAIN = normalizeVi(ACCENTED);
+/** The blocks of combining marks, which NFD splits accents into. */
+const MARKS = '[\\u0300-\\u036f\\u1ab0-\\u1aff\\u1dc0-\\u1dff\\u20d0-\\u20ff\\ufe20-\\ufe2f]';
 
-/** `normalizeVi` in SQL, but for the trimming, which a match of a part does not need. */
-const folded = (x: SQLWrapper) => sql`translate(lower(normalize(${x}, NFC)), ${ACCENTED}, ${PLAIN})`;
+/**
+ * Lowercase, without accents, đ as d. The text searched and the text typed both go
+ * through it, so that they cannot differ in which marks they lose.
+ */
+const folded = (x: SQLWrapper | string) => sql`translate(lower(regexp_replace(normalize(${x}, NFD), ${MARKS}, '', 'g')), 'đ', 'd')`;
 
 /** A LIKE pattern for text that holds `s` as it is. */
 const holding = (s: string) => `%${s.replace(/[\\%_]/g, '\\$&')}%`;
 
 function matching(search: string): SQL | undefined {
-  const needle = normalizeVi(search);
+  const needle = search.trim();
   if (!needle) return undefined;
   const pattern = holding(needle);
   const phone = normalizeVnPhone(search);
   return or(
-    like(folded(user.name), pattern),
-    and(notLike(user.email, `%${PHONE_EMAIL}`), like(folded(user.email), pattern)),
+    like(folded(user.name), folded(pattern)),
+    and(notLike(user.email, `%${PHONE_EMAIL}`), like(folded(user.email), folded(pattern))),
     like(user.phoneNumber, pattern),
     phone ? like(user.phoneNumber, holding(phone)) : undefined,
   );
