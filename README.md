@@ -84,7 +84,7 @@ The API can also turn railway news from Tuổi Trẻ, VnExpress, Báo Chính ph�
 
 To withdraw a wrong incident, find its id (`news-…`) in `pnpm ingest status` and run `pnpm ingest retract <id>`. Edits of the article do not bring it back, and for 24 hours no other article can report an incident within 5 km of it. Article text is never stored, only the title, the link and short quotes.
 
-Run it in shadow for 48 hours before turning it on. To measure how well the articles are read, with real calls to Gemini (at least 140 for all cases and at most 210, plus one more for each invalid answer, on the free tier):
+Run it in shadow for 48 hours before turning it on. To measure how well the articles are read, with real calls to Gemini (one to three for each article, so at most 210 for all cases, plus one more for each invalid answer, on the free tier):
 
 ```
 GEMINI_LIVE=1 GEMINI_MODEL=gemini-3.1-flash-lite node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run apps/api/test/news-eval.live.test.ts --reporter=default
