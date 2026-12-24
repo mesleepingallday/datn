@@ -1,0 +1,2905 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-24T10:37:17Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 305328667,
+  "lat": 10.8742713,
+  "lon": 107.7519907,
+  "tags": {
+    "name": "Sông Phan",
+    "name:en": "Song Phan",
+    "name:vi": "Sông Phan",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60364783"
+  }
+},
+{
+  "type": "node",
+  "id": 305329053,
+  "lat": 10.9208955,
+  "lon": 107.8679618,
+  "tags": {
+    "name": "Suối Vận",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 305329259,
+  "lat": 10.9685827,
+  "lon": 108.0032903,
+  "tags": {
+    "name": "Bình Thuận",
+    "name:en": "Binh Thuan",
+    "name:zh": "平順",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q4914343"
+  }
+},
+{
+  "type": "node",
+  "id": 667360878,
+  "lat": 11.5972384,
+  "lon": 108.9500558,
+  "tags": {
+    "name": "Tháp Chàm",
+    "name:en": "Thap Cham",
+    "name:ja": "タップチャム",
+    "name:vi": "Tháp Chàm",
+    "name:vi-Hani": "塔占",
+    "name:zh": "塔占",
+    "public_transport": "station",
+    "railway": "station",
+    "wikipedia": "vi:Ga Tháp Chàm"
+  }
+},
+{
+  "type": "node",
+  "id": 668466047,
+  "lat": 13.0881786,
+  "lon": 109.2973148,
+  "tags": {
+    "int_name": "Tuy Hòa train station",
+    "name": "Tuy Hòa",
+    "name:en": "Tuy Hoa",
+    "name:vi-Hani": "綏和",
+    "name:zh-Hant": "綏和",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 668687991,
+  "lat": 16.2115888,
+  "lon": 108.1160282,
+  "tags": {
+    "name": "Hải Vân Bắc",
+    "name:en": "Hai Van North",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363449",
+    "wikipedia": "vi:Ga Hải Vân Bắc"
+  }
+},
+{
+  "type": "node",
+  "id": 849260229,
+  "lat": 11.1292150,
+  "lon": 108.2053878,
+  "tags": {
+    "name": "Long Thạnh",
+    "name:en": "Long Thanh",
+    "name:ko": "롱타인역",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60367228"
+  }
+},
+{
+  "type": "node",
+  "id": 849300601,
+  "lat": 12.2484820,
+  "lon": 109.1842855,
+  "tags": {
+    "internet_access": "wlan",
+    "internet_access:fee": "no",
+    "name": "Nha Trang",
+    "name:en": "Nha Trang",
+    "name:fr": "Nha Trang",
+    "name:ko": "냐짱(나트랑) 역",
+    "name:ru": "НяЧанг",
+    "name:vi": "Nha Trang",
+    "name:zh": "芽庄",
+    "network": "VN:railway",
+    "opening_hours": "24/7",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "NT",
+    "start_date": "1936",
+    "train": "yes",
+    "wikidata": "Q3097205",
+    "wikipedia": "en:Nha Trang station"
+  }
+},
+{
+  "type": "node",
+  "id": 936706346,
+  "lat": 20.2420727,
+  "lon": 105.9745590,
+  "tags": {
+    "name": "Ninh Bình",
+    "name:en": "Ninh Binh",
+    "name:ja": "ニンビン",
+    "name:vi-Hani": "寧平",
+    "name:zh": "寧平",
+    "network": "VN:railway",
+    "operator:website": "https://dsvn.vn/",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "NB",
+    "wheelchair": "no",
+    "wikidata": "Q16877130",
+    "wikipedia": "vi:Ga Ninh Bình"
+  }
+},
+{
+  "type": "node",
+  "id": 1274537776,
+  "lat": 20.8713287,
+  "lon": 105.8644324,
+  "tags": {
+    "addr:street": "Quốc lộ 1A",
+    "name": "Thường Tín",
+    "name:en": "Thuong Tin",
+    "name:zh": "常信",
+    "network": "Đường sắt Bắc-Nam",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q54887447"
+  }
+},
+{
+  "type": "node",
+  "id": 1274538809,
+  "lat": 20.6390143,
+  "lon": 105.9188582,
+  "tags": {
+    "name": "Đồng Văn",
+    "network": "VN:railway",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q54887531",
+    "wikipedia": "vi:Ga Đồng Văn"
+  }
+},
+{
+  "type": "node",
+  "id": 1682858959,
+  "lat": 13.9945235,
+  "lon": 109.0571343,
+  "tags": {
+    "name": "Phù Cát",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 1682858962,
+  "lat": 14.1843681,
+  "lon": 109.0400560,
+  "tags": {
+    "name": "Phù Mỹ",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367150"
+  }
+},
+{
+  "type": "node",
+  "id": 1682858966,
+  "lat": 14.3143733,
+  "lon": 109.0641338,
+  "tags": {
+    "name": "Vạn Phú",
+    "name:ko": "번안역",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60367167"
+  }
+},
+{
+  "type": "node",
+  "id": 1682867417,
+  "lat": 13.8871741,
+  "lon": 109.1013364,
+  "tags": {
+    "name": "Bình Định",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60367510"
+  }
+},
+{
+  "type": "node",
+  "id": 1683137837,
+  "lat": 13.7083425,
+  "lon": 109.0501803,
+  "tags": {
+    "name": "Tân Vinh",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "railway": "station",
+    "wikidata": "Q60367454",
+    "wikipedia": "vi:Ga Tân Vinh"
+  }
+},
+{
+  "type": "node",
+  "id": 1690292547,
+  "lat": 18.7821377,
+  "lon": 105.6468975,
+  "tags": {
+    "name": "Quán Hành",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1690292888,
+  "lat": 19.4580047,
+  "lon": 105.7636503,
+  "tags": {
+    "addr:district": "Nông Cống",
+    "addr:province": "Thanh Hóa",
+    "addr:subdistrict": "Tượng Sơn",
+    "name": "Văn Trai",
+    "network": "VN:railway",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60364039",
+    "wikipedia": "vi:Ga Văn Trai"
+  }
+},
+{
+  "type": "node",
+  "id": 2028140282,
+  "lat": 20.4214625,
+  "lon": 106.1644391,
+  "tags": {
+    "addr:city": "Nam Định",
+    "addr:province": "Nam Định",
+    "addr:street": "Trần Đăng Ninh",
+    "name": "Nam Định",
+    "name:en": "Nam Dinh",
+    "name:zh": "南定",
+    "public_transport": "station",
+    "railway": "station",
+    "wikipedia": "vi:Ga Nam Định"
+  }
+},
+{
+  "type": "node",
+  "id": 2451929745,
+  "lat": 20.2030548,
+  "lon": 105.9656783,
+  "tags": {
+    "name": "Cầu Yên",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q55950540",
+    "wikipedia": "vi:Ga Cầu Yên"
+  }
+},
+{
+  "type": "node",
+  "id": 2684333243,
+  "lat": 13.3051342,
+  "lon": 109.2194064,
+  "tags": {
+    "name": "Chí Thạnh",
+    "name:ko": "찌타인역",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 2749441688,
+  "lat": 20.0811623,
+  "lon": 105.8551410,
+  "tags": {
+    "int_name": "Bỉm Sơn Railway Station",
+    "name": "Bỉm Sơn",
+    "name:en": "Bim Son",
+    "public_transport": "station",
+    "railway": "station",
+    "source": "Visit, with GPS in Vespucci",
+    "wheelchair": "yes",
+    "wikidata": "Q60325245",
+    "wikipedia": "vi:Ga Bỉm Sơn"
+  }
+},
+{
+  "type": "node",
+  "id": 2891038201,
+  "lat": 10.8273477,
+  "lon": 106.7159069,
+  "tags": {
+    "name": "Bình Triệu",
+    "name:th": "บิ่ญเจี่ยว",
+    "name:zh": "平趙",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 2893771497,
+  "lat": 10.8158694,
+  "lon": 106.6846752,
+  "tags": {
+    "name": "Gò Vấp",
+    "name:ko": "고법역",
+    "name:th": "ก่อเวิ้ป",
+    "name:zh": "舊邑",
+    "operator": "Vietnam Railways",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q17990937",
+    "wikipedia": "vi:Ga Gò Vấp"
+  }
+},
+{
+  "type": "node",
+  "id": 2985557733,
+  "lat": 16.4185264,
+  "lon": 107.6647041,
+  "tags": {
+    "name": "Hương Thuỷ",
+    "name:en": "Huong Thuy",
+    "name:zh": "香水",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 2985592982,
+  "lat": 16.3196584,
+  "lon": 107.7745403,
+  "tags": {
+    "name": "Truồi",
+    "name:en": "Truoi",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 3080461554,
+  "lat": 16.2710046,
+  "lon": 107.9937195,
+  "tags": {
+    "name": "Thừa Lưu",
+    "name:en": "Thua Luu",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 3555846897,
+  "lat": 17.7124933,
+  "lon": 106.3705074,
+  "tags": {
+    "name": "Minh Lệ",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 3555890811,
+  "lat": 17.7788849,
+  "lon": 106.2577493,
+  "tags": {
+    "name": "Lệ Sơn",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 3555952330,
+  "lat": 18.0083919,
+  "lon": 105.9046201,
+  "tags": {
+    "name": "Đồng Chuối",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 3555989422,
+  "lat": 18.1705033,
+  "lon": 105.7076429,
+  "tags": {
+    "name": "Hương Phố",
+    "name:en": "Huong Pho",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 4195642994,
+  "lat": 15.5573759,
+  "lon": 108.4839087,
+  "tags": {
+    "addr:street": "Quốc lộ 1A",
+    "name": "Tam Kỳ",
+    "name:en": "Tam Ky",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 4195713190,
+  "lat": 19.8128131,
+  "lon": 105.7677621,
+  "tags": {
+    "name": "Thanh Hóa",
+    "name:en": "Thanh Hoa",
+    "name:zh": "清化",
+    "network": "VN:railway",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q7710349",
+    "wikimedia_commons": "Category:Thanh_Hoa_Station",
+    "wikipedia": "vi:Ga Thanh Hóa"
+  }
+},
+{
+  "type": "node",
+  "id": 4195713289,
+  "lat": 18.5233009,
+  "lon": 105.5876553,
+  "tags": {
+    "name": "Yên Trung",
+    "name:en": "Yen Trung",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 4195713293,
+  "lat": 11.2486581,
+  "lon": 108.5060152,
+  "tags": {
+    "addr:street": "Thống Nhất",
+    "name": "Sông Mao",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 4195713389,
+  "lat": 19.0083188,
+  "lon": 105.5762194,
+  "tags": {
+    "addr:district": "Diễn Châu",
+    "addr:province": "Nghệ An",
+    "addr:subdistrict": "Diễn Kỷ",
+    "name": "Chợ Sy",
+    "name:en": "Cho Sy",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60364070",
+    "wikipedia": "vi:Ga Chợ Sy"
+  }
+},
+{
+  "type": "node",
+  "id": 4195724190,
+  "lat": 11.0724224,
+  "lon": 108.1317129,
+  "tags": {
+    "name": "Ma Lâm",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4195729191,
+  "lat": 19.6331630,
+  "lon": 105.7018790,
+  "tags": {
+    "name": "Minh Khôi",
+    "name:en": "Minh Khoi",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 4195729192,
+  "lat": 10.9687351,
+  "lon": 107.6304584,
+  "tags": {
+    "name": "Suối Kiết",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4195731789,
+  "lat": 11.9254424,
+  "lon": 109.1209306,
+  "tags": {
+    "name": "Ngã Ba",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60367429"
+  }
+},
+{
+  "type": "node",
+  "id": 4310182889,
+  "lat": 12.1217663,
+  "lon": 109.0988856,
+  "tags": {
+    "name": "Hoà Tân",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60367271"
+  }
+},
+{
+  "type": "node",
+  "id": 4310183289,
+  "lat": 12.2172590,
+  "lon": 109.0805157,
+  "tags": {
+    "name": "Cây Cầy",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367190"
+  }
+},
+{
+  "type": "node",
+  "id": 4394346093,
+  "lat": 14.8098265,
+  "lon": 108.9469832,
+  "tags": {
+    "name": "Đức Phổ",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "website": "https://dsvn.vn/"
+  }
+},
+{
+  "type": "node",
+  "id": 4555366194,
+  "lat": 17.8881795,
+  "lon": 106.0221860,
+  "tags": {
+    "name": "Đồng Lê",
+    "name:en": "Dong Le",
+    "name:ko": "동레역",
+    "name:vi": "Đồng Lê",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 4684920699,
+  "lat": 20.1697572,
+  "lon": 105.9416304,
+  "tags": {
+    "name": "Ghềnh",
+    "network": "VN:railway",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60325235",
+    "wikipedia": "vi:Ga Ghềnh"
+  }
+},
+{
+  "type": "node",
+  "id": 5030628146,
+  "lat": 15.0227743,
+  "lon": 108.8346196,
+  "tags": {
+    "name": "Hòa Vinh Tây",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5030628148,
+  "lat": 14.7526891,
+  "lon": 109.0069957,
+  "tags": {
+    "name": "Thủy Thạch",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5030628149,
+  "lat": 14.6619623,
+  "lon": 109.0653204,
+  "tags": {
+    "name": "Sa Huỳnh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5030628151,
+  "lat": 14.4381732,
+  "lon": 109.0192767,
+  "tags": {
+    "name": "Bồng Sơn",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q10760429"
+  }
+},
+{
+  "type": "node",
+  "id": 5030628156,
+  "lat": 14.0874546,
+  "lon": 109.0377560,
+  "tags": {
+    "name": "Khánh Phước",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367504",
+    "wikipedia": "vi:Ga Khánh Phước"
+  }
+},
+{
+  "type": "node",
+  "id": 5336413040,
+  "lat": 12.7000822,
+  "lon": 109.2236432,
+  "tags": {
+    "name": "Giã",
+    "name:en": "Gia",
+    "name:vi": "Giã",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60367176",
+    "wikipedia": "vi:Ga Giã"
+  }
+},
+{
+  "type": "node",
+  "id": 5381117859,
+  "lat": 16.2695800,
+  "lon": 107.8867953,
+  "tags": {
+    "name": "Cầu Hai",
+    "name:en": "Cau Hai",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 5406339022,
+  "lat": 16.8111721,
+  "lon": 107.1118936,
+  "tags": {
+    "name": "Đông Hà",
+    "name:en": "Dong Ha",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "public_transport": "station",
+    "railway": "station",
+    "wheelchair": "no",
+    "wikidata": "Q5295730",
+    "wikipedia": "vi:Ga Đông Hà"
+  }
+},
+{
+  "type": "node",
+  "id": 5406339024,
+  "lat": 16.5845438,
+  "lon": 107.3623078,
+  "tags": {
+    "name": "Phò Trạch",
+    "name:en": "Pho Trach",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5406339025,
+  "lat": 14.8804596,
+  "lon": 108.9105878,
+  "tags": {
+    "name": "Thạch Trụ",
+    "name:en": "Thach Tru",
+    "opening_hours": "Mo-Su 05:00-00:00",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5406339026,
+  "lat": 13.8072007,
+  "lon": 109.1436874,
+  "tags": {
+    "name": "Diêu Trì",
+    "name:en": "Dieu Tri",
+    "name:vi-Hani": "瑤池",
+    "name:zh-Hant": "瑤池",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q3096367",
+    "wikipedia": "en:Diêu Trì station"
+  }
+},
+{
+  "type": "node",
+  "id": 5406339121,
+  "lat": 17.4689329,
+  "lon": 106.5997262,
+  "tags": {
+    "addr:city": "Thành phố Đồng Hới",
+    "addr:province": "Quảng Bình",
+    "addr:subdistrict": "Phường Nam Lý",
+    "internet_access": "wlan",
+    "name": "Đồng Hới",
+    "name:en": "Dong Hoi",
+    "name:vi-Hani": "洞海",
+    "name:zh": "洞海",
+    "network": "VN:railway",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "ĐH",
+    "wikidata": "Q527753",
+    "wikipedia": "vi:Ga Đồng Hới"
+  }
+},
+{
+  "type": "node",
+  "id": 5406339221,
+  "lat": 15.9705263,
+  "lon": 108.1830580,
+  "tags": {
+    "name": "Lệ Trạch",
+    "name:en": "Le Trach",
+    "network": "VN:railway",
+    "opening_hours": "Mo-Su 05:00-24:00",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363881",
+    "wikipedia": "vi:Ga Lệ Trạch"
+  }
+},
+{
+  "type": "node",
+  "id": 5737616219,
+  "lat": 15.1209679,
+  "lon": 108.7813290,
+  "tags": {
+    "name": "Quảng Ngãi",
+    "name:en": "Quang Ngai",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "QNg",
+    "train": "yes",
+    "wikidata": "Q7268850",
+    "wikipedia": "vi:Ga Quảng Ngãi"
+  }
+},
+{
+  "type": "node",
+  "id": 6123105710,
+  "lat": 19.9874668,
+  "lon": 105.8448466,
+  "tags": {
+    "name": "Đò Lèn",
+    "name:en": "Do Len",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6418622225,
+  "lat": 20.9785715,
+  "lon": 105.8405631,
+  "tags": {
+    "name": "Giáp Bát",
+    "name:th": "ซ้าปบ๊าด",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "GB",
+    "train": "yes",
+    "wikidata": "Q5558563",
+    "wikipedia": "vi:Ga Giáp Bát"
+  }
+},
+{
+  "type": "node",
+  "id": 6514295662,
+  "lat": 12.9997155,
+  "lon": 109.3620380,
+  "tags": {
+    "name": "Phú Hiệp",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367245",
+    "wikipedia": "vi:Ga Phú Hiệp"
+  }
+},
+{
+  "type": "node",
+  "id": 6576321471,
+  "lat": 16.0664501,
+  "lon": 108.1823389,
+  "tags": {
+    "addr:city": "Đà Nẵng",
+    "addr:district": "Thanh Khê",
+    "addr:housenumber": "783",
+    "addr:street": "Đường Trần Cao Vân",
+    "addr:subdistrict": "Thanh Khê Đông",
+    "name": "Thanh Khê",
+    "name:en": "Thanh Khe",
+    "name:vi-Hani": "清溪",
+    "name:zh-Hant": "清溪",
+    "public_transport": "station",
+    "railway": "station",
+    "wikipedia:vi": "Ga Thanh Khê"
+  }
+},
+{
+  "type": "node",
+  "id": 7003936112,
+  "lat": 20.3718964,
+  "lon": 106.1328201,
+  "tags": {
+    "name": "Trình Xuyên",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 7153174448,
+  "lat": 20.5406133,
+  "lon": 105.9130184,
+  "tags": {
+    "name": "Phủ Lý",
+    "name:en": "Phu Ly",
+    "name:zh": "府里",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q7188250",
+    "wikipedia": "vi:Ga Phủ Lý"
+  }
+},
+{
+  "type": "node",
+  "id": 7153457130,
+  "lat": 12.4895690,
+  "lon": 109.1239866,
+  "tags": {
+    "name": "Ninh Hòa",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60367202",
+    "wikipedia": "en:Ninh Hòa station"
+  }
+},
+{
+  "type": "node",
+  "id": 7153496935,
+  "lat": 15.4220256,
+  "lon": 108.6697714,
+  "tags": {
+    "name": "Núi Thành",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 7555189447,
+  "lat": 12.4332500,
+  "lon": 109.1264253,
+  "tags": {
+    "name": "Phong Thạnh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367197"
+  }
+},
+{
+  "type": "node",
+  "id": 7555192875,
+  "lat": 12.3378568,
+  "lon": 109.1949065,
+  "tags": {
+    "name": "Lương Sơn",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q16480070"
+  }
+},
+{
+  "type": "node",
+  "id": 7619993037,
+  "lat": 19.1590584,
+  "lon": 105.6270310,
+  "tags": {
+    "name": "Cầu Giát",
+    "name:en": "Cau Giat",
+    "name:zh": "梂戛",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7619993810,
+  "lat": 16.4564881,
+  "lon": 107.5780488,
+  "tags": {
+    "name": "Huế",
+    "name:en": "Hue",
+    "name:zh": "顺化",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "HUE",
+    "train": "yes",
+    "wikidata": "Q994118",
+    "wikipedia": "vi:Ga Huế"
+  }
+},
+{
+  "type": "node",
+  "id": 7620011664,
+  "lat": 20.9444423,
+  "lon": 105.8441372,
+  "tags": {
+    "addr:street": "Đường Ngọc Hồi",
+    "name": "Văn Điển",
+    "name:en": "Van Dien",
+    "name:th": "วันเดี่ยน",
+    "name:zh": "文典",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q7913293"
+  }
+},
+{
+  "type": "node",
+  "id": 7790775356,
+  "lat": 20.8015235,
+  "lon": 105.8844708,
+  "tags": {
+    "name": "Chợ Tía",
+    "network": "Đường sắt Bắc-Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q54887484",
+    "wikipedia": "vi:Ga Chợ Tía"
+  }
+},
+{
+  "type": "node",
+  "id": 7790775374,
+  "lat": 20.7369029,
+  "lon": 105.9129335,
+  "tags": {
+    "name": "Phú Xuyên",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q54887496"
+  }
+},
+{
+  "type": "node",
+  "id": 7790892564,
+  "lat": 20.4932952,
+  "lon": 105.9976028,
+  "tags": {
+    "name": "Bình Lục",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7790892565,
+  "lat": 20.4660374,
+  "lon": 106.0499418,
+  "tags": {
+    "name": "Cầu Họ",
+    "network": "VN:railway",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7790892566,
+  "lat": 20.4419359,
+  "lon": 106.1186600,
+  "tags": {
+    "name": "Đặng Xá",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60299835",
+    "wikipedia": "vi:Ga Đặng Xá"
+  }
+},
+{
+  "type": "node",
+  "id": 7790892567,
+  "lat": 20.3315984,
+  "lon": 106.0769140,
+  "tags": {
+    "name": "Núi Gôi",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60325211",
+    "wikipedia": "vi:Ga Núi Gôi"
+  }
+},
+{
+  "type": "node",
+  "id": 7790892568,
+  "lat": 20.2955301,
+  "lon": 106.0254860,
+  "tags": {
+    "name": "Cát Đằng",
+    "network": "VN:railway",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q55950512",
+    "wikipedia": "vi:Ga Cát Đằng"
+  }
+},
+{
+  "type": "node",
+  "id": 7790972006,
+  "lat": 20.1380163,
+  "lon": 105.8711123,
+  "tags": {
+    "name": "Đồng Giao",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7790972007,
+  "lat": 19.9162076,
+  "lon": 105.8135564,
+  "tags": {
+    "name": "Nghĩa Trang",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7791464795,
+  "lat": 19.5427783,
+  "lon": 105.7098782,
+  "tags": {
+    "name": "Thị Long",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60364012",
+    "wikipedia": "vi:Ga Thị Long"
+  }
+},
+{
+  "type": "node",
+  "id": 7791464796,
+  "lat": 19.3755241,
+  "lon": 105.7320416,
+  "tags": {
+    "name": "Khoa Trường",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60364045",
+    "wikipedia": "vi:Ga Khoa Trường"
+  }
+},
+{
+  "type": "node",
+  "id": 7791620488,
+  "lat": 19.2680994,
+  "lon": 105.6964453,
+  "tags": {
+    "name": "Hoàng Mai",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7791620493,
+  "lat": 19.0758977,
+  "lon": 105.5856032,
+  "tags": {
+    "name": "Yên Lý",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7791620494,
+  "lat": 18.8978400,
+  "lon": 105.6016766,
+  "tags": {
+    "name": "Mỹ Lý",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7792897579,
+  "lat": 18.6032190,
+  "lon": 105.6196832,
+  "tags": {
+    "name": "Yên Xuân",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7792969603,
+  "lat": 16.1938106,
+  "lon": 108.1512043,
+  "tags": {
+    "name": "Hải Vân",
+    "name:en": "Hai Van",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363448",
+    "wikipedia": "vi:Ga Hải Vân"
+  }
+},
+{
+  "type": "node",
+  "id": 7792969604,
+  "lat": 16.1705852,
+  "lon": 108.1369424,
+  "tags": {
+    "name": "Hải Vân Nam",
+    "name:en": "Hai Van South",
+    "name:vi": "Hải Vân Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363452",
+    "wikipedia": "vi:Ga Hải Vân Nam"
+  }
+},
+{
+  "type": "node",
+  "id": 7792969605,
+  "lat": 16.1333922,
+  "lon": 108.1205056,
+  "tags": {
+    "addr:housenumber": "236",
+    "addr:street": "Đường Nguyễn Văn Cừ",
+    "name": "Kim Liên",
+    "name:en": "Kim Lien",
+    "name:vi": "Kim Liên",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7793289202,
+  "lat": 17.4051230,
+  "lon": 106.6081160,
+  "tags": {
+    "name": "Lệ Kỳ",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7793297860,
+  "lat": 17.3192801,
+  "lon": 106.6271079,
+  "tags": {
+    "name": "Long Đại",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7872464353,
+  "lat": 17.1869234,
+  "lon": 106.8061012,
+  "tags": {
+    "name": "Mỹ Trạch",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9150407283,
+  "lat": 17.5518156,
+  "lon": 106.5433835,
+  "tags": {
+    "name": "Phúc Tự",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9811923230,
+  "lat": 19.7184847,
+  "lon": 105.7077010,
+  "tags": {
+    "name": "Yên Thái",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9811923291,
+  "lat": 18.4827057,
+  "lon": 105.5824196,
+  "tags": {
+    "name": "Đức Lạc",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9811923309,
+  "lat": 18.3832152,
+  "lon": 105.6019902,
+  "tags": {
+    "name": "Hoà Duyệt",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9811923323,
+  "lat": 18.2963500,
+  "lon": 105.6365143,
+  "tags": {
+    "name": "Thanh Luyện",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9837363539,
+  "lat": 15.8101527,
+  "lon": 108.2312632,
+  "tags": {
+    "name": "Trà Kiệu",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q60363892",
+    "wikimedia_commons": "File:Trà Kiệu Railway Station.jpg",
+    "wikipedia": "vi:Ga Trà Kiệu"
+  }
+},
+{
+  "type": "node",
+  "id": 10175112171,
+  "lat": 12.0266826,
+  "lon": 109.1239033,
+  "tags": {
+    "name": "Suối Cát",
+    "name:en": "Suoi Cat",
+    "name:vi": "Suối Cát",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367418"
+  }
+},
+{
+  "type": "node",
+  "id": 10175113347,
+  "lat": 12.5745094,
+  "lon": 109.1684722,
+  "tags": {
+    "name": "Hòa Huỳnh",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367205",
+    "wikipedia": "vi:Ga Hòa Huỳnh"
+  }
+},
+{
+  "type": "node",
+  "id": 10553910677,
+  "lat": 16.0715710,
+  "lon": 108.2093029,
+  "tags": {
+    "name": "Đà Nẵng",
+    "name:en": "Da Nang",
+    "name:vi-Hani": "沱㶞",
+    "name:zh": "岘港",
+    "name:zh-Hans": "岘港",
+    "name:zh-Hant": "峴港",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "ĐNA",
+    "toilets": "yes",
+    "train": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q3096350",
+    "wikipedia": "vi:Ga Đà Nẵng"
+  }
+},
+{
+  "type": "node",
+  "id": 10559804592,
+  "lat": 18.4245492,
+  "lon": 105.5662867,
+  "tags": {
+    "name": "Yên Duệ",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591128476,
+  "lat": 18.2237586,
+  "lon": 105.6987615,
+  "tags": {
+    "name": "Chu Lễ",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591128498,
+  "lat": 18.1112818,
+  "lon": 105.7698087,
+  "tags": {
+    "name": "Phúc Trạch",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591198912,
+  "lat": 18.0342431,
+  "lon": 105.8541340,
+  "tags": {
+    "name": "Tân Ấp",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591198925,
+  "lat": 17.9504314,
+  "lon": 105.9611364,
+  "tags": {
+    "name": "Kim Lũ",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591198942,
+  "lat": 17.8291286,
+  "lon": 106.1216994,
+  "tags": {
+    "name": "Ngọc Lâm",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591198949,
+  "lat": 17.8113040,
+  "lon": 106.1894060,
+  "tags": {
+    "name": "Lạc Sơn",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591198961,
+  "lat": 17.6696591,
+  "lon": 106.3941902,
+  "tags": {
+    "name": "Ngân Sơn",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591198968,
+  "lat": 17.6192164,
+  "lon": 106.4589551,
+  "tags": {
+    "name": "Phong Nha",
+    "name:en": "Phong Nha",
+    "old_name": "Thọ Lộc",
+    "operator": "Vietnam Railway",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591198977,
+  "lat": 17.5763612,
+  "lon": 106.5223639,
+  "tags": {
+    "name": "Hoàn Lão",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591198997,
+  "lat": 17.1932172,
+  "lon": 106.7443293,
+  "tags": {
+    "name": "Phú Hòa",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199006,
+  "lat": 17.1516196,
+  "lon": 106.8601351,
+  "tags": {
+    "name": "Thượng Lâm",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199014,
+  "lat": 17.0590490,
+  "lon": 106.9658018,
+  "tags": {
+    "name": "Sa Lung",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199019,
+  "lat": 16.9779731,
+  "lon": 107.0306455,
+  "tags": {
+    "name": "Tiên An",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199028,
+  "lat": 16.9083996,
+  "lon": 107.0775212,
+  "tags": {
+    "name": "Hà Thanh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199029,
+  "lat": 16.7379644,
+  "lon": 107.1869174,
+  "tags": {
+    "name": "Quảng Trị",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199038,
+  "lat": 16.6870814,
+  "lon": 107.2475663,
+  "tags": {
+    "name": "Diên Sanh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199047,
+  "lat": 16.6284553,
+  "lon": 107.3052973,
+  "tags": {
+    "name": "Mỹ Chánh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199065,
+  "lat": 16.5290238,
+  "lon": 107.4325496,
+  "tags": {
+    "name": "Hiền Sỹ",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591199075,
+  "lat": 16.5082779,
+  "lon": 107.5038599,
+  "tags": {
+    "name": "Văn Xá",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10591743723,
+  "lat": 21.0242336,
+  "lon": 105.8410067,
+  "tags": {
+    "addr:housenumber": "120",
+    "addr:street": "Đường Lê Duẩn",
+    "name": "Hà Nội",
+    "name:ar": "هانوي",
+    "name:en": "Hanoi",
+    "name:es": "Hanói",
+    "name:fr": "Hanoï",
+    "name:ja": "ハノイ",
+    "name:ko": "하노이",
+    "name:lo": "ຮ່າໂນ້ຍ",
+    "name:ru": "Ханой",
+    "name:th": "ฮานอย",
+    "name:vi": "Hà Nội",
+    "name:zh": "河内",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "operator:website": "https://dsvn.vn/",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q1207323",
+    "wikipedia": "vi:Ga Hà Nội"
+  }
+},
+{
+  "type": "node",
+  "id": 10591979654,
+  "lat": 10.9507929,
+  "lon": 106.8263284,
+  "tags": {
+    "name": "Biên Hòa",
+    "name:en": "Bien Hoa",
+    "name:th": "เบียนฮหว่า",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "BH",
+    "train": "yes",
+    "wikidata": "Q2012224",
+    "wikipedia": "vi:Ga Biên Hòa"
+  }
+},
+{
+  "type": "node",
+  "id": 10591979655,
+  "lat": 10.7823050,
+  "lon": 106.6771626,
+  "tags": {
+    "name": "Sài Gòn",
+    "name:en": "Sai Gon",
+    "name:ja": "サイゴン駅",
+    "name:th": "ไซ่ง่อน",
+    "name:zh": "西贡",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "Sài Gòn",
+    "train": "yes",
+    "wikidata": "Q2673539",
+    "wikipedia": "vi:Ga Sài Gòn"
+  }
+},
+{
+  "type": "node",
+  "id": 10599269287,
+  "lat": 15.8869385,
+  "lon": 108.1867902,
+  "tags": {
+    "name": "Nông Sơn",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363889",
+    "wikipedia": "vi:Ga Nông Sơn"
+  }
+},
+{
+  "type": "node",
+  "id": 10599280805,
+  "lat": 15.7048523,
+  "lon": 108.3416487,
+  "tags": {
+    "name": "Phú Cang",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363895",
+    "wikipedia": "vi:Ga Phú Cang"
+  }
+},
+{
+  "type": "node",
+  "id": 10599280814,
+  "lat": 15.5966721,
+  "lon": 108.4273453,
+  "tags": {
+    "name": "An Mỹ",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363898",
+    "wikipedia": "vi:Ga An Mỹ"
+  }
+},
+{
+  "type": "node",
+  "id": 10599280817,
+  "lat": 15.6135572,
+  "lon": 108.4186051,
+  "tags": {
+    "name": "Tam Thành",
+    "network": "VN:railway",
+    "note": "Đã xây xong, chờ đấu nối tín hiệu",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q113991207",
+    "wikipedia": "vi:Ga Tam Thành"
+  }
+},
+{
+  "type": "node",
+  "id": 10599280833,
+  "lat": 15.4770573,
+  "lon": 108.5871187,
+  "tags": {
+    "name": "Diêm Phổ",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363901",
+    "wikipedia": "vi:Ga Diêm Phổ"
+  }
+},
+{
+  "type": "node",
+  "id": 10599280855,
+  "lat": 15.3490261,
+  "lon": 108.7295687,
+  "tags": {
+    "name": "Trì Bình",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363911",
+    "wikipedia": "vi:Ga Trì Bình"
+  }
+},
+{
+  "type": "node",
+  "id": 10599280867,
+  "lat": 15.2872461,
+  "lon": 108.7585689,
+  "tags": {
+    "name": "Bình Sơn",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60363915",
+    "wikipedia": "vi:Ga Bình Sơn"
+  }
+},
+{
+  "type": "node",
+  "id": 10599280876,
+  "lat": 15.1953190,
+  "lon": 108.7659415,
+  "tags": {
+    "name": "Đại Lộc",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10603321636,
+  "lat": 14.9550611,
+  "lon": 108.8655367,
+  "tags": {
+    "name": "Mộ Đức",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wheelchair": "no",
+    "wikidata": "Q60367481",
+    "wikipedia": "vi:Ga Mộ Đức"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324419,
+  "lat": 13.6212335,
+  "lon": 108.9970771,
+  "tags": {
+    "name": "Vân Canh",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367461",
+    "wikipedia": "vi:Ga Vân Canh"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324428,
+  "lat": 13.4859007,
+  "lon": 109.0314283,
+  "tags": {
+    "name": "Phước Lãnh",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367464",
+    "wikipedia": "vi:Ga Phước Lãnh"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324430,
+  "lat": 14.5481093,
+  "lon": 109.0435156,
+  "tags": {
+    "name": "Tam Quan",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367212",
+    "wikipedia": "vi:Ga Tam Quan"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324447,
+  "lat": 13.3815121,
+  "lon": 109.1059103,
+  "tags": {
+    "name": "La Hai",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367466",
+    "wikipedia": "vi:Ga La Hai"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324466,
+  "lat": 13.2053660,
+  "lon": 109.2702639,
+  "tags": {
+    "name": "Hòa Đa",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367442",
+    "wikipedia": "vi:Ga Hòa Đa"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324471,
+  "lat": 13.0557624,
+  "lon": 109.3219882,
+  "tags": {
+    "name": "Đông Tác",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367240",
+    "wikipedia": "vi:Ga Đông Tác"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324485,
+  "lat": 12.9089432,
+  "lon": 109.3768241,
+  "tags": {
+    "name": "Hảo Sơn",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367251",
+    "wikipedia": "vi:Ga Hảo Sơn"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324492,
+  "lat": 12.8345100,
+  "lon": 109.3612166,
+  "tags": {
+    "name": "Đại Lãnh",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367255",
+    "wikipedia": "vi:Ga Đại Lãnh"
+  }
+},
+{
+  "type": "node",
+  "id": 10603324493,
+  "lat": 12.7778113,
+  "lon": 109.3008212,
+  "tags": {
+    "name": "Tu Bông",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes",
+    "wikidata": "Q60367261",
+    "wikipedia": "vi:Ga Tu Bông"
+  }
+},
+{
+  "type": "node",
+  "id": 11136225851,
+  "lat": 10.8781962,
+  "lon": 106.7517797,
+  "tags": {
+    "name": "Sóng Thần",
+    "name:en": "Song Than",
+    "name:th": "ซองทัญ",
+    "network": "VN:railway",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "ST",
+    "train": "yes",
+    "wikidata": "Q7561050",
+    "wikipedia": "vi:Ga Sóng Thần"
+  }
+},
+{
+  "type": "node",
+  "id": 11176220549,
+  "lat": 21.0283804,
+  "lon": 105.8272765,
+  "tags": {
+    "addr:city": "Hà Nội",
+    "addr:district": "Đống Đa",
+    "addr:housenumber": "192",
+    "addr:province": "Hà Nội",
+    "addr:street": "Phố Hào Nam",
+    "addr:subdistrict": "Cát Linh",
+    "air_conditioning": "yes",
+    "name": "Cát Linh",
+    "name:en": "Cat Linh",
+    "name:th": "ก๊าตลิญ",
+    "name:vi-Hani": "吉靈",
+    "name:zh": "吉靈",
+    "name:zh-Hans": "吉灵",
+    "name:zh-Hant": "吉靈",
+    "network": "Hanoi Metro",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q56668962",
+    "wikipedia": "vi:Ga Cát Linh"
+  }
+},
+{
+  "type": "node",
+  "id": 11194046656,
+  "lat": 17.2388665,
+  "lon": 106.6956857,
+  "tags": {
+    "name": "Mỹ Đức",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11196144730,
+  "lat": 11.7795522,
+  "lon": 109.0791782,
+  "tags": {
+    "name": "Kà Rôm",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11196150537,
+  "lat": 11.6664954,
+  "lon": 108.9936781,
+  "tags": {
+    "name": "Phước Nhơn",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11196150541,
+  "lat": 11.4987314,
+  "lon": 108.9112880,
+  "tags": {
+    "name": "Hòa Trinh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197199491,
+  "lat": 11.3521699,
+  "lon": 108.8766794,
+  "tags": {
+    "name": "Cà Ná",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197199499,
+  "lat": 11.3092921,
+  "lon": 108.7420254,
+  "tags": {
+    "name": "Vĩnh Hảo",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197199503,
+  "lat": 11.2634467,
+  "lon": 108.6736331,
+  "tags": {
+    "name": "Sông Lòng Sông",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197199523,
+  "lat": 11.2422337,
+  "lon": 108.6073102,
+  "tags": {
+    "name": "Phong Phú",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197231363,
+  "lat": 11.2275557,
+  "lon": 108.4244668,
+  "tags": {
+    "name": "Châu Hanh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197231388,
+  "lat": 11.2148854,
+  "lon": 108.3228193,
+  "tags": {
+    "name": "Sông Lũy",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197231432,
+  "lat": 11.3258876,
+  "lon": 108.8113624,
+  "tags": {
+    "name": "Vĩnh Tân",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197231445,
+  "lat": 11.8592816,
+  "lon": 109.1052608,
+  "tags": {
+    "name": "Cam Thịnh Đông",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197231446,
+  "lat": 11.0272191,
+  "lon": 108.0671143,
+  "tags": {
+    "fixme": "Newly opened station, track positions approximated. Please fix when new satellite images are available",
+    "name": "Hàm Liêm",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197416169,
+  "lat": 10.9307716,
+  "lon": 107.9435872,
+  "tags": {
+    "name": "Hàm Cường Tây",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11197416221,
+  "lat": 10.9212995,
+  "lon": 107.6727545,
+  "tags": {
+    "name": "Sông Dinh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11218981866,
+  "lat": 11.7178503,
+  "lon": 109.0508333,
+  "tags": {
+    "name": "Kà Rôm",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11222287751,
+  "lat": 18.0624288,
+  "lon": 105.8265698,
+  "tags": {
+    "name": "La Khê",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11222300375,
+  "lat": 19.3159182,
+  "lon": 105.7200846,
+  "tags": {
+    "name": "Trường Lâm",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 11222311041,
+  "lat": 18.8254529,
+  "lon": 105.6580291,
+  "tags": {
+    "name": "Nghi Long",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11251298447,
+  "lat": 21.0196630,
+  "lon": 105.8403603,
+  "tags": {
+    "name": "cầu quay đầu máy",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "railway": "yard"
+  }
+},
+{
+  "type": "node",
+  "id": 13590705625,
+  "lat": 20.9831740,
+  "lon": 105.8400886,
+  "tags": {
+    "name": "Cầu quay đầu máy",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "railway": "yard"
+  }
+},
+{
+  "type": "node",
+  "id": 13878968262,
+  "lat": 21.0251733,
+  "lon": 105.8400492,
+  "tags": {
+    "name": "Trạm sửa chữa toa xe Hà Nội",
+    "operator": "TRARAVICO",
+    "railway": "yard"
+  }
+},
+{
+  "type": "node",
+  "id": 13878968264,
+  "lat": 21.0209400,
+  "lon": 105.8397756,
+  "tags": {
+    "name": "Xí nghiệp đầu máy Hà Nội",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "railway": "yard"
+  }
+},
+{
+  "type": "node",
+  "id": 13878968267,
+  "lat": 20.9827710,
+  "lon": 105.8402357,
+  "tags": {
+    "name": "Trạm đầu máy Giáp Bát",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "railway": "yard"
+  }
+},
+{
+  "type": "node",
+  "id": 13879075122,
+  "lat": 20.9756391,
+  "lon": 105.8399588,
+  "tags": {
+    "name": "Xưởng sửa chữa toa xe hàng Giáp Bát",
+    "operator": "Tổng công ty Đường sắt Việt Nam",
+    "railway": "yard"
+  }
+},
+{
+  "type": "node",
+  "id": 13887777102,
+  "lat": 20.9457736,
+  "lon": 105.8346866,
+  "tags": {
+    "name": "Công ty cp phân lân Văn Điển",
+    "railway": "yard"
+  }
+},
+{
+  "type": "node",
+  "id": 14041478565,
+  "lat": 16.2220302,
+  "lon": 108.0813550,
+  "tags": {
+    "name": "Lăng Cô",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14335889515,
+  "lat": 18.6877821,
+  "lon": 105.6644091,
+  "tags": {
+    "name": "Vinh",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 14366413381,
+  "lat": 21.0252579,
+  "lon": 105.8407528,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "addr:subdistrict": "Phường Văn Miếu - Quốc Tử Giám",
+    "air_conditioning": "yes",
+    "name": "Ga Hà Nội",
+    "name:en": "Ha Noi Station",
+    "name:vi-Hani": "Ga Hà Nội",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14369647439,
+  "lat": 20.9698734,
+  "lon": 105.8409130,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "addr:subdistrict": "Phường Hoàng Liệt",
+    "air_conditioning": "yes",
+    "name": "Giải Phóng",
+    "name:en": "Giai Phong",
+    "name:vi-Hani": "Giải Phóng",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14369647440,
+  "lat": 20.9821957,
+  "lon": 105.8406819,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "addr:subdistrict": "Phường Định Công",
+    "air_conditioning": "yes",
+    "construction:railway": "station",
+    "construction:station": "subway",
+    "construction:subway": "yes",
+    "name": "Giáp Bát",
+    "name:en": "Giap Bat",
+    "name:th": "ซ้าปบ๊าด",
+    "name:vi-Hani": "Giáp Bát",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 14369647491,
+  "lat": 20.8569003,
+  "lon": 105.8624618,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "air_conditioning": "yes",
+    "name": "Thượng Phúc",
+    "name:en": "Thuong Phuc",
+    "name:vi-Hani": "Thượng Phúc",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14369647492,
+  "lat": 20.8766277,
+  "lon": 105.8620256,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "air_conditioning": "yes",
+    "name": "Thường Tín",
+    "name:en": "Thuong Tin",
+    "name:vi-Hani": "Thường Tín",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14369647493,
+  "lat": 20.8873626,
+  "lon": 105.8576127,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "air_conditioning": "yes",
+    "name": "Quốc lộ 1A",
+    "name:en": "National Highway 1A",
+    "name:vi-Hani": "Quốc lộ 1A",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14369647494,
+  "lat": 20.9161159,
+  "lon": 105.8425627,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "air_conditioning": "yes",
+    "name": "Ngọc Hồi",
+    "name:en": "Ngoc Hoi",
+    "name:vi-Hani": "Ngọc Hồi",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14369647495,
+  "lat": 20.9348748,
+  "lon": 105.8420794,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "air_conditioning": "yes",
+    "name": "Thanh Trì",
+    "name:en": "Thanh Tri",
+    "name:vi-Hani": "Thanh Trì",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14369647496,
+  "lat": 20.9523472,
+  "lon": 105.8436251,
+  "tags": {
+    "addr:city": "Thành phố Hà Nội",
+    "addr:province": "Ha Noi",
+    "air_conditioning": "yes",
+    "name": "Hoàng Liệt",
+    "name:en": "Hoang Liet",
+    "name:vi-Hani": "Hoàng Liệt",
+    "network": "Hanoi Metro",
+    "note": "Vui lòng không xoá, mốc xác định nhà ga và hướng tuyến",
+    "operator": "Công ty TNHH MTV Đường sắt Hà Nội",
+    "public_transport": "station",
+    "railway": "station",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 14456843510,
+  "lat": 13.3370025,
+  "lon": 109.1574177,
+  "tags": {
+    "name": "Xuân Sơn Nam",
+    "note": "Ga này không đón trả hành khách nên không để tag public_transport=station ở đây",
+    "railway": "station"
+  }
+},
+{
+  "type": "way",
+  "id": 321497879,
+  "center": {
+    "lat": 10.9642982,
+    "lon": 107.4029265
+  },
+  "nodes": [
+    14113976003,
+    14113975997,
+    3282482803,
+    3282482805,
+    14113975996,
+    14113976002,
+    14113976000,
+    14113976001,
+    3282482801,
+    14113975994,
+    14113975993,
+    14113975992,
+    14113975995,
+    3282482799,
+    14113975999,
+    14113975998,
+    14113976003
+  ],
+  "tags": {
+    "building": "train_station",
+    "name": "Gia Ray",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1208458877,
+  "center": {
+    "lat": 10.9593797,
+    "lon": 106.9057627
+  },
+  "nodes": [
+    11197449752,
+    11197449753,
+    11197449754,
+    11197449755,
+    11197449752
+  ],
+  "tags": {
+    "landuse": "railway",
+    "name": "Hố Nai",
+    "name:th": "โฮนาย",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1210749199,
+  "center": {
+    "lat": 10.9079403,
+    "lon": 106.7694788
+  },
+  "nodes": [
+    11217722621,
+    11217722625,
+    11217722626,
+    11217722620,
+    11217722619,
+    11217722622,
+    11217722621
+  ],
+  "tags": {
+    "building": "yes",
+    "name": "Dĩ An",
+    "name:th": "ดีอาน",
+    "public_transport": "station",
+    "railway": "station",
+    "wikidata": "Q5270017"
+  }
+},
+{
+  "type": "way",
+  "id": 1210759295,
+  "center": {
+    "lat": 10.9334943,
+    "lon": 107.2447604
+  },
+  "nodes": [
+    11217871303,
+    14113976012,
+    11217871284,
+    14113976008,
+    14113976007,
+    14113976005,
+    14113976004,
+    14113976006,
+    14113976009,
+    14113976011,
+    14113976010,
+    11217857335,
+    11217871303
+  ],
+  "tags": {
+    "building": "train_station",
+    "name": "Long Khánh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1210759300,
+  "center": {
+    "lat": 10.9311576,
+    "lon": 107.1378111
+  },
+  "nodes": [
+    11217871275,
+    11217871282,
+    11217871268,
+    11217871288,
+    11217871275
+  ],
+  "tags": {
+    "building": "yes",
+    "name": "Dầu Giây",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1210759301,
+  "center": {
+    "lat": 10.9338678,
+    "lon": 107.0628392
+  },
+  "nodes": [
+    11217871244,
+    11217871271,
+    11217871262,
+    11217871265,
+    11217871244
+  ],
+  "tags": {
+    "building": "yes",
+    "name": "Trung Hoà",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1210759302,
+  "center": {
+    "lat": 10.9675180,
+    "lon": 107.4880826
+  },
+  "nodes": [
+    11217871310,
+    11217871320,
+    11217871276,
+    11217857334,
+    11217871250,
+    11217871310
+  ],
+  "tags": {
+    "building": "yes",
+    "name": "Trản Táo",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1210759304,
+  "center": {
+    "lat": 10.9447173,
+    "lon": 106.9941368
+  },
+  "nodes": [
+    11217871298,
+    11217871273,
+    11217871242,
+    11217871252,
+    11217871298
+  ],
+  "tags": {
+    "building": "yes",
+    "name": "Trảng Bom",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1210759305,
+  "center": {
+    "lat": 10.9523133,
+    "lon": 107.3253381
+  },
+  "nodes": [
+    11217871287,
+    11217871256,
+    11217871308,
+    11217871257,
+    11217871287
+  ],
+  "tags": {
+    "building": "yes",
+    "name": "Bảo Chánh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1210761572,
+  "center": {
+    "lat": 10.9853040,
+    "lon": 107.5406909
+  },
+  "nodes": [
+    11217835692,
+    14113975991,
+    14113975989,
+    14113975988,
+    14113975990,
+    11217835690,
+    11217835691,
+    11217835689,
+    11217835687,
+    11217835688,
+    11217835692
+  ],
+  "tags": {
+    "building": "yes",
+    "name": "Gia Huynh",
+    "public_transport": "station",
+    "railway": "station",
+    "train": "yes"
+  }
+}
+
+  ]
+}

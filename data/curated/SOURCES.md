@@ -64,6 +64,16 @@
 
 - Over 15 % but within 1.5 km: Hà Nội – Giáp Bát (path 5.1 km, timetable 4 km) on BN, and Long Biên – Gia Lâm (path 3.5 km, timetable 3 km) on HP, DD and TN.
 
+## Stations of the main line
+
+- File: `main-line-places.json`, `{ nameVi, km }` for stations and halts from Hà Nội to Sài Gòn, also those where no passenger train stops, built by `pnpm data:places`. Only the news agent is meant to use it: not the app, the timetable or the database.
+- Source: OpenStreetMap via the Overpass API, captured 2026-12-24: `data/raw/osm/overpass-stations-main-line.json`. Licence: ODbL 1.0. Attribution: "© OpenStreetMap contributors".
+- Kept: `railway=station` and `halt` with a name, within 1 km of the BN track of `line-tracks.json`. Left out: urban rail (Hanoi Metro), and `yard` and `site`, which are depots and works here.
+- km: the point is projected on the track, whose km is interpolated; 1 decimal. The 42 stations of `lines.json` keep their own km and name. Their projected km differs by 0.33 at most (median 0.02). That is not an independent check, since the track was calibrated on those stations.
+- The track comes into Đà Nẵng and goes out on the same spur. A place on it gets the km of the way in: Thanh Khê is 788.1, not 793.8.
+- Names: without "Ga "; a tone on "oa", "oe", "uy" at the end of a syllable is written as in "Hòa", except in the 42 stored names ("Thanh Hoá").
+- Kà Rôm is at two places (km 1382.1 and 1389.7). Both are kept, as mapped.
+
 ## Spot-check (pending, by the user)
 
 Compare against https://giotaugiave.dsvn.vn/ and tick when verified.
