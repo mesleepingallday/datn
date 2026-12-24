@@ -11,6 +11,8 @@ export type Alert = {
   serviceDate: string;
   /** A boarding reminder: it stands beside the run's latest notice. */
   reminder?: true;
+  /** Not for the phone's tray, which most likely had it already. */
+  bannerOnly?: true;
 };
 
 export type AlertOpts = {

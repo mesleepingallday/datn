@@ -28,7 +28,7 @@ export function openNotificationSettings(): void {}
 export const reminderAlarms: Pick<ReminderAlarms, 'set' | 'cancel' | 'claim'> = {
   set: async () => {},
   cancel: async () => {},
-  claim: async () => true,
+  claim: async () => 'everywhere',
 };
 
 /** Mount once inside the root stack: posts alerts, clears them on epoch change, opens tapped runs. */

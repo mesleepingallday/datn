@@ -78,6 +78,7 @@ export const reminderAlarms = createReminderAlarms({
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL_ID },
     }),
   cancel: (tag) => Notifications.cancelScheduledNotificationAsync(tag),
+  pending: async () => (await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier),
   inTray: async () => (await Notifications.getPresentedNotificationsAsync()).map((n) => n.request.identifier),
 });
 
@@ -90,6 +91,7 @@ export function useSystemNotifications(inApp: boolean): void {
 
   useFollowedAlerts(
     (alert) => {
+      if (alert.bannerOnly) return;
       // One notice and one reminder per run: the tag as identifier replaces the previous one in place.
       Notifications.scheduleNotificationAsync({
         identifier: alertTag(alert),

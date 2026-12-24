@@ -31,12 +31,23 @@ function fakePhone() {
       if (state.broken) throw new Error('refused');
       alarms.delete(tag);
     },
+    async pending() {
+      if (state.broken) throw new Error('refused');
+      return [...alarms.keys()];
+    },
     async inTray() {
       if (state.broken) throw new Error('refused');
       return tray;
     },
   };
-  return { ...createReminderAlarms(phone), phone: state };
+  /** The alarm goes off. */
+  const ring = () => {
+    alarms.delete(TAG);
+    tray.push(TAG);
+  };
+  /** The app is closed and started again. */
+  const reopen = () => createReminderAlarms(phone);
+  return { ...reopen(), reopen, ring, phone: state };
 }
 
 describe('the reminder alarm', () => {
@@ -86,44 +97,70 @@ describe('the reminder alarm', () => {
   });
 });
 
-describe('claiming a due reminder for the app', () => {
-  it('takes back an alarm the phone has not shown', async () => {
+describe('where the app still has to show a due reminder', () => {
+  const now = () => Date.now();
+  const yesterday = () => Date.now() - 86_400_000;
+
+  it('is everywhere while the phone has not shown it: the app takes the alarm back', async () => {
     const a = fakePhone();
     await a.set(reminder(), DUE, new Date(DUE));
-    expect(await a.claim(TAG)).toBe(true);
+    expect(await a.claim(TAG, now())).toBe('everywhere');
     expect(a.phone.alarms.size).toBe(0);
   });
 
-  it('leaves alone one that is in the tray, or was opened from there', async () => {
+  it('is the same after a restart, when Android is late with the alarm', async () => {
     const a = fakePhone();
-    a.phone.tray.push(TAG);
-    expect(await a.claim(TAG)).toBe(false);
+    await a.set(reminder(), DUE, new Date(DUE));
+    expect(await a.reopen().claim(TAG, yesterday())).toBe('everywhere');
+    expect(a.phone.alarms.size).toBe(0);
+  });
+
+  it('is nowhere when the passenger has it in the tray, or opened it from there', async () => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.ring();
+    const again = a.reopen();
+    expect(await again.claim(TAG, yesterday())).toBe('nowhere');
     a.phone.tray.pop();
-    a.noteOpened(TAG);
-    expect(await a.claim(TAG)).toBe(false);
+    again.noteOpened(TAG);
+    expect(await again.claim(TAG, yesterday())).toBe('nowhere');
   });
 
-  it('reminds when the phone was off, or never had the alarm', async () => {
-    expect(await fakePhone().claim(TAG)).toBe(true);
+  it('is only the banner once it went off and is gone: swiped away, or the phone was off', async () => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.ring();
+    a.phone.tray.pop();
+    expect(await a.claim(TAG, now())).toBe('banner');
+    expect(await a.reopen().claim(TAG, yesterday())).toBe('banner');
   });
 
-  it('reminds again in a new demo scenario, also after the last one was opened', async () => {
+  it('is everywhere when the phone never had it: followed late, or alerts were off', async () => {
+    const late = fakePhone();
+    expect(await late.claim(TAG, now())).toBe('everywhere');
+    const off = fakePhone();
+    await off.set(reminder(), DUE, new Date(DUE));
+    await off.cancel(TAG);
+    expect(await off.claim(TAG, yesterday())).toBe('everywhere');
+  });
+
+  it('is everywhere in a new demo scenario, also after the last one was opened', async () => {
     const a = fakePhone();
     a.noteOpened(TAG);
     a.forgetOpened();
-    expect(await a.claim(TAG)).toBe(true);
+    expect(await a.claim(TAG, now())).toBe('everywhere');
   });
 
-  it('reminds in the app when the phone does not answer', async () => {
+  it('is everywhere when the phone does not answer', async () => {
     const a = fakePhone();
     a.phone.broken = true;
-    expect(await a.claim(TAG)).toBe(true);
+    expect(await a.claim(TAG, now())).toBe('everywhere');
   });
 
   it('lets the same alarm be set again afterwards', async () => {
     const a = fakePhone();
     await a.set(reminder(), DUE, new Date(DUE));
-    await a.claim(TAG);
+    await a.claim(TAG, now());
     await a.set(reminder(), DUE, new Date(DUE));
     expect(a.phone.alarms.size).toBe(1);
   });
@@ -136,7 +173,7 @@ describe('a notification that comes while the app is open', () => {
     expect(shownWhileOpen(null)).toEqual(quiet);
   });
 
-  it('is shown and heard when it is an alarm: the app has not reminded, for example without a connection', () => {
+  it('is shown and heard when it is an alarm: the app has not reminded, for example when started without a connection', () => {
     const loud = { shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false };
     expect(shownWhileOpen({ type: 'date', repeats: false, value: 1, channelId: 'train-updates' })).toEqual(loud);
   });

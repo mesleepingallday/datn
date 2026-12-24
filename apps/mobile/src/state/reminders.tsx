@@ -77,8 +77,8 @@ function BoardingReminder({ follow, epoch }: { follow: Follow; epoch: string }) 
     if (r.state === 'due') {
       // Marked first, so that looking again cannot remind twice.
       markReminded(follow.trainCode, follow.serviceDate, epoch);
-      void reminderAlarms.claim(tag).then((ours) => {
-        if (ours) sendReminder(r.alert);
+      void reminderAlarms.claim(tag, Date.parse(follow.addedAt)).then((showIn) => {
+        if (showIn !== 'nowhere') sendReminder(showIn === 'banner' ? { ...r.alert, bannerOnly: true } : r.alert);
       });
       return;
     }
