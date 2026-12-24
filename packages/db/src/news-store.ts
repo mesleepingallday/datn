@@ -11,7 +11,9 @@ export type NewsItem = typeof newsItems.$inferSelect;
 /** What an article says about an incident, as the checks accepted it. */
 export type NewsDraft = Pick<Incident, 'kind' | 'km' | 'kmEnd' | 'placeVi' | 'placeEn'> & {
   stage: IncidentStage;
-  /** The Vietnam day on which trains passed again, when the article names it. */
+  /** The section is only the way to the next stations around the one that the article names. */
+  oneStation?: true;
+  /** The Vietnam day on which trains passed again, by the text of the article; null when that is not known. */
   reopenedOn: LocalDate | null;
 };
 
@@ -39,6 +41,8 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** Reports at most this far apart are about one incident. */
 const MERGE_M = 5_000;
+/** Two km markers at most this far apart are one place. */
+const SAME_KM_M = 1_000;
 /** Once an incident has been reopened or normal this long, news of an earlier stage is a new incident. */
 const OVER_MS = 6 * HOUR;
 
@@ -121,21 +125,44 @@ function gapM(a: Section, b: Section): number {
   return Math.max(0, a.kmM - (b.kmEndM ?? b.kmM), b.kmM - (a.kmEndM ?? a.kmM));
 }
 
-/** Whether `a` covers `b`, give or take `MERGE_M` at each end. */
-const covers = (a: Section, b: Section): boolean => a.kmM - MERGE_M <= b.kmM && (b.kmEndM ?? b.kmM) <= (a.kmEndM ?? a.kmM) + MERGE_M;
-
 const rank = (stage: IncidentStage): number => INCIDENT_STAGES.indexOf(stage);
 const isOpen = (stage: IncidentStage): boolean => rank(stage) >= rank('reopened');
 
 /** The model may take one of these for another, and one of the rest (a derailment, a collision) for another. */
 const BY_NATURE: ReadonlySet<IncidentKind> = new Set(['heavy_rain', 'flooding', 'landslide', 'fallen_tree']);
 
+const isSameGroup = (a: IncidentKind, b: IncidentKind): boolean => BY_NATURE.has(a) === BY_NATURE.has(b);
+
+/** What one article says is wrong, and where. `isSpot`: at one km or around one station, not on a longer section. */
+type Report = { kind: IncidentKind; section: Section; isSpot: boolean };
+
+const reportOf = ({ kind, km, kmEnd, oneStation }: Pick<NewsDraft, 'kind' | 'km' | 'kmEnd' | 'oneStation'>): Report => ({
+  kind,
+  section: { kmM: toM(km), kmEndM: kmEnd === null ? null : toM(kmEnd) },
+  isSpot: kmEnd === null || oneStation === true,
+});
+
+/** The report in the `extraction` of an article; null when it cannot be read. */
+function storedReport(extraction: unknown): Report | null {
+  const draft = (extraction as { draft?: Partial<NewsDraft> | null } | null)?.draft;
+  if (!draft?.kind || typeof draft.km !== 'number' || (draft.kmEnd !== null && typeof draft.kmEnd !== 'number')) return null;
+  return reportOf({ ...draft, kind: draft.kind, km: draft.km, kmEnd: draft.kmEnd });
+}
+
+/** Whether what was reported is over when `opening` is: the same group of kinds, and in its place. */
+function endsWith(report: Report | null, opening: Report): boolean {
+  if (!report || !isSameGroup(report.kind, opening.kind)) return false;
+  if (report.isSpot) return gapM(report.section, opening.section) <= MERGE_M;
+  const [a, b] = [opening.section, report.section];
+  return !opening.isSpot && a.kmM - MERGE_M <= b.kmM && b.kmEndM! <= a.kmEndM! + MERGE_M;
+}
+
 type Match = {
   id: string;
   kind: IncidentKind;
   section: Section;
-  /** Closed between two stations or over a range of km, not at one point or around one station. */
-  isLong: boolean;
+  /** The incident as it is stored, and as each of its articles tells it. */
+  reports: (Report | null)[];
   gap: number;
   announcedAt: Date;
   stage: IncidentStage;
@@ -144,12 +171,6 @@ type Match = {
   /** When the newest other article attached to it was published. Those with only a date do not count. */
   latestArticleAt: Date | null;
 };
-
-/** Whether the draft of an article (its `extraction`) says that `section` is the one around a single station. */
-function isAroundStation(extraction: unknown, section: Section): boolean {
-  const draft = (extraction as { draft?: { km: number; kmEnd: number | null; oneStation?: true } } | null)?.draft;
-  return draft?.oneStation === true && draft.kmEnd !== null && toM(draft.km) === section.kmM && toM(draft.kmEnd) === section.kmEndM;
-}
 
 /** The news incidents at the place of `section` that have not expired: those not back to normal first, then nearest, then newest. */
 async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date): Promise<Match[]> {
@@ -161,8 +182,16 @@ async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date
   const matches: Match[] = [];
   for (const { id, kind, kmM, kmEndM, announcedAt } of near) {
     const place: Section = { kmM, kmEndM };
-    const attached = await tx.select({ extraction: newsItems.extraction }).from(newsItems).where(eq(newsItems.incidentId, id));
-    const updates = await tx.select().from(incidentUpdates).where(eq(incidentUpdates.incidentId, id)).orderBy(asc(incidentUpdates.at));
+    const updates = await tx
+      .select({ stage: incidentUpdates.stage, at: incidentUpdates.at, extraction: newsItems.extraction })
+      .from(incidentUpdates)
+      .leftJoin(newsItems, eq(newsItems.id, incidentUpdates.newsItemId))
+      .where(eq(incidentUpdates.incidentId, id))
+      .orderBy(asc(incidentUpdates.at));
+    const reports = updates.map((u) => storedReport(u.extraction));
+    // The article that created the incident knows whether its section is that around one station.
+    const first = reports[0];
+    const isSpot = kmEndM === null || (first?.isSpot === true && first.section.kmM === kmM && first.section.kmEndM === kmEndM);
     const articles = await tx
       .select({ publishedAt: newsItems.publishedAt })
       .from(newsItems)
@@ -175,7 +204,7 @@ async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date
       id,
       kind,
       section: place,
-      isLong: kmEndM !== null && !attached.some((a) => isAroundStation(a.extraction, place)),
+      reports: [{ kind, section: place, isSpot }, ...reports],
       gap: gapM(place, section),
       announcedAt,
       stage,
@@ -185,6 +214,26 @@ async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date
   }
   const isNormal = (m: Match) => Number(m.stage === 'normal');
   return matches.sort((a, b) => isNormal(a) - isNormal(b) || a.gap - b.gap || b.announcedAt.getTime() - a.announcedAt.getTime());
+}
+
+/**
+ * The incident of `reach` that takes the news of a line open again. A wrong
+ * "open again" does the most harm, so a closed one only when it is alone there,
+ * or alone at the very km of the news; when all that was reported of it is over;
+ * and when it was not announced after `reopenedOn`. Else the nearest that is
+ * already open.
+ */
+function reopenedOne(reach: Match[], opening: Report, reopenedOn: LocalDate | null, dateOnly: boolean): Match | undefined {
+  const isAtKm = (m: Match) => opening.section.kmEndM === null && m.section.kmEndM === null && m.gap <= SAME_KM_M;
+  const [meant, ...others] = reach.length === 1 ? reach : reach.filter(isAtKm);
+  if (meant && others.length === 0 && !isOpen(meant.stage) && reopenedOn !== null) {
+    const announcedOn = vnToday(meant.announcedAt);
+    // Without a time of day, the news may be from before an announcement of the same day.
+    const isSince = dateOnly ? reopenedOn > announcedOn : reopenedOn >= announcedOn;
+    if (isSince && meant.reports.every((report) => endsWith(report, opening))) return meant;
+  }
+  const [nearest] = reach.filter((m) => isOpen(m.stage)).sort((a, b) => a.gap - b.gap);
+  return nearest && isSameGroup(nearest.kind, opening.kind) ? nearest : undefined;
 }
 
 /** The incident whose retraction forbids publishing this article, if any. */
@@ -220,9 +269,8 @@ async function newDelays(tx: Tx, runs: readonly NewsDelay[]): Promise<NewsDelay[
 
 /**
  * Publishes what a stored article says: a new incident, or an update of the
- * one already reported at that place. A reopening opens only the one incident
- * that it can be about: of its kind, in its place, and not announced on a later
- * day. Its texts come from fixed templates, the source's name and the article's
+ * one already reported at that place (`reopenedOne` for a line open again).
+ * Its texts come from fixed templates, the source's name and the article's
  * title. Everything is dated `now`, when the system learned it. Writes all or
  * nothing; when it ignores the article it writes nothing.
  */
@@ -231,7 +279,8 @@ export async function publishNews(
   input: { newsItemId: string; draft: NewsDraft; runs: readonly NewsDelay[]; publishedAt: Date; now: Date },
 ): Promise<PublishResult> {
   const { newsItemId, draft, publishedAt, now } = input;
-  const section: Section = { kmM: toM(draft.km), kmEndM: draft.kmEnd === null ? null : toM(draft.kmEnd) };
+  const report = reportOf(draft);
+  const { section } = report;
   const ignored = (why: IgnoredWhy, incidentId: string | null): PublishResult => ({ action: 'ignored', incidentId, why });
 
   return db.transaction(async (tx): Promise<PublishResult> => {
@@ -249,33 +298,16 @@ export async function publishNews(
     /** Finished, so that this article must be about something new. */
     const isOver = (m: Match) =>
       isEarlier(m) && isOpen(m.stage) && now.getTime() - m.stageAt.getTime() > OVER_MS;
-    /** Trains passed again on this day at the latest. */
-    const reopenedOn = draft.reopenedOn ?? vnToday(publishedAt);
-    /** Whether the reopening told may be that of this closed line. */
-    const mayOpen = (m: Match): boolean => {
-      const announcedOn = vnToday(m.announcedAt);
-      // The checks accept no time of day from an article with only a date, so on the same day it may be the older news.
-      const isSince = article.dateOnly ? reopenedOn > announcedOn : reopenedOn >= announcedOn;
-      return isSince && BY_NATURE.has(draft.kind) === BY_NATURE.has(m.kind) && (!m.isLong || covers(section, m.section));
-    };
-    let matches = await matchesAt(tx, section, newsItemId, now);
-    if (isOpen(draft.stage)) {
-      // A wrong "open again" does the most harm: only one line may be meant, else none is opened.
-      const closed = matches.filter((m) => !isOpen(m.stage));
-      // A late report of a line opened in the last hours fits a closed one beside it too. A long section is told apart by its length.
-      const isJustOpened = (m: Match) => isOpen(m.stage) && now.getTime() - m.stageAt.getTime() <= OVER_MS && mayOpen(m);
-      const meant = closed.filter((m) => mayOpen(m) && (m.isLong || !matches.some(isJustOpened)));
-      matches = meant.length === 1 ? meant : matches.filter((m) => isOpen(m.stage));
-      if (closed.length > 0 && matches.length === 0) return ignored('other_event', closed[0]!.id);
-    }
-    const match = matches.find((m) => !isOver(m));
+    const matches = await matchesAt(tx, section, newsItemId, now);
+    const match = isOpen(draft.stage) ? reopenedOne(matches, report, draft.reopenedOn, article.dateOnly) : matches.find((m) => !isOver(m));
+    if (!match && isOpen(draft.stage) && matches.length > 0) return ignored('other_event', matches[0]!.id);
 
     const isOlder = (m: Match) => !article.dateOnly && m.latestArticleAt !== null && publishedAt < m.latestArticleAt;
     const older = (match ? [match] : matches).find(isOlder);
     if (older) return ignored('older', older.id);
     if (match && isEarlier(match)) return ignored('earlier_stage', match.id);
     if (!match && retracted.near) return ignored('retracted', retracted.near);
-    if (!match && isOpen(draft.stage)) return ignored('already_over', matches[0]?.id ?? null);
+    if (!match && isOpen(draft.stage)) return ignored('already_over', null);
 
     const incidentId = match?.id ?? `news-${randomUUID().slice(0, 8)}`;
     const updateId = `news-${newsItemId}-${hash8(incidentId, draft.stage, article.title)}`;
