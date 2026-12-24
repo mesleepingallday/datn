@@ -49,14 +49,21 @@ export async function request<T>(path: string, { method = 'GET', body }: Init = 
 /** The admin API: `path` comes after `/admin/api`, as in `api('/overview')`. */
 export const api = <T>(path: string, init?: Init): Promise<T> => request<T>(`/admin/api${path}`, init);
 
+const NO_SERVER = 'Không kết nối được máy chủ. Kiểm tra xem máy chủ có đang chạy không (pnpm dev), rồi thử lại.';
+
 const TEXTS: Record<string, string> = {
-  NETWORK: 'Không kết nối được máy chủ. Kiểm tra xem máy chủ có đang chạy không (pnpm dev), rồi thử lại.',
+  NETWORK: NO_SERVER,
+  // From the proxy of `pnpm admin` when the API is stopped.
+  HTTP_502: NO_SERVER,
+  HTTP_504: NO_SERVER,
   NOT_FOUND: 'Máy chủ không mở trang quản trị. Kiểm tra ADMIN_EMAILS trong apps/api/.env, rồi khởi động lại máy chủ.',
   ADMIN_ORIGIN: 'Máy chủ từ chối yêu cầu từ địa chỉ này. Hãy mở trang quản trị bằng địa chỉ của chính máy chủ.',
   INVALID_ORIGIN: 'Máy chủ từ chối yêu cầu từ địa chỉ này. Hãy mở trang quản trị bằng địa chỉ của chính máy chủ.',
   AUTH_NOT_CONFIGURED: 'Máy chủ chưa bật tài khoản. Dòng “Accounts” máy chủ in ra khi khởi động nói rõ lý do.',
   UNAUTHENTICATED: 'Phiên đăng nhập không còn hiệu lực. Hãy đăng nhập lại.',
   ADMIN_ONLY: 'Tài khoản này không có quyền quản trị.',
+  INVALID_BODY: 'Máy chủ không hiểu yêu cầu của trang này. Hãy tải lại trang rồi thử lại; nếu vẫn lỗi, chạy pnpm admin:build.',
+  INVALID_QUERY: 'Máy chủ không hiểu yêu cầu của trang này. Hãy tải lại trang rồi thử lại; nếu vẫn lỗi, chạy pnpm admin:build.',
 
   INVALID_EMAIL: 'Email chưa đúng định dạng, ví dụ ten@example.com.',
   INVALID_EMAIL_OR_PASSWORD: 'Email hoặc mật khẩu không đúng.',

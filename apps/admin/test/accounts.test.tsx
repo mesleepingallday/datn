@@ -269,6 +269,7 @@ it('signs the operator out of the page when the session has ended', async () => 
   routes['GET /me'] = refusal(401, 'UNAUTHENTICATED');
   await user.click(screen.getByRole('button', { name: 'Khóa tài khoản' }));
   await screen.findByRole('heading', { name: 'Đăng nhập' });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Email')));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(params()).toEqual({ q: 'Lan' });
 });

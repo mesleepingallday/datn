@@ -69,17 +69,21 @@ export function useSessionActions() {
   const client = useQueryClient();
   /** What one operator has read is not for the next. */
   const forget = () => client.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION[0] });
+  /** Who was signed in a moment ago may still be on its way, and must not win. */
+  const dropLateAnswer = () => client.cancelQueries({ queryKey: SESSION });
   return {
     /** Throws `ApiFailure`. */
     async signIn(email: string, password: string): Promise<void> {
       await request('/api/auth/sign-in/email', { method: 'POST', body: { email, password } });
       forget();
+      await dropLateAnswer();
       const { kind } = await client.fetchQuery(sessionQuery(client));
       if (kind === 'signedOut') throw new ApiFailure(401, 'UNAUTHENTICATED'); // the browser kept no cookie
     },
     /** Throws `ApiFailure`. */
     async signOut(): Promise<void> {
       await request('/api/auth/sign-out', { method: 'POST' });
+      await dropLateAnswer();
       client.setQueryData(SESSION, SIGNED_OUT);
       forget();
     },

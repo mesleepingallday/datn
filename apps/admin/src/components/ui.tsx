@@ -46,35 +46,37 @@ type FieldProps = {
   error?: string | undefined;
   /** For the whole field; the other props go to the control. */
   className?: string | undefined;
+  /** The id of more text to read out with the field. */
+  'aria-describedby'?: string | undefined;
 };
 
-function useField({ label, hint, error, className }: FieldProps) {
+function useField({ label, hint, error, className, 'aria-describedby': more }: FieldProps) {
   const id = useId();
   const note = error ?? hint;
   return {
     control: {
       id,
       'aria-invalid': error ? true : undefined,
-      'aria-describedby': note ? `${id}-note` : undefined,
+      'aria-describedby': [more, note && `${id}-note`].filter(Boolean).join(' ') || undefined,
       className: cx('min-h-10 w-full rounded-md border bg-surface px-3 py-1.5 text-lg placeholder:text-ink-3', error ? 'border-danger' : 'border-ink-3'),
     },
     around: (control: ReactNode) => (
       <div className={cx('flex flex-col gap-1.5', className)}>
         <label htmlFor={id} className="font-medium">{label}</label>
         {control}
-        {note && <div id={`${id}-note`} className={cx('text-sm', error ? 'text-danger' : 'text-ink-2')}>{note}</div>}
+        {note && <div id={`${id}-note`} role={error ? 'alert' : undefined} className={cx('text-sm', error ? 'text-danger' : 'text-ink-2')}>{note}</div>}
       </div>
     ),
   };
 }
 
-export function TextField({ label, hint, error, className, ...input }: Omit<ComponentProps<'input'>, 'id'> & FieldProps) {
-  const { control, around } = useField({ label, hint, error, className });
+export function TextField({ label, hint, error, className, 'aria-describedby': more, ...input }: Omit<ComponentProps<'input'>, 'id'> & FieldProps) {
+  const { control, around } = useField({ label, hint, error, className, 'aria-describedby': more });
   return around(<input {...input} {...control} />);
 }
 
-export function TextArea({ label, hint, error, className, ...textarea }: Omit<ComponentProps<'textarea'>, 'id'> & FieldProps) {
-  const { control, around } = useField({ label, hint, error, className });
+export function TextArea({ label, hint, error, className, 'aria-describedby': more, ...textarea }: Omit<ComponentProps<'textarea'>, 'id'> & FieldProps) {
+  const { control, around } = useField({ label, hint, error, className, 'aria-describedby': more });
   return around(<textarea {...textarea} {...control} />);
 }
 
@@ -134,7 +136,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
 }
 
 /** The page's `<h1>`, and the title of the browser tab. */
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, description, descriptionId, actions }: { title: string; description?: ReactNode; descriptionId?: string; actions?: ReactNode }) {
   useEffect(() => {
     document.title = `${title} - Quản trị`;
   }, [title]);
@@ -142,7 +144,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
     <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 className="text-2xl font-semibold">{title}</h1>
-        {description && <p className="mt-1 max-w-[70ch] text-ink-2">{description}</p>}
+        {description && <p id={descriptionId} className="mt-1 max-w-[70ch] text-ink-2">{description}</p>}
       </div>
       {actions}
     </header>

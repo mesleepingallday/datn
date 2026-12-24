@@ -59,6 +59,12 @@ describe('errorText', () => {
     expect(errorText(new ApiFailure(409, 'ALREADY_BANNED', 'raw'))).toBe('Tài khoản này đã bị khóa từ trước.');
     expect(errorText(new ApiFailure(0, 'NETWORK'))).toMatch(/^Không kết nối được máy chủ/);
   });
+  it('takes a gateway error for no answer: the proxy of Vite gives one when the API is stopped', () => {
+    for (const status of [502, 504]) expect(errorText(new ApiFailure(status, `HTTP_${status}`))).toBe(errorText(new ApiFailure(0, 'NETWORK')));
+  });
+  it('explains a request that the server does not understand', () => {
+    for (const code of ['INVALID_BODY', 'INVALID_QUERY']) expect(errorText(new ApiFailure(400, code))).toMatch(/^Máy chủ không hiểu yêu cầu/);
+  });
   it('goes by the status for an unknown code', () => {
     expect(errorText(new ApiFailure(429, 'HTTP_429'))).toMatch(/quá nhiều lần/);
     expect(errorText(new ApiFailure(500, 'INTERNAL', 'raw secret'))).toMatch(/^Máy chủ gặp lỗi/);

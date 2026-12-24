@@ -26,7 +26,7 @@ const ME: Answer = { body: { name: 'Hải', email: 'op@example.com' } };
 const NO_SESSION: Answer = { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'raw' } } };
 const NOT_ADMIN: Answer = { status: 403, body: { error: { code: 'ADMIN_ONLY', message: 'raw' } } };
 
-let answers: Record<string, Answer | null>;
+let answers: Record<string, Answer | null | Promise<Answer>>;
 let requests: { path: string; init: RequestInit | undefined }[];
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ beforeEach(() => {
   };
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     requests.push({ path, init });
-    const found = answers[path];
+    const found = await answers[path];
     if (!found) throw new TypeError('Failed to fetch');
     return new Response(JSON.stringify(found.body), { status: found.status ?? 200 });
   }));
@@ -93,6 +93,7 @@ describe('the session', () => {
     await fillIn(user);
     await screen.findByText('Trang thử');
     expect(window.location.pathname + window.location.search).toBe('/admin/accounts?q=lan&page=2');
+    expect(document.activeElement).toBe(screen.getByRole('main')); // the form that had the focus is gone
     const signIn = requests.find((r) => r.path === '/api/auth/sign-in/email')!;
     expect(signIn.init?.method).toBe('POST');
     expect(JSON.parse(String(signIn.init?.body))).toEqual({ email: 'op@example.com', password: 'mat khau' });
@@ -104,7 +105,9 @@ describe('the session', () => {
     answers['/admin/api/me'] = answers['/admin/api/probe'] = answers['/admin/api/act'] = NO_SESSION;
     await user.click(screen.getByRole('button', { name: button }));
     await form();
-    expect(screen.getByText(/hết hạn/)).toBeTruthy();
+    const email = screen.getByLabelText('Email');
+    expect(document.activeElement).toBe(email);
+    expect(document.getElementById(email.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(/hết hạn/); // read out with the field
     expect(screen.queryByText('Danh sách')).toBeNull();
 
     answers['/admin/api/me'] = ME;
@@ -122,10 +125,21 @@ describe('the session', () => {
     const user = open('/admin/accounts');
     await screen.findByRole('heading', { name: 'Tài khoản này không có quyền quản trị' });
     expect(screen.queryByRole('navigation')).toBeNull();
+    expect(document.activeElement).toBe(document.body); // nothing had the focus: it is not taken
     await user.click(screen.getByRole('button', { name: 'Đăng xuất' }));
     await form();
     expect(screen.queryByText(/hết hạn/)).toBeNull();
     expect(requests.some((r) => r.path === '/api/auth/sign-out' && r.init?.method === 'POST')).toBe(true);
+  });
+
+  it('moves the focus to the page when an account that is not an operator signs in', async () => {
+    answers['/admin/api/me'] = NO_SESSION;
+    const user = open('/admin/accounts');
+    await form();
+    answers['/admin/api/me'] = NOT_ADMIN;
+    await fillIn(user);
+    await screen.findByRole('heading', { name: 'Tài khoản này không có quyền quản trị' });
+    expect(document.activeElement).toBe(screen.getByRole('main'));
   });
 
   it('notices in the middle that the account is no longer an operator', async () => {
@@ -156,6 +170,36 @@ describe('the session', () => {
     }
     await act(async () => {}); // the failures arrive
     expect(screen.getByText('Danh sách')).toBeTruthy();
+  });
+
+  it('does not sign in again by an answer that was on its way while signing out', async () => {
+    const user = open('/admin/accounts');
+    await screen.findByText('Danh sách');
+    let late!: (answer: Answer) => void;
+    answers['/admin/api/me'] = new Promise<Answer>((resolve) => (late = resolve));
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(requests.filter((r) => r.path === '/admin/api/me').length).toBe(2));
+    await user.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+    await form();
+    late(ME);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
+  it('is not signed out by an answer that was on its way while signing in', async () => {
+    answers['/admin/api/me'] = NO_SESSION;
+    const user = open('/admin/accounts');
+    await form();
+    let late!: (answer: Answer) => void;
+    answers['/admin/api/me'] = new Promise<Answer>((resolve) => (late = resolve));
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(requests.filter((r) => r.path === '/admin/api/me').length).toBe(2));
+    answers['/admin/api/me'] = ME;
+    await fillIn(user);
+    late(NO_SESSION);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await screen.findByText('Trang thử');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('signs out, and says so when it cannot', async () => {
@@ -200,11 +244,23 @@ describe('the sign-in form', () => {
   it('asks for what is missing without a request', async () => {
     const user = open('/admin/');
     await form();
-    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     const email = screen.getByLabelText('Email');
+    const describedOnFocus: (string | null)[] = [];
+    email.addEventListener('focus', () => describedOnFocus.push(email.getAttribute('aria-describedby')));
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    expect(describedOnFocus.length).toBe(1);
+    expect(describedOnFocus[0]).toBeTruthy(); // the error was there before the focus
     expect(email.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(email.getAttribute('aria-describedby')!)?.textContent).toBe('Hãy nhập email.');
     expect(document.activeElement).toBe(email);
     expect(requests.map((r) => r.path)).toEqual(['/admin/api/me']);
+  });
+
+  it('reads out what is missing also when the focus was in the field already', async () => {
+    const user = open('/admin/');
+    await form();
+    expect(document.activeElement).toBe(screen.getByLabelText('Email'));
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain('Hãy nhập email.');
   });
 });
