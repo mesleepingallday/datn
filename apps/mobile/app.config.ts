@@ -31,6 +31,9 @@ const config: ExpoConfig = {
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
+    // The boarding reminder on time with the app closed: Android 13+, then Android 12. Google Play allows
+    // USE_EXACT_ALARM only for alarm and calendar apps (ADR-0003); drop it before publishing there.
+    permissions: ['android.permission.USE_EXACT_ALARM', 'android.permission.SCHEDULE_EXACT_ALARM'],
   },
   web: {
     output: 'single',

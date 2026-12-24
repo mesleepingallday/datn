@@ -3,6 +3,7 @@
  * `notifications.native.ts`, which has the same exports. The in-app LiveBanner works on both.
  */
 import type { TFunction } from 'i18next';
+import type { ReminderAlarms } from '../lib/reminder-alarm';
 
 export type NotifyPermission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 
@@ -22,6 +23,13 @@ export async function requestNotifyPermission(_t: TFunction): Promise<NotifyPerm
 export async function askOnFirstFollow(_t: TFunction): Promise<void> {}
 
 export function openNotificationSettings(): void {}
+
+/** No alarms on the web: an open page reminds by itself. */
+export const reminderAlarms: Pick<ReminderAlarms, 'set' | 'cancel' | 'claim'> = {
+  set: async () => {},
+  cancel: async () => {},
+  claim: async () => true,
+};
 
 /** Mount once inside the root stack: posts alerts, clears them on epoch change, opens tapped runs. */
 export function useSystemNotifications(_inApp: boolean): void {}

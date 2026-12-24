@@ -55,6 +55,8 @@ describe('reminderFor', () => {
   it('has nothing to say once the train has left', () => {
     expect(state('10:30')).toBe('left');
     expect(state('09:50', stops, 'VIN')).toBe('left');
+    // The run can be newer than the last clock reading: what it says about having passed counts.
+    expect(state('10:29', [stop('VIN', '03:28', { passed: true }), stop('HUE', '10:30', { passed: true }), stop('SGO', '23:10')])).toBe('left');
   });
 
   it('waits for a time when nobody knows when the train will leave', () => {

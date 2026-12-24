@@ -2,8 +2,10 @@ import type { TFunction } from 'i18next';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert as RNAlert, Linking, Platform } from 'react-native';
-import { alertData, alertFromData, alertHref } from '../lib/notify';
+import { alertData, alertFromData, alertHref, alertTag, type Alert } from '../lib/notify';
+import { createReminderAlarms } from '../lib/reminder-alarm';
 import { useFollowedAlerts } from './alerts';
 
 import { toNotifyPermission, type NotifyPermission } from '../lib/notify-permission';
@@ -67,20 +69,44 @@ export function openNotificationSettings(): void {
   Linking.openSettings().catch(() => {});
 }
 
+const contentOf = (alert: Alert) => ({ title: alert.title, body: alert.body, data: alertData(alert) });
+
+/**
+ * The boarding reminders this phone holds. Android 12+ may be up to an hour late with them, unless
+ * the app may set exact alarms (the permissions in app.config.ts).
+ */
+export const reminderAlarms = createReminderAlarms({
+  set: (alert, date) =>
+    Notifications.scheduleNotificationAsync({
+      identifier: alertTag(alert),
+      content: contentOf(alert),
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL_ID },
+    }),
+  cancel: (tag) => Notifications.cancelScheduledNotificationAsync(tag),
+  inTray: async () => (await Notifications.getPresentedNotificationsAsync()).map((n) => n.request.identifier),
+});
+
 /** Mount once inside the root stack: posts alerts, clears them on epoch change, opens tapped runs. */
 /** `inApp`: onboarded and signed in; a tapped run waits for it so the sign-in guard cannot drop it. */
 export function useSystemNotifications(inApp: boolean): void {
+  const { t } = useTranslation();
+  // An alarm goes off with the app closed, so its channel has to be there beforehand.
+  useEffect(() => void ensureChannel(t).catch(() => {}), [t]);
+
   useFollowedAlerts(
     (alert) => {
-      // One notification per run: the run key as identifier replaces the previous one in place.
+      // One notice and one reminder per run: the tag as identifier replaces the previous one in place.
       Notifications.scheduleNotificationAsync({
-        identifier: alert.runKey,
-        content: { title: alert.title, body: alert.body, data: alertData(alert) },
+        identifier: alertTag(alert),
+        content: contentOf(alert),
         trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
       }).catch(() => {});
     },
     // Every notification this app posts is a run alert, including ones from before a restart.
-    () => void Notifications.dismissAllNotificationsAsync().catch(() => {}),
+    () => {
+      reminderAlarms.forgetOpened();
+      Notifications.dismissAllNotificationsAsync().catch(() => {});
+    },
   );
 
   // A tap (also the one that cold-started the app) opens the run, once onboarded and signed in.
@@ -93,6 +119,7 @@ export function useSystemNotifications(inApp: boolean): void {
     const key = `${req.identifier}|${response.notification.date}`;
     if (handled.current === key) return;
     handled.current = key;
+    reminderAlarms.noteOpened(req.identifier);
     const target = alertFromData(req.content.data);
     if (!target) return;
     router.push(alertHref(target));
