@@ -40,7 +40,7 @@ describe('the list', () => {
     expect(phone).toContain('0912 345 678');
     expect(phone).not.toContain('chưa xác minh');
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
-      'Tài khoản', 'Cách đăng nhập', 'Phiên', 'Hoạt động gần nhất', 'Tạo lúc', 'Trạng thái', 'Thao tác',
+      'Tài khoản', 'Cách đăng nhập', 'Phiên', 'Hoạt động gần nhất (trễ tối đa 1 ngày)', 'Tạo lúc', 'Trạng thái', 'Thao tác',
     ]);
   });
 
@@ -49,6 +49,23 @@ describe('the list', () => {
     const admin = within(await row('Trần Thị Lan'));
     expect(admin.getByText('Quản trị')).toBeTruthy();
     expect(admin.queryByRole('button')).toBeNull();
+  });
+
+  it('offers a banned operator only to lift the ban', async () => {
+    const operator = account({ isAdmin: true, ban: { reason: 'Spam' } });
+    const { user, store } = show([operator], '/accounts', {
+      'POST /accounts/a1/unban': () => {
+        store.accounts = [{ ...operator, ban: null }];
+        return { body: store.accounts[0] };
+      },
+    });
+    await user.click(await menuButton('Trần Thị Lan'));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Mở khóa']);
+    expect(screen.queryByRole('separator')).toBeNull();
+    await user.click(screen.getByRole('menuitem'));
+    await screen.findByText('Đã mở khóa Trần Thị Lan.');
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Thao tác/ })).toBeNull());
+    expect(document.activeElement).toBe(searchBox()); // its button is gone
   });
 
   it('offers to lift a ban in place of banning', async () => {
@@ -138,6 +155,34 @@ describe('search and pages', () => {
     await screen.findByText('1 tài khoản khớp với “Anh”');
   });
 
+  it('has a pager that cannot be pressed while another page loads', async () => {
+    const { user, routes } = show(MANY);
+    await row('Anh');
+    const [previous, next] = [screen.getByRole('button', { name: 'Trang trước' }), screen.getByRole('button', { name: 'Trang sau' })];
+    const { reply, send } = held();
+    routes['GET /accounts'] = () => reply;
+    await user.click(next);
+    expect(params()).toEqual({ page: '2' });
+    expect([previous, next].map((b) => b.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+    await user.click(next);
+    expect(params()).toEqual({ page: '2' });
+    expect(document.activeElement).toBe(next);
+    await act(async () => send({ body: { accounts: MANY.slice(2, 4), total: 5, page: 2, pageSize: 2 } }));
+    await row('Lan 1');
+    expect([previous, next].map((b) => b.getAttribute('aria-disabled'))).toEqual([null, null]);
+  });
+
+  it('searches for one line of text, which is all the API takes', async () => {
+    const { user, requests } = show(MANY, '/accounts?q=%00Lan%091');
+    await row('Lan 1');
+    expect(searchBox().value).toBe('Lan 1');
+    await user.clear(searchBox());
+    await user.click(searchBox());
+    await user.paste('Lan\t2');
+    await row('Lan 2');
+    expect(requests.filter((r) => r.route === 'GET /accounts').map((r) => r.query.get('q'))).toEqual(['Lan 1', 'Lan 2']);
+  });
+
   it('says that nothing matches', async () => {
     show(MANY, '/accounts?q=Zoe&page=3');
     await screen.findByText('Không có tài khoản nào khớp với “Zoe”');
@@ -218,6 +263,15 @@ describe('banning', () => {
     await waitFor(() => expect(document.activeElement).toBe(button));
   });
 
+  it('sends a reason of several lines as one', async () => {
+    const { user, requests } = show([LAN], '/accounts', { 'POST /accounts/a1/ban': { body: LAN } });
+    await choose(user, LAN.name, 'Khóa…');
+    await user.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Gửi thư rác{Enter}{Enter}Đã nhắc');
+    await user.click(screen.getByRole('button', { name: 'Khóa tài khoản' }));
+    await screen.findByText('Đã khóa Trần Thị Lan.');
+    expect(sent(requests, 'a1/ban').map((r) => r.body)).toEqual([{ reason: 'Gửi thư rác Đã nhắc' }]);
+  });
+
   it('asks for a reason without a request', async () => {
     const { user, requests } = show([LAN]);
     await choose(user, LAN.name, 'Khóa…');
@@ -296,6 +350,22 @@ describe('deleting', () => {
       await user.type(field, typed);
       expect(press.disabled, typed).toBe(false);
     }
+  });
+
+  it('says that a ban goes with the account', async () => {
+    const ban = { reason: 'Spam' };
+    const { user } = show([account({ ban }), { ...PHONE, ban }]);
+    const byEmail = await openDelete(user, LAN.name);
+    expect(byEmail.dialog.getByText(/gỡ luôn lệnh khóa.*đăng ký lại bằng email này/)).toBeTruthy();
+    await user.keyboard('{Escape}');
+    const byPhone = await openDelete(user, PHONE.name);
+    expect(byPhone.dialog.getByText(/gỡ luôn lệnh khóa.*đăng ký lại bằng số điện thoại này/)).toBeTruthy();
+  });
+
+  it('says nothing of a ban when there is none', async () => {
+    const { user } = show([LAN]);
+    const { dialog } = await openDelete(user, LAN.name);
+    expect(dialog.queryByText(/lệnh khóa/)).toBeNull();
   });
 
   it('takes only the email of an account that has both', async () => {

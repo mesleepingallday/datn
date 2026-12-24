@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { Ago, Button, EmptyState, ErrorState, Loading, PageHeader, RefreshFailed, Tag, TextField } from '../components/ui';
 import { errorText } from '../lib/api';
+import { oneLine } from '../lib/format';
 import { METHODS, nameOf } from '../lib/labels';
 import { useAccounts, useRevokeSessions, useUnban } from '../lib/queries';
 import { AccountMenu, BanDialog, DeleteDialog, type AccountAction } from './AccountActions';
@@ -17,7 +18,7 @@ function useListAddress() {
   const [params, setParams] = useSearchParams();
   const page = params.get('page') ?? '';
   return {
-    q: (params.get('q') ?? '').trim().slice(0, SEARCH_MAX),
+    q: oneLine(params.get('q') ?? '').slice(0, SEARCH_MAX),
     page: /^[1-9]\d{0,8}$/.test(page) ? Number(page) : 1,
     go: (q: string, page: number, options?: { replace: boolean }) => setParams({ ...(q && { q }), ...(page > 1 && { page: String(page) }) }, options),
   };
@@ -39,7 +40,7 @@ function useSearchText(q: string, onSearch: (q: string) => void) {
 
   function search(typed: string) {
     clearTimeout(timer.current);
-    const next = typed.trim();
+    const next = oneLine(typed);
     if (next === last.current) return;
     last.current = next;
     onSearch(next);
@@ -79,11 +80,18 @@ export function Accounts() {
     if (pastTheEnd) go(q, pages, { replace: true });
   });
 
+  // An operator's row loses its button, and with it the focus, once the ban is lifted.
+  useEffect(() => {
+    if (menuButton.current?.isConnected !== false || document.activeElement !== document.body) return;
+    menuButton.current = null;
+    searchBox.current?.focus();
+  }, [data]);
+
   function act(action: AccountAction, account: AdminAccountDto, button: HTMLButtonElement | null) {
     const name = nameOf(account);
     setResult(null);
+    menuButton.current = button;
     if (action === 'ban' || action === 'delete') {
-      menuButton.current = button;
       setAsking({ action, account });
       return;
     }
@@ -194,17 +202,16 @@ function Results({ data: { accounts, total, page }, q, pages, loading, onPage, c
       </EmptyState>
     );
   }
-  /** Not while loading: the pages are still those of the search before. */
-  const turn = (by: number) => !loading && onPage(page + by);
   return (
     <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-2">
         <p className="text-ink-2">{loading ? 'Đang tải…' : `${total} tài khoản${q && ` khớp với “${q}”`}`}</p>
         {pages > 1 && (
+          // Not while loading: the pages are still those of the search before.
           <nav aria-label="Phân trang" className="flex items-center gap-2">
-            <Button aria-label="Trang trước" inactive={page <= 1} onClick={() => turn(-1)} className="px-2!"><ChevronLeft aria-hidden className="size-5" /></Button>
+            <Button aria-label="Trang trước" inactive={loading || page <= 1} onClick={() => onPage(page - 1)} className="px-2!"><ChevronLeft aria-hidden className="size-5" /></Button>
             <span>Trang {page}/{pages}</span>
-            <Button aria-label="Trang sau" inactive={page >= pages} onClick={() => turn(1)} className="px-2!"><ChevronRight aria-hidden className="size-5" /></Button>
+            <Button aria-label="Trang sau" inactive={loading || page >= pages} onClick={() => onPage(page + 1)} className="px-2!"><ChevronRight aria-hidden className="size-5" /></Button>
           </nav>
         )}
       </div>
@@ -212,11 +219,12 @@ function Results({ data: { accounts, total, page }, q, pages, loading, onPage, c
       <div className="relative overflow-x-auto">
         <table className="w-full text-left">
           <thead className="text-sm text-ink-2">
-            <tr className="border-b border-hairline *:py-2 *:pr-6 *:font-medium *:whitespace-nowrap">
+            <tr className="border-b border-hairline *:py-2 *:pr-6 *:align-top *:font-medium *:whitespace-nowrap">
               <th scope="col">Tài khoản</th>
               <th scope="col">Cách đăng nhập</th>
               <th scope="col" className="text-right">Phiên</th>
-              <th scope="col">Hoạt động gần nhất</th>
+              {/* A session in use is renewed at most once a day. */}
+              <th scope="col">Hoạt động gần nhất <span className="block font-normal">(trễ tối đa 1 ngày)</span></th>
               <th scope="col">Tạo lúc</th>
               <th scope="col">Trạng thái</th>
               <th scope="col"><span className="sr-only">Thao tác</span></th>
@@ -224,7 +232,7 @@ function Results({ data: { accounts, total, page }, q, pages, loading, onPage, c
           </thead>
           <tbody>
             {accounts.map((account) => (
-              <AccountRow key={account.id} account={account}>{!account.isAdmin && children(account)}</AccountRow>
+              <AccountRow key={account.id} account={account}>{(!account.isAdmin || account.ban) && children(account)}</AccountRow>
             ))}
           </tbody>
         </table>

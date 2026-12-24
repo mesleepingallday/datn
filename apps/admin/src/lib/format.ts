@@ -10,6 +10,9 @@ function vnParts(at: Date): [time: string, date: string] {
   return [local.slice(11), local.slice(0, 10).split('-').reverse().join('/')];
 }
 
+/** What was typed or pasted, on one line: the API refuses control characters, such as line breaks and tabs. */
+export const oneLine = (text: string): string => text.replace(/\p{Cc}+/gu, ' ').trim();
+
 /** How long ago, up to a week; then the date. */
 export function ago(iso: string, now: Date = new Date()): string {
   const at = new Date(iso);

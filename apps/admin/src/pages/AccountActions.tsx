@@ -5,6 +5,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject
 import { flushSync } from 'react-dom';
 import { Button, Dialog, TextArea, TextField } from '../components/ui';
 import { errorText } from '../lib/api';
+import { oneLine } from '../lib/format';
 import { nameOf } from '../lib/labels';
 import { useBan, useDelete } from '../lib/queries';
 
@@ -34,6 +35,7 @@ type MenuProps = {
   onAction: (action: AccountAction, button: HTMLButtonElement | null) => void;
 };
 
+/** Of an operator's account only a ban can be lifted: show this for one that is banned, and for no other. */
 export function AccountMenu({ account, busy, disabled, onAction }: MenuProps) {
   const button = useRef<HTMLButtonElement>(null);
   const item = (action: AccountAction) => ({ onSelect: () => onAction(action, button.current), disabled });
@@ -49,10 +51,14 @@ export function AccountMenu({ account, busy, disabled, onAction }: MenuProps) {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={4} collisionPadding={8} className="min-w-56 rounded-md border border-hairline bg-surface p-1 shadow-dialog">
-          <Item {...item('revoke')}>Đăng xuất khỏi mọi thiết bị</Item>
+          {!account.isAdmin && <Item {...item('revoke')}>Đăng xuất khỏi mọi thiết bị</Item>}
           {account.ban ? <Item {...item('unban')}>Mở khóa</Item> : <Item {...item('ban')}>Khóa…</Item>}
-          <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-          <Item {...item('delete')} danger>Xóa…</Item>
+          {!account.isAdmin && (
+            <>
+              <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
+              <Item {...item('delete')} danger>Xóa…</Item>
+            </>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -112,7 +118,7 @@ export function BanDialog({ account, onDone, ...dialog }: DialogProps) {
   const [missing, setMissing] = useState(false);
 
   function submit() {
-    const text = reason.trim();
+    const text = oneLine(reason);
     if (text) return ban.run({ id: account.id, reason: text }, { onSuccess: onDone });
     flushSync(() => setMissing(true)); // so that the error is read out with the field
     field.current?.focus();
@@ -154,12 +160,17 @@ export function DeleteDialog({ account, onDone, ...dialog }: DialogProps) {
   const remove = useDelete();
   const [typed, setTyped] = useState('');
   const confirm = typed.trim();
-  const { email, phone } = account;
+  const { email, phone, ban } = account;
   return (
     <ConfirmDialog
       {...dialog}
       title={`Xóa ${nameOf(account)}?`}
-      description="Tài khoản và mọi phiên đăng nhập bị xóa hẳn, không thể hoàn tác."
+      description={
+        <>
+          Tài khoản và mọi phiên đăng nhập bị xóa hẳn, không thể hoàn tác.
+          {ban && ` Xóa cũng gỡ luôn lệnh khóa: người này có thể đăng ký lại bằng ${email !== null ? 'email' : 'số điện thoại'} này.`}
+        </>
+      }
       confirm="Xóa tài khoản"
       disabled={!confirmsAccount(confirm, account)}
       busy={remove.busy}
