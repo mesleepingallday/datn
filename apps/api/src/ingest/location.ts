@@ -297,8 +297,8 @@ export function resolveLocation(
   return at && { ...at, ...placeName(stations, at) };
 }
 
-/** What stands before a station that a train just left or passed, and before any station of its way. */
-const LEFT_OR_PASSED = /(?<!\p{L})(?:rời|qua|khỏi)\s+(?:khỏi\s+)?(?:(?:nhà\s+)?ga\s+)?$/u;
+/** What stands before a station that a train just left or passed or that is near, and before any station of its way. */
+const LEFT_OR_PASSED = /(?<!\p{L})(?:rời|qua|khỏi|cách)\s+(?:khỏi\s+)?(?:(?:nhà\s+)?ga\s+)?$/u;
 const ON_THE_WAY = /(?<!\p{L})(?:(?:đến|về|tới|từ|đi|ra|rời|khỏi|qua)\s+(?:(?:nhà\s+)?ga\s+)?|ga\s+)$/u;
 
 /**

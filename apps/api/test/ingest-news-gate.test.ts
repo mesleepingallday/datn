@@ -1016,6 +1016,7 @@ describe('gate, a branch told by the title or the train', () => {
   it.each([
     'Tàu trật bánh tại Km 5+200 sau khi rời ga Diêu Trì.',
     'Tàu trật bánh tại Km 5+200 khi vừa qua ga Diêu Trì.',
+    'Tàu trật bánh tại Km 5+200, cách Diêu Trì 5 km.',
     'Tàu từ ga Hà Nội vừa rời ga Diêu Trì thì trật bánh tại Km 5+200.',
   ])('refuses "%s", whose km does not fit the station', (sentence) => {
     expect(at('Tàu trật bánh', sentence)).toEqual(rejected('location_conflict'));
@@ -1044,6 +1045,10 @@ describe('gate, a day or a range', () => {
     'Tối 12-11 toa tàu hàng trật bánh tại Km 750+200.',
     'Rạng sáng 30-11 tảng đá lớn rơi xuống đường sắt tại Km 750+200.',
     'Sáng 2-12 đoàn tàu SE3 trật bánh tại Km 750+200.',
+    'Đêm 10-12 cây đổ chắn đường sắt tại Km 750+200.',
+    'Sáng 8-12 đoàn tàu SE3 trật bánh tại Km 750+200.',
+    'Rạng sáng 9-12 toa tàu hàng trật bánh tại Km 750+200.',
+    'Ngày 11-12 tảng đá lớn rơi xuống đường sắt tại Km 750+200.',
     'Mỗi ngày một tin: ngày 12/11 tàu trật bánh tại Km 750+200.',
   ])('refuses "%s" as old', (quote) => {
     expect(at(quote)).toEqual(rejected('stale'));

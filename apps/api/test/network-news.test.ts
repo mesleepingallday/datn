@@ -114,7 +114,7 @@ describe('the news job with the whole network', () => {
   const source = SOURCES.find((s) => s.id === 'tuoitre')!;
   const URL_A = new URL('/tin-tuc/a', source.url).href;
   const step = (name: string, args: object): ScriptedStep => [{ type: 'tool_call', id: '1', name, args: { ...args } }];
-  const confirmed = { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes', delays_correct: 'yes' };
+  const confirmed = { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', at_place: 'yes', stage_correct: 'yes', delays_correct: 'yes' };
 
   /** Runs the job over one article, and gives what became of it and the notices sent. */
   async function publish(db: Db, title: string, body: string, found: Partial<typeof extraction>) {

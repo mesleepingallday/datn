@@ -15,7 +15,7 @@ const network = { line, otherStations, trainCodes: new Set(['SE1', 'SE3']), othe
 const seen = { ...extraction, locationQuote: place, stageQuote: work, trains: [] };
 const report = (over: Partial<Extraction> = {}): LlmEvent[] => [{ type: 'tool_call', id: '1', name: 'report_incident', args: { ...seen, ...over } }];
 const check = (over: Record<string, string> = {}): LlmEvent[] => [
-  { type: 'tool_call', id: '2', name: 'check_report', args: { happened: 'yes', current: 'yes', trains_affected: 'yes', main_line: 'yes', stage_correct: 'yes', ...over } },
+  { type: 'tool_call', id: '2', name: 'check_report', args: { happened: 'yes', current: 'yes', trains_affected: 'yes', at_place: 'yes', main_line: 'yes', stage_correct: 'yes', ...over } },
 ];
 const read = (llm: ScriptedLlm, stopping?: () => boolean) => readNews(llm, article, { ...network, dateOnly: false, now: () => now, stopping });
 const tools = (llm: ScriptedLlm) => llm.requests.map((r) => r.tools[0]!.name);

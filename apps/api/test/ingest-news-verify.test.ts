@@ -23,7 +23,7 @@ const input = {
   draft,
   trainCodes: new Set(['SE1', 'SE3', 'HĐ1']),
 };
-const allYes = { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes' };
+const allYes = { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', at_place: 'yes', stage_correct: 'yes' };
 const call = (args: Record<string, unknown>, name = 'check_report'): LlmEvent => ({ type: 'tool_call', id: 'c1', name, args });
 const late: IncidentDraft = { ...draft, delays: [{ trainCode: 'SE1', delayMin: 45 }, { trainCode: 'SE3', delayMin: 120 }] };
 const run = (...events: LlmEvent[]) => verifyDraft(new ScriptedLlm([events]), input);
@@ -101,6 +101,13 @@ describe('verifyDraft', () => {
     expect((await questions({ draft: onlyKm })).main_line).not.toMatch(known);
     expect((await questions({ draft: onlyKm, text: 'Tàu SE3 phải dừng.' })).main_line).toMatch(known);
     expect((await questions({ draft: onlyKm, text: 'SỰ CỐ LÀM TÀU SẼ 3 LẦN DỪNG' })).main_line).not.toMatch(known);
+  });
+
+  it.each(['announced', 'handling', 'reopened', 'normal'] as const)('asks of a line said to be %s whether the event itself was at the place', async (stage) => {
+    const llm = new ScriptedLlm([[call({ ...allYes, already_open: 'yes', fully_open: 'yes', still_open: 'yes', same_place: 'yes' })]]);
+    await verifyDraft(llm, { ...input, draft: { ...draft, stage } });
+    const { properties } = llm.requests[0]!.tools[0]!.parameters as { properties: Record<string, { description: string }> };
+    expect(properties.at_place!.description).toMatch(/event itself happened.*no if.*passengers were taken.*train was held/);
   });
 
   it.each(['SE29', 'SE 30', 'SPT1', 'SP3', 'SE1 và SE29', 'AH1'])('does not take train %s for proof of the main line', async (code) => {

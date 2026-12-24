@@ -147,7 +147,7 @@ describe('score', () => {
 // ---- the run ----
 
 const call = (name: string, args: Record<string, unknown>): LlmEvent[] => [{ type: 'tool_call', id: 'c1', name, args }];
-const yes = { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes' };
+const yes = { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', at_place: 'yes', stage_correct: 'yes' };
 const text = 'Sạt lở tại Km 750+200 đường sắt Bắc - Nam.\nLực lượng chức năng đang khắc phục.';
 const seen = { ...extraction, occurredOn: '', stationFrom: '', stationTo: '', locationQuote: 'Sạt lở tại Km 750+200 đường sắt Bắc - Nam.', stageQuote: 'Lực lượng chức năng đang khắc phục.', trains: [] };
 const input = (id: string): EvalInput => ({ id, read: async () => ({ title: 'Sạt lở đường sắt', text, publishedAt: new Date('2026-12-22T12:00:00+07:00'), from: 'page' }) });

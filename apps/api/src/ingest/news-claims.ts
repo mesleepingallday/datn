@@ -409,8 +409,8 @@ const DAY_MONTH = new RegExp(
     '|ngày\\s+(\\d{1,2})\\s+tháng\\s+(\\d{1,2}))(?![\\d/-])',
   'gu',
 );
-/** "2-3 toa tàu", "mỗi ngày 8-10 đoàn tàu": a number, not a day. A range goes up, and not far: "sáng 12-11 đoàn tàu ..." is a day. */
-const COUNTED = /(?<![\d/-])(\d{1,2})-(\d{1,2})(?=\s*(?:đoàn|chuyến|toa|người|lần|điểm|vị trí|m|km|mét|khối|tấn|tảng|cây)(?!\p{L}))/gu;
+/** "2-3 toa tàu", "mỗi ngày 8-10 đoàn tàu": a number, not a day. A range goes up, and not far. Right after "sáng", "ngày" and the like it is a day: "sáng 10-12 đoàn tàu ...". */
+const COUNTED = /(?<![\d/-])(?<!(?<!\p{L})(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|hôm)\s*\(?)(\d{1,2})-(\d{1,2})(?=\s*(?:đoàn|chuyến|toa|người|lần|điểm|vị trí|m|km|mét|khối|tấn|tảng|cây)(?!\p{L}))/gu;
 const EACH_DAY = /(?<=(?<!\p{L})(?:mỗi|một|từng|hằng|hàng) (?:ngày|sáng|trưa|chiều|tối|đêm)\s+)\d{1,2}-\d{1,2}(?![\d/-])/gu;
 const MAX_RANGE = 5;
 /** `s` with such ranges blanked. Positions do not move. */

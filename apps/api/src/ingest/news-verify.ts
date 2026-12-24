@@ -61,6 +61,10 @@ const QUESTIONS = {
     'Is it going on now, or did it end within the last 24 hours? no for past news: a retrospective, a trial or investigation, an anniversary, or an event that was over more than a day ago.',
   ),
   trains_affected: answer('Does the article say that this event stopped, delayed, cancelled or rerouted trains, or blocked the track? no if trains ran as usual.'),
+  at_place: answer(
+    'Does the article say that the event itself happened at, or close to, the place in the claim? no if that is only where passengers were taken, waited or changed to buses, ' +
+      'where a train was held, or where a train came from or was going.',
+  ),
 };
 /** For a claim that the line is closed: an article that reports the event rarely adds that trains still wait. */
 const STILL_CLOSED = answer(
