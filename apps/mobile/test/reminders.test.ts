@@ -69,7 +69,7 @@ const se1 = (fromCode: string): Follow => ({ trainCode: 'SE1', serviceDate: '202
 
 /** What the passenger got, in order. */
 let got: string[];
-const phone = { alarms: new Map<string, { title: string; at: number }>(), tray: [] as string[] };
+const phone = { alarms: new Map<string, { title: string; at: number }>(), tray: [] as string[], notes: null as string | null };
 const phoneRunsTo = (now: number) => {
   for (const [tag, alarm] of [...phone.alarms])
     if (alarm.at <= now) {
@@ -87,17 +87,22 @@ const render = async () => {
     await act(async () => root!.render(createElement(BoardingReminders)));
   } while (changed);
 };
+const start = () => {
+  app.alarms = createReminderAlarms({
+    set: async (alert, date) => phone.alarms.set(alertTag(alert), { title: alert.title, at: date.getTime() }),
+    cancel: async (tag) => phone.alarms.delete(tag),
+    pending: async () => [...phone.alarms.keys()],
+    inTray: async () => phone.tray,
+    load: async () => phone.notes,
+    save: async (notes) => {
+      phone.notes = notes;
+    },
+  });
+  root = createRoot(app.container);
+};
 /** The app is on screen until `until`. */
 const open = async (until: number) => {
-  if (!root) {
-    app.alarms = createReminderAlarms({
-      set: async (alert, date) => phone.alarms.set(alertTag(alert), { title: alert.title, at: date.getTime() }),
-      cancel: async (tag) => phone.alarms.delete(tag),
-      pending: async () => [...phone.alarms.keys()],
-      inTray: async () => phone.tray,
-    });
-    root = createRoot(app.container);
-  }
+  if (!root) start();
   await render();
   while (Date.now() < until) {
     await act(async () => vi.advanceTimersByTime(Math.min(1000, until - Date.now())));
@@ -113,6 +118,11 @@ const close = () => {
 const away = (until: number) => {
   vi.setSystemTime(until);
   phoneRunsTo(until);
+};
+/** The passenger opens the reminder in the tray, which starts the app when it is closed. */
+const openFromTray = () => {
+  if (!root) start();
+  app.alarms.noteOpened(phone.tray.pop()!);
 };
 
 /** The app hears the server's demo clock, which stands still between two steps. */
@@ -138,6 +148,7 @@ beforeEach(() => {
   got = [];
   phone.alarms.clear();
   phone.tray = [];
+  phone.notes = null;
   app.live = { demo: false, speed: 1, epoch: '', serverNow: () => new Date() };
   app.alertsOn = true;
   app.follows = [se1('HUE')];
@@ -191,6 +202,134 @@ describe('the boarding reminder in real time', () => {
     vi.setSystemTime(at('09:40'));
     await open(at('09:41'));
     app.run = { ...app.run, isError: true };
+    await open(at('09:47'));
+    expect(got).toEqual(['09:44:55 the app: SE1 rời Huế lúc 10:30']);
+  });
+});
+
+describe('the boarding reminder when the phone has given it and the train then turns out to be late', () => {
+  const PHONE = '09:45:00 the phone: SE1 rời Huế lúc 10:30';
+  /** The phone reminds at 09:45 with the app away, and the passenger does `what` with it. */
+  const reminded = async (how: string, what: string) => {
+    vi.setSystemTime(at('09:40'));
+    await open(at('09:41'));
+    if (how === 'closed') close();
+    away(at('09:50'));
+    if (what === 'opened') openFromTray();
+    if (what === 'swiped away') phone.tray.pop();
+  };
+
+  describe.each(['closed', 'in the background'])('the app %s', (how) => {
+    it.each(['in the tray', 'opened'])('does not come again: it is %s', async (what) => {
+      await reminded(how, what);
+      app.run = answer(stop('HUE', '10:50', 20));
+      await open(at('10:51'));
+      expect(got).toEqual([PHONE]);
+      expect(phone.alarms.size).toBe(0);
+    });
+
+    it('comes once more in the banner only, by the new time, when it was swiped away', async () => {
+      await reminded(how, 'swiped away');
+      app.run = answer(stop('HUE', '10:50', 20));
+      await open(at('10:51'));
+      expect(got).toEqual([PHONE, '10:04:55 the app, banner only: SE1 rời Huế lúc 10:50']);
+      expect(phone.tray).toEqual([]);
+    });
+
+    it.each(['in the tray', 'opened', 'swiped away'])('does not come from the phone again, with the app closed by then: it is %s', async (what) => {
+      await reminded(how, what);
+      app.run = answer(stop('HUE', '10:50', 20));
+      await open(at('09:52'));
+      close();
+      away(at('10:50'));
+      expect(got).toEqual([PHONE]);
+    });
+
+    it.each(['in the tray', 'opened', 'swiped away'])('does not come again when the delay is only known after the timetable time: it is %s', async (what) => {
+      await reminded(how, what);
+      away(at('10:31'));
+      await open(at('10:32'));
+      app.run = answer(stop('HUE', '11:30', 60));
+      await open(at('10:35'));
+      expect(phone.alarms.size).toBe(0);
+      await open(at('11:31'));
+      expect(got).toEqual([PHONE]);
+    });
+  });
+
+  it('does not come again when it was still in the tray as the app was opened, and swiped away after', async () => {
+    await reminded('closed', 'in the tray');
+    app.run = answer(stop('HUE', '10:50', 20));
+    await open(at('09:52'));
+    phone.tray.pop();
+    await open(at('10:51'));
+    expect(got).toEqual([PHONE]);
+  });
+
+  it('still knows after a restart that it was opened, also when the app learned no times then', async () => {
+    await reminded('closed', 'opened');
+    const run = app.run;
+    app.run = { ...run, data: undefined };
+    await open(at('09:51'));
+    close();
+    app.run = answer(stop('HUE', '10:50', 20));
+    await open(at('10:51'));
+    expect(got).toEqual([PHONE]);
+  });
+
+  it('comes again when the passenger follows the run anew', async () => {
+    await reminded('closed', 'in the tray');
+    app.run = answer(stop('HUE', '10:50', 20));
+    await open(at('09:52'));
+    app.follows = [];
+    await open(at('09:53'));
+    app.follows = [se1('HUE')];
+    await open(at('09:54'));
+    close();
+    away(at('10:10'));
+    expect(got).toEqual([PHONE, '10:05:00 the phone: SE1 rời Huế lúc 10:50']);
+  });
+});
+
+describe('the boarding reminder when the phone has not given it', () => {
+  it('is set again when the phone lost it before its time', async () => {
+    vi.setSystemTime(at('09:40'));
+    await open(at('09:41'));
+    close();
+    phone.alarms.clear();
+    await open(at('09:42'));
+    close();
+    away(at('09:50'));
+    expect(got).toEqual(['09:45:00 the phone: SE1 rời Huế lúc 10:30']);
+  });
+
+  it('moves with the train when Android is late with it', async () => {
+    vi.setSystemTime(at('09:40'));
+    await open(at('09:41'));
+    close();
+    vi.setSystemTime(at('09:50'));
+    app.run = answer(stop('HUE', '10:50', 20));
+    await open(at('09:52'));
+    close();
+    away(at('10:10'));
+    expect(got).toEqual(['10:05:00 the phone: SE1 rời Huế lúc 10:50']);
+  });
+
+  it('comes when a train the timetable had gone turns out to be late', async () => {
+    vi.setSystemTime(at('10:31'));
+    await open(at('10:32'));
+    app.run = answer(stop('HUE', '11:30', 60));
+    await open(at('10:46'));
+    expect(got).toEqual(['10:44:55 the app: SE1 rời Huế lúc 11:30']);
+  });
+
+  it('comes when what the app noted cannot be read', async () => {
+    phone.notes = '{"SE1';
+    vi.setSystemTime(at('09:40'));
+    await open(at('09:41'));
+    close();
+    phone.notes = '{"SE1';
+    away(at('09:43'));
     await open(at('09:47'));
     expect(got).toEqual(['09:44:55 the app: SE1 rời Huế lúc 10:30']);
   });

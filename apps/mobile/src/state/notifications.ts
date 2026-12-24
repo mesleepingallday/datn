@@ -26,8 +26,8 @@ export function openNotificationSettings(): void {}
 
 /** No alarms on the web: an open page reminds by itself. */
 export const reminderAlarms: Pick<ReminderAlarms, 'set' | 'cancel' | 'claim'> = {
-  set: async () => {},
-  cancel: async () => {},
+  set: async () => false,
+  cancel: async () => false,
   claim: async () => 'everywhere',
 };
 

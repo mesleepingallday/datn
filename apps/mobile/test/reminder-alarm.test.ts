@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { alertTag, type Alert } from '../src/lib/notify';
 import { createReminderAlarms, shownWhileOpen, type Phone } from '../src/lib/reminder-alarm';
 
 const TAG = 'SE1@2026-12-24|remind';
+const MIN = 60_000;
 const DUE = Date.parse('2026-12-25T09:45:00+07:00');
+/** 20 minutes' delay moves the reminder to here. */
+const LATER = DUE + 20 * MIN;
 const reminder = (title = 'SE1 rời Huế lúc 10:30'): Alert => ({
   id: TAG,
   runKey: 'SE1@2026-12-24',
@@ -18,7 +21,7 @@ const reminder = (title = 'SE1 rời Huế lúc 10:30'): Alert => ({
 function fakePhone() {
   const alarms = new Map<string, { title: string; date: Date }>();
   const tray: string[] = [];
-  const state = { alarms, tray, sets: 0, cancels: 0, broken: false };
+  const state = { alarms, tray, sets: 0, cancels: 0, broken: false, notes: null as string | null };
   const phone: Phone = {
     async set(alert, date) {
       state.sets++;
@@ -39,16 +42,34 @@ function fakePhone() {
       if (state.broken) throw new Error('refused');
       return tray;
     },
+    async load() {
+      return state.notes;
+    },
+    async save(notes) {
+      state.notes = notes;
+    },
   };
   /** The alarm goes off. */
   const ring = () => {
+    vi.setSystemTime(alarms.get(TAG)!.date);
     alarms.delete(TAG);
     tray.push(TAG);
   };
   /** The app is closed and started again. */
-  const reopen = () => createReminderAlarms(phone);
+  const reopen = (changed: Partial<Phone> = {}) => createReminderAlarms({ ...phone, ...changed });
   return { ...reopen(), reopen, ring, phone: state };
 }
+
+/** Lets what the app does in the background finish, such as writing its notes. */
+const settled = () => new Promise((r) => setTimeout(r));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(DUE - 60 * MIN);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('the reminder alarm', () => {
   it('is handed to the phone once, however often the app looks', async () => {
@@ -63,9 +84,9 @@ describe('the reminder alarm', () => {
   it('moves when the train is expected at another time, and changes with the words', async () => {
     const a = fakePhone();
     await a.set(reminder(), DUE, new Date(DUE));
-    await a.set(reminder('SE1 rời Huế lúc 10:50'), DUE + 1_200_000, new Date(DUE + 1_200_000));
-    expect(a.phone.alarms.get(TAG)).toEqual({ title: 'SE1 rời Huế lúc 10:50', date: new Date(DUE + 1_200_000) });
-    await a.set(reminder('SE1 leaves Huế at 10:50'), DUE + 1_200_000, new Date(DUE + 1_200_000));
+    await a.set(reminder('SE1 rời Huế lúc 10:50'), LATER, new Date(LATER));
+    expect(a.phone.alarms.get(TAG)).toEqual({ title: 'SE1 rời Huế lúc 10:50', date: new Date(LATER) });
+    await a.set(reminder('SE1 leaves Huế at 10:50'), LATER, new Date(LATER));
     expect(a.phone.alarms.get(TAG)?.title).toBe('SE1 leaves Huế at 10:50');
     expect(a.phone.alarms.size).toBe(1);
   });
@@ -97,21 +118,87 @@ describe('the reminder alarm', () => {
   });
 });
 
-describe('where the app still has to show a due reminder', () => {
-  const now = () => Date.now();
-  const yesterday = () => Date.now() - 86_400_000;
+describe.each(['in the same run of the app', 'after a restart'])('an alarm that went off, %s', (when) => {
+  /** The phone reminded at DUE; the passenger then did `what` with it. The train is late now. */
+  const rang = async (what: 'left it in the tray' | 'opened it' | 'swiped it away') => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.ring();
+    if (what !== 'left it in the tray') a.phone.tray.pop();
+    if (what === 'opened it') a.noteOpened(TAG);
+    await settled();
+    vi.setSystemTime(DUE + 5 * MIN);
+    return { ...(when === 'after a restart' ? a.reopen() : a), phone: a.phone };
+  };
+  const setLater = (a: Awaited<ReturnType<typeof rang>>) => a.set(reminder('SE1 rời Huế lúc 10:50'), LATER, new Date(LATER));
 
+  it.each(['left it in the tray', 'opened it'] as const)('is not set again, and the passenger has it: they %s', async (what) => {
+    const a = await rang(what);
+    expect(await setLater(a)).toBe(true);
+    expect(a.phone.alarms.size).toBe(0);
+  });
+
+  it('is not set again when it is gone, but whether they had it is not certain', async () => {
+    const a = await rang('swiped it away');
+    expect(await setLater(a)).toBe(false);
+    // Nor for a third time, when the train is later still.
+    expect(await a.set(reminder('SE1 rời Huế lúc 11:10'), LATER + 20 * MIN, new Date(LATER + 20 * MIN))).toBe(false);
+    expect(a.phone.alarms.size).toBe(0);
+    vi.setSystemTime(LATER + 20 * MIN);
+    expect(await a.claim(TAG)).toBe('banner');
+  });
+
+  it('is told of when it is cancelled, and is then forgotten: the run may be followed again', async () => {
+    const a = await rang('swiped it away');
+    expect(await a.cancel(TAG)).toBe(true);
+    expect(await setLater(a)).toBe(false);
+    expect(a.phone.alarms.get(TAG)?.date).toEqual(new Date(LATER));
+  });
+});
+
+describe('an alarm that did not go off', () => {
+  it('is set again when the phone lost it before its time', async () => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.phone.alarms.clear();
+    const again = a.reopen();
+    expect(await again.set(reminder(), DUE, new Date(DUE))).toBe(false);
+    expect(a.phone.alarms.size).toBe(1);
+  });
+
+  it('moves with the train when Android is late with it', async () => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    vi.setSystemTime(DUE + 5 * MIN);
+    expect(await a.reopen().set(reminder('SE1 rời Huế lúc 10:50'), LATER, new Date(LATER))).toBe(false);
+    expect(a.phone.alarms.get(TAG)).toEqual({ title: 'SE1 rời Huế lúc 10:50', date: new Date(LATER) });
+  });
+
+  it('is not said to have gone off when it is cancelled: still waiting, late, or never set', async () => {
+    const waiting = fakePhone();
+    await waiting.set(reminder(), DUE, new Date(DUE));
+    expect(await waiting.cancel(TAG)).toBe(false);
+    const late = fakePhone();
+    await late.set(reminder(), DUE, new Date(DUE));
+    vi.setSystemTime(DUE + 5 * MIN);
+    expect(await late.cancel(TAG)).toBe(false);
+    expect(await fakePhone().cancel(TAG)).toBe(false);
+  });
+});
+
+describe('where the app still has to show a due reminder', () => {
   it('is everywhere while the phone has not shown it: the app takes the alarm back', async () => {
     const a = fakePhone();
     await a.set(reminder(), DUE, new Date(DUE));
-    expect(await a.claim(TAG, now())).toBe('everywhere');
+    expect(await a.claim(TAG)).toBe('everywhere');
     expect(a.phone.alarms.size).toBe(0);
   });
 
   it('is the same after a restart, when Android is late with the alarm', async () => {
     const a = fakePhone();
     await a.set(reminder(), DUE, new Date(DUE));
-    expect(await a.reopen().claim(TAG, yesterday())).toBe('everywhere');
+    vi.setSystemTime(DUE + 5 * MIN);
+    expect(await a.reopen().claim(TAG)).toBe('everywhere');
     expect(a.phone.alarms.size).toBe(0);
   });
 
@@ -120,49 +207,126 @@ describe('where the app still has to show a due reminder', () => {
     await a.set(reminder(), DUE, new Date(DUE));
     a.ring();
     const again = a.reopen();
-    expect(await again.claim(TAG, yesterday())).toBe('nowhere');
+    expect(await again.claim(TAG)).toBe('nowhere');
     a.phone.tray.pop();
     again.noteOpened(TAG);
-    expect(await again.claim(TAG, yesterday())).toBe('nowhere');
+    expect(await again.claim(TAG)).toBe('nowhere');
   });
 
-  it('is only the banner once it went off and is gone: swiped away, or the phone was off', async () => {
+  it.each(['in the same run of the app', 'after a restart'])('is only the banner once it went off and is gone: swiped away, or the phone was off (%s)', async (when) => {
     const a = fakePhone();
     await a.set(reminder(), DUE, new Date(DUE));
     a.ring();
     a.phone.tray.pop();
-    expect(await a.claim(TAG, now())).toBe('banner');
-    expect(await a.reopen().claim(TAG, yesterday())).toBe('banner');
+    expect(await (when === 'after a restart' ? a.reopen() : a).claim(TAG)).toBe('banner');
   });
 
-  it('is everywhere when the phone never had it: followed late, or alerts were off', async () => {
+  it('is everywhere when the phone never had it: followed late, alerts were off, or lost before its time', async () => {
+    vi.setSystemTime(DUE + 5 * MIN);
     const late = fakePhone();
-    expect(await late.claim(TAG, now())).toBe('everywhere');
+    expect(await late.claim(TAG)).toBe('everywhere');
+    expect(await late.reopen().claim(TAG)).toBe('everywhere');
+
+    vi.setSystemTime(DUE - 60 * MIN);
     const off = fakePhone();
     await off.set(reminder(), DUE, new Date(DUE));
     await off.cancel(TAG);
-    expect(await off.claim(TAG, yesterday())).toBe('everywhere');
+    vi.setSystemTime(DUE + 5 * MIN);
+    expect(await off.claim(TAG)).toBe('everywhere');
+
+    // The train caught up, so it is due before the time the alarm was set to.
+    vi.setSystemTime(DUE - 60 * MIN);
+    const lost = fakePhone();
+    await lost.set(reminder(), DUE, new Date(DUE));
+    lost.phone.alarms.clear();
+    expect(await lost.reopen().claim(TAG)).toBe('everywhere');
+  });
+
+  it('is everywhere when what they have is an older one: the run was followed again, from another station', async () => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.ring();
+    a.noteOpened(TAG);
+    await a.cancel(TAG);
+    await a.set(reminder('SE1 rời Đà Nẵng lúc 13:29'), LATER, new Date(LATER));
+    expect(await a.claim(TAG)).toBe('everywhere');
+  });
+
+  it('is the banner for one that went off and is gone, though an older one was opened', async () => {
+    const a = fakePhone();
+    a.noteOpened(TAG);
+    await a.set(reminder('SE1 rời Đà Nẵng lúc 13:29'), LATER, new Date(LATER));
+    a.ring();
+    a.phone.tray.pop();
+    expect(await a.claim(TAG)).toBe('banner');
   });
 
   it('is everywhere in a new demo scenario, also after the last one was opened', async () => {
     const a = fakePhone();
     a.noteOpened(TAG);
     a.forgetOpened();
-    expect(await a.claim(TAG, now())).toBe('everywhere');
+    expect(await a.claim(TAG)).toBe('everywhere');
+  });
+
+  it('is not nowhere after a restart either, when what was opened was from before a new demo scenario', async () => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.ring();
+    a.phone.tray.pop();
+    a.noteOpened(TAG);
+    await settled();
+    a.forgetOpened();
+    await settled();
+    expect(await a.reopen().claim(TAG)).toBe('banner');
   });
 
   it('is everywhere when the phone does not answer', async () => {
     const a = fakePhone();
     a.phone.broken = true;
-    expect(await a.claim(TAG, now())).toBe('everywhere');
+    expect(await a.claim(TAG)).toBe('everywhere');
   });
 
   it('lets the same alarm be set again afterwards', async () => {
     const a = fakePhone();
     await a.set(reminder(), DUE, new Date(DUE));
-    await a.claim(TAG, now());
+    await a.claim(TAG);
     await a.set(reminder(), DUE, new Date(DUE));
     expect(a.phone.alarms.size).toBe(1);
+  });
+
+  it.each(['answered', 'did not answer'])('lets the run be followed again after it went off, when the phone %s', async (how) => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.ring();
+    a.phone.broken = how === 'did not answer';
+    await a.claim(TAG);
+    a.phone.broken = false;
+    await a.cancel(TAG);
+    await a.set(reminder('SE1 rời Đà Nẵng lúc 13:29'), LATER, new Date(LATER));
+    expect(a.phone.alarms.size).toBe(1);
+  });
+});
+
+describe('what the app noted about its alarms, when it cannot be read', () => {
+  const unreadable: Record<string, Phone['load']> = {
+    'the read fails': async () => {
+      throw new Error('no storage');
+    },
+    'the read hangs': () => new Promise(() => {}),
+    'it is not JSON': async () => '{"SE1',
+    'it is something else': async () => '{"a":1}',
+    'its entries are something else': async () => '[1,null,{"tag":7}]',
+  };
+
+  it.each(Object.keys(unreadable))('does not cost the passenger the reminder: %s', async (why) => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
+    const a = fakePhone();
+    const b = a.reopen({ load: unreadable[why] });
+    const set = b.set(reminder(), DUE, new Date(DUE));
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(await set).toBe(false);
+    expect(a.phone.alarms.size).toBe(1);
+    expect(await b.claim(TAG)).toBe('everywhere');
   });
 });
 

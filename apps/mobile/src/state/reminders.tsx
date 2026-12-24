@@ -72,21 +72,23 @@ function BoardingReminder({ follow, epoch }: { follow: Follow; epoch: string }) 
     });
     // With no time known, an alarm already set stays: too early is better than not at all.
     if (r.state === 'unknown') return;
+    const mark = () => markReminded(follow.trainCode, follow.serviceDate, epoch);
     if (r.state === 'left') {
-      void reminderAlarms.cancel(tag);
+      // If the phone reminded them, that was it, also when the train turns out to be late after all.
+      void reminderAlarms.cancel(tag).then((reminded) => reminded && mark());
       return;
     }
     if (r.state === 'due') {
       // Marked first, so that looking again cannot remind twice.
-      markReminded(follow.trainCode, follow.serviceDate, epoch);
-      void reminderAlarms.claim(tag, Date.parse(follow.addedAt)).then((showIn) => {
+      mark();
+      void reminderAlarms.claim(tag).then((showIn) => {
         if (showIn !== 'nowhere') sendReminder(showIn === 'banner' ? { ...r.alert, bannerOnly: true } : r.alert);
       });
       return;
     }
 
     const left = r.at - now.getTime();
-    if (!demo) void reminderAlarms.set(r.alert, r.at, new Date(Date.now() + left));
+    if (!demo) void reminderAlarms.set(r.alert, r.at, new Date(Date.now() + left)).then((reminded) => reminded && mark());
     const wait = Math.min(LOOK_MS, Math.max(1000, (left - EARLY_MS) / speed));
     const timer = setTimeout(() => setLook((n) => n + 1), wait);
     return () => clearTimeout(timer);

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { TFunction } from 'i18next';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
@@ -17,6 +18,9 @@ export const SYSTEM_NOTIFICATIONS = true;
 
 /** The one Android channel for run alerts. */
 const CHANNEL_ID = 'train-updates';
+
+/** Where the app keeps when its alarms go off. */
+const ALARMS_KEY = 'vr.alarms';
 
 /** iOS always prompts; Android only from 13 (API 33). */
 const RUNTIME_PROMPT = Platform.OS !== 'android' || Number(Platform.Version) >= 33;
@@ -80,6 +84,8 @@ export const reminderAlarms = createReminderAlarms({
   cancel: (tag) => Notifications.cancelScheduledNotificationAsync(tag),
   pending: async () => (await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier),
   inTray: async () => (await Notifications.getPresentedNotificationsAsync()).map((n) => n.request.identifier),
+  load: () => AsyncStorage.getItem(ALARMS_KEY),
+  save: (notes) => AsyncStorage.setItem(ALARMS_KEY, notes),
 });
 
 /** Mount once inside the root stack: posts alerts, clears them on epoch change, opens tapped runs. */
