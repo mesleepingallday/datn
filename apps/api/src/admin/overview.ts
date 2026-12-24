@@ -1,5 +1,5 @@
 /** `GET /admin/api/overview`: what needs attention, what is running, how fresh the data is (admin spec, section 5). */
-import type { AdminOverviewDto, AttentionDto } from '@vr/core';
+import type { AdminOverviewDto, AttentionDto, OverviewPart } from '@vr/core';
 import { latestVersion, listAudit, listSourceStates, listTrains, type SourceState, type TimetableVersion } from '@vr/db';
 import type { Hono } from 'hono';
 import { SOURCES, TIMETABLE_SOURCE, type Source } from '../ingest/sources';
@@ -15,20 +15,22 @@ const RECENT = 5;
 export type AttentionInput = {
   /** Real time. */
   now: Date;
-  hasTimetable: boolean;
+  /** Null when the trains could not be read. */
+  hasTimetable: boolean | null;
   /** The time the demo clock shows and the real time it was set; null while it is off. */
   demo: { now: Date; since: Date } | null;
   /** Those that are on and have a stored state. */
   sources: ({ source: Source } & Pick<SourceState, 'lastAttemptAt' | 'lastSuccessAt' | 'lastError' | 'failures'>)[];
-  /** The timetable in use, and the latest one refused. */
+  /** The timetable in use, the one that waits to be confirmed, and the latest one refused. */
   active: Pick<TimetableVersion, 'lastSeenAt'> | null;
+  candidate: Pick<TimetableVersion, 'lastSeenAt'> | null;
   rejected: Pick<TimetableVersion, 'lastSeenAt' | 'rejectReason'> | null;
 };
 
 /** What the operator should deal with, in the order of `AttentionDto`. */
-export function attention({ now, hasTimetable, demo, sources, active, rejected }: AttentionInput): AttentionDto[] {
+export function attention({ now, hasTimetable, demo, sources, active, candidate, rejected }: AttentionInput): AttentionDto[] {
   const found: AttentionDto[] = [];
-  if (!hasTimetable) found.push({ kind: 'no_timetable' });
+  if (hasTimetable === false) found.push({ kind: 'no_timetable' });
   if (demo) found.push({ kind: 'demo_clock', demoNow: demo.now.toISOString(), since: demo.since.toISOString() });
 
   const failing = sources.filter((s) => s.failures >= FAILING_FROM);
@@ -42,26 +44,27 @@ export function attention({ now, hasTimetable, demo, sources, active, rejected }
     found.push({ kind: 'source_stale', sourceId: s.source.id, name: s.source.name, lastSuccessAt: s.lastSuccessAt.toISOString() });
   }
 
-  if (rejected && (!active || rejected.lastSeenAt > active.lastSeenAt)) {
+  // A timetable refused before a newer one was seen is no news.
+  if (rejected && [active, candidate].every((v) => !v || rejected.lastSeenAt > v.lastSeenAt)) {
     found.push({ kind: 'timetable_rejected', reason: rejected.rejectReason, lastSeenAt: rejected.lastSeenAt.toISOString() });
   }
   return found;
 }
 
-/** One part of the page. If it cannot be read, the others still are. */
-async function part<T, F>(name: string, read: () => Promise<T>, fallback: F): Promise<T | F> {
+/** Null if the part cannot be read; the others still are. */
+async function readPart<T>(part: OverviewPart, read: () => Promise<T>): Promise<T | null> {
   try {
     return await read();
   } catch (err) {
-    console.error(`Admin overview: could not read ${name}`, err);
-    return fallback;
+    console.error(`Admin overview: could not read ${part}`, err);
+    return null;
   }
 }
 
 export function registerOverviewRoute(app: Hono, deps: Pick<AdminDeps, 'db' | 'realNow' | 'live' | 'clock' | 'ingest'>): void {
   const { db, realNow, live, clock, ingest } = deps;
 
-  async function running(): Promise<AdminOverviewDto['live']> {
+  async function running(): Promise<NonNullable<AdminOverviewDto['live']>> {
     const r = await live.snapshot();
     if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
     const { runs, incidents } = r.value;
@@ -70,26 +73,26 @@ export function registerOverviewRoute(app: Hono, deps: Pick<AdminDeps, 'db' | 'r
   }
 
   app.get('/admin/api/overview', async (c) => {
-    const version = (status: 'active' | 'rejected') => latestVersion(db, TIMETABLE_SOURCE.id, status);
-    const [hasTimetable, states, versions, liveNow, recent] = await Promise.all([
-      // A timetable that cannot be read is not usable either.
-      part('the trains', async () => (await listTrains(db)).length > 0, false),
-      part('the sources', () => listSourceStates(db), []),
-      part('the timetable versions', () => Promise.all([version('active'), version('rejected')]), [null, null] as const),
-      part('the live status', running, null),
-      part('the audit log', async () => (await listAudit(db, { limit: RECENT })).map(auditDto), []),
+    const version = (status: 'active' | 'candidate' | 'rejected') => latestVersion(db, TIMETABLE_SOURCE.id, status);
+    const [trains, liveNow, states, timetable, audit] = await Promise.all([
+      readPart('trains', () => listTrains(db)),
+      readPart('live', running),
+      readPart('sources', () => listSourceStates(db)),
+      readPart('timetable', () => Promise.all([version('active'), version('candidate'), version('rejected')])),
+      readPart('audit', () => listAudit(db, { limit: RECENT })),
     ]);
+    const parts: Record<OverviewPart, unknown> = { trains, live: liveNow, sources: states, timetable, audit };
 
-    const [active, rejected] = versions;
+    const [active, candidate, rejected] = timetable ?? [null, null, null];
     const isOn = (source: Source) => (ingest?.info(source.id) ?? null) !== null;
-    const stateOf = (source: Source) => states.find((s) => s.id === source.id);
+    const stateOf = (source: Source) => states?.find((s) => s.id === source.id);
     const demo = clock?.state ? { now: clock.now(), since: clock.state.anchorReal } : null;
     const sources = SOURCES.filter(isOn).flatMap((source) => {
       const state = stateOf(source);
       return state ? [{ ...state, source }] : [];
     });
     return c.json({
-      attention: attention({ now: realNow(), hasTimetable, demo, sources, active, rejected }),
+      attention: attention({ now: realNow(), hasTimetable: trains && trains.length > 0, demo, sources, active, candidate, rejected }),
       live: liveNow,
       sources: SOURCES.filter((s) => s === TIMETABLE_SOURCE || isOn(s)).map((source) => ({
         id: source.id,
@@ -97,7 +100,8 @@ export function registerOverviewRoute(app: Hono, deps: Pick<AdminDeps, 'db' | 'r
         enabled: isOn(source),
         lastSuccessAt: stateOf(source)?.lastSuccessAt?.toISOString() ?? null,
       })),
-      recent,
+      recent: (audit ?? []).map(auditDto),
+      unreadable: (Object.keys(parts) as OverviewPart[]).filter((part) => parts[part] === null),
     } satisfies AdminOverviewDto);
   });
 }

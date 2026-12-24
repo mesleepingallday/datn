@@ -136,15 +136,18 @@ function targetOf(u: Named): AuditTarget {
   return { type: 'account', id: u.id, label };
 }
 
-const endSessions = async (tx: Tx, userId: string) =>
-  (await tx.delete(session).where(eq(session.userId, userId)).returning({ id: session.id })).length;
+/** Deletes every session of the account. Returns how many had not expired at `at`. */
+async function endSessions(tx: Tx, userId: string, at: Date): Promise<number> {
+  const ended = await tx.delete(session).where(eq(session.userId, userId)).returning({ expiresAt: session.expiresAt });
+  return ended.filter((s) => s.expiresAt > at).length;
+}
 
-/** Returns how many sessions ended, or null for an unknown account. */
+/** Returns how many valid sessions ended, or null for an unknown account. */
 export async function revokeAccountSessions(db: Db, id: string, by: AuditBy): Promise<number | null> {
   return db.transaction(async (tx) => {
     const [u] = await tx.select(named).from(user).where(eq(user.id, id));
     if (!u) return null;
-    const sessions = await endSessions(tx, id);
+    const sessions = await endSessions(tx, id, by.at);
     await recordAudit(tx, by, { action: 'account.revoke_sessions', target: targetOf(u), detail: { sessions } });
     return sessions;
   });
@@ -159,7 +162,7 @@ export async function banAccount(db: Db, id: string, reason: string, by: AuditBy
       .where(and(eq(user.id, id), sql`${user.banned} is not true`))
       .returning(named);
     if (!u) return false;
-    await endSessions(tx, id);
+    await endSessions(tx, id, by.at);
     await recordAudit(tx, by, { action: 'account.ban', target: targetOf(u), detail: { reason } });
     return true;
   });

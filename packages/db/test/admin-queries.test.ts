@@ -211,7 +211,10 @@ describe('acting on accounts', () => {
     expect(await audit()).toMatchObject([entry('account.unban')]);
   });
 
-  it('revokes every session of an account and says how many, also none', async () => {
+  it('revokes every session of an account and says how many were valid, also none', async () => {
+    await addSession('s4', 'nguyen', { expiresAt: new Date(+now + 1) });
+    await addSession('s5', 'nguyen', { expiresAt: now });
+    expect((await getAccount(db, 'nguyen', now))?.sessions).toBe(2); // s2 and s5 have expired
     expect(await revokeAccountSessions(db, 'nguyen', by)).toBe(2);
     expect(await sessionIds()).toEqual(['s3']);
     expect(await revokeAccountSessions(db, 'nguyen', by)).toBe(0);

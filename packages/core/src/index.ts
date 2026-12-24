@@ -7,6 +7,7 @@ export type {
   AuditAction,
   AuditEntryDto,
   AuditPageDto,
+  OverviewPart,
   SignInMethod,
 } from './admin-types';
 export type { LocalDate } from './time';

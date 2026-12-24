@@ -59,6 +59,8 @@ Vietnamese only. Brand colours and Be Vietnam Pro, light or dark by the system, 
 | `source_stale` | A source that is on last succeeded more than 3 of its periods ago, and is not failing. Not reported while the demo clock is on: nothing is fetched then |
 | `timetable_rejected` | The newest timetable seen was refused |
 
+A part of the overview that cannot be read is named as unreadable, and the page never says that nothing needs attention while there is one.
+
 ## 6. Audit log
 
 `admin_audit` has no foreign key to `user`, so an entry outlives the account. The action and its entry are written in one transaction: an action that fails leaves none. *(call)* The account an entry is about is named by its id and a masked email (`ng•••@gmail.com`) or phone number, so deleting an account does not leave the person's address in the log. The operator's own email is stored in full.

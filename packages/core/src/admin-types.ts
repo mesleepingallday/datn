@@ -50,6 +50,9 @@ export type AttentionDto =
   | { kind: 'source_stale'; sourceId: string; name: string; lastSuccessAt: Iso }
   | { kind: 'timetable_rejected'; reason: string | null; lastSeenAt: Iso };
 
+/** What the overview reads, each on its own. `timetable`: which version is in use, and which was refused. */
+export type OverviewPart = 'trains' | 'live' | 'sources' | 'timetable' | 'audit';
+
 /** `GET /admin/api/overview`. */
 export type AdminOverviewDto = {
   /** In the order of `AttentionDto`. */
@@ -60,4 +63,6 @@ export type AdminOverviewDto = {
   sources: { id: string; name: string; enabled: boolean; lastSuccessAt: Iso | null }[];
   /** The latest 5. */
   recent: AuditEntryDto[];
+  /** The parts that could not be read. While there are any, an empty `attention` does not mean that all is well. */
+  unreadable: OverviewPart[];
 };

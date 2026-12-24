@@ -173,9 +173,10 @@ describe('an action', () => {
   });
 
   it('signs out everywhere', async () => {
-    expect(await post('lan', 'revoke-sessions')).toEqual({ status: 200, body: { sessions: 3 } }); // the expired one too
+    expect(await post('lan', 'revoke-sessions')).toEqual({ status: 200, body: { sessions: 2 } }); // not the expired one
+    expect((await db.select().from(session)).filter((s) => s.userId === 'lan')).toEqual([]);
     expect((await get('/accounts/lan')).body).toEqual({ ...lan, sessions: 0, lastActiveAt: null });
-    expect(await audit()).toMatchObject([entry('account.revoke_sessions', { sessions: 3 })]);
+    expect(await audit()).toMatchObject([entry('account.revoke_sessions', { sessions: 2 })]);
   });
 
   it('bans with a reason, once', async () => {

@@ -44,7 +44,7 @@ async function overview(db: Db, as: { auth: Auth; cookie: string }, { on = [TIME
 }
 
 describe('attention', () => {
-  const quiet: AttentionInput = { now: NOW, hasTimetable: true, demo: null, sources: [], active: null, rejected: null };
+  const quiet: AttentionInput = { now: NOW, hasTimetable: true, demo: null, sources: [], active: null, candidate: null, rejected: null };
   const timetable = (over: Partial<AttentionInput['sources'][number]> = {}) => ({
     source: TIMETABLE_SOURCE,
     lastAttemptAt: ago(1),
@@ -85,11 +85,23 @@ describe('attention', () => {
     expect(kinds({ demo, sources: [timetable({ failures: 3 })] })).toEqual(['demo_clock', 'source_failing']);
   });
 
-  it('reports a refused timetable only when nothing was accepted since', () => {
+  it('reports a refused timetable only when it is the newest one seen', () => {
     const rejected = { lastSeenAt: ago(2), rejectReason: 'bad_format' };
+    const [older, same, newer] = [ago(3), ago(2), ago(1)].map((lastSeenAt) => ({ lastSeenAt }));
     expect(kinds({ rejected })).toEqual(['timetable_rejected']);
-    expect(kinds({ rejected, active: { lastSeenAt: ago(3) } })).toEqual(['timetable_rejected']);
-    expect(kinds({ rejected, active: { lastSeenAt: ago(1) } })).toEqual([]);
+    for (const other of ['active', 'candidate'] as const) {
+      expect(kinds({ rejected, [other]: older }), other).toEqual(['timetable_rejected']);
+      expect(kinds({ rejected, [other]: same }), other).toEqual([]);
+      expect(kinds({ rejected, [other]: newer }), other).toEqual([]);
+    }
+    expect(kinds({ rejected, active: older!, candidate: newer! })).toEqual([]);
+    expect(kinds({ rejected, active: newer!, candidate: older! })).toEqual([]);
+    expect(kinds({ rejected, active: older!, candidate: older! })).toEqual(['timetable_rejected']);
+  });
+
+  it('does not call trains missing that could not be read', () => {
+    expect(kinds({ hasTimetable: null })).toEqual([]);
+    expect(kinds({ hasTimetable: false })).toEqual(['no_timetable']);
   });
 
   it('keeps the documented order', () => {
@@ -99,6 +111,7 @@ describe('attention', () => {
       demo: null,
       sources: [timetable({ lastSuccessAt: ago(19) }), timetable({ source: sourceOf(TUOITRE), failures: 3 })],
       active: null,
+      candidate: null,
       rejected: { lastSeenAt: ago(2), rejectReason: null },
     };
     expect(attention(input).map((a) => a.kind)).toEqual(['no_timetable', 'source_failing', 'source_stale', 'timetable_rejected']);
@@ -113,7 +126,9 @@ it('GET /admin/api/overview answers on an empty database', async () => {
   expect(body).toMatchObject({
     attention: [{ kind: 'no_timetable' }],
     sources: [{ id: TIMETABLE, name: TIMETABLE_SOURCE.name, enabled: false, lastSuccessAt: null }],
+    live: { onLine: 0, delayed: 0, stopped: 0, incidents: 0 },
     recent: [],
+    unreadable: [], // empty is not unreadable
   });
   await db.$client.close();
 }, 30_000);
@@ -129,7 +144,7 @@ describe('GET /admin/api/overview', () => {
     if (success) await recordAttempt(db, id, success, null);
     for (let i = failures; i > 0; i--) await recordAttempt(db, id, ago(i), 'no answer');
   }
-  const version = (id: string, status: 'active' | 'rejected', at: Date) =>
+  const version = (id: string, status: 'active' | 'candidate' | 'rejected', at: Date) =>
     db.transaction((tx) => insertVersion(tx, { id, sourceId: TIMETABLE, contentHash: id, status, rejectReason: status === 'rejected' ? 'bad_format' : null, fetchedAt: at, lastSeenAt: at }));
   const demoClock = () => {
     const clock = new DemoClock(null, () => ago(30));
@@ -161,6 +176,7 @@ describe('GET /admin/api/overview', () => {
       live: { onLine: 3, delayed: 2, stopped: 1, incidents: 1 },
       sources: [{ id: TIMETABLE, name: TIMETABLE_SOURCE.name, enabled: true, lastSuccessAt: ago(1).toISOString() }],
       recent: [],
+      unreadable: [],
     });
   });
 
@@ -210,6 +226,8 @@ describe('GET /admin/api/overview', () => {
     expect(await attentionOf()).toEqual([]);
     await version('new', 'rejected', ago(3));
     expect(await attentionOf()).toEqual([{ kind: 'timetable_rejected', reason: 'bad_format', lastSeenAt: ago(3).toISOString() }]);
+    await version('newest', 'candidate', ago(2));
+    expect(await attentionOf()).toEqual([]);
   });
 
   it('gives the 5 latest actions, newest first', async () => {
@@ -245,12 +263,18 @@ describe('GET /admin/api/overview', () => {
     await attempts(TIMETABLE, ago(19));
     const body = await get({ live: (real) => ({ ...real, snapshot }) });
     expect(body.live).toBeNull();
+    expect(body.unreadable).toEqual(['live']);
     expect(body.attention.map((a) => a.kind)).toEqual(['source_stale']);
     expect(body.sources).toHaveLength(1);
     expect(log).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['admin_audit', 'timetable_versions', 'sources', 'trains'])('answers with the other parts when %s cannot be read', async (table) => {
+  it.each([
+    ['admin_audit', ['audit']],
+    ['timetable_versions', ['timetable']],
+    ['sources', ['sources']],
+    ['trains', ['trains', 'live']],
+  ])('answers with the other parts when %s cannot be read, and says so', async (table, unreadable) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     await attempts(TIMETABLE, ago(19));
     await version('new', 'rejected', ago(3));
@@ -259,10 +283,10 @@ describe('GET /admin/api/overview', () => {
     try {
       const body = await get();
       expect(body.attention.map((a) => a.kind)).toEqual([
-        ...(table === 'trains' ? ['no_timetable'] : []),
         ...(table === 'sources' ? [] : ['source_stale']),
         ...(table === 'timetable_versions' ? [] : ['timetable_rejected']),
       ]);
+      expect(body.unreadable).toEqual(unreadable);
       expect(body.live === null).toBe(table === 'trains');
       expect(body.sources).toMatchObject([{ id: TIMETABLE, enabled: true }]);
       expect(body.recent).toHaveLength(table === 'admin_audit' ? 0 : 1);
