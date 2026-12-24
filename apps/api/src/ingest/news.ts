@@ -22,10 +22,9 @@ import {
 import { LlmError, type LlmClient } from '../assistant/llm';
 import { printable } from '../printable';
 import { IngestHttpError, type FetchText } from './http';
-import { extractIncident } from './news-extract';
-import { gate, type IncidentDraft } from './news-gate';
+import type { IncidentDraft } from './news-gate';
 import { isRailCandidate, parseArticle, parseRss, parseVrHome, type NewsEntry } from './news-parse';
-import { verifyDraft } from './news-verify';
+import { MAX_CALLS_PER_ARTICLE, readNews } from './news-read';
 import { withSmallStations } from './places';
 import type { Source } from './sources';
 
@@ -45,6 +44,8 @@ export type NewsSyncDeps = {
   trains: Train[];
   /** Names of the stations that only other lines have. */
   otherStations: string[];
+  /** Codes of the trains that run on other lines. */
+  otherTrainCodes: string[];
   /** Called right after each article that was published, with its instant. A failure is only logged. */
   onPublished?: (at: Date) => Promise<void>;
   /** Read between articles: true ends the sync early. */
@@ -63,9 +64,8 @@ export type NewsSyncResult = {
 const MAX_AGE_MS = 12 * 3_600_000;
 /** Article pages fetched per sync. */
 const MAX_FETCHES = 10;
+/** An article is started only when all the questions it may need fit. */
 const MAX_LLM_CALLS = 10;
-/** To extract and to verify. An article is started only when both fit. */
-const CALLS_PER_ARTICLE = 2;
 /** No new article is started after this. */
 const MAX_SYNC_MS = 2 * 60_000;
 const MAX_ATTEMPTS = 5;
@@ -148,7 +148,7 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
   const startedAt = now().getTime();
   const dateOnly = source.kind === 'html';
   const trainCodes = new Set(trains.map((t) => t.code));
-  const places = withSmallStations(line);
+  const network = { line: withSmallStations(line), trainCodes, otherStations, otherTrainCodes: new Set(deps.otherTrainCodes) };
 
   const entries = readEntries(source, await fetchText(source.url, source.hosts)).filter(isRailCandidate);
   for (const { url, title, summary, publishedAt } of entries) {
@@ -174,6 +174,12 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
   let fetches = 0;
   let calls = 0;
   let llmDown = false;
+  const counted: LlmClient = {
+    stream: (request) => {
+      calls++;
+      return llm.stream(request);
+    },
+  };
 
   /** Gives the item's new status, or `pending` when it was not its turn. Throws when it has to be tried again. */
   async function handle(item: NewsItem): Promise<Status> {
@@ -187,7 +193,7 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
     if (!dateOnly && !item.publishedAt) return finish('rejected', 'no_date', null);
     // Also ends the wait of an article that could not be processed.
     if (isOld(item.publishedAt ?? item.firstSeenAt)) return finish('rejected', 'stale', item.publishedAt);
-    if (llmDown || fetches >= MAX_FETCHES || calls + CALLS_PER_ARTICLE > MAX_LLM_CALLS) return 'pending';
+    if (llmDown || fetches >= MAX_FETCHES || calls + MAX_CALLS_PER_ARTICLE > MAX_LLM_CALLS) return 'pending';
 
     fetches++;
     const article = parseArticle(await fetchText(item.url, source.hosts));
@@ -197,27 +203,12 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
 
     // From the title alone, the model could only guess.
     if (!article.text.trim()) throw new Error('no article text');
-    const read = { title: item.title, text: article.text, publishedAt: published };
-    calls++;
-    const extraction = await extractIncident(llm, read);
-    const verdict = gate({
-      extraction,
-      articleText: `${item.title}\n${article.text}`,
-      publishedAt: published,
-      dateOnly,
-      now: now(),
-      line: places,
-      trainCodes,
-      otherStations,
-    });
-    if (!verdict.ok) return finish('rejected', verdict.reason, published, bounded(extraction));
-    if (stopping()) return 'pending';
-    calls++;
-    const { confirmed, failed, delaysConfirmed } = await verifyDraft(llm, { ...read, now: now(), draft: verdict.draft, trainCodes });
-    // Kept as published: `extraction.trains` still shows the delays that were dropped.
-    const draft = delaysConfirmed ? verdict.draft : { ...verdict.draft, delays: [] };
-    const kept = bounded({ ...extraction, draft });
-    if (!confirmed) return finish('rejected', `not_confirmed:${failed.join(',')}`, published, kept);
+    const reading = await readNews(counted, { title: item.title, text: article.text, publishedAt: published }, { ...network, dateOnly, now, stopping });
+    if (!reading) return 'pending';
+    const { extraction, draft, reason } = reading;
+    // The draft as published: `extraction.trains` still shows the delays that were dropped.
+    const kept = bounded(draft ? { ...extraction, draft } : extraction);
+    if (!draft || reason !== null) return finish('rejected', reason, published, kept);
     if (mode === 'shadow') return finish('shadow', null, published, kept);
 
     // Two articles at one instant would share their notices.

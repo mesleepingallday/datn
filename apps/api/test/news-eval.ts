@@ -12,11 +12,11 @@ import { createDb, migrate, readCurated, seedDataset } from '@vr/db';
 import { z } from 'zod';
 import { LlmError, type LlmClient } from '../src/assistant/llm';
 import type { FetchText } from '../src/ingest/http';
-import { extractIncident, type Extraction } from '../src/ingest/news-extract';
-import { gate, type IncidentDraft } from '../src/ingest/news-gate';
+import type { Extraction } from '../src/ingest/news-extract';
+import type { IncidentDraft } from '../src/ingest/news-gate';
 import type { Article } from '../src/ingest/news-llm';
 import { parseArticle } from '../src/ingest/news-parse';
-import { verifyDraft } from '../src/ingest/news-verify';
+import { readNews } from '../src/ingest/news-read';
 import { SOURCES } from '../src/ingest/sources';
 import { withSmallStations, type LinePlace } from '../src/ingest/places';
 import { loadMainLine } from '../src/live/main-line';
@@ -81,7 +81,7 @@ export const readCases = (set: 'cases' | 'holdout' = 'cases'): z.infer<typeof ev
 export const hostsFor = (url: string): readonly string[] =>
   SOURCES.find((s) => s.kind !== 'timetable' && s.hosts.includes(new URL(url).hostname))?.hosts ?? [];
 
-export type Network = { line: LinePlace[]; trainCodes: ReadonlySet<string>; otherStations: string[] };
+export type Network = { line: LinePlace[]; trainCodes: ReadonlySet<string>; otherStations: string[]; otherTrainCodes: ReadonlySet<string> };
 
 /** The North–South line and its trains, read as `newsJob` reads them, from a database with the curated data. */
 export async function northSouth(): Promise<Network> {
@@ -91,8 +91,8 @@ export async function northSouth(): Promise<Network> {
   try {
     await migrate(db);
     await seedDataset(db, curated.data);
-    const { line, trains, otherStations } = await loadMainLine(db);
-    return { line: withSmallStations(line), trainCodes: new Set(trains.map((t) => t.code)), otherStations };
+    const { line, trains, otherStations, otherTrainCodes } = await loadMainLine(db);
+    return { line: withSmallStations(line), trainCodes: new Set(trains.map((t) => t.code)), otherStations, otherTrainCodes: new Set(otherTrainCodes) };
   } finally {
     await db.$client.close();
   }
@@ -154,33 +154,30 @@ export type Row = { key: string; id: string; from: From; calls: number; outcome:
 /** The agent reads an article this long after it was published. */
 const READ_AFTER_MS = 10 * 60_000;
 
-/** The three steps, as `syncNews` (src/ingest/news.ts) runs them on one article. */
 /** The fields of an answer that were not valid, as `callTool` names them. */
 const badFields = (err: LlmError): string => {
   const fields = /^Invalid \w+ arguments: (.+)$/.exec(err.message)?.[1];
   return fields ? `:${fields.replaceAll(', ', ',')}` : '';
 };
 
-async function judge(llm: LlmClient, article: Article, { line, trainCodes, otherStations }: Network): Promise<Pick<Row, 'outcome' | 'extraction'>> {
-  const { title, text, publishedAt } = article;
-  const now = new Date(publishedAt.getTime() + READ_AFTER_MS);
-  const extraction = await extractIncident(llm, { title, text, publishedAt });
-  const verdict = gate({ extraction, articleText: `${title}\n${text}`, publishedAt, dateOnly: false, now, line, trainCodes, otherStations });
-  if (!verdict.ok) return { extraction, outcome: { published: false, reason: verdict.reason } };
-  const { confirmed, failed, delaysConfirmed } = await verifyDraft(llm, { title, text, publishedAt, now, draft: verdict.draft, trainCodes });
-  if (!confirmed) return { extraction, outcome: { published: false, reason: `not_confirmed:${failed.join(',')}` } };
-  const { kind, stage: draftStage, km, kmEnd, placeVi, delays } = verdict.draft;
-  return { extraction, outcome: { published: true, kind, stage: draftStage, km, kmEnd, placeVi, delays: delaysConfirmed ? delays : [] } };
+/** Reads one article with the same function as `syncNews` (src/ingest/news.ts). */
+async function judge(llm: LlmClient, article: Article, network: Network): Promise<Pick<Row, 'outcome' | 'extraction'>> {
+  const now = new Date(article.publishedAt.getTime() + READ_AFTER_MS);
+  const reading = await readNews(llm, article, { ...network, dateOnly: false, now: () => now });
+  const { extraction, draft, reason } = reading!; // null only when told to stop
+  if (!draft || reason !== null) return { extraction, outcome: { published: false, reason: reason! } };
+  const { kind, stage: draftStage, km, kmEnd, placeVi, delays } = draft;
+  return { extraction, outcome: { published: true, kind, stage: draftStage, km, kmEnd, placeVi, delays } };
 }
 
 const sha256 = (...parts: string[]): string => createHash('sha256').update(parts.join('\0')).digest('hex');
 
 /** Changes with the prompts, the checks, the model adapter and the line, so that old results are not taken for new ones. */
-export function codeVersion({ line, trainCodes, otherStations }: Network): string {
+export function codeVersion({ line, trainCodes, otherStations, otherTrainCodes }: Network): string {
   const dir = at('apps/api/src/ingest');
   const files = readdirSync(dir).filter((f) => /^(?:news-.+|location)\.ts$/.test(f)).sort().map((f) => join(dir, f));
   const source = [...files, at('apps/api/src/assistant/gemini.ts')].map((f) => readFileSync(f, 'utf8'));
-  return sha256(...source, JSON.stringify(line), [...trainCodes].sort().join(), otherStations.join());
+  return sha256(...source, JSON.stringify(line), [...trainCodes].sort().join(), otherStations.join(), [...otherTrainCodes].sort().join());
 }
 
 export type Store = { load: () => Row[]; append: (row: Row) => void };

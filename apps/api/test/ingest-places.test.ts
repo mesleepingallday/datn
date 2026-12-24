@@ -69,6 +69,14 @@ describe('"đoạn A - B"', () => {
     expect(at(quote, 'Hòa Duyệt', 'Thanh Luyện')).toMatchObject({ km: 357.9, kmEnd: 369.6, placeVi: 'đoạn ga Hòa Duyệt – ga Thanh Luyện' });
   });
 
+  it('is one also as "cung đường từ ga A đến ga B"', () => {
+    const expected = { km: 1687.6, kmEnd: 1697, placeVi: 'đoạn ga Hố Nai – ga Biên Hòa' };
+    expect(at('Cây đổ chắn cung đường từ ga Biên Hoà đến ga Hố Nai', 'Biên Hoà', 'Hố Nai')).toMatchObject(expected);
+    expect(at('Cây đổ chắn đoạn từ ga Biên Hoà đến ga Hố Nai', 'Biên Hoà', 'Hố Nai')).toMatchObject(expected);
+    expect(at('Cây đổ trên cung đường từ ga Huế đến ga Đà Nẵng', 'Huế', 'Đà Nẵng')).toBeNull();
+    expect(at('Khách đi từ ga Biên Hoà đến ga Hố Nai', 'Biên Hoà', 'Hố Nai')).toBeNull();
+  });
+
   it.each([
     ['Đường sắt sạt lở đoạn Huế - Đà Nẵng', 'Huế', 'Đà Nẵng'],
     ['Xe tải lật ở đoạn Hòa Duyệt - Thanh Luyện', 'Hòa Duyệt', 'Thanh Luyện'],

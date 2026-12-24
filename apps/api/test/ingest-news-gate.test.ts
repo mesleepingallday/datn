@@ -17,9 +17,11 @@ const run = (patch: Partial<Extraction> = {}, input: Partial<Input> = {}) =>
   gate({
     extraction: { ...extraction, ...patch },
     articleText, publishedAt: ago(20), dateOnly: false, now, line, trainCodes: new Set(['SE1', 'SE3', 'SE19', 'HĐ1']), otherStations,
+    otherTrainCodes: new Set(['SE29', 'SPT1']),
     ...input,
   });
-const rejected = (reason: string) => ({ ok: false, reason });
+/** `problems` is what the second try is told; its own tests are below. */
+const rejected = (reason: string) => expect.objectContaining({ ok: false, reason });
 /** Runs the gate on an article that also says `quotes`. */
 const saying = (patch: Partial<Extraction>, ...quotes: string[]) => run(patch, { articleText: [articleText, ...quotes].join('\n') });
 
@@ -699,12 +701,12 @@ describe('gate, a long closure that has just ended', () => {
   });
 
   it.each([
-    ['no day', 'Đường sắt đã thông tuyến.'],
-    ['an older day', 'Đường sắt đã thông tuyến ngày 19/4.'],
-    ['the day of another year', 'Đường sắt đã thông tuyến ngày 21/4/2025.'],
-    ['a day to come', 'Đường sắt đã thông tuyến ngày 23/4.'],
-    ['the day of something else', 'Đường sắt đã thông tuyến, bộ trưởng đến thăm ngày 21/4.'],
-    ['two days', 'Đường sắt đã thông tuyến từ ngày 14/4 đến ngày 21/4.'],
+    ['no day', 'Đường sắt qua đèo Cả đã thông tuyến.'],
+    ['an older day', 'Đường sắt qua đèo Cả đã thông tuyến ngày 19/4.'],
+    ['the day of another year', 'Đường sắt qua đèo Cả đã thông tuyến ngày 21/4/2025.'],
+    ['a day to come', 'Đường sắt qua đèo Cả đã thông tuyến ngày 23/4.'],
+    ['the day of something else', 'Đường sắt qua đèo Cả đã thông tuyến, bộ trưởng đến thăm ngày 21/4.'],
+    ['two days', 'Đường sắt qua đèo Cả đã thông tuyến từ ngày 14/4 đến ngày 21/4.'],
   ])('refuses a stage sentence with %s', (_, stage) => {
     expect(ended(stage)).toEqual(rejected('stale'));
   });
@@ -794,6 +796,9 @@ describe('gate, "open again" judged by the publish time', () => {
     ['Đường sắt được thông tuyến vào lúc 15h chiều 22/12.', '2026-12-22T10:00+07:00', '2026-12-22T15:30+07:00', place],
     ['Đường sắt đã thông tuyến lúc 15h chiều 22/12.', '2026-12-22T10:00+07:00', '2026-12-22T15:30+07:00', place],
     ['Đường sắt thông tuyến lúc 5h ngày 22/12.', '2026-12-21T22:00+07:00', '2026-12-22T06:00+07:00', yesterday],
+    ['Sau 5 giờ tê liệt, đường sắt thông tuyến chiều 22/12.', '2026-12-22T10:00+07:00', '2026-12-22T15:30+07:00', place],
+    ['Sau 5 giờ tê liệt, đường sắt thông tuyến trưa nay.', '2026-12-22T10:00+07:00', '2026-12-22T15:30+07:00', place],
+    ['Đường sắt đã thông tuyến chiều tối ngày 22/12.', '2026-12-22T15:00+07:00', '2026-12-22T19:30+07:00', place],
     ['Đường sắt thông tuyến lúc 5h.', '2026-12-21T04:00+07:00', '2026-12-21T06:00+07:00', yesterday],
   ])('refuses "%s" published %s and read %s', (stage, published, read, location) => {
     expect(opened(stage, published, read, location)).toEqual(rejected('ungrounded'));
@@ -810,6 +815,7 @@ describe('gate, "open again" judged by the publish time', () => {
   it('accepts the same words published after that time', () => {
     expect(opened('Chiều nay, đường sắt thông tuyến lúc 15h.', '2026-12-22T15:20+07:00', '2026-12-22T15:30+07:00')).toMatchObject({ ok: true });
     // "Today" is the day of the article, also when it is read after midnight.
+    expect(opened('Sau 5 giờ tê liệt, đường sắt thông tuyến chiều 22/12.', '2026-12-22T15:20+07:00', '2026-12-22T15:30+07:00')).toMatchObject({ ok: true });
     expect(opened('Đường sắt thông tuyến lúc 21h tối nay.', '2026-12-21T22:00+07:00', '2026-12-22T01:00+07:00', yesterday)).toMatchObject({ ok: true });
   });
 });
@@ -837,6 +843,15 @@ describe('gate, "open again" with a limit, or closed since', () => {
     'Đường sắt thông tuyến lúc 9h, chỉ cho tàu hàng qua.',
     'Đường sắt thông tuyến lúc 9h, tàu khách phải chuyển tải.',
     'Đường sắt đã thông tuyến, tàu khách phải chuyển tải.',
+    'Sau khoảng ba tiếng, hiện trường được giải tỏa giúp thông tuyến đường sắt Bắc - Nam và các tàu này tiếp tục chờ.',
+    'Sau khoảng ba tiếng, hiện trường được giải tỏa giúp thông tuyến đường sắt cho tàu hàng.',
+    'Sau khoảng ba tiếng, hiện trường được giải tỏa để thông tuyến đường sắt.',
+    'Sau khoảng ba tiếng nữa, hiện trường được giải tỏa giúp thông tuyến đường sắt.',
+    'Sau khoảng ba tiếng, hiện trường được giải tỏa một phần giúp thông tuyến đường sắt.',
+    'Hiện trường được giải tỏa giúp thông tuyến đường sắt.',
+    'Hiện trường cần được giải tỏa giúp thông tuyến đường sắt sau ba tiếng.',
+    'Lực lượng phối hợp công ty cây xanh lên kế hoạch cắt cây, thông tuyến đường sắt sau 2 giờ.',
+    'Đường sắt đã thông tuyến, ông Tùng nói còn phải chờ.',
     // no one did it, or it is what usually happens
     'Ngành đường sắt đưa ra giải pháp cẩu toa xe, thông tuyến đường sắt sau 5 giờ.',
     'Ngành đường sắt tính toán di dời toa xe, thông tuyến đường sắt sau 5 giờ.',
@@ -859,6 +874,11 @@ describe('gate, "open again" with a limit, or closed since', () => {
     'Lãnh đạo ngành đường sắt cho biết, đường sắt Bắc Nam đã thông tuyến lúc 9h.',
     'Đến 9h, nước đã rút, tuyến đường sắt Bắc - Nam đã thông suốt.',
     'Công nhân đường sắt sau đó dọn đất đá, thông tuyến đường sắt lúc 9h.',
+    'Hiện tuyến đường sắt đã thông tuyến, các đoàn tàu lưu thông bình thường.',
+    'Đến khoảng 9h30, sự cố được khắc phục, đường sắt đã thông tuyến.',
+    'Sau khoảng ba tiếng, hiện trường được giải toả giúp thông tuyến đường sắt Bắc - Nam và các tàu này tiếp tục chạy trở lại bình thường.',
+    '"Sau khoảng ba tiếng, hiện trường được giải tỏa giúp thông tuyến đường sắt Bắc - Nam", ông Tùng nói.',
+    'Lúc 9h, đất đá đã được dọn dẹp xong giúp thông tuyến đường sắt.',
   ])('accepts "%s"', (quote) => {
     expect(says(quote)).toMatchObject({ ok: true, draft: { stage: 'reopened' } });
   });
@@ -950,5 +970,110 @@ describe('gate, a plan with no event', () => {
   ])('refuses "%s" with "%s"', (location, stage) => {
     const patch: Partial<Extraction> = { occurredOn: null, stage: 'announced', stationFrom: null, stationTo: null, trains: [], locationQuote: location, stageQuote: stage };
     expect(run(patch, { articleText: `Đường sắt qua đèo Hải Vân\n${location}\n${stage}` })).toEqual(rejected('not_incident'));
+  });
+});
+
+describe('gate, a station that people are taken to', () => {
+  const taken = 'Do ảnh hưởng sự cố tàu SE1 trật bánh, sáng nay nhiều hành khách được đưa ra ga Huế bằng ôtô.';
+  const at = (sentence: string) =>
+    run(
+      { occurredOn: null, stationFrom: 'Huế', stationTo: null, trains: [], locationQuote: sentence, stageQuote: sentence },
+      { articleText: `Sự cố đường sắt\n${sentence}` },
+    );
+
+  it('is not where the incident is', () => {
+    expect(at(taken)).toEqual(rejected('no_location'));
+  });
+
+  it('is, when it "xảy ra" there', () => {
+    expect(at('Sáng nay, sạt lở đường sắt xảy ra khu vực ga Huế.')).toMatchObject({ ok: true, draft: { placeVi: 'khu vực ga Huế' } });
+    expect(at('Sáng nay, sạt lở đường sắt xảy ra ga Huế.')).toMatchObject({ ok: true, draft: { placeVi: 'khu vực ga Huế' } });
+  });
+
+  it('is, when a train came into it', () => {
+    expect(at('Khoảng 8h sáng nay, trong lúc vào ga Huế, đoàn tàu hàng đã trật bánh hai toa.')).toMatchObject({ ok: true, draft: { placeVi: 'khu vực ga Huế' } });
+  });
+});
+
+describe('gate, a branch told by the title or the train', () => {
+  const at = (title: string, sentence: string, patch: Partial<Extraction> = {}) =>
+    run(
+      { occurredOn: null, stage: 'announced', stationFrom: null, stationTo: null, trains: [], locationQuote: sentence, stageQuote: sentence, ...patch },
+      { articleText: `${title}\n${sentence}` },
+    );
+
+  it.each([
+    ['Tàu trật bánh ở Phan Thiết', 'Tàu hàng trật bánh tại Km 5+200 vào lúc 8h.'],
+    ['Tàu SE29 trật bánh trên đường đến Quy Nhơn', 'Sự cố xảy ra tại Km 5+200, khiến đường sắt tê liệt.'],
+    ['Tàu SE29 trật bánh', 'Sự cố xảy ra tại Km 5+200, khiến đường sắt tê liệt.'],
+    ['Tàu trật bánh', 'Tàu SE29 trật bánh tại Km 5+200 sau khi rời ga Diêu Trì.'],
+    ['Tàu trật bánh', 'Tàu SPT1 trật bánh tại Km 5+200 khi rời ga Biên Hòa.'],
+    ['Tàu trật bánh', 'Tàu SE 29 trật bánh tại Km 5+200.'],
+  ])('refuses "%s" with "%s"', (title, sentence) => {
+    expect(at(title, sentence)).toEqual(rejected('other_line'));
+  });
+
+  it.each([
+    'Tàu trật bánh tại Km 5+200 sau khi rời ga Diêu Trì.',
+    'Tàu trật bánh tại Km 5+200 khi vừa qua ga Diêu Trì.',
+    'Tàu từ ga Hà Nội vừa rời ga Diêu Trì thì trật bánh tại Km 5+200.',
+  ])('refuses "%s", whose km does not fit the station', (sentence) => {
+    expect(at('Tàu trật bánh', sentence)).toEqual(rejected('location_conflict'));
+  });
+
+  it.each([
+    ['Tàu trật bánh', 'Tàu SE29 trật bánh tại Km 1090+200, gần ga Diêu Trì.'],
+    ['Tàu SE29 trật bánh', 'Tàu trật bánh tại Km 1090+200 khi rời ga Diêu Trì.'],
+    // Freight trains are on no list, and prove nothing.
+    ['Tàu trật bánh', 'Tàu hàng HH7 trật bánh tại Km 750+200.'],
+    ['Tàu hàng SBN1 trật bánh', 'Tàu trật bánh tại Km 750+200.'],
+    // A route is no place, and the km lies on it.
+    ['Tàu trật bánh', 'Công ty vận tải đường sắt Sài Gòn cho biết tàu trật bánh tại Km 750+200.'],
+    ['Tàu trật bánh', 'Tàu SE3 từ ga Hà Nội đi ga Sài Gòn trật bánh tại Km 750+200.'],
+  ])('accepts "%s" with "%s"', (title, sentence) => {
+    expect(at(title, sentence)).toMatchObject({ ok: true });
+  });
+});
+
+describe('gate, a day or a range', () => {
+  const at = (quote: string) => saying({ occurredOn: null, locationQuote: quote, stationFrom: null, stationTo: null, trains: [] }, quote);
+
+  it.each([
+    'Sáng 12-11 đoàn tàu SE3 trật bánh tại Km 750+200.',
+    'Đêm 12-11 cây đổ chắn đường sắt tại Km 750+200.',
+    'Tối 12-11 toa tàu hàng trật bánh tại Km 750+200.',
+    'Rạng sáng 30-11 tảng đá lớn rơi xuống đường sắt tại Km 750+200.',
+    'Sáng 2-12 đoàn tàu SE3 trật bánh tại Km 750+200.',
+    'Mỗi ngày một tin: ngày 12/11 tàu trật bánh tại Km 750+200.',
+  ])('refuses "%s" as old', (quote) => {
+    expect(at(quote)).toEqual(rejected('stale'));
+  });
+
+  it('takes "3-4 toa tàu" for a number', () => {
+    expect(at('Sáng nay 3-4 toa tàu hàng trật bánh tại Km 750+200.')).toMatchObject({ ok: true });
+  });
+});
+
+describe('gate, what was wrong with a quote', () => {
+  const problems = (patch: Partial<Extraction>, ...quotes: string[]) => {
+    const r = saying(patch, ...quotes);
+    return r.ok ? null : [r.reason, r.problems];
+  };
+
+  it('is told for the three reasons that another sentence may solve', () => {
+    expect(problems({ locationQuote: 'Lực lượng chức năng đang khắc phục.' })).toEqual(['no_location', ['no_place']]);
+    const road = 'Sạt lở tại Km 890+100 quốc lộ 1, gần đường sắt.';
+    expect(problems({ locationQuote: road }, road)).toEqual(['location_conflict', ['unclear_place']]);
+    const elsewhere = 'Đường sắt qua đèo Khe Nét đã thông tuyến lúc 9h.';
+    expect(problems({ stage: 'reopened', stageQuote: elsewhere }, elsewhere)).toEqual(['location_conflict', ['stage_elsewhere']]);
+    expect(problems({ stage: 'reopened' })).toEqual(['ungrounded', ['not_open']]);
+    expect(problems({ locationQuote: 'Không có câu này', stageQuote: '' })).toEqual(['ungrounded', ['location_not_found', 'stage_not_found']]);
+  });
+
+  it('is empty for the others', () => {
+    expect(problems({ isCurrentIncident: false })).toEqual(['not_incident', []]);
+    expect(problems({ line: 'other' })).toEqual(['other_line', []]);
+    expect(problems({ occurredOn: '2026-12-01' })).toEqual(['stale', []]);
+    expect(problems({ disruptsTrains: false })).toEqual(['no_disruption', []]);
   });
 });

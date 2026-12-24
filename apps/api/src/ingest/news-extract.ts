@@ -105,7 +105,11 @@ Rules:
 - An article about a past incident is not a current incident, even when it was published today. If it reports several incidents, use the newest one on the north_south line.
 - ${UNTRUSTED_ARTICLE}`;
 
-/** Asks the model what `article` reports. Anything but one valid tool call is `LlmError('BAD_RESPONSE')`. */
-export async function extractIncident(llm: LlmClient, article: Article): Promise<Extraction> {
-  return callTool(llm, { system: SYSTEM, user: articleMessage(article), tool: TOOL });
+/**
+ * Asks the model what `article` reports. Anything but one valid tool call is
+ * `LlmError('BAD_RESPONSE')`. `hint` is a line of our own before the article;
+ * it must hold no text of the article.
+ */
+export async function extractIncident(llm: LlmClient, article: Article, hint?: string): Promise<Extraction> {
+  return callTool(llm, { system: SYSTEM, user: articleMessage(article, hint ? [hint] : []), tool: TOOL });
 }

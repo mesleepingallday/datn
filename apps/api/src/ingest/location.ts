@@ -1,4 +1,4 @@
-import { kmLabel } from '@vr/core';
+import { kmLabel, normalizeTrainCode } from '@vr/core';
 import type { Extraction } from './news-extract';
 import { cleanText, lowerVi, phrase, TRAIN_PREFIXES, type Passage } from './news-text';
 import type { LinePlace } from './places';
@@ -120,8 +120,8 @@ const JOINED = new RegExp(`${JOIN}(?=\\p{Lu})`, 'u');
 const NAMES = new RegExp(NAME, 'gu');
 /** For `exec` from a position. `matchAll` would start where the last `exec` ended, so it is not shared. */
 const NEXT_NAME = new RegExp(NAME, 'gu');
-/** People and trains go to and come from a station; the incident is elsewhere. "Bình ga" is a gas bottle. */
-const ELSEWHERE = phrase('đến', 'về', 'tới', 'từ', 'đi', 'rời', 'khỏi', 'bình', 'khí', 'bếp').source;
+/** People and trains go to, "ra", and come from a station; the incident is elsewhere. "Bình ga" is a gas bottle. */
+const ELSEWHERE = phrase('đến', 'về', 'tới', 'từ', 'đi', '(?<!(?:xảy|diễn) )ra', 'rời', 'khỏi', 'bình', 'khí', 'bếp').source;
 const NOT_THERE = new RegExp(`${ELSEWHERE}\\s+$`, 'u');
 /** "Đoạn từ ga A đến ga B" is a section. */
 const SECTION_FROM = /(?<!\p{L})(?:đoạn|quãng)\s+từ\s+$/u;
@@ -152,12 +152,13 @@ function placedNames({ text, start, end }: Passage): Set<string> {
   return names;
 }
 
-/** "Đoạn Hòa Duyệt - Thanh Luyện": a section when both are stations of `line` at most `NEAR_KM` apart, else maybe two cities. */
-const NEAR_SECTIONS = new RegExp(`(?<!\\p{L})[Đđ]oạn\\s+(?:đường sắt\\s+)?(?:từ\\s+|giữa\\s+)?(${NAME})${JOIN}(${NAME})`, 'gu');
+/** "Đoạn Hòa Duyệt - Thanh Luyện", "cung đường từ ga A đến ga B": a section when both are stations of `line` at most `NEAR_KM` apart, else maybe two cities. */
+const NEAR_SECTIONS = new RegExp(`(?<!\\p{L})(?:[Đđ]oạn|[Cc]ung|[Qq]uãng)\\s+(?:đường\\s+(?:sắt\\s+)?)?(?:từ\\s+|giữa\\s+)?(${GA})?(${NAME})${JOIN}(${NAME})`, 'gu');
 function nearSections({ text, start, end }: Passage, line: LinePlace[]): string[] {
-  if (!ON_RAILS.test(lowerVi(text)) || ROAD_BEFORE.test(lowerVi(text))) return [];
+  if (ROAD_BEFORE.test(lowerVi(text))) return [];
   return [...text.matchAll(NEAR_SECTIONS)].flatMap((m) => {
-    const names = [lowerVi(m[1]!), lowerVi(m[2]!)] as const;
+    if (!m[1] && !ON_RAILS.test(lowerVi(text))) return [];
+    const names = [lowerVi(m[2]!), lowerVi(m[3]!)] as const;
     const [as, bs] = names.map((name) => line.filter((s) => namesOf(s).includes(name))) as [LinePlace[], LinePlace[]];
     const isNear = as.some((a) => bs.some((b) => !tooFar(a.km, b.km, NEAR_KM)));
     return isNear && m.index >= start && m.index + m[0].length <= end ? names : [];
@@ -182,22 +183,33 @@ const LOOSE_PLACES = new RegExp(
 );
 const looseNames = (text: string): string[] => [...text.matchAll(LOOSE_PLACES)].flatMap((m) => m[0].match(NAMES) ?? []).map(lowerVi);
 
+/** A train code, also as "SE 29". */
+const TRAIN_CODE = /(?<![\p{L}\d])\p{Lu}{1,4} ?\d{1,3}(?![\p{L}\d])/gu;
+
 const wholeOf = (text: string): Passage => ({ text, start: 0, end: text.length });
 
 /**
  * Whether the place is at a station of `otherStations`, which only other lines
  * have. Their km would be read as km from Hà Nội. A looser wording and the title
  * count only when the location sentence gives no station of `line` as the place:
- * an incident at Diêu Trì may mention the branch to Quy Nhơn.
+ * an incident at Diêu Trì may mention the branch to Quy Nhơn. A km is judged
+ * with the title too, and also when a train of another line is named.
  */
-export function isAtOtherStation(title: string, passages: Passage[], line: LinePlace[], otherStations: string[]): boolean {
+export function isAtOtherStation(
+  title: string,
+  passages: Passage[],
+  { line, otherStations, otherTrainCodes }: { line: LinePlace[]; otherStations: string[]; otherTrainCodes: ReadonlySet<string> },
+): boolean {
   const others = otherStations.filter((n) => n.length >= MIN_ALIAS_LENGTH).map((n) => lowerVi(cleanText(n)));
   const own = new Set(line.flatMap(namesOf));
   const isOther = (name: string) => !own.has(name) && others.some((n) => name === n || name.startsWith(`${n} `) || name.endsWith(` ${n}`));
-  // A km beside a name of another line has to fit a station of `line` in the same sentence.
+  const heading = cleanText(title);
+  // A km beside a name or a train of another line has to fit a station of `line` named with it.
   const isOtherKm = ({ text }: Passage): boolean => {
-    const names = (text.match(NAMES) ?? []).map(lowerVi);
-    if (!names.some(isOther)) return false;
+    const both = `${heading}\n${text}`;
+    const names = [heading, text].flatMap((t) => t.match(NAMES) ?? []).map(lowerVi);
+    const isOtherTrain = (both.match(TRAIN_CODE) ?? []).some((code) => otherTrainCodes.has(normalizeTrainCode(code)));
+    if (!isOtherTrain && !names.some(isOther)) return false;
     const near = line.filter((s) => namesOf(s).some((n) => names.includes(n)));
     return kmsIn(text).some((km) => !near.some((s) => !tooFar(km, s.km, apartKm([s]))));
   };
@@ -205,7 +217,6 @@ export function isAtOtherStation(title: string, passages: Passage[], line: LineP
   const placed = passages.map((p) => [...placedNames(wholeOf(p.text))]);
   if (placed.some((names) => names.some(isOther))) return true;
   if (placed.every((names) => names.some((n) => own.has(n)))) return false;
-  const heading = cleanText(title);
   return [...placedNames(wholeOf(heading)), ...[heading, ...passages.map((p) => p.text)].flatMap(looseNames)].some(isOther);
 }
 
@@ -286,6 +297,10 @@ export function resolveLocation(
   return at && { ...at, ...placeName(stations, at) };
 }
 
+/** What stands before a station that a train just left or passed, and before any station of its way. */
+const LEFT_OR_PASSED = /(?<!\p{L})(?:rời|qua|khỏi)\s+(?:khỏi\s+)?(?:(?:nhà\s+)?ga\s+)?$/u;
+const ON_THE_WAY = /(?<!\p{L})(?:(?:đến|về|tới|từ|đi|ra|rời|khỏi|qua)\s+(?:(?:nhà\s+)?ga\s+)?|ga\s+)$/u;
+
 /**
  * Whether the location quote contradicts itself or is too vague: a km marker
  * that belongs to a road, lies off the line or far from the station named with
@@ -303,11 +318,16 @@ export function hasLocationConflict(e: Extraction, line: LinePlace[], passages: 
   const ends = [at.km, at.kmEnd ?? at.km];
   if (ends.some((km) => km < 0 || km > LINE_END_KM) || tooFar(ends[0]!, ends[1]!, MAX_APART_KM)) return true;
   if (!first || !last) {
-    // The model named no station, but the sentence may.
+    // The model named no station, but the sentence may: as the place, as one just left or passed, or as the ends of the trip.
     return passages.some(({ text }) => {
-      const names = placedNames(wholeOf(text));
-      const placed = line.filter((s) => namesOf(s).some((n) => names.has(n)));
-      return placed.length > 0 && placed.every((s) => tooFar(at.km, s.km, MAX_APART_KM));
+      const named = (names: string[]) => line.filter((s) => namesOf(s).some((n) => names.includes(n))).map((s) => s.km);
+      const before = (words: RegExp) => named([...text.matchAll(NAMES)].filter((m) => words.test(lowerVi(text.slice(0, m.index)))).map((m) => lowerVi(m[0])));
+      const placed = named([...placedNames(wholeOf(text))]);
+      if (placed.length > 0 && placed.every((km) => tooFar(at.km, km, MAX_APART_KM))) return true;
+      const passed = before(LEFT_OR_PASSED);
+      if (passed.length > 0 && passed.every((km) => tooFar(at.km, km, MAX_APART_KM))) return true;
+      const trip = before(ON_THE_WAY);
+      return trip.length > 0 && tooFar(at.km, Math.min(Math.max(at.km, Math.min(...trip)), Math.max(...trip)), MAX_APART_KM);
     });
   }
   return ends.some((km) => tooFar(km, Math.min(Math.max(km, first.km), last.km), apartKm(stations)));
@@ -332,7 +352,7 @@ type NamedPlace = { name: string; isPoint: boolean };
 function placesIn(text: string): NamedPlace[] {
   return [...text.matchAll(NAMES)].flatMap((m) => {
     const whole = lowerVi(m[0]);
-    if (m.index === 0 && !whole.includes(' ')) return [];
+    if (!/[\p{L}\d]/u.test(text.slice(0, m.index)) && !whole.includes(' ')) return [];
     const name = whole.replace(PLACE_KIND, '');
     if (WHOLE_LINE.has(name)) return [];
     return [{ name, isPoint: POINT_KIND.test(whole) || POINT_BEFORE.test(lowerVi(text.slice(0, m.index))) }];

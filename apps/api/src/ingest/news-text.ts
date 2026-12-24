@@ -22,7 +22,7 @@ const TONES: Record<string, string> = Object.fromEntries(
     (pair) => pair.split(' ') as [string, string],
   ),
 );
-const oneTone = (s: string): string => s.replace(/[òóỏõọ][ae]|[ùúủũụ]y/g, (pair) => TONES[pair] ?? pair);
+export const oneTone = (s: string): string => s.replace(/[òóỏõọ][ae]|[ùúủũụ]y/g, (pair) => TONES[pair] ?? pair);
 
 /** Lower case with accents kept: "chữa" is not "chưa", and "SE" is not "sẽ". Positions do not move. */
 export const lowerVi = (s: string): string => oneTone(s.toLowerCase());

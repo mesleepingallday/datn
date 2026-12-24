@@ -89,7 +89,7 @@ function serve(src: Source, entries: Entry[], body?: string): void {
   for (const e of entries) pages.set(urlOf(src, e.slug), page(body));
 }
 const sync = (llm: ScriptedLlm, src = tuoitre, mode: 'shadow' | 'on' = 'on', check?: ScriptedStep) =>
-  syncNews({ db, source: src, fetchText, llm: checkedBy(llm, check), mode, now: () => clockNow, line, trains, otherStations });
+  syncNews({ db, source: src, fetchText, llm: checkedBy(llm, check), mode, now: () => clockNow, line, trains, otherStations, otherTrainCodes: [] });
 const items = async () => (await db.select().from(newsItems)).sort((a, b) => a.url.localeCompare(b.url));
 
 beforeEach(async () => {
@@ -271,7 +271,7 @@ describe('syncNews', () => {
       return fetchText(url, hosts);
     };
     const run = (over: Partial<Parameters<typeof syncNews>[0]>) =>
-      syncNews({ db, source: tuoitre, fetchText: slow, llm: checkedBy(new ScriptedLlm([report(), report()])), mode: 'shadow', now: () => clockNow, line, trains, otherStations, ...over });
+      syncNews({ db, source: tuoitre, fetchText: slow, llm: checkedBy(new ScriptedLlm([report(), report()])), mode: 'shadow', now: () => clockNow, line, trains, otherStations, otherTrainCodes: [], ...over });
     expect((await run({})).counts).toEqual({ shadow: 2, pending: 1 });
     expect((await run({ stopping: () => true })).counts).toEqual({ pending: 1 });
     expect((await run({ stopping: () => false })).counts).toEqual({ shadow: 1 });
@@ -281,7 +281,7 @@ describe('syncNews', () => {
     serve(tuoitre, [{ slug: 'a' }]);
     const llm = new ScriptedLlm([report()]);
     const stopping = () => llm.requests.length > 0;
-    const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, otherStations, stopping });
+    const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, otherStations, otherTrainCodes: [], stopping });
     expect(r).toEqual({ publishedAt: [], counts: { pending: 1 } });
     expect(await items()).toMatchObject([{ status: 'pending', attempts: 0, reason: null }]);
   });
@@ -346,23 +346,61 @@ describe('syncNews', () => {
     expect(await db.select().from(incidents)).toEqual([]);
   });
 
-  it('starts an article only when both questions fit in the 10 of a sync', async () => {
+  it('starts an article only when its three questions fit in the 10 of a sync', async () => {
     const entries = Array.from({ length: 7 }, (_, i) => ({ slug: `n${i}`, at: new Date(+NOW - (i + 1) * MIN) }));
     serve(tuoitre, entries);
     const llm = new ScriptedLlm(entries.map(() => report()));
-    expect((await sync(llm, tuoitre, 'shadow')).counts).toEqual({ shadow: 5, pending: 2 });
-    expect(llm.requests).toHaveLength(5);
+    expect((await sync(llm, tuoitre, 'shadow')).counts).toEqual({ shadow: 4, pending: 3 });
+    expect(llm.requests).toHaveLength(4);
   });
 
   it('asks at most 10 times per sync, about the oldest first', async () => {
     const entries = Array.from({ length: 12 }, (_, i) => ({ slug: `n${String(i).padStart(2, '0')}`, at: new Date(+NOW - (i + 1) * MIN) }));
     serve(tuoitre, entries);
     const llm = new ScriptedLlm(entries.map(() => report({ isCurrentIncident: false })));
-    expect((await sync(llm)).counts).toEqual({ rejected: 9, pending: 3 });
+    expect((await sync(llm)).counts).toEqual({ rejected: 8, pending: 4 });
     expect(fetched[1]).toBe(urlOf(tuoitre, 'n11'));
-    expect((await items()).filter((i) => i.status === 'pending').map((i) => i.url)).toEqual(['n00', 'n01', 'n02'].map((n) => urlOf(tuoitre, n)));
+    expect((await items()).filter((i) => i.status === 'pending').map((i) => i.url)).toEqual(['n00', 'n01', 'n02', 'n03'].map((n) => urlOf(tuoitre, n)));
     pages.set(tuoitre.url, rss(tuoitre, [])); // gone from the feed, still processed
-    expect((await sync(llm)).counts).toEqual({ rejected: 3 });
+    expect((await sync(llm)).counts).toEqual({ rejected: 4 });
+  });
+
+  describe('a quote that shows no place', () => {
+    const poor = () => report({ locationQuote: 'Lực lượng chức năng đang khắc phục.' });
+
+    it('is asked for once more, and the second answer is the one that counts', async () => {
+      serve(tuoitre, [{ slug: 'a' }]);
+      const llm = new ScriptedLlm([poor(), report()]);
+      expect((await sync(llm)).counts).toEqual({ published: 1 });
+      expect(llm.requests).toHaveLength(2);
+      expect(await items()).toMatchObject([{ status: 'published', attempts: 0, extraction: { locationQuote: found.locationQuote } }]);
+    });
+
+    it('gives the reason of the second answer, and is not asked for a third time', async () => {
+      serve(tuoitre, [{ slug: 'a' }]);
+      const llm = new ScriptedLlm([poor(), report({ stageQuote: 'không có trong bài' }), report()]);
+      expect((await sync(llm)).counts).toEqual({ rejected: 1 });
+      expect(llm.requests).toHaveLength(2);
+      expect(await items()).toMatchObject([{ reason: 'ungrounded', extraction: { stageQuote: 'không có trong bài' } }]);
+    });
+
+    it('counts in the 10 questions of a sync', async () => {
+      const entries = Array.from({ length: 6 }, (_, i) => ({ slug: `n${i}`, at: new Date(+NOW - (i + 1) * MIN) }));
+      serve(tuoitre, entries);
+      const llm = new ScriptedLlm(entries.flatMap(() => [poor(), report()]));
+      expect((await sync(llm, tuoitre, 'shadow')).counts).toEqual({ shadow: 3, pending: 3 });
+      expect(llm.requests).toHaveLength(6); // and 3 second checks
+    });
+
+    it('is not asked for again once told to stop', async () => {
+      serve(tuoitre, [{ slug: 'a' }]);
+      const llm = new ScriptedLlm([poor(), report()]);
+      const stopping = () => llm.requests.length > 0;
+      const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, otherStations, otherTrainCodes: [], stopping });
+      expect(r.counts).toEqual({ pending: 1 });
+      expect(llm.requests).toHaveLength(1);
+      expect(await items()).toMatchObject([{ status: 'pending', attempts: 0, reason: null }]);
+    });
   });
 
   it('gives each published article its own instant', async () => {
@@ -381,7 +419,8 @@ describe('syncNews', () => {
   it('never stores more than short quotes', async () => {
     const long = 'x'.repeat(250);
     serve(tuoitre, [{ slug: 'a', title: `${TITLE} ${long.repeat(9)}` }]);
-    await sync(new ScriptedLlm([report({ locationQuote: long, trains: Array(15).fill({ code: 'SE3', delayQuote: long }) })]));
+    const answer = report({ locationQuote: long, trains: Array(15).fill({ code: 'SE3', delayQuote: long }) });
+    await sync(new ScriptedLlm([answer, answer]));
     const [item] = await items();
     expect(item).toMatchObject({ status: 'rejected' });
     expect(item!.title.length).toBeLessThanOrEqual(300);
@@ -535,7 +574,7 @@ describe('news job and operator routes', () => {
       serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
       const onPublished = vi.fn(async () => Promise.reject(new Error('down')));
       const llm = checkedBy(new ScriptedLlm([report(), report()]));
-      const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, otherStations, onPublished });
+      const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, otherStations, otherTrainCodes: [], onPublished });
       expect(r.counts).toEqual({ published: 2 });
       expect(onPublished.mock.calls).toEqual([[NOW], [new Date(+NOW + 1)]]);
       expect(log).toHaveBeenCalledTimes(2);

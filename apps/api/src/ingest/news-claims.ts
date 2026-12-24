@@ -1,5 +1,5 @@
 import { addDays, isValidLocalDate, toInstant, vnToday, type LocalDate } from '@vr/core';
-import { cleanText, lowerVi, phrase, TRAIN_PREFIXES, type Passage } from './news-text';
+import { cleanText, lowerVi, oneTone, phrase, TRAIN_PREFIXES, type Passage } from './news-text';
 
 /** What sentences of a news article claim, judged by their words. Accents count. */
 
@@ -85,16 +85,17 @@ function hasOnly(raw: string, words: Set<string>): boolean {
     .every((w) => w === '' || words.has(lowerVi(w)) || /^(?:\p{Lu}\p{Ll}*|(?:TP\.)?\p{Lu}{2,3}\.?|(?:[Kk]m)?\d[\d+.]*)(?:-\p{Lu}\p{Ll}*)?$/u.test(w));
 }
 
-/** The clauses of a sentence. "Xã Đức Liên, huyện Vũ Quang" is one; "ông Nam cho biết đường sắt ..." is two. */
-const clausesOf = (s: string): string[] =>
-  s.split(/;|,(?!\d)(?! (?:xã|phường|thị trấn|thị xã|huyện|quận|tỉnh|thành phố|tp)(?!\p{L}))|(?<= cho (?:biết|hay)) /iu).map((clause) => clause.trim());
+/** Where a clause ends. "Xã Đức Liên, huyện Vũ Quang" is one; "ông Nam cho biết đường sắt ..." and "... và các tàu chạy ..." are two. */
+const CLAUSE_END = new RegExp(
+  ';|,(?!\\d)(?! (?:xã|phường|thị trấn|thị xã|huyện|quận|tỉnh|thành phố|tp)(?!\\p{L}))|(?<= cho (?:biết|hay)) ' +
+    '| và (?=(?:các )?(?:đoàn )?tàu (?:này )?(?:đã )?(?:tiếp tục )?(?:chạy|lưu thông|hoạt động)(?!\\p{L}))',
+  'iu',
+);
+const clausesOf = (s: string): string[] => s.split(CLAUSE_END).map((clause) => clause.trim());
 
-/** The parts of the day by the hour they start. "Tối nay" said at noon is still to come. */
-const STARTS: [RegExp, number][] = [
-  [phrase('chiều nay'), 12],
-  [phrase('(?:chiều )?tối nay'), 18],
-  [phrase('đêm nay'), 21],
-];
+/** The parts of the day by the hour they start. "Tối nay" or "tối 22/12" said at noon of that day is still to come. */
+const STARTS: Record<string, number> = { trưa: 11, chiều: 12, tối: 18, đêm: 21, khuya: 21 };
+const PART_OF_DAY = new RegExp(`(?<!\\p{L})(${PART}) (?:nay|\\(?(${DATE}))(?![\\p{L}\\d/-])`, 'gu');
 
 /** The hour on the 24-hour clock: "9h tối" is 21. */
 function hourOf(hour: number, part: string | undefined): number {
@@ -103,11 +104,18 @@ function hourOf(hour: number, part: string | undefined): number {
   return isLate ? hour + 12 : hour;
 }
 
+/** The day in a match of `DATE`. */
+const dayNamed = (date: string, today: LocalDate): LocalDate | undefined => daysIn(`ngày ${date.replace(/^(?:ngày|hôm) /, '')}`, today)[0];
+
 /** Whether `s` names a time or a day that is later than `asOf`, or that cannot be told from one. */
 function namesLater(s: string, asOf: Date): boolean {
   const today = vnToday(asOf);
   if (daysIn(s, today).some((day) => day > today)) return true;
-  if (STARTS.some(([part, hour]) => part.test(s) && toInstant(today, 0, hour * 60) > asOf)) return true;
+  const isToCome = ([, part, date]: RegExpMatchArray): boolean => {
+    const isToday = date === undefined || dayNamed(date, today) === today;
+    return isToday && toInstant(today, 0, (STARTS[part!] ?? 0) * 60) > asOf;
+  };
+  if ([...s.matchAll(PART_OF_DAY)].some(isToCome)) return true;
   // "Sau 18 giờ" can also mean "after 18:00", unless more words say that it is a length.
   const rest = s.replace(LENGTHS, (whole, at: number) => {
     const next = clausesOf(s.slice(at + whole.length))[0]!;
@@ -118,7 +126,7 @@ function namesLater(s: string, asOf: Date): boolean {
     const { hour, min, min2, part, day } = m.groups!;
     // "Tối qua lúc 22h": the day may also stand before the time.
     const isYesterday = day === 'qua' || day === 'hôm qua' || (!day && new RegExp(`(?:${PART}|hôm) qua,? ${AT}$`, 'u').test(rest.slice(0, m.index)));
-    const date = isYesterday ? addDays(today, -1) : /\d/.test(day ?? '') ? daysIn(`ngày ${day!.replace(/^(?:ngày|hôm) /, '')}`, today)[0] : today;
+    const date = isYesterday ? addDays(today, -1) : /\d/.test(day ?? '') ? dayNamed(day!, today) : today;
     return !date || toInstant(date, 0, hourOf(Number(hour), part) * 60 + Number(min ?? min2 ?? 0)) > asOf;
   });
 }
@@ -145,7 +153,14 @@ const WORKERS =
   '(?:(?:các|nhiều|hàng chục|hàng trăm|\\d+) )?(?:đơn vị|lực lượng|công nhân|cảnh sát|nhân viên|kỹ sư|cán bộ|đội|ngành)(?: (?:chức năng|cứu hộ|cứu nạn|sửa chữa|đường sắt))*';
 const WORKERS_ONLY = new RegExp(`^${WORKERS}$`, 'u');
 /** "Công nhân sau đó dọn đất đá": who did it, and work that is told, not planned. */
-const REPAIRED = new RegExp(`^${WORKERS}(?: (?:sau đó|đã|nhanh chóng|kịp thời))* (?:dùng|cắt|dọn|cẩu|di dời|khắc phục|xử lý|sửa|sửa chữa|giải tỏa|san gạt)(?!\\p{L})`, 'u');
+const REPAIRED = new RegExp(
+  oneTone(`^${WORKERS}(?: (?:sau đó|đã|nhanh chóng|kịp thời))* (?:dùng|cắt|dọn|cẩu|di dời|khắc phục|xử lý|sửa|sửa chữa|giải tỏa|san gạt)(?!\\p{L})`),
+  'u',
+);
+/** "Hiện trường được giải tỏa": the site is clear, told as done. */
+const CLEARED = oneTone('(?:hiện trường|sự cố|đất đá|cây đổ|điểm sạt lở) (?:đã )?được (?:giải tỏa|dọn dẹp|thu dọn|dọn|xử lý|khắc phục)(?: xong)?');
+const CLEARED_SITE = new RegExp(`(?<!\\p{L})${CLEARED}(?= giúp )`, 'u');
+const HELPED = new RegExp(`^${CLEARED} giúp$`, 'u');
 
 /** Whether what stands before the reopening is the railway as its subject, or (told as done) the workers who opened `after`. */
 function isRailwaySubject(raw: string, { isDone, after }: Opening): boolean {
@@ -197,13 +212,17 @@ const isRepair = (raw: string): boolean => {
   const work = REPAIRED.exec(lowerVi(own));
   return work !== null && hasOnly(own.slice(work[0].length), REPAIR_WORDS);
 };
-const SAYS = /^theo (?!kế hoạch|phương án|dự|tiến độ|yêu cầu)| (?:cho biết|cho hay|xác nhận)$/u;
+const SAYS = /^theo (?!kế hoạch|phương án|dự|tiến độ|yêu cầu)| (?:nói|cho biết|cho hay|xác nhận)$/u;
+/** Who said it, after the words: "ông Tùng nói". */
+const SPEAKER = /^(?:theo )?(?:ông|bà|anh|chị)(?: \p{Lu}\p{Ll}*)+(?: (?:nói|cho biết|cho hay|chia sẻ|thông tin))?$/u;
+const NOW_FIRST = /^(?:hiện(?! trường)(?: nay| tại)?|đến nay)(?: |$)/u;
 const HARMLESS_BEFORE = /^(?:không có (?:thương vong|thiệt hại)|(?:nước|lũ|nước lũ) (?:đã )?rút$)/u;
 
 /** Whether the clause `raw` may stand before a reopening: a time, a length, the repair, the place, or (told as done) who says it. */
 function mayPrecede(raw: string, isDone: boolean): boolean {
   const s = lowerVi(raw);
-  if (isOnlyTime(s) || isClosureLength(raw) || HARMLESS_BEFORE.test(s) || isRepair(raw)) return true;
+  if (isOnlyTime(s) || s.replace(NOW_FIRST, '') === '' || isClosureLength(raw) || HARMLESS_BEFORE.test(s) || isRepair(raw)) return true;
+  if (isDone && DEALT_WITH.test(s) && hasOnly(raw, EVENT_WORDS)) return true;
   if (/^(?:tại|ở) /.test(s) && hasOnly(raw, PLACE_WORDS)) return true;
   return isDone ? /^sau khi /.test(s) || SAYS.test(s) : SINCE_EVENT.test(s) && hasOnly(raw, EVENT_WORDS);
 }
@@ -211,19 +230,22 @@ function mayPrecede(raw: string, isDone: boolean): boolean {
 const HARMLESS_AFTER = [
   /^(?:đoàn )?tàu(?: \p{L}{2,3} ?\d{1,3})? là (?:đoàn )?tàu đầu tiên (?:đi qua|chạy qua|qua|lưu thông)$/u,
   /^(?:các )?(?:đoàn )?tàu (?:đã )?(?:chạy|đi|lưu thông|qua)(?: qua)?(?: với)?(?: tốc độ \d+ ?km\/(?:h|giờ))$/u,
-  /^(?:các )?(?:đoàn )?tàu (?:đã )?(?:chạy|hoạt động|lưu thông)(?: trở lại)? bình thường$/u,
+  /^(?:các )?(?:đoàn )?tàu (?:này )?(?:đã )?(?:tiếp tục )?(?:chạy|hoạt động|lưu thông)(?: trở lại)? bình thường$/u,
 ];
-const DEALT_WITH = /^(?:sự cố|vụ|điểm) .*đã được (?:khắc phục|xử lý|giải quyết)(?: xong| hoàn toàn)?$/u;
+const DEALT_WITH = /^(?:sự cố|vụ|điểm)(?: .*)? (?:đã )?được (?:khắc phục|xử lý|giải quyết)(?: xong| hoàn toàn)?$/u;
 
 /** "Sau 5 giờ tê liệt"; "sau 2 giờ đá rơi" may be what came next. */
-const LENGTH_OF_CLOSURE = new RegExp(`^${LENGTH}(?:$| (?:bị )?(?:tê liệt|gián đoạn|ách tắc|tắc nghẽn|phong tỏa)(?!\\p{L})| ${WORK.source})`, 'u');
+const LENGTH_OF_CLOSURE = new RegExp(oneTone(`^${LENGTH}(?:$| (?:bị )?(?:tê liệt|gián đoạn|ách tắc|tắc nghẽn|phong tỏa)(?!\\p{L})| ${WORK.source})`), 'u');
 
 /** Whether the clause `raw` may stand after a reopening. Any other may limit it, or tell that the line was closed again. */
 function mayFollow(raw: string): boolean {
   const s = lowerVi(raw);
-  if (HARMLESS_AFTER.some((words) => words.test(s)) || (LENGTH_OF_CLOSURE.test(s) && isClosureLength(raw))) return true;
-  return (DEALT_WITH.test(s) || SINCE_EVENT.test(s) || /^khắc phục xong /.test(s)) && hasOnly(raw, EVENT_WORDS);
+  if (HARMLESS_AFTER.some((words) => words.test(s)) || SPEAKER.test(raw) || (LENGTH_OF_CLOSURE.test(s) && isClosureLength(raw))) return true;
+  return ((DEALT_WITH.test(s) && / đã được /.test(s)) || SINCE_EVENT.test(s) || /^khắc phục xong /.test(s)) && hasOnly(raw, EVENT_WORDS);
 }
+
+/** `sentence` as clean text, without quotation marks and what closes it. */
+const withoutMarks = (sentence: string): string => cleanText(sentence).replaceAll('"', '').replace(/[\s.!…')\]]+$/, '');
 
 /**
  * Whether `sentence` says that trains pass again. Every part of it has to be of
@@ -231,9 +253,9 @@ function mayFollow(raw: string): boolean {
  * published. A wrong "open" does the most harm, so an unclear sentence does not count.
  */
 export function saysReopened(sentence: string, title: string, regular: boolean, asOf: Date): boolean {
-  const raw = cleanText(sentence).replace(/[\s.!…"')\]]+$/, '');
+  const raw = withoutMarks(sentence);
   const s = lowerVi(raw);
-  if (/[?%]/.test(s) || NOT_OPEN.test(s) || TITLE_NOT_OPEN.test(lower(title)) || TOMORROW_ALONE.test(raw) || namesLater(s, asOf)) return false;
+  if (/[?%]/.test(s) || NOT_OPEN.test(s.replace(CLEARED_SITE, '')) || TITLE_NOT_OPEN.test(lower(title)) || TOMORROW_ALONE.test(raw) || namesLater(s, asOf)) return false;
 
   const clauses = clausesOf(raw);
   const i = clauses.findIndex((clause) => openingOf(clause) !== null);
@@ -241,7 +263,8 @@ export function saysReopened(sentence: string, title: string, regular: boolean, 
   const opening = openingOf(clauses[i]!)!;
   const earlier = clauses.slice(0, i);
   const later = clauses.slice(i + 1);
-  const { isDone, before } = opening;
+  const { isDone } = opening;
+  const before = opening.before.slice(NOW_FIRST.exec(lowerVi(opening.before))?.[0].length ?? 0);
   if (regular && !REGULAR.test(lowerVi([clauses[i], ...later].join(', ')))) return false;
   if (!earlier.every((clause) => mayPrecede(clause, isDone)) || !later.every(mayFollow)) return false;
   const after = readAfter(opening.after);
@@ -260,11 +283,14 @@ export function saysReopened(sentence: string, title: string, regular: boolean, 
     const text = lowerVi(clause).trim();
     return (HAS_CLOCK.test(text) && isOnlyTime(text)) || LENGTH_FIRST.test(text);
   });
-  return isRailwaySubject(subject, opening) && (isTimed || isTimedBefore);
+  if (!isTimed && !isTimedBefore) return false;
+  // "Sau ba tiếng, hiện trường được giải tỏa giúp thông tuyến đường sắt"
+  return HELPED.test(lowerVi(subject)) ? TRACK_AFTER.test(lowerVi(opening.after)) : isRailwaySubject(subject, opening);
 }
 
 /** `sentence` without the clauses that only tell who says it: "Trưởng ga Diêu Trì cho biết". */
-export const withoutSpeaker = (sentence: string): string => clausesOf(cleanText(sentence)).filter((clause) => !SAYS.test(lowerVi(clause))).join(', ');
+export const withoutSpeaker = (sentence: string): string =>
+  clausesOf(withoutMarks(sentence)).filter((clause) => !SAYS.test(lowerVi(clause)) && !SPEAKER.test(clause)).join(', ');
 
 // ---- a live event ----
 
@@ -378,11 +404,20 @@ const COMPARED = /(?<!\p{L})(?:kể từ|từ năm|so với)[^.,;]{0,30}?\d{4}(?
 const FULL_DATE = /(?<!\d)(\d{1,2})(?:\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*|\s+tháng\s+(\d{1,2})(?:\s+năm\s+|\s*[,/-]\s*))(\d{4})(?!\d)/gu;
 /** Needs a word for a day, so that "1/3 toa tàu" is not a date. With a dash, "tối 2-3 giờ" is none either. */
 const DAY_MONTH = new RegExp(
-  '(?<!\\p{L})(?<!(?:mỗi|một|từng|hằng|hàng) )(?:(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm|vào|hồi)\\s*\\(?\\s*(\\d{1,2})\\s*\\/\\s*(\\d{1,2})' +
-    '|(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm)\\s*\\(?(\\d{1,2})-(\\d{1,2})(?!\\s*(?:giờ|tiếng|phút|ngày|h|đoàn|chuyến|toa|người|lần|điểm|vị trí|m|km|mét|khối|tấn|tảng|cây)(?!\\p{L}))' +
+  '(?<!\\p{L})(?:(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm|vào|hồi)\\s*\\(?\\s*(\\d{1,2})\\s*\\/\\s*(\\d{1,2})' +
+    '|(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm)\\s*\\(?(\\d{1,2})-(\\d{1,2})(?!\\s*(?:giờ|tiếng|phút|ngày|h)(?!\\p{L}))' +
     '|ngày\\s+(\\d{1,2})\\s+tháng\\s+(\\d{1,2}))(?![\\d/-])',
   'gu',
 );
+/** "2-3 toa tàu", "mỗi ngày 8-10 đoàn tàu": a number, not a day. A range goes up, and not far: "sáng 12-11 đoàn tàu ..." is a day. */
+const COUNTED = /(?<![\d/-])(\d{1,2})-(\d{1,2})(?=\s*(?:đoàn|chuyến|toa|người|lần|điểm|vị trí|m|km|mét|khối|tấn|tảng|cây)(?!\p{L}))/gu;
+const EACH_DAY = /(?<=(?<!\p{L})(?:mỗi|một|từng|hằng|hàng) (?:ngày|sáng|trưa|chiều|tối|đêm)\s+)\d{1,2}-\d{1,2}(?![\d/-])/gu;
+const MAX_RANGE = 5;
+/** `s` with such ranges blanked. Positions do not move. */
+const withoutRanges = (s: string): string =>
+  s
+    .replace(EACH_DAY, (whole) => ' '.repeat(whole.length))
+    .replace(COUNTED, (whole, a: string, b: string) => (Number(a) < Number(b) && Number(b) - Number(a) <= MAX_RANGE ? ' '.repeat(whole.length) : whole));
 const YEAR = /(?:(?<!\p{L})năm\s+|(?<!\d)\d{1,2}\s*[/-]\s*)(\d{4})(?!\d)/gu;
 
 /** Whether `date` is too long ago for a live event, or after `today`. */
@@ -411,7 +446,7 @@ const dayMonth = (parts: Part[], today: LocalDate): LocalDate | null => {
 /** The days that `s` names by number. */
 function daysIn(s: string, today: LocalDate): LocalDate[] {
   const full = [...s.matchAll(FULL_DATE)].map((m) => fullDate(m[0], m[1]!, m[2], m[3], m[4]!));
-  const short = [...s.replace(FULL_DATE, ' ').matchAll(DAY_MONTH)].map((m) => dayMonth(m.slice(1), today));
+  const short = [...withoutRanges(s.replace(FULL_DATE, ' ')).matchAll(DAY_MONTH)].map((m) => dayMonth(m.slice(1), today));
   return [...full, ...short].filter((day) => day !== null);
 }
 
@@ -477,7 +512,7 @@ export function namesOtherDay(
   today: LocalDate,
   { todayOnly = false, maxDays = MAX_DAYS_SINCE, withPlans = false }: { todayOnly?: boolean; maxDays?: number; withPlans?: boolean } = {},
 ): boolean {
-  const s = lower(text);
+  const s = withoutRanges(lower(text));
   let other = (todayOnly && NOT_TODAY.test(s)) || [...s.matchAll(PAST_MONTH)].some((m) => Number(m[1] ?? m[2]) !== Number(today.slice(5, 7)));
   // What has been judged is blanked, so that positions stay those in `s`.
   const blank = (whole: string) => ' '.repeat(whole.length);

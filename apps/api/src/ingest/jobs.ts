@@ -76,12 +76,12 @@ export function newsJob(deps: {
   return {
     source,
     async run(stopping) {
-      const { line, trains, otherStations } = await loadMainLine(db);
+      const network = await loadMainLine(db);
       const onPublished = async (at: Date) => {
         if (clock.demo) return; // a scenario is on: its viewers get only its own notices
         for (const notice of await live.notices(new Date(at.getTime() - 1), at)) bus.publish({ type: 'notice', notice });
       };
-      const { counts } = await syncNews({ db, source, fetchText, llm, mode, now, line, trains, otherStations, onPublished, stopping });
+      const { counts } = await syncNews({ db, source, fetchText, llm, mode, now, ...network, onPublished, stopping });
       const detail = Object.entries(counts).map(([status, n]) => `${n} ${status}`).join(', ');
       return { detail: detail || 'nothing new' };
     },

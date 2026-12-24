@@ -38,6 +38,9 @@ export type RejectReason =
   /** The second reading (news-verify.ts) did not confirm the draft. The gate itself never gives this. */
   | 'not_confirmed';
 
+/** What was wrong with a quote, where another sentence of the article may do better. */
+export type QuoteProblem = 'location_not_found' | 'no_place' | 'unclear_place' | 'stage_not_found' | 'not_open' | 'stage_elsewhere';
+
 export type GateInput = {
   extraction: Extraction;
   /** The article as the model saw it: title, newline, body. */
@@ -52,6 +55,8 @@ export type GateInput = {
   trainCodes: ReadonlySet<string>;
   /** Names of the stations that only other lines have. */
   otherStations: string[];
+  /** Codes of the trains that run on other lines. */
+  otherTrainCodes: ReadonlySet<string>;
 };
 
 const MINUTE = 60_000;
@@ -147,9 +152,9 @@ function isOldArticle(publishedAt: Date, now: Date): boolean {
  * check gives the reason. The model's answers come first, then the words of the
  * title and of every sentence that holds a quote, wherever the quote occurs.
  */
-export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { ok: false; reason: RejectReason } {
-  const { extraction: e, articleText, line, otherStations, publishedAt, dateOnly, now } = input;
-  const reject = (reason: RejectReason) => ({ ok: false as const, reason });
+export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { ok: false; reason: RejectReason; problems: QuoteProblem[] } {
+  const { extraction: e, articleText, line, publishedAt, dateOnly, now } = input;
+  const reject = (reason: RejectReason, ...problems: QuoteProblem[]) => ({ ok: false as const, reason, problems });
 
   if (!e.isCurrentIncident) return reject('not_incident');
   if (!e.disruptsTrains) return reject('no_disruption');
@@ -168,10 +173,10 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   if (e.stage === 'announced' && stages.some((p) => isForTomorrow(p.text) || (isForecast(p) && !isRepairPlan(p.text)))) return reject('not_incident');
   if (texts.some(saysUnaffected)) return reject('no_disruption');
   if (namesOtherLine(title) || places.some((p) => namesOtherLine(p.text))) return reject('other_line');
-  if (isAtOtherStation(title, places, line, otherStations)) return reject('other_line');
+  if (isAtOtherStation(title, places, input)) return reject('other_line');
   const open = e.stage === 'reopened' || e.stage === 'normal';
   // Another line may be open again, and this one still closed.
-  if (open && (stages.some((p) => namesOtherLine(p.text)) || isAtOtherStation('', stages, line, otherStations))) return reject('other_line');
+  if (open && (stages.some((p) => namesOtherLine(p.text)) || isAtOtherStation('', stages, input))) return reject('other_line');
 
   if (isOldArticle(publishedAt, now)) return reject('stale');
   const today = vnToday(now);
@@ -185,14 +190,15 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   if (namesOtherDay(title, today) || places.some((p) => namesOtherDay(p.text, today, { maxDays }))) return reject('stale');
   if (stages.some((p) => namesOtherDay(p.text, today, { withPlans: !open && isRepairPlan(p.text) }))) return reject('stale');
 
-  if (places.length === 0 || stages.length === 0) return reject('ungrounded');
-  if (open && !isReopened) return reject('ungrounded');
+  const notFound: QuoteProblem[] = [...(places.length === 0 ? ['location_not_found' as const] : []), ...(stages.length === 0 ? ['stage_not_found' as const] : [])];
+  if (notFound.length > 0) return reject('ungrounded', ...notFound);
+  if (open && !isReopened) return reject('ungrounded', 'not_open');
   if (!texts.some(namesDisruption)) return reject('not_incident');
 
   const location = resolveLocation(e, line, places);
-  if (!location) return reject('no_location');
-  if (hasLocationConflict(e, line, places)) return reject('location_conflict');
-  if (open && stages.some((p) => isElsewhere(withoutSpeaker(p.text), location, line, places))) return reject('location_conflict');
+  if (!location) return reject('no_location', 'no_place');
+  if (hasLocationConflict(e, line, places)) return reject('location_conflict', 'unclear_place');
+  if (open && stages.some((p) => isElsewhere(withoutSpeaker(p.text), location, line, places))) return reject('location_conflict', 'stage_elsewhere');
   const smallStations = isAtSmallStations(e, line, places) && { smallStations: true as const };
   const kmReported = parseKm(e.locationQuote, places.map((p) => p.text)) !== null;
   return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported, ...smallStations, delays: acceptedDelays(input) } };

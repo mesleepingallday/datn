@@ -162,7 +162,9 @@ describe('hasLocationConflict', () => {
     const none = (quote: string) => ({ ...at(quote, ''), stationFrom: null, stationTo: null });
     expect(hasLocationConflict(none('Tàu trật bánh tại Km 5+200, ga Vinh'), line)).toBe(true);
     expect(hasLocationConflict(none('Tàu trật bánh tại Km 320+500, ga Vinh'), line)).toBe(false);
-    expect(hasLocationConflict(none('Tàu từ ga Vinh trật bánh tại Km 5+200'), line)).toBe(false);
+    expect(hasLocationConflict(none('Tàu từ ga Vinh trật bánh tại Km 5+200'), line)).toBe(true);
+    expect(hasLocationConflict(none('Tàu từ ga Vinh đi ga Hà Nội trật bánh tại Km 150+200'), line)).toBe(false);
+    expect(hasLocationConflict(none('Tàu trật bánh tại Km 150+200, tỉnh Biên Hòa'), line)).toBe(false);
   });
 
   it('allows up to 60 km from a station or a section', () => {
