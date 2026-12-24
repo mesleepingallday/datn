@@ -272,6 +272,12 @@ function sectionOf(stations: LinePlace[], line: LinePlace[]): KmRange | null {
   return { km: Math.max(before.km, a.km - NEAR_KM), kmEnd: Math.min(after.km, last.km + NEAR_KM) };
 }
 
+/** Whether the place is the section that `sectionOf` gives for one station. */
+export function isAroundOneStation(e: Extraction, line: LinePlace[], passages: Passage[]): boolean {
+  const [a, b] = endsOf(namedStations(e, line, passages));
+  return a !== undefined && b === undefined && parseKm(e.locationQuote, passages.map((p) => p.text)) === null;
+}
+
 /** Whether the place rests on small stations alone. Their names are also those of other places. */
 export function isAtSmallStations(e: Extraction, line: LinePlace[], passages: Passage[]): boolean {
   const stations = namedStations(e, line, passages);

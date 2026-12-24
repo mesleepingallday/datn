@@ -416,6 +416,88 @@ describe('syncNews', () => {
     expect(await items()).toMatchObject([{ status: 'rejected', reason: 'merged_ignored:already_over', incidentId: null }]);
   });
 
+  describe('a reopening near a closed line', () => {
+    type News = { at: string; title: string; place: string; says: string } & Partial<typeof found>;
+    /** Publishes each article 10 minutes after its time. Gives the stages told of each incident, by its title. */
+    async function told(...articles: News[]): Promise<Record<string, string[]>> {
+      for (const [i, { at, title, place, says, ...over }] of articles.entries()) {
+        clockNow = new Date(+vn(at) + 10 * MIN);
+        serve(tuoitre, [{ slug: `n${i}`, title, at: vn(at) }], `${place} ${says}`);
+        const none = { occurredOn: '', stationFrom: null, stationTo: null, trains: [] };
+        await sync(new ScriptedLlm([report({ ...none, locationQuote: place, stageQuote: says, ...over } as Partial<typeof found>)]));
+      }
+      const updates = await db.select().from(incidentUpdates).orderBy(incidentUpdates.at);
+      return Object.fromEntries((await db.select().from(incidents)).map((n) => [n.titleVi, updates.filter((u) => u.incidentId === n.id).map((u) => u.stage)]));
+    }
+    const lastReason = async () => (await items()).at(-1)!.reason;
+    const work = 'Công nhân đang khắc phục.';
+    const open = 'Đến 9h30, đường sắt đã thông tuyến.';
+
+    const flood: News = {
+      at: '2026-12-22 08:00', title: 'Lũ gây ngập đường sắt Bắc - Nam', kind: 'flooding', stationFrom: 'Đông Hà', stationTo: 'Huế',
+      place: 'Sáng 22/12, nước lũ dâng cao gây ngập đường ray đoạn từ ga Đông Hà đến ga Huế, nhiều tàu phải dừng.', says: work,
+    };
+    const flooded = 'Ngập lụt, đoạn ga Đông Hà – ga Huế';
+
+    it('does not open a flooded section when a lorry at one of its stations is cleared', async () => {
+      const lorry: News = {
+        at: '2026-12-22 10:00', title: 'Tàu hàng tông xe tải ở Huế', kind: 'other', stage: 'reopened', stationFrom: 'Hiền Sỹ',
+        place: 'Sáng 22/12, tàu hàng tông xe tải tại đường ngang gần ga Hiền Sỹ, đường sắt tê liệt.', says: open,
+      };
+      expect(await told(flood, lorry)).toEqual({ [flooded]: ['handling'] });
+      expect(await lastReason()).toBe('merged_ignored:other_event');
+    });
+
+    it('opens it when the flood is over', async () => {
+      expect(await told(flood, { ...flood, at: '2026-12-22 10:00', stage: 'reopened', says: open })).toEqual({ [flooded]: ['handling', 'reopened'] });
+    });
+
+    const slide: News = {
+      at: '2026-12-22 08:00', title: 'Sạt lở đường sắt Bắc - Nam',
+      place: 'Sáng 22/12, đất đá sạt xuống đường sắt tại Km 760+100, tàu phải dừng.', says: work,
+    };
+
+    it('does not open a landslide when a derailment at the next station is cleared', async () => {
+      const derailed: News = {
+        at: '2026-12-22 10:00', title: 'Tàu trật bánh gần ga Lăng Cô', kind: 'technical', stage: 'reopened', stationFrom: 'Lăng Cô',
+        place: 'Sáng 22/12, một tàu hàng trật bánh gần ga Lăng Cô.', says: open,
+      };
+      expect(await told(slide, derailed)).toEqual({ 'Sạt lở, Km 760+100': ['handling'] });
+      expect(await lastReason()).toBe('merged_ignored:other_event');
+    });
+
+    it('opens it when the landslide is cleared', async () => {
+      expect(await told(slide, { ...slide, at: '2026-12-22 10:00', stage: 'reopened', says: open })).toEqual({ 'Sạt lở, Km 760+100': ['handling', 'reopened'] });
+    });
+
+    const again: News = {
+      at: '2026-12-22 07:00', title: 'Đường sắt qua đèo Hải Vân lại sạt lở',
+      place: 'Rạng sáng 22/12, đất đá sạt xuống đường sắt tại Km 766+300, tàu phải dừng.', says: work,
+    };
+    const yesterday = (says: string): News => ({
+      at: '2026-12-22 09:00', title: 'Hàng trăm công nhân xuyên đêm cứu đường sắt', stage: 'reopened',
+      place: 'Ngày 21/12, đất đá sạt xuống đường sắt tại Km 766+300.', says,
+    });
+
+    it.each(['Đường sắt đã thông tuyến lúc 20h hôm qua.', 'Đến 5h cùng ngày, đường sắt đã thông tuyến.'])(
+      "does not open this morning's landslide by yesterday's reopening: %s",
+      async (says) => {
+        expect(await told(again, yesterday(says))).toEqual({ 'Sạt lở, Km 766+300': ['handling'] });
+        expect(await lastReason()).toBe('merged_ignored:other_event');
+      },
+    );
+
+    it('opens it by the reopening of today', async () => {
+      const today: News = { ...again, at: '2026-12-22 09:00', title: 'Đường sắt qua đèo Hải Vân thông tuyến', stage: 'reopened', says: 'Đường sắt đã thông tuyến lúc 8h30 sáng nay.' };
+      expect(await told(again, today)).toEqual({ 'Sạt lở, Km 766+300': ['handling', 'reopened'] });
+    });
+
+    it('opens what was told by one station when the next article gives the km', async () => {
+      const near: News = { ...slide, stationFrom: 'Lăng Cô', place: 'Sáng 22/12, đất đá sạt xuống đường sắt gần ga Lăng Cô, tàu phải dừng.' };
+      expect(await told(near, { ...slide, at: '2026-12-22 10:00', stage: 'reopened', says: open })).toEqual({ 'Sạt lở, khu vực ga Lăng Cô': ['handling', 'reopened'] });
+    });
+  });
+
   it('never stores more than short quotes', async () => {
     const long = 'x'.repeat(250);
     serve(tuoitre, [{ slug: 'a', title: `${TITLE} ${long.repeat(9)}` }]);
@@ -457,15 +539,23 @@ describe('vr.com.vn', () => {
     expect(await db.select().from(runEvents)).toEqual([]); // no time of day: no delays
   });
 
-  it('still reads an article that is edited later the same day', async () => {
+  it('still reads an article that is edited later the same day, but opens nothing by it before the next day', async () => {
     pages.set(vr.url, home('a'));
     pages.set('https://vr.com.vn/tin-tuc/a', page(BODY, '22/12/2026'));
     await sync(new ScriptedLlm([report()]), vr);
     clockNow = vn('2026-12-22 22:00');
     pages.set(vr.url, `<a href="/tin-tuc/a">Đã thông tuyến đường sắt Bắc - Nam</a>`);
     pages.set('https://vr.com.vn/tin-tuc/a', page(`${BODY} Đường sắt đã thông tuyến.`, '22/12/2026'));
-    const llm = new ScriptedLlm([report({ stage: 'reopened', stageQuote: 'Đường sắt đã thông tuyến' })]);
-    expect((await sync(llm, vr)).counts).toEqual({ published: 1 });
+    const reopened = () => new ScriptedLlm([report({ stage: 'reopened', stageQuote: 'Đường sắt đã thông tuyến' })]);
+    expect((await sync(reopened(), vr)).counts).toEqual({ rejected: 1 });
+    // It may be from before the incident: the article has no time of day.
+    expect(await items()).toMatchObject([{ reason: 'merged_ignored:other_event' }]);
+    expect((await db.select().from(incidentUpdates)).map((u) => u.stage)).toEqual(['handling']);
+
+    clockNow = vn('2026-12-23 07:00');
+    pages.set(vr.url, home('b'));
+    pages.set('https://vr.com.vn/tin-tuc/b', page(`${BODY} Đường sắt đã thông tuyến.`, '23/12/2026'));
+    expect((await sync(reopened(), vr)).counts).toEqual({ published: 1 });
     expect((await db.select().from(incidentUpdates)).map((u) => u.stage).sort()).toEqual(['handling', 'reopened']);
   });
 

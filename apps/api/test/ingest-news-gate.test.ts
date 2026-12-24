@@ -67,9 +67,20 @@ describe('gate', () => {
       draft: {
         kind: 'landslide', stage: 'handling', km: 750.2, kmEnd: null, kmReported: true,
         placeVi: 'đoạn ga Huế – ga Đà Nẵng', placeEn: 'between Hue and Da Nang stations',
-        delays: [{ trainCode: 'SE1', delayMin: 45 }],
+        reopenedOn: null, delays: [{ trainCode: 'SE1', delayMin: 45 }],
       },
     });
+  });
+
+  it('marks a section that is only around one station', () => {
+    const at = (locationQuote: string, stationFrom: string | null, stationTo: string | null = null) => {
+      const r = saying({ locationQuote, stationFrom, stationTo }, locationQuote);
+      return r.ok && [r.draft.placeVi, r.draft.kmEnd !== null, r.draft.oneStation];
+    };
+    expect(at('Đất đá sạt xuống đường sắt gần ga Huế.', 'Huế')).toEqual(['khu vực ga Huế', true, true]);
+    expect(at('Đất đá sạt xuống đường sắt từ Km 680 đến Km 700, gần ga Huế.', 'Huế')).toEqual(['khu vực ga Huế', true, undefined]);
+    expect(at('Đất đá sạt xuống đường sắt tại Km 690, gần ga Huế.', 'Huế')).toEqual(['khu vực ga Huế', false, undefined]);
+    expect(at('Đất đá sạt xuống đường sắt đoạn ga Huế - ga Đà Nẵng.', 'Huế', 'Đà Nẵng')).toEqual(['đoạn ga Huế – ga Đà Nẵng', true, undefined]);
   });
 
   it('refuses what is not a current incident, disrupts no train or is on another line', () => {
@@ -826,6 +837,59 @@ describe('gate, "open again" judged by the publish time', () => {
     // "Today" is the day of the article, also when it is read after midnight.
     expect(opened('Sau 5 giờ tê liệt, đường sắt thông tuyến chiều 22/12.', '2026-12-22T15:20+07:00', '2026-12-22T15:30+07:00')).toMatchObject({ ok: true });
     expect(opened('Đường sắt thông tuyến lúc 21h tối nay.', '2026-12-21T22:00+07:00', '2026-12-22T01:00+07:00', yesterday)).toMatchObject({ ok: true });
+  });
+});
+
+describe('gate, the day of a reopening', () => {
+  const place = 'Ngày 21/12, đất đá sạt xuống tại Km 750+200 đường sắt Bắc Nam.';
+  const dayOf = (stageQuote: string, input: Partial<Input> = {}, location = place, occurredOn: string | null = null) => {
+    const r = run(
+      { occurredOn, stage: 'reopened', stationFrom: null, stationTo: null, trains: [], locationQuote: location, stageQuote },
+      { articleText: `Sạt lở đường sắt\n${location}\n${stageQuote}`, ...input },
+    );
+    return r.ok ? r.draft.reopenedOn : r.reason;
+  };
+
+  it.each([
+    ['Đường sắt đã thông tuyến.', null],
+    ['Đường sắt đã thông tuyến lúc 9h.', null],
+    ['Đường sắt đã thông tuyến lúc 9h sáng nay.', '2026-12-22'],
+    ['Khoảng 9h ngày 22/12, đường sắt đã thông tuyến.', '2026-12-22'],
+    ['Đường sắt đã thông tuyến lúc 20h hôm qua.', '2026-12-21'],
+    ['Tối qua, đường sắt đã thông tuyến.', '2026-12-21'],
+    ['Khuya qua, đường sắt đã thông tuyến.', '2026-12-21'],
+    ['Đường sắt đã thông tuyến lúc 20h 21/12.', '2026-12-21'],
+    ['Đường sắt đã thông tuyến lúc 20h ngày 21/12/2026.', '2026-12-21'],
+    // the day stands before another clause, or beside the end of the repair
+    ['Đến 20h hôm qua, sau khi sự cố được khắc phục, đường sắt đã thông tuyến.', '2026-12-21'],
+    ['Đến 20h hôm qua, sự cố được khắc phục, đường sắt đã thông tuyến.', '2026-12-21'],
+    ['Đường sắt đã thông tuyến sau khi sự cố sạt lở được khắc phục tối qua.', '2026-12-21'],
+    // the day of the event is not that of its end
+    ['Đường sắt đã thông tuyến lúc 9h sáng nay sau khi bị sạt lở tối qua.', '2026-12-22'],
+    ['Đường sắt đã thông tuyến sau khi bị sạt lở tối qua.', null],
+  ])('"%s": %s', (stage, day) => {
+    expect(dayOf(stage)).toBe(day);
+  });
+
+  it('takes "cùng ngày" for the day of the event', () => {
+    const quote = 'Đến 9h cùng ngày, đường sắt đã thông tuyến.';
+    expect(dayOf(quote)).toBe('2026-12-21');
+    expect(dayOf(quote, {}, place.replace('Ngày 21/12', 'Sáng nay'))).toBe('2026-12-22');
+    expect(dayOf(quote, {}, place.replace('Ngày 21/12, đ', 'Đ'), '2026-12-21')).toBe('2026-12-21');
+    expect(dayOf(quote, {}, place.replace('Ngày 21/12, đ', 'Đ'))).toBeNull();
+    expect(dayOf('Đến 9h ngày 22/12, đường sắt đã thông tuyến trở lại.')).toBe('2026-12-22');
+  });
+
+  it('counts from the day of the article, not from that of its reading', () => {
+    const late = { publishedAt: new Date('2026-12-21T22:00+07:00'), now: new Date('2026-12-22T01:00+07:00') };
+    expect(dayOf('Đường sắt đã thông tuyến lúc 21h tối nay.', late)).toBe('2026-12-21');
+    expect(dayOf('Đường sắt đã thông tuyến ngày 21/12.', { dateOnly: true })).toBe('2026-12-21');
+    expect(dayOf('Đến 21h cùng ngày, đường sắt đã thông tuyến.', late, place.replace('Ngày 21/12', 'Sáng nay'))).toBe('2026-12-21');
+  });
+
+  it('is not given for a closed line', () => {
+    expect(run({}, {})).toMatchObject({ ok: true, draft: { reopenedOn: null } });
+    expect(saying({ stageQuote: 'Sáng nay, công nhân đang khắc phục' }, 'Sáng nay, công nhân đang khắc phục.')).toMatchObject({ ok: true, draft: { reopenedOn: null } });
   });
 });
 

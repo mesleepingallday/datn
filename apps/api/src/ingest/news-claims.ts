@@ -450,7 +450,7 @@ function daysIn(s: string, today: LocalDate): LocalDate[] {
   return [...full, ...short].filter((day) => day !== null);
 }
 
-const NEAR_DAY = new RegExp(phrase('(?:hôm|sáng|trưa|chiều|tối|đêm) (nay|qua)').source, 'gu');
+const NEAR_DAY = new RegExp(phrase('(?:hôm|sáng|trưa|chiều|tối|đêm|khuya) (nay|qua)').source, 'gu');
 
 /**
  * Whether `sentence` dates the reopening today or yesterday: in its clause, or
@@ -465,6 +465,31 @@ export function namesReopeningDay(sentence: string, today: LocalDate): boolean {
   const yesterday = addDays(today, -1);
   const days = [...daysIn(text, today), ...[...text.matchAll(NEAR_DAY)].map((m) => (m[1] === 'nay' ? today : yesterday))];
   return days.length > 0 && days.every((day) => day === today || day === yesterday);
+}
+
+const ANY_DATE = new RegExp(`(?<![\\d/.,+-])${DATE}(?![\\d/-])`, 'gu');
+
+/** The earliest day that `text` names, by number or as "tối qua". */
+export function earliestDay(text: string, today: LocalDate): LocalDate | null {
+  const s = withoutRanges(lower(text));
+  const byNumber = [...daysIn(s, today), ...(s.match(ANY_DATE) ?? []).flatMap((date) => dayNamed(date, today) ?? [])];
+  const near = [...s.matchAll(NEAR_DAY)].map((m) => (m[1] === 'nay' ? today : addDays(today, -1)));
+  return [...byNumber, ...near].sort()[0] ?? null;
+}
+
+/** The event before a reopening: "sau khi bị sạt lở tối qua". */
+const SINCE = /(?<!\p{L})sau (?:khi|vụ|sự cố|trận|đợt|cơn|tai nạn|mưa|bão|lũ|sạt lở)(?!\p{L}).*$/u;
+const FIXED = phrase('khắc phục', 'xử lý', 'sửa', 'dọn', 'giải tỏa', 'giải quyết', 'xong', 'hoàn', 'cứu hộ', 'thi công');
+
+/**
+ * The day on which trains passed again by `sentence`, null when it names none.
+ * Of several days the earliest, but not that of the event itself. `eventDay`
+ * is what "cùng ngày" means.
+ */
+export function reopeningDay(sentence: string, today: LocalDate, eventDay: LocalDate | null): LocalDate | null {
+  const withoutEvent = (clause: string) => clause.replace(SINCE, (part) => (DISRUPTION.test(part) && !FIXED.test(part) ? '' : part));
+  const text = clausesOf(lower(sentence)).map(withoutEvent).join(', ');
+  return earliestDay(text, today) ?? (text.includes('cùng ngày') ? eventDay : null);
 }
 
 const TOMORROW = '(?:ngày|sáng|trưa|chiều|tối|đêm) mai';

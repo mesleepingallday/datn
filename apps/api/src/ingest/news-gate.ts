@@ -1,8 +1,8 @@
 import { normalizeTrainCode, toInstant, vnToday, type IncidentKind, type IncidentStage, type LocalDate } from '@vr/core';
-import { hasLocationConflict, isAtOtherStation, isAtSmallStations, isElsewhere, parseKm, resolveLocation, sharesPlace } from './location';
+import { hasLocationConflict, isAroundOneStation, isAtOtherStation, isAtSmallStations, isElsewhere, parseKm, resolveLocation, sharesPlace } from './location';
 import {
-  isDoubtfulDelay, isForecast, isForTomorrow, isNoEvent, isNotLive, isOtherDay, isWarning, MAX_DAYS_SINCE, namesDisruption, namesEvent, namesOtherDay,
-  namesOtherLine, namesReopeningDay, plansDisruption, saysReopened, saysUnaffected, statesDisruption, withoutSpeaker,
+  earliestDay, isDoubtfulDelay, isForecast, isForTomorrow, isNoEvent, isNotLive, isOtherDay, isWarning, MAX_DAYS_SINCE, namesDisruption, namesEvent, namesOtherDay,
+  namesOtherLine, namesReopeningDay, plansDisruption, reopeningDay, saysReopened, saysUnaffected, statesDisruption, withoutSpeaker,
 } from './news-claims';
 import { MAX_QUOTE_LENGTH, MAX_TRAINS, type Extraction } from './news-extract';
 import { cleanText, passagesOf, type Passage } from './news-text';
@@ -22,6 +22,10 @@ export type IncidentDraft = {
   kmReported: boolean;
   placeVi: string;
   placeEn: string;
+  /** The section is only the way to the next stations around the one that the article names. */
+  oneStation?: true;
+  /** The day on which trains passed again, when the stage sentence names it; null for a closed line. */
+  reopenedOn: LocalDate | null;
   /** The place is known from stations alone where no passenger train stops. */
   smallStations?: true;
   delays: { trainCode: string; delayMin: number }[];
@@ -111,12 +115,12 @@ function isAboutTrain(quote: string, code: string): boolean {
 /** The first part of a range of numbers just before the quote, as in "2 - 3 giờ" or "2 đến 3". */
 const RANGE_BEFORE = new RegExp(`\\d\\s*(?:${HOUR_UNIT}|${MINUTE_UNIT})?\\s*(?:[-–—~]|đến|tới)\\s*\\d*\\s*$`, 'u');
 
-/** `quote` in its sentences; none when it is too long or not in the article. */
 /** A quote from the middle of a sentence often comes with a capital that the article does not have. */
 const asWritten = (quote: string, article: string): string => {
   const lowered = quote.charAt(0).toLowerCase() + quote.slice(1);
   return find(quote, article).length === 0 && find(lowered, article).length > 0 ? lowered : quote;
 };
+/** `quote` in its sentences; none when it is too long or not in the article. */
 const find = (quote: string, article: string): Passage[] => (quote.length > MAX_QUOTE_LENGTH ? [] : passagesOf(quote, article));
 
 /** Whether a sentence states the delay in `quote` as a fact of today, and `quote` is not part of a longer time. */
@@ -145,6 +149,9 @@ function acceptedDelays({ extraction, articleText, publishedAt, dateOnly, now, t
     return values.size === 1 && delayMin != null ? [{ trainCode, delayMin }] : [];
   });
 }
+
+/** The day of the event: as the location sentence names it, else as the model does. */
+const eventDay = (e: Extraction, places: Passage[], today: LocalDate): LocalDate | null => earliestDay(places.map((p) => p.text).join(' '), today) ?? e.occurredOn;
 
 /** Whether the publish time is too long ago or in the future. Written so that an invalid date is stale. */
 function isOldArticle(publishedAt: Date, now: Date): boolean {
@@ -211,6 +218,11 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   if (hasLocationConflict(e, line, places)) return reject('location_conflict', 'unclear_place');
   if (open && stages.some((p) => isElsewhere(withoutSpeaker(p.text), location, line, places))) return reject('location_conflict', 'stage_elsewhere');
   const smallStations = isAtSmallStations(e, line, places) && { smallStations: true as const };
+  const oneStation = isAroundOneStation(e, line, places) && { oneStation: true as const };
+  // With several sentences the earliest day counts, which opens the least.
+  const publishedOn = vnToday(asOf);
+  const days = open ? stages.flatMap((p) => reopeningDay(p.text, publishedOn, eventDay(e, places, publishedOn)) ?? []) : [];
+  const reopenedOn = days.sort()[0] ?? null;
   const kmReported = parseKm(e.locationQuote, places.map((p) => p.text)) !== null;
-  return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported, ...smallStations, delays: acceptedDelays(input) } };
+  return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported, reopenedOn, ...oneStation, ...smallStations, delays: acceptedDelays(input) } };
 }

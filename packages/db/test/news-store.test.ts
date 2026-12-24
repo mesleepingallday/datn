@@ -37,6 +37,7 @@ const draft = (over: Partial<NewsDraft> = {}): NewsDraft => ({
   kmEnd: null,
   placeVi: 'khu vực ga Lăng Cô',
   placeEn: 'near Lăng Cô station',
+  reopenedOn: null,
   ...over,
 });
 
@@ -255,6 +256,104 @@ describe('publishNews', () => {
     };
     const [vi, en] = [await kinds('vi'), await kinds('en')];
     expect(KIND_NAMES).toEqual(Object.fromEntries(Object.keys(vi).map((k) => [k, { vi: vi[k], en: en[k] }])));
+  });
+});
+
+describe('publishNews, which incident a reopening opens', () => {
+  const flood = { kind: 'flooding', km: 622, kmEnd: 688 } as const;
+  /** The stage each incident ended in, by its id. */
+  const stages = async () => Object.fromEntries((await rows()).updates.map((u) => [u.incidentId, u.stage]));
+  const otherEvent = { action: 'ignored', incidentId: expect.any(String), why: 'other_event' };
+
+  it.each([
+    ['landslide', 'flooding', true],
+    ['heavy_rain', 'fallen_tree', true],
+    ['technical', 'other', true],
+    ['other', 'technical', true],
+    ['landslide', 'technical', false],
+    ['flooding', 'other', false],
+    ['other', 'fallen_tree', false],
+  ] as const)('%s, by the reopening after %s: %s', async (kind, by, opens) => {
+    const { incidentId } = await publish('a', 0, { kind });
+    expect(await publish('b', 60, { kind: by, stage: 'reopened' })).toEqual(opens ? { action: 'updated', incidentId } : otherEvent);
+    expect(await publish('c', 70, { kind: by, stage: 'normal' })).toEqual(opens ? { action: 'updated', incidentId } : otherEvent);
+  });
+
+  it('still merges news of another kind that says the line is closed', async () => {
+    const { incidentId } = await publish('a', 0);
+    expect(await publish('b', 60, { kind: 'technical' })).toEqual({ action: 'updated', incidentId });
+  });
+
+  it('opens a section only by news that covers it, give or take 5 km at each end', async () => {
+    const { incidentId } = await publish('a', 0, flood);
+    expect(await publish('b', 60, { ...flood, kmEnd: null, km: 650, stage: 'reopened' })).toEqual(otherEvent);
+    expect(await publish('b', 60, { ...flood, km: 627.001, stage: 'reopened' })).toEqual(otherEvent);
+    expect(await publish('b', 60, { ...flood, kmEnd: 682.999, stage: 'reopened' })).toEqual(otherEvent);
+    expect(await publish('b', 60, { ...flood, km: 627, kmEnd: 683, stage: 'reopened' })).toEqual({ action: 'updated', incidentId });
+  });
+
+  it('opens an incident at one km or around one station by any news in reach', async () => {
+    const point = await publish('a', 0, { km: 700 });
+    expect(await publish('b', 60, { km: 705, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: point.incidentId });
+
+    const around = { km: 609.3, kmEnd: 633.8 };
+    await updateNewsItem(db, 'c', { extraction: { draft: { ...around, oneStation: true } } });
+    const station = await publish('c', 0, around);
+    expect(await publish('d', 60, { km: 612, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: station.incidentId });
+  });
+
+  it('takes a section for one around a station only when an article attached to it says so', async () => {
+    const around = { km: 609.3, kmEnd: 633.8 };
+    await updateNewsItem(db, 'a', { extraction: { draft: { ...around, kmEnd: 640, oneStation: true } } });
+    await updateNewsItem(db, 'd', { extraction: { draft: { ...around, oneStation: true } } });
+    await publish('a', 0, around);
+    expect(await publish('b', 60, { km: 612, stage: 'reopened' })).toEqual(otherEvent);
+  });
+
+  it('refuses a reopening from before the day the incident was announced', async () => {
+    const { incidentId } = await publish('a', 0);
+    expect(await publish('b', 60, { stage: 'reopened', reopenedOn: '2026-12-21' })).toEqual(otherEvent);
+    // No day in the text: it was at the latest on that of the article.
+    await db.update(newsItems).set({ dateOnly: true }).where(eq(newsItems.id, 'a'));
+    expect(await publish('b', 60, { stage: 'reopened' }, { publishedAt: at(-11 * 60) })).toEqual(otherEvent);
+    expect(await publish('b', 60, { stage: 'reopened', reopenedOn: '2026-12-22' })).toEqual({ action: 'updated', incidentId });
+  });
+
+  it('opens nothing on the same day by an article that has only a date', async () => {
+    const { incidentId } = await publish('a', 0);
+    await db.update(newsItems).set({ dateOnly: true }).where(inArray(newsItems.id, ['b', 'c']));
+    expect(await publish('b', 60, { stage: 'reopened' })).toEqual(otherEvent);
+    expect(await publish('b', 60, { stage: 'reopened', reopenedOn: '2026-12-22' })).toEqual(otherEvent);
+    const nextDay = 15 * 60; // 01:00 in Vietnam
+    expect(await publish('c', nextDay, { stage: 'reopened', reopenedOn: '2026-12-22' })).toEqual(otherEvent);
+    expect(await publish('c', nextDay, { stage: 'reopened' })).toEqual({ action: 'updated', incidentId });
+  });
+
+  it('opens none of two that it may be about', async () => {
+    await publish('a', 0, { km: 706 });
+    const north = await publish('b', 10, { km: 700 });
+    expect(await publish('c', 20, { km: 703, stage: 'reopened' })).toEqual(otherEvent);
+    expect(Object.values(await stages())).toEqual(['handling', 'handling']);
+    expect(await publish('c', 20, { km: 700, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: north.incidentId });
+  });
+
+  it('opens a landslide inside a flooded section alone', async () => {
+    const section = await publish('a', 0, flood);
+    // Too far from the section to be merged into it, and later inside it.
+    const slide = await publish('b', 10, { km: 700 });
+    await db.update(incidents).set({ kmM: 650_000 }).where(eq(incidents.id, slide.incidentId!));
+    expect(await publish('c', 60, { km: 650, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: slide.incidentId });
+    expect(await stages()).toEqual({ [section.incidentId!]: 'handling', [slide.incidentId!]: 'reopened' });
+    // The next report of that reopening belongs to it too.
+    expect(await publish('d', 70, { km: 650, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: slide.incidentId });
+    expect(await stages()).toEqual({ [section.incidentId!]: 'handling', [slide.incidentId!]: 'reopened' });
+  });
+
+  it('writes nothing for the reopening of another incident', async () => {
+    await publish('a', 0);
+    const before = await rows();
+    await publish('b', 60, { kind: 'technical', stage: 'reopened' });
+    expect(await rows()).toEqual(before);
   });
 });
 

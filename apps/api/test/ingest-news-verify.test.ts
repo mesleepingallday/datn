@@ -13,6 +13,7 @@ const draft: IncidentDraft = {
   kmReported: false,
   placeVi: 'đoạn ga Huế – ga Đà Nẵng',
   placeEn: 'between Hue and Da Nang stations',
+  reopenedOn: null,
   delays: [],
 };
 const input = {
