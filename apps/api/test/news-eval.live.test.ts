@@ -2,7 +2,7 @@
  * Measures the news agent on data/eval/news/cases.json with the real model.
  * Skipped unless GEMINI_LIVE is set; needs GEMINI_API_KEY and GEMINI_MODEL, e.g. from apps/api/.env:
  *   GEMINI_LIVE=1 node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run apps/api/test/news-eval.live.test.ts --reporter=default
- * Two calls per case, and one more try after an invalid answer. EVAL_RPM (default 10) limits the calls per minute;
+ * At most three calls per case, and one more try after an invalid answer. EVAL_RPM (default 10) limits the calls per minute;
  * EVAL_ONLY=articles or EVAL_ONLY=sentences runs one part.
  * Finished cases and the last table are kept in data/eval/news/results/<model>.jsonl and .txt: after a quota error, run
  * the same command again (the test then shows as skipped, not passed). A change of the prompts or the checks starts afresh.

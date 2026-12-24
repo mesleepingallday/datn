@@ -29,6 +29,7 @@ ADR-0003 computes live status from the timetable and an operations feed, and lef
    - A location resolves from a km marker or a station. A km marker lies within 0–1726 and, when a station is also named, or the train has just left or passed one, at most 60 km from it, or 20 km from a small station where no passenger train stops. A marker without "km" needs the railway before it in its clause. A station that people or trains go to ("đưa ra ga Bình Thuận") is no place.
    - A delay counts only if the train code is that of a train on the North–South line (ADR-0009) and in the quote, the quote is in the article, the delay is 5–1440 minutes, and the article is at most 60 minutes old and has a time of day. Otherwise the delay is dropped and the incident kept.
    - Reports of one event from two papers become one incident, and a late older article cannot move it back from a reopened line.
+   - A reopening opens an incident only when it can be about no other: exactly one closed incident in reach (5 km) is of the same group of kinds (rain, flood, landslide and fallen tree; or technical and other), is covered by the place in the article if it closes a section between two stations or a range of km, and was not announced on a later day. An article with only a date does not open one announced the same day. Otherwise the article is ignored: a lost reopening is better than a false one.
    - An incident with no news of reopening expires after 24 hours, without claiming normal operations.
 4. **The timetable is changed only with care.** A fetched timetable is validated and compared with the one in use, and applied only after it has been seen twice the same. Empty data, fewer than 8 trains in total or unknown stations leave the current timetable in place. So does an implausible table: a known train with another origin or terminus or under half of its stops, or any train that does not leave its origin on day 0, averages outside 20–120 km/h, has two stops in a row at the same time, or takes more than 10 hours between two stops in a row.
 5. **A rollout switch.** `INGEST_TIMETABLE=off|on` and `INGEST_NEWS=off|shadow|on`, both `off` by default. `shadow` runs every step but publishes nothing.
@@ -37,7 +38,7 @@ ADR-0003 computes live status from the timetable and an operations feed, and lef
 
 ## Accuracy
 
-To be filled in after the trial: news items found, published and rejected, wrong publications, missed incidents, and the time from publication to the app. Until then no accuracy is claimed.
+To be filled in after the trial: news items found, published and rejected, wrong publications, missed incidents, and the time from publication to the app. Until then no accuracy is claimed. Only `gemini-3.1-flash-lite` has been measured for reading news, so `shadow` and `on` need `GEMINI_MODEL_NEWS=gemini-3.1-flash-lite`, on the free tier only.
 
 ## Considered options
 
