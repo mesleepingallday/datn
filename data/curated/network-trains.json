@@ -1,0 +1,4270 @@
+[
+  {
+    "code": "SE19",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE19",
+    "nameEn": "Train SE19",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1185,
+        "km": 0
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1277,
+        "depMin": 1280,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1314,
+        "depMin": 1317,
+        "km": 115
+      },
+      {
+        "stationCode": "THO",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1380,
+        "depMin": 1383,
+        "km": 175
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 82,
+        "depMin": 89,
+        "km": 319
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 316,
+        "depMin": 328,
+        "km": 522
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 449,
+        "depMin": 452,
+        "km": 622
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 525,
+        "depMin": 530,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 695,
+        "depMin": null,
+        "km": 791
+      }
+    ]
+  },
+  {
+    "code": "HĐ3",
+    "type": "HĐ",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu HĐ3",
+    "nameEn": "Train HĐ3",
+    "stops": [
+      {
+        "stationCode": "HUE",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 870,
+        "km": 0
+      },
+      {
+        "stationCode": "LCO",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 979,
+        "depMin": 1002,
+        "km": 67
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1095,
+        "depMin": null,
+        "km": 103
+      }
+    ]
+  },
+  {
+    "code": "HĐ1",
+    "type": "HĐ",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu HĐ1",
+    "nameEn": "Train HĐ1",
+    "stops": [
+      {
+        "stationCode": "HUE",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 425,
+        "km": 0
+      },
+      {
+        "stationCode": "LCO",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 508,
+        "depMin": 518,
+        "km": 67
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 610,
+        "depMin": null,
+        "km": 103
+      }
+    ]
+  },
+  {
+    "code": "PL1",
+    "type": "PL",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu PL1",
+    "nameEn": "Train PL1",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 375,
+        "km": 0
+      },
+      {
+        "stationCode": "GBA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 388,
+        "depMin": 391,
+        "km": 4
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 442,
+        "depMin": null,
+        "km": 56
+      }
+    ]
+  },
+  {
+    "code": "SE17",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE17",
+    "nameEn": "Train SE17",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1225,
+        "km": 0
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1317,
+        "depMin": 1320,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1353,
+        "depMin": 1356,
+        "km": 115
+      },
+      {
+        "stationCode": "THO",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1419,
+        "depMin": 1433,
+        "km": 175
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 155,
+        "depMin": 162,
+        "km": 319
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 246,
+        "depMin": 249,
+        "km": 387
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 311,
+        "depMin": 314,
+        "km": 436
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 456,
+        "depMin": 468,
+        "km": 522
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 576,
+        "depMin": 579,
+        "km": 622
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": 652,
+        "depMin": 665,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": 870,
+        "depMin": null,
+        "km": 791
+      }
+    ]
+  },
+  {
+    "code": "HQ1",
+    "type": "HQ",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu HQ1",
+    "nameEn": "Train HQ1",
+    "stops": [
+      {
+        "stationCode": "TLC",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 795,
+        "km": 0
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 821,
+        "depMin": 836,
+        "km": 23
+      },
+      {
+        "stationCode": "MTR",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 890,
+        "depMin": 893,
+        "km": 66
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 949,
+        "depMin": 952,
+        "km": 123
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1045,
+        "depMin": null,
+        "km": 189
+      }
+    ]
+  },
+  {
+    "code": "NA1",
+    "type": "NA",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu NA1",
+    "nameEn": "Train NA1",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1335,
+        "km": 0
+      },
+      {
+        "stationCode": "CSY",
+        "seq": 2,
+        "dayOffset": 1,
+        "arrMin": 275,
+        "depMin": 278,
+        "km": 279
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 3,
+        "dayOffset": 1,
+        "arrMin": 335,
+        "depMin": null,
+        "km": 319
+      }
+    ]
+  },
+  {
+    "code": "SE20",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE20",
+    "nameEn": "Train SE20",
+    "stops": [
+      {
+        "stationCode": "DNA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1080,
+        "km": 0
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1243,
+        "depMin": 1248,
+        "km": 103
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1319,
+        "depMin": 1322,
+        "km": 169
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1422,
+        "depMin": 1434,
+        "km": 269
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 268,
+        "depMin": 275,
+        "km": 472
+      },
+      {
+        "stationCode": "THO",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 411,
+        "depMin": 414,
+        "km": 616
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 479,
+        "depMin": 498,
+        "km": 676
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 533,
+        "depMin": 536,
+        "km": 704
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 604,
+        "depMin": 607,
+        "km": 735
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": 670,
+        "depMin": null,
+        "km": 791
+      }
+    ]
+  },
+  {
+    "code": "HĐ4",
+    "type": "HĐ",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu HĐ4",
+    "nameEn": "Train HĐ4",
+    "stops": [
+      {
+        "stationCode": "DNA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 920,
+        "km": 0
+      },
+      {
+        "stationCode": "LCO",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1000,
+        "depMin": 1010,
+        "km": 36
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1095,
+        "depMin": null,
+        "km": 103
+      }
+    ]
+  },
+  {
+    "code": "HĐ2",
+    "type": "HĐ",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu HĐ2",
+    "nameEn": "Train HĐ2",
+    "stops": [
+      {
+        "stationCode": "DNA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 425,
+        "km": 0
+      },
+      {
+        "stationCode": "LCO",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 516,
+        "depMin": 554,
+        "km": 36
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 663,
+        "depMin": null,
+        "km": 103
+      }
+    ]
+  },
+  {
+    "code": "PL2",
+    "type": "PL",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu PL2",
+    "nameEn": "Train PL2",
+    "stops": [
+      {
+        "stationCode": "PLY",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1040,
+        "km": 0
+      },
+      {
+        "stationCode": "GBA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1093,
+        "depMin": 1096,
+        "km": 52
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1110,
+        "depMin": null,
+        "km": 56
+      }
+    ]
+  },
+  {
+    "code": "SE18",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE18",
+    "nameEn": "Train SE18",
+    "stops": [
+      {
+        "stationCode": "DNA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1135,
+        "km": 0
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1298,
+        "depMin": 1303,
+        "km": 103
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1399,
+        "depMin": 1402,
+        "km": 169
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 79,
+        "depMin": 91,
+        "km": 269
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 326,
+        "depMin": 334,
+        "km": 404
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 392,
+        "depMin": 395,
+        "km": 451
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 419,
+        "depMin": 426,
+        "km": 472
+      },
+      {
+        "stationCode": "MKH",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 554,
+        "depMin": 557,
+        "km": 594
+      },
+      {
+        "stationCode": "THO",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 593,
+        "depMin": 596,
+        "km": 616
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": 686,
+        "depMin": 689,
+        "km": 676
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": 724,
+        "depMin": 727,
+        "km": 704
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": 763,
+        "depMin": 766,
+        "km": 735
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": 850,
+        "depMin": null,
+        "km": 791
+      }
+    ]
+  },
+  {
+    "code": "HQ2",
+    "type": "HQ",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu HQ2",
+    "nameEn": "Train HQ2",
+    "stops": [
+      {
+        "stationCode": "HUE",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 435,
+        "km": 0
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 536,
+        "depMin": 555,
+        "km": 66
+      },
+      {
+        "stationCode": "MTR",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 623,
+        "depMin": 626,
+        "km": 123
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 673,
+        "depMin": 688,
+        "km": 166
+      },
+      {
+        "stationCode": "TLC",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 715,
+        "depMin": null,
+        "km": 189
+      }
+    ]
+  },
+  {
+    "code": "NA2",
+    "type": "NA",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu NA2",
+    "nameEn": "Train NA2",
+    "stops": [
+      {
+        "stationCode": "VIN",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1315,
+        "km": 0
+      },
+      {
+        "stationCode": "CSY",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1353,
+        "depMin": 1356,
+        "km": 40
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 3,
+        "dayOffset": 1,
+        "arrMin": 234,
+        "depMin": 237,
+        "km": 263
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 321,
+        "depMin": null,
+        "km": 319
+      }
+    ]
+  },
+  {
+    "code": "SNT1",
+    "type": "SNT",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SNT1",
+    "nameEn": "Train SNT1",
+    "stops": [
+      {
+        "stationCode": "NTR",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1220,
+        "km": 0
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1311,
+        "depMin": 1314,
+        "km": 93
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 1,
+        "arrMin": 247,
+        "depMin": 250,
+        "km": 382
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 264,
+        "depMin": 267,
+        "km": 392
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 300,
+        "depMin": null,
+        "km": 411
+      }
+    ]
+  },
+  {
+    "code": "SNT3",
+    "type": "SNT",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SNT3",
+    "nameEn": "Train SNT3",
+    "stops": [
+      {
+        "stationCode": "NTR",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1240,
+        "km": 0
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 2,
+        "dayOffset": 1,
+        "arrMin": 349,
+        "depMin": 352,
+        "km": 382
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 3,
+        "dayOffset": 1,
+        "arrMin": 366,
+        "depMin": 369,
+        "km": 392
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 425,
+        "depMin": null,
+        "km": 411
+      }
+    ]
+  },
+  {
+    "code": "SE21",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE21",
+    "nameEn": "Train SE21",
+    "stops": [
+      {
+        "stationCode": "DNA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 475,
+        "km": 0
+      },
+      {
+        "stationCode": "TKI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 518,
+        "depMin": 521,
+        "km": 34
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 560,
+        "depMin": 563,
+        "km": 74
+      },
+      {
+        "stationCode": "NTH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 593,
+        "depMin": 596,
+        "km": 99
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 667,
+        "depMin": 672,
+        "km": 137
+      },
+      {
+        "stationCode": "DPH",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 716,
+        "depMin": 720,
+        "km": 177
+      },
+      {
+        "stationCode": "BSN",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 771,
+        "depMin": 774,
+        "km": 226
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 851,
+        "depMin": 863,
+        "km": 305
+      },
+      {
+        "stationCode": "LHA",
+        "seq": 9,
+        "dayOffset": 0,
+        "arrMin": 926,
+        "depMin": 929,
+        "km": 363
+      },
+      {
+        "stationCode": "THA",
+        "seq": 10,
+        "dayOffset": 0,
+        "arrMin": 1003,
+        "depMin": 1006,
+        "km": 407
+      },
+      {
+        "stationCode": "GIA",
+        "seq": 11,
+        "dayOffset": 0,
+        "arrMin": 1075,
+        "depMin": 1078,
+        "km": 463
+      },
+      {
+        "stationCode": "NHO",
+        "seq": 12,
+        "dayOffset": 0,
+        "arrMin": 1105,
+        "depMin": 1108,
+        "km": 490
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 13,
+        "dayOffset": 0,
+        "arrMin": 1158,
+        "depMin": 1178,
+        "km": 524
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 14,
+        "dayOffset": 0,
+        "arrMin": 1273,
+        "depMin": 1276,
+        "km": 617
+      },
+      {
+        "stationCode": "SMA",
+        "seq": 15,
+        "dayOffset": 0,
+        "arrMin": 1353,
+        "depMin": 1358,
+        "km": 693
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": null,
+        "depMin": 0,
+        "km": 760
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": 159,
+        "depMin": 162,
+        "km": 858
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": 224,
+        "depMin": 227,
+        "km": 906
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": 241,
+        "depMin": 244,
+        "km": 916
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 20,
+        "dayOffset": 1,
+        "arrMin": 275,
+        "depMin": null,
+        "km": 935
+      }
+    ]
+  },
+  {
+    "code": "SE11",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE11",
+    "nameEn": "Train SE11",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1240,
+        "km": 0
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1302,
+        "depMin": 1305,
+        "km": 56
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1339,
+        "depMin": 1342,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1376,
+        "depMin": 1379,
+        "km": 115
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 232,
+        "depMin": 239,
+        "km": 319
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 270,
+        "depMin": 273,
+        "km": 340
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 329,
+        "depMin": 332,
+        "km": 387
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 393,
+        "depMin": 396,
+        "km": 436
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 500,
+        "depMin": 512,
+        "km": 522
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": 610,
+        "depMin": 613,
+        "km": 622
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": 686,
+        "depMin": 691,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": 890,
+        "depMin": 905,
+        "km": 791
+      },
+      {
+        "stationCode": "TKI",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": 947,
+        "depMin": 950,
+        "km": 825
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": 988,
+        "depMin": 991,
+        "km": 865
+      },
+      {
+        "stationCode": "NTH",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": 1020,
+        "depMin": 1023,
+        "km": 890
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": 1063,
+        "depMin": 1068,
+        "km": 928
+      },
+      {
+        "stationCode": "DPH",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": 1111,
+        "depMin": 1114,
+        "km": 968
+      },
+      {
+        "stationCode": "BSN",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": 1165,
+        "depMin": 1170,
+        "km": 1017
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": 1269,
+        "depMin": 1281,
+        "km": 1096
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 20,
+        "dayOffset": 2,
+        "arrMin": 104,
+        "depMin": 114,
+        "km": 1315
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 21,
+        "dayOffset": 2,
+        "arrMin": 260,
+        "depMin": 263,
+        "km": 1408
+      },
+      {
+        "stationCode": "SMA",
+        "seq": 22,
+        "dayOffset": 2,
+        "arrMin": 340,
+        "depMin": 343,
+        "km": 1484
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 23,
+        "dayOffset": 2,
+        "arrMin": 408,
+        "depMin": 418,
+        "km": 1551
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 24,
+        "dayOffset": 2,
+        "arrMin": 541,
+        "depMin": 546,
+        "km": 1649
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 25,
+        "dayOffset": 2,
+        "arrMin": 623,
+        "depMin": 626,
+        "km": 1697
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 26,
+        "dayOffset": 2,
+        "arrMin": 640,
+        "depMin": 648,
+        "km": 1707
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 27,
+        "dayOffset": 2,
+        "arrMin": 680,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE23",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE23",
+    "nameEn": "Train SE23",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 855,
+        "km": 0
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 911,
+        "depMin": 919,
+        "km": 56
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 952,
+        "depMin": 955,
+        "km": 87
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 989,
+        "depMin": 992,
+        "km": 115
+      },
+      {
+        "stationCode": "THO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1065,
+        "depMin": 1068,
+        "km": 175
+      },
+      {
+        "stationCode": "CSY",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1166,
+        "depMin": 1169,
+        "km": 279
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1218,
+        "depMin": 1228,
+        "km": 319
+      },
+      {
+        "stationCode": "YTR",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 1252,
+        "depMin": 1255,
+        "km": 340
+      },
+      {
+        "stationCode": "HPO",
+        "seq": 9,
+        "dayOffset": 0,
+        "arrMin": 1342,
+        "depMin": 1345,
+        "km": 387
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 10,
+        "dayOffset": 0,
+        "arrMin": 1406,
+        "depMin": 1409,
+        "km": 436
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": 88,
+        "depMin": 100,
+        "km": 522
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": 320,
+        "depMin": 325,
+        "km": 688
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": 500,
+        "depMin": 526,
+        "km": 791
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": 604,
+        "depMin": 608,
+        "km": 865
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": 703,
+        "depMin": 708,
+        "km": 928
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": 878,
+        "depMin": 890,
+        "km": 1096
+      },
+      {
+        "stationCode": "THA",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": 1032,
+        "depMin": 1035,
+        "km": 1198
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": 1225,
+        "depMin": 1239,
+        "km": 1315
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": 1337,
+        "depMin": 1345,
+        "km": 1408
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 20,
+        "dayOffset": 2,
+        "arrMin": 137,
+        "depMin": 142,
+        "km": 1551
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 21,
+        "dayOffset": 2,
+        "arrMin": 349,
+        "depMin": 352,
+        "km": 1697
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 22,
+        "dayOffset": 2,
+        "arrMin": 366,
+        "depMin": 369,
+        "km": 1707
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 23,
+        "dayOffset": 2,
+        "arrMin": 425,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SNT5",
+    "type": "SNT",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SNT5",
+    "nameEn": "Train SNT5",
+    "stops": [
+      {
+        "stationCode": "NTR",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 740,
+        "km": 0
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 843,
+        "depMin": 846,
+        "km": 93
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1019,
+        "depMin": 1029,
+        "km": 236
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1201,
+        "depMin": 1209,
+        "km": 382
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1223,
+        "depMin": 1226,
+        "km": 392
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1280,
+        "depMin": null,
+        "km": 411
+      }
+    ]
+  },
+  {
+    "code": "SNT2",
+    "type": "SNT",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SNT2",
+    "nameEn": "Train SNT2",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1305,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1334,
+        "depMin": 1337,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1351,
+        "depMin": 1354,
+        "km": 29
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 230,
+        "depMin": 233,
+        "km": 318
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 340,
+        "depMin": null,
+        "km": 411
+      }
+    ]
+  },
+  {
+    "code": "SNT4",
+    "type": "SNT",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SNT4",
+    "nameEn": "Train SNT4",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1335,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1364,
+        "depMin": 1367,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1381,
+        "depMin": 1384,
+        "km": 29
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 294,
+        "depMin": 297,
+        "km": 318
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 390,
+        "depMin": null,
+        "km": 411
+      }
+    ]
+  },
+  {
+    "code": "SE22",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE22",
+    "nameEn": "Train SE22",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 615,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 643,
+        "depMin": 646,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 659,
+        "depMin": 662,
+        "km": 29
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 721,
+        "depMin": 724,
+        "km": 77
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 826,
+        "depMin": 831,
+        "km": 175
+      },
+      {
+        "stationCode": "SMA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 910,
+        "depMin": 913,
+        "km": 242
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 989,
+        "depMin": 992,
+        "km": 318
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 1085,
+        "depMin": 1092,
+        "km": 411
+      },
+      {
+        "stationCode": "NHO",
+        "seq": 9,
+        "dayOffset": 0,
+        "arrMin": 1135,
+        "depMin": 1138,
+        "km": 445
+      },
+      {
+        "stationCode": "GIA",
+        "seq": 10,
+        "dayOffset": 0,
+        "arrMin": 1166,
+        "depMin": 1169,
+        "km": 472
+      },
+      {
+        "stationCode": "THA",
+        "seq": 11,
+        "dayOffset": 0,
+        "arrMin": 1274,
+        "depMin": 1277,
+        "km": 528
+      },
+      {
+        "stationCode": "LHA",
+        "seq": 12,
+        "dayOffset": 0,
+        "arrMin": 1325,
+        "depMin": 1328,
+        "km": 572
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 13,
+        "dayOffset": 0,
+        "arrMin": 1393,
+        "depMin": 1405,
+        "km": 630
+      },
+      {
+        "stationCode": "DPH",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": 85,
+        "depMin": 88,
+        "km": 758
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": 148,
+        "depMin": 153,
+        "km": 798
+      },
+      {
+        "stationCode": "NTH",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": 209,
+        "depMin": 212,
+        "km": 836
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": 242,
+        "depMin": 245,
+        "km": 861
+      },
+      {
+        "stationCode": "TKI",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": 284,
+        "depMin": 295,
+        "km": 901
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": 340,
+        "depMin": null,
+        "km": 935
+      }
+    ]
+  },
+  {
+    "code": "SE24",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE24",
+    "nameEn": "Train SE24",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 865,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 894,
+        "depMin": 897,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 911,
+        "depMin": 914,
+        "km": 29
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1013,
+        "depMin": 1016,
+        "km": 77
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1145,
+        "depMin": 1150,
+        "km": 175
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1340,
+        "depMin": 1343,
+        "km": 318
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 20,
+        "depMin": 27,
+        "km": 411
+      },
+      {
+        "stationCode": "THA",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 170,
+        "depMin": 173,
+        "km": 528
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 310,
+        "depMin": 322,
+        "km": 630
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": 492,
+        "depMin": 497,
+        "km": 798
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": 599,
+        "depMin": 606,
+        "km": 861
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": 764,
+        "depMin": 818,
+        "km": 935
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": 1007,
+        "depMin": 1012,
+        "km": 1038
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": 1090,
+        "depMin": 1107,
+        "km": 1104
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": 1244,
+        "depMin": 1256,
+        "km": 1204
+      },
+      {
+        "stationCode": "DLE",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": 1372,
+        "depMin": 1375,
+        "km": 1290
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 17,
+        "dayOffset": 2,
+        "arrMin": 117,
+        "depMin": 124,
+        "km": 1407
+      },
+      {
+        "stationCode": "THO",
+        "seq": 18,
+        "dayOffset": 2,
+        "arrMin": 312,
+        "depMin": 315,
+        "km": 1551
+      },
+      {
+        "stationCode": "BSO",
+        "seq": 19,
+        "dayOffset": 2,
+        "arrMin": 350,
+        "depMin": 353,
+        "km": 1585
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 20,
+        "dayOffset": 2,
+        "arrMin": 386,
+        "depMin": 389,
+        "km": 1611
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 21,
+        "dayOffset": 2,
+        "arrMin": 424,
+        "depMin": 427,
+        "km": 1639
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 22,
+        "dayOffset": 2,
+        "arrMin": 480,
+        "depMin": 483,
+        "km": 1670
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 23,
+        "dayOffset": 2,
+        "arrMin": 575,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SE12",
+    "type": "SE",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE12",
+    "nameEn": "Train SE12",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1260,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1288,
+        "depMin": 1291,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1304,
+        "depMin": 1307,
+        "km": 29
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1366,
+        "depMin": 1369,
+        "km": 77
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 199,
+        "depMin": 202,
+        "km": 318
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 294,
+        "depMin": 301,
+        "km": 411
+      },
+      {
+        "stationCode": "NHO",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 343,
+        "depMin": 346,
+        "km": 445
+      },
+      {
+        "stationCode": "GIA",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 373,
+        "depMin": 377,
+        "km": 472
+      },
+      {
+        "stationCode": "THA",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 451,
+        "depMin": 454,
+        "km": 528
+      },
+      {
+        "stationCode": "LHA",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": 510,
+        "depMin": 513,
+        "km": 572
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": 574,
+        "depMin": 586,
+        "km": 630
+      },
+      {
+        "stationCode": "BSN",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": 658,
+        "depMin": 662,
+        "km": 709
+      },
+      {
+        "stationCode": "DPH",
+        "seq": 13,
+        "dayOffset": 1,
+        "arrMin": 713,
+        "depMin": 718,
+        "km": 758
+      },
+      {
+        "stationCode": "QNG",
+        "seq": 14,
+        "dayOffset": 1,
+        "arrMin": 760,
+        "depMin": 765,
+        "km": 798
+      },
+      {
+        "stationCode": "NTH",
+        "seq": 15,
+        "dayOffset": 1,
+        "arrMin": 813,
+        "depMin": 816,
+        "km": 836
+      },
+      {
+        "stationCode": "TKY",
+        "seq": 16,
+        "dayOffset": 1,
+        "arrMin": 846,
+        "depMin": 849,
+        "km": 861
+      },
+      {
+        "stationCode": "TKI",
+        "seq": 17,
+        "dayOffset": 1,
+        "arrMin": 909,
+        "depMin": 912,
+        "km": 901
+      },
+      {
+        "stationCode": "DNA",
+        "seq": 18,
+        "dayOffset": 1,
+        "arrMin": 974,
+        "depMin": 989,
+        "km": 935
+      },
+      {
+        "stationCode": "HUE",
+        "seq": 19,
+        "dayOffset": 1,
+        "arrMin": 1141,
+        "depMin": 1146,
+        "km": 1038
+      },
+      {
+        "stationCode": "DHA",
+        "seq": 20,
+        "dayOffset": 1,
+        "arrMin": 1234,
+        "depMin": 1237,
+        "km": 1104
+      },
+      {
+        "stationCode": "DHO",
+        "seq": 21,
+        "dayOffset": 1,
+        "arrMin": 1337,
+        "depMin": 1349,
+        "km": 1204
+      },
+      {
+        "stationCode": "VIN",
+        "seq": 22,
+        "dayOffset": 2,
+        "arrMin": 191,
+        "depMin": 203,
+        "km": 1407
+      },
+      {
+        "stationCode": "THO",
+        "seq": 23,
+        "dayOffset": 2,
+        "arrMin": 362,
+        "depMin": 365,
+        "km": 1551
+      },
+      {
+        "stationCode": "NBI",
+        "seq": 24,
+        "dayOffset": 2,
+        "arrMin": 429,
+        "depMin": 432,
+        "km": 1611
+      },
+      {
+        "stationCode": "NDI",
+        "seq": 25,
+        "dayOffset": 2,
+        "arrMin": 483,
+        "depMin": 486,
+        "km": 1639
+      },
+      {
+        "stationCode": "PLY",
+        "seq": 26,
+        "dayOffset": 2,
+        "arrMin": 521,
+        "depMin": 546,
+        "km": 1670
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 27,
+        "dayOffset": 2,
+        "arrMin": 610,
+        "depMin": null,
+        "km": 1726
+      }
+    ]
+  },
+  {
+    "code": "SNT6",
+    "type": "SNT",
+    "lineId": "BN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SNT6",
+    "nameEn": "Train SNT6",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1365,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1394,
+        "depMin": 1397,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1411,
+        "depMin": 1414,
+        "km": 29
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 397,
+        "depMin": 400,
+        "km": 318
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 495,
+        "depMin": null,
+        "km": 411
+      }
+    ]
+  },
+  {
+    "code": "SP15",
+    "type": "SP",
+    "lineId": "LC",
+    "operatingDays": 127,
+    "nameVi": "Tàu SP15",
+    "nameEn": "Train SP15",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1305,
+        "km": 0
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1327,
+        "depMin": 1330,
+        "km": 5
+      },
+      {
+        "stationCode": "PYE",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1378,
+        "depMin": 1381,
+        "km": 39
+      },
+      {
+        "stationCode": "YBA",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 84,
+        "depMin": 89,
+        "km": 155
+      },
+      {
+        "stationCode": "BHA",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 213,
+        "depMin": 216,
+        "km": 237
+      },
+      {
+        "stationCode": "LCA",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 320,
+        "depMin": null,
+        "km": 294
+      }
+    ]
+  },
+  {
+    "code": "SP7",
+    "type": "SP",
+    "lineId": "LC",
+    "operatingDays": 127,
+    "nameVi": "Tàu SP7",
+    "nameEn": "Train SP7",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1360,
+        "km": 0
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1382,
+        "depMin": 1385,
+        "km": 5
+      },
+      {
+        "stationCode": "PYE",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1433,
+        "depMin": 1436,
+        "km": 39
+      },
+      {
+        "stationCode": "YBA",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 152,
+        "depMin": 157,
+        "km": 155
+      },
+      {
+        "stationCode": "BHA",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 280,
+        "depMin": 283,
+        "km": 237
+      },
+      {
+        "stationCode": "PLU",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 324,
+        "depMin": 327,
+        "km": 262
+      },
+      {
+        "stationCode": "LCA",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 387,
+        "depMin": null,
+        "km": 294
+      }
+    ]
+  },
+  {
+    "code": "SP3",
+    "type": "SP",
+    "lineId": "LC",
+    "operatingDays": 127,
+    "nameVi": "Tàu SP3",
+    "nameEn": "Train SP3",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1320,
+        "km": 0
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1342,
+        "depMin": 1345,
+        "km": 5
+      },
+      {
+        "stationCode": "YVI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1356,
+        "depMin": 1359,
+        "km": 11
+      },
+      {
+        "stationCode": "PYE",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1398,
+        "depMin": 1401,
+        "km": 39
+      },
+      {
+        "stationCode": "YBA",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 115,
+        "depMin": 120,
+        "km": 155
+      },
+      {
+        "stationCode": "BHA",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 243,
+        "depMin": 246,
+        "km": 237
+      },
+      {
+        "stationCode": "PLU",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 287,
+        "depMin": 290,
+        "km": 262
+      },
+      {
+        "stationCode": "LCA",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 350,
+        "depMin": null,
+        "km": 294
+      }
+    ]
+  },
+  {
+    "code": "SP16",
+    "type": "SP",
+    "lineId": "LC",
+    "operatingDays": 127,
+    "nameVi": "Tàu SP16",
+    "nameEn": "Train SP16",
+    "stops": [
+      {
+        "stationCode": "LCA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1285,
+        "km": 0
+      },
+      {
+        "stationCode": "PLU",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1338,
+        "depMin": 1341,
+        "km": 32
+      },
+      {
+        "stationCode": "BHA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1378,
+        "depMin": 1381,
+        "km": 57
+      },
+      {
+        "stationCode": "YBA",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 54,
+        "depMin": 59,
+        "km": 139
+      },
+      {
+        "stationCode": "PYE",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 236,
+        "depMin": 239,
+        "km": 255
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 315,
+        "depMin": null,
+        "km": 294
+      }
+    ]
+  },
+  {
+    "code": "SP4",
+    "type": "SP",
+    "lineId": "LC",
+    "operatingDays": 127,
+    "nameVi": "Tàu SP4",
+    "nameEn": "Train SP4",
+    "stops": [
+      {
+        "stationCode": "LCA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1310,
+        "km": 0
+      },
+      {
+        "stationCode": "PLU",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1363,
+        "depMin": 1366,
+        "km": 32
+      },
+      {
+        "stationCode": "BHA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1403,
+        "depMin": 1406,
+        "km": 57
+      },
+      {
+        "stationCode": "YBA",
+        "seq": 4,
+        "dayOffset": 1,
+        "arrMin": 79,
+        "depMin": 87,
+        "km": 139
+      },
+      {
+        "stationCode": "PYE",
+        "seq": 5,
+        "dayOffset": 1,
+        "arrMin": 253,
+        "depMin": 256,
+        "km": 255
+      },
+      {
+        "stationCode": "YVI",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 299,
+        "depMin": 302,
+        "km": 283
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 314,
+        "depMin": 317,
+        "km": 289
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 340,
+        "depMin": null,
+        "km": 294
+      }
+    ]
+  },
+  {
+    "code": "SP8",
+    "type": "SP",
+    "lineId": "LC",
+    "operatingDays": 127,
+    "nameVi": "Tàu SP8",
+    "nameEn": "Train SP8",
+    "stops": [
+      {
+        "stationCode": "LCA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 725,
+        "km": 0
+      },
+      {
+        "stationCode": "PLU",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 778,
+        "depMin": 781,
+        "km": 32
+      },
+      {
+        "stationCode": "BHA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 818,
+        "depMin": 821,
+        "km": 57
+      },
+      {
+        "stationCode": "YBA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 934,
+        "depMin": 939,
+        "km": 139
+      },
+      {
+        "stationCode": "PTO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1012,
+        "depMin": 1015,
+        "km": 195
+      },
+      {
+        "stationCode": "PYE",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1093,
+        "depMin": 1096,
+        "km": 255
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1144,
+        "depMin": 1147,
+        "km": 289
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 1170,
+        "depMin": null,
+        "km": 294
+      }
+    ]
+  },
+  {
+    "code": "SP9",
+    "type": "SP",
+    "lineId": "LC",
+    "operatingDays": 1,
+    "nameVi": "Tàu SP9",
+    "nameEn": "Train SP9",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 250,
+        "km": 0
+      },
+      {
+        "stationCode": "LCA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 775,
+        "depMin": null,
+        "km": 294
+      }
+    ]
+  },
+  {
+    "code": "HP15",
+    "type": "HP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu HP15",
+    "nameEn": "Train HP15",
+    "stops": [
+      {
+        "stationCode": "HDU",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 380,
+        "km": 0
+      },
+      {
+        "stationCode": "THL",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 424,
+        "depMin": 427,
+        "km": 41
+      },
+      {
+        "stationCode": "HPH",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 437,
+        "depMin": null,
+        "km": 45
+      }
+    ]
+  },
+  {
+    "code": "HP1",
+    "type": "HP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu HP1",
+    "nameEn": "Train HP1",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 360,
+        "km": 0
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 380,
+        "depMin": 383,
+        "km": 5
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 435,
+        "depMin": 441,
+        "km": 57
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 464,
+        "depMin": 467,
+        "km": 78
+      },
+      {
+        "stationCode": "THL",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 492,
+        "depMin": 495,
+        "km": 98
+      },
+      {
+        "stationCode": "HPH",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 505,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "LP3",
+    "type": "LP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu LP3",
+    "nameEn": "Train LP3",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 565,
+        "km": 0
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 573,
+        "depMin": 576,
+        "km": 2
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 589,
+        "depMin": 596,
+        "km": 5
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 634,
+        "depMin": 637,
+        "km": 40
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 656,
+        "depMin": 659,
+        "km": 57
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 682,
+        "depMin": 685,
+        "km": 78
+      },
+      {
+        "stationCode": "THL",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 707,
+        "depMin": 710,
+        "km": 98
+      },
+      {
+        "stationCode": "HPH",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 720,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "LP5",
+    "type": "LP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu LP5",
+    "nameEn": "Train LP5",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 915,
+        "km": 0
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 923,
+        "depMin": 926,
+        "km": 2
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 940,
+        "depMin": 947,
+        "km": 5
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 985,
+        "depMin": 991,
+        "km": 40
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1010,
+        "depMin": 1013,
+        "km": 57
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1039,
+        "depMin": 1042,
+        "km": 78
+      },
+      {
+        "stationCode": "THL",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1066,
+        "depMin": 1069,
+        "km": 98
+      },
+      {
+        "stationCode": "HPH",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 1080,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "LP7",
+    "type": "LP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu LP7",
+    "nameEn": "Train LP7",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1090,
+        "km": 0
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1098,
+        "depMin": 1101,
+        "km": 2
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1115,
+        "depMin": 1122,
+        "km": 5
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1165,
+        "depMin": 1168,
+        "km": 40
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1187,
+        "depMin": 1193,
+        "km": 57
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1216,
+        "depMin": 1219,
+        "km": 78
+      },
+      {
+        "stationCode": "THL",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1242,
+        "depMin": 1245,
+        "km": 98
+      },
+      {
+        "stationCode": "HPH",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 1255,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "GL1",
+    "type": "GL",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu GL1",
+    "nameEn": "Train GL1",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 535,
+        "km": 0
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 560,
+        "depMin": null,
+        "km": 5
+      }
+    ]
+  },
+  {
+    "code": "LP9",
+    "type": "LP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu LP9",
+    "nameEn": "Train LP9",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 435,
+        "km": 0
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 443,
+        "depMin": 446,
+        "km": 2
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 460,
+        "depMin": 463,
+        "km": 5
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 511,
+        "depMin": 514,
+        "km": 40
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 533,
+        "depMin": 536,
+        "km": 57
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 559,
+        "depMin": 562,
+        "km": 78
+      },
+      {
+        "stationCode": "THL",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 594,
+        "depMin": 597,
+        "km": 98
+      },
+      {
+        "stationCode": "HPH",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 607,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "HP16",
+    "type": "HP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu HP16",
+    "nameEn": "Train HP16",
+    "stops": [
+      {
+        "stationCode": "HPH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1050,
+        "km": 0
+      },
+      {
+        "stationCode": "THL",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1060,
+        "depMin": 1071,
+        "km": 4
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1115,
+        "depMin": null,
+        "km": 45
+      }
+    ]
+  },
+  {
+    "code": "HP2",
+    "type": "HP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu HP2",
+    "nameEn": "Train HP2",
+    "stops": [
+      {
+        "stationCode": "HPH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1120,
+        "km": 0
+      },
+      {
+        "stationCode": "THL",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1130,
+        "depMin": 1133,
+        "km": 4
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1154,
+        "depMin": 1157,
+        "km": 24
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1180,
+        "depMin": 1190,
+        "km": 45
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1209,
+        "depMin": 1212,
+        "km": 62
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1252,
+        "depMin": 1255,
+        "km": 97
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1275,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "LP2",
+    "type": "LP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu LP2",
+    "nameEn": "Train LP2",
+    "stops": [
+      {
+        "stationCode": "HPH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 365,
+        "km": 0
+      },
+      {
+        "stationCode": "THL",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 375,
+        "depMin": 378,
+        "km": 4
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 399,
+        "depMin": 404,
+        "km": 24
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 430,
+        "depMin": 438,
+        "km": 45
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 456,
+        "depMin": 459,
+        "km": 62
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 497,
+        "depMin": 504,
+        "km": 97
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 518,
+        "depMin": 521,
+        "km": 100
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 529,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "LP6",
+    "type": "LP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu LP6",
+    "nameEn": "Train LP6",
+    "stops": [
+      {
+        "stationCode": "HPH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 550,
+        "km": 0
+      },
+      {
+        "stationCode": "THL",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 560,
+        "depMin": 563,
+        "km": 4
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 583,
+        "depMin": 586,
+        "km": 24
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 609,
+        "depMin": 612,
+        "km": 45
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 631,
+        "depMin": 640,
+        "km": 62
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 680,
+        "depMin": 687,
+        "km": 97
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 701,
+        "depMin": 704,
+        "km": 100
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 712,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "LP8",
+    "type": "LP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu LP8",
+    "nameEn": "Train LP8",
+    "stops": [
+      {
+        "stationCode": "HPH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 900,
+        "km": 0
+      },
+      {
+        "stationCode": "THL",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 910,
+        "depMin": 913,
+        "km": 4
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 934,
+        "depMin": 937,
+        "km": 24
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 960,
+        "depMin": 963,
+        "km": 45
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 982,
+        "depMin": 988,
+        "km": 62
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1028,
+        "depMin": 1035,
+        "km": 97
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1049,
+        "depMin": 1052,
+        "km": 100
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 1060,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "LP10",
+    "type": "LP",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu LP10",
+    "nameEn": "Train LP10",
+    "stops": [
+      {
+        "stationCode": "HPH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 980,
+        "km": 0
+      },
+      {
+        "stationCode": "THL",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 990,
+        "depMin": 993,
+        "km": 4
+      },
+      {
+        "stationCode": "PTA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1015,
+        "depMin": 1018,
+        "km": 24
+      },
+      {
+        "stationCode": "HDU",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1048,
+        "depMin": 1051,
+        "km": 45
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1069,
+        "depMin": 1072,
+        "km": 62
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1112,
+        "depMin": 1118,
+        "km": 97
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1132,
+        "depMin": 1135,
+        "km": 100
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 1143,
+        "depMin": null,
+        "km": 102
+      }
+    ]
+  },
+  {
+    "code": "HD2",
+    "type": "HD",
+    "lineId": "HP",
+    "operatingDays": 127,
+    "nameVi": "Tàu HD2",
+    "nameEn": "Train HD2",
+    "stops": [
+      {
+        "stationCode": "HDU",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 990,
+        "km": 0
+      },
+      {
+        "stationCode": "CGA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1017,
+        "depMin": 1020,
+        "km": 17
+      },
+      {
+        "stationCode": "GLA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1057,
+        "depMin": 1060,
+        "km": 52
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1074,
+        "depMin": 1077,
+        "km": 55
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1085,
+        "depMin": null,
+        "km": 57
+      }
+    ]
+  },
+  {
+    "code": "BHL1",
+    "type": "BHL",
+    "lineId": "DD",
+    "operatingDays": 127,
+    "nameVi": "Tàu BHL1",
+    "nameEn": "Train BHL1",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 480,
+        "km": 0
+      },
+      {
+        "stationCode": "TSO",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 521,
+        "depMin": null,
+        "km": 17
+      }
+    ]
+  },
+  {
+    "code": "BHL3",
+    "type": "BHL",
+    "lineId": "DD",
+    "operatingDays": 127,
+    "nameVi": "Tàu BHL3",
+    "nameEn": "Train BHL3",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 810,
+        "km": 0
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 818,
+        "depMin": 838,
+        "km": 2
+      },
+      {
+        "stationCode": "TSO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 872,
+        "depMin": null,
+        "km": 17
+      }
+    ]
+  },
+  {
+    "code": "MR1",
+    "type": "MR",
+    "lineId": "DD",
+    "operatingDays": 127,
+    "nameVi": "Tàu MR1",
+    "nameEn": "Train MR1",
+    "stops": [
+      {
+        "stationCode": "GLA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1280,
+        "km": 0
+      },
+      {
+        "stationCode": "BGI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1331,
+        "depMin": 1334,
+        "km": 44
+      },
+      {
+        "stationCode": "DDA",
+        "seq": 3,
+        "dayOffset": 1,
+        "arrMin": 55,
+        "depMin": null,
+        "km": 157
+      }
+    ]
+  },
+  {
+    "code": "BHL2",
+    "type": "BHL",
+    "lineId": "DD",
+    "operatingDays": 127,
+    "nameVi": "Tàu BHL2",
+    "nameEn": "Train BHL2",
+    "stops": [
+      {
+        "stationCode": "TSO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 630,
+        "km": 0
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 665,
+        "depMin": 685,
+        "km": 15
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 693,
+        "depMin": null,
+        "km": 17
+      }
+    ]
+  },
+  {
+    "code": "BHL4",
+    "type": "BHL",
+    "lineId": "DD",
+    "operatingDays": 127,
+    "nameVi": "Tàu BHL4",
+    "nameEn": "Train BHL4",
+    "stops": [
+      {
+        "stationCode": "TSO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 980,
+        "km": 0
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1021,
+        "depMin": null,
+        "km": 17
+      }
+    ]
+  },
+  {
+    "code": "QT1",
+    "type": "QT",
+    "lineId": "TN",
+    "operatingDays": 127,
+    "nameVi": "Tàu QT1",
+    "nameEn": "Train QT1",
+    "stops": [
+      {
+        "stationCode": "HNO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 385,
+        "km": 0
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 393,
+        "depMin": 403,
+        "km": 2
+      },
+      {
+        "stationCode": "DAN",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 445,
+        "depMin": 448,
+        "km": 21
+      },
+      {
+        "stationCode": "PHY",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 482,
+        "depMin": 485,
+        "km": 51
+      },
+      {
+        "stationCode": "LXA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 505,
+        "depMin": null,
+        "km": 68
+      }
+    ]
+  },
+  {
+    "code": "QT2",
+    "type": "QT",
+    "lineId": "TN",
+    "operatingDays": 127,
+    "nameVi": "Tàu QT2",
+    "nameEn": "Train QT2",
+    "stops": [
+      {
+        "stationCode": "LXA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 530,
+        "km": 0
+      },
+      {
+        "stationCode": "PHY",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 551,
+        "depMin": 554,
+        "km": 17
+      },
+      {
+        "stationCode": "DAN",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 590,
+        "depMin": 593,
+        "km": 47
+      },
+      {
+        "stationCode": "LBI",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 639,
+        "depMin": 642,
+        "km": 66
+      },
+      {
+        "stationCode": "HNO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 650,
+        "depMin": null,
+        "km": 68
+      }
+    ]
+  },
+  {
+    "code": "BT61",
+    "type": "BT",
+    "lineId": "PT",
+    "operatingDays": 127,
+    "nameVi": "Tàu BT61",
+    "nameEn": "Train BT61",
+    "stops": [
+      {
+        "stationCode": "PTH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 140,
+        "km": 0
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 153,
+        "depMin": null,
+        "km": 10
+      }
+    ]
+  },
+  {
+    "code": "BT62",
+    "type": "BT",
+    "lineId": "PT",
+    "operatingDays": 127,
+    "nameVi": "Tàu BT62",
+    "nameEn": "Train BT62",
+    "stops": [
+      {
+        "stationCode": "MMA",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 328,
+        "km": 0
+      },
+      {
+        "stationCode": "PTH",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 375,
+        "depMin": null,
+        "km": 10
+      }
+    ]
+  },
+  {
+    "code": "SPT1",
+    "type": "SPT",
+    "lineId": "PT",
+    "operatingDays": 127,
+    "nameVi": "Tàu SPT1",
+    "nameEn": "Train SPT1",
+    "stops": [
+      {
+        "stationCode": "PTH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 810,
+        "km": 0
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 820,
+        "depMin": 828,
+        "km": 10
+      },
+      {
+        "stationCode": "SKI",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 887,
+        "depMin": 890,
+        "km": 62
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 950,
+        "depMin": 953,
+        "km": 108
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1015,
+        "depMin": 1018,
+        "km": 156
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1032,
+        "depMin": 1035,
+        "km": 166
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1066,
+        "depMin": null,
+        "km": 185
+      }
+    ]
+  },
+  {
+    "code": "SPT3",
+    "type": "SPT",
+    "lineId": "PT",
+    "operatingDays": 127,
+    "nameVi": "Tàu SPT3",
+    "nameEn": "Train SPT3",
+    "stops": [
+      {
+        "stationCode": "PTH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 910,
+        "km": 0
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 920,
+        "depMin": 925,
+        "km": 10
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1099,
+        "depMin": 1129,
+        "km": 156
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1143,
+        "depMin": 1146,
+        "km": 166
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1195,
+        "depMin": null,
+        "km": 185
+      }
+    ]
+  },
+  {
+    "code": "SPT2",
+    "type": "SPT",
+    "lineId": "PT",
+    "operatingDays": 127,
+    "nameVi": "Tàu SPT2",
+    "nameEn": "Train SPT2",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 405,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 434,
+        "depMin": 437,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 451,
+        "depMin": 454,
+        "km": 29
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 514,
+        "depMin": 517,
+        "km": 77
+      },
+      {
+        "stationCode": "SKI",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 566,
+        "depMin": 569,
+        "km": 123
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 626,
+        "depMin": 631,
+        "km": 175
+      },
+      {
+        "stationCode": "PTH",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 642,
+        "depMin": null,
+        "km": 185
+      }
+    ]
+  },
+  {
+    "code": "SPT4",
+    "type": "SPT",
+    "lineId": "PT",
+    "operatingDays": 127,
+    "nameVi": "Tàu SPT4",
+    "nameEn": "Train SPT4",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 480,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 509,
+        "depMin": 512,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 526,
+        "depMin": 529,
+        "km": 29
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 703,
+        "depMin": 708,
+        "km": 175
+      },
+      {
+        "stationCode": "PTH",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 720,
+        "depMin": null,
+        "km": 185
+      }
+    ]
+  },
+  {
+    "code": "SE29",
+    "type": "SE",
+    "lineId": "QN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE29",
+    "nameEn": "Train SE29",
+    "stops": [
+      {
+        "stationCode": "QNH",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 770,
+        "km": 0
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 795,
+        "depMin": 810,
+        "km": 10
+      },
+      {
+        "stationCode": "LHA",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 873,
+        "depMin": 876,
+        "km": 68
+      },
+      {
+        "stationCode": "THA",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 924,
+        "depMin": 927,
+        "km": 112
+      },
+      {
+        "stationCode": "GIA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1003,
+        "depMin": 1006,
+        "km": 168
+      },
+      {
+        "stationCode": "NHO",
+        "seq": 6,
+        "dayOffset": 0,
+        "arrMin": 1048,
+        "depMin": 1051,
+        "km": 195
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 7,
+        "dayOffset": 0,
+        "arrMin": 1088,
+        "depMin": 1098,
+        "km": 229
+      },
+      {
+        "stationCode": "TCH",
+        "seq": 8,
+        "dayOffset": 0,
+        "arrMin": 1192,
+        "depMin": 1195,
+        "km": 322
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 181,
+        "depMin": 184,
+        "km": 611
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": 198,
+        "depMin": 201,
+        "km": 621
+      },
+      {
+        "stationCode": "SGO",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": 235,
+        "depMin": null,
+        "km": 640
+      }
+    ]
+  },
+  {
+    "code": "SE30",
+    "type": "SE",
+    "lineId": "QN",
+    "operatingDays": 127,
+    "nameVi": "Tàu SE30",
+    "nameEn": "Train SE30",
+    "stops": [
+      {
+        "stationCode": "SGO",
+        "seq": 1,
+        "dayOffset": 0,
+        "arrMin": null,
+        "depMin": 1080,
+        "km": 0
+      },
+      {
+        "stationCode": "DIA",
+        "seq": 2,
+        "dayOffset": 0,
+        "arrMin": 1108,
+        "depMin": 1111,
+        "km": 19
+      },
+      {
+        "stationCode": "BHO",
+        "seq": 3,
+        "dayOffset": 0,
+        "arrMin": 1124,
+        "depMin": 1127,
+        "km": 29
+      },
+      {
+        "stationCode": "LKH",
+        "seq": 4,
+        "dayOffset": 0,
+        "arrMin": 1186,
+        "depMin": 1189,
+        "km": 77
+      },
+      {
+        "stationCode": "MMA",
+        "seq": 5,
+        "dayOffset": 0,
+        "arrMin": 1290,
+        "depMin": 1295,
+        "km": 175
+      },
+      {
+        "stationCode": "NTR",
+        "seq": 6,
+        "dayOffset": 1,
+        "arrMin": 111,
+        "depMin": 120,
+        "km": 411
+      },
+      {
+        "stationCode": "NHO",
+        "seq": 7,
+        "dayOffset": 1,
+        "arrMin": 162,
+        "depMin": 165,
+        "km": 445
+      },
+      {
+        "stationCode": "GIA",
+        "seq": 8,
+        "dayOffset": 1,
+        "arrMin": 192,
+        "depMin": 195,
+        "km": 472
+      },
+      {
+        "stationCode": "THA",
+        "seq": 9,
+        "dayOffset": 1,
+        "arrMin": 255,
+        "depMin": 258,
+        "km": 528
+      },
+      {
+        "stationCode": "LHA",
+        "seq": 10,
+        "dayOffset": 1,
+        "arrMin": 306,
+        "depMin": 315,
+        "km": 572
+      },
+      {
+        "stationCode": "DTR",
+        "seq": 11,
+        "dayOffset": 1,
+        "arrMin": 440,
+        "depMin": 455,
+        "km": 630
+      },
+      {
+        "stationCode": "QNH",
+        "seq": 12,
+        "dayOffset": 1,
+        "arrMin": 480,
+        "depMin": null,
+        "km": 640
+      }
+    ]
+  }
+]

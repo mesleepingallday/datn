@@ -5,7 +5,7 @@ import type {
   Journey,
   LiveSnapshotDto,
   LocalDate,
-  NetworkStation,
+  NetworkDto,
   NoticeDto,
   RunDetailDto,
   Station,
@@ -13,6 +13,7 @@ import type {
   Train,
   TrainRunsDto,
 } from '@vr/core';
+import { toNetwork, type NetworkResponse } from './network-lines';
 
 /** A journey as it travels over JSON: instants are ISO strings, not Dates. */
 export type JourneyDto = Omit<Journey, 'departAt' | 'arriveAt'> & { departAt: string; arriveAt: string };
@@ -44,9 +45,7 @@ export type Api = {
   trains(): Promise<Candidate[]>;
   train(code: string): Promise<Train>;
   search(p: { from: string; to: string; date?: LocalDate }): Promise<JourneyDto[]>;
-  network(): Promise<NetworkStation[]>;
-  /** `/network` with the optional track polyline ([lng, lat] pairs; absent on an old server). */
-  networkWithTrack(): Promise<NetworkResponse>;
+  network(): Promise<NetworkDto>;
   clock(): Promise<ClockDto>;
   live(): Promise<LiveSnapshotDto>;
   trainRuns(code: string): Promise<TrainRunsDto>;
@@ -62,8 +61,6 @@ export type DataStatusDto = {
   sources: { id: string; name: string; kind: string; lastSuccessAt: string | null }[];
   timetable: { lastSeenAt: string; changedAt: string | null } | null;
 };
-
-export type NetworkResponse = { line: NetworkStation[]; track?: [number, number][] };
 
 function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   try {
@@ -172,8 +169,7 @@ export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, time
     trains: () => request('/trains'),
     train: (code) => request(`/trains/${seg(code)}`),
     search: ({ from, to, date }) => request('/search', { from, to, date }),
-    network: () => request<NetworkResponse>('/network').then((b) => b.line),
-    networkWithTrack: () => request<NetworkResponse>('/network'),
+    network: () => request<NetworkResponse>('/network').then(toNetwork),
     clock: () => request('/clock'),
     live: () => request('/live'),
     trainRuns: (code) => request(`/trains/${seg(code)}/runs`),

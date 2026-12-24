@@ -457,6 +457,7 @@ const night: Train = {
   code: 'N1',
   nameVi: 'N1',
   nameEn: 'N1',
+  lineId: 'BN',
   operatingDays: 127,
   stops: [
     { stationCode: 'HNO', seq: 1, dayOffset: 0, arrMin: null, depMin: 30, km: 0 },
@@ -581,5 +582,152 @@ describe('timeAtKm', () => {
   it('gives a run held at a station the time it got there', () => {
     const held = run(liveSE4, '2026-12-10', [stop('2026-12-11 09:30', 'inc-1')]);
     expect(timeAtKm(held, 791, vn('2026-12-11 09:50'))).toEqual(vn('2026-12-11 09:30'));
+  });
+});
+
+/** SE3 with a dwell: it stands at Vinh from 01:55 to 02:00. */
+const dwelling: Train = {
+  ...liveSE3,
+  stops: liveSE3.stops.map((s) => (s.stationCode === 'VIN' ? { ...s, arrMin: 115, depMin: 120 } : s)),
+};
+const dwell = (events: RunEvent[] = []) => run(dwelling, '2026-12-10', events);
+
+describe('standing at a station', () => {
+  it('keeps its km at the station from arrival to departure', () => {
+    for (const at of ['01:55', '01:57', '02:00']) {
+      const s = runState(dwell(), vn(`2026-12-11 ${at}`));
+      expect(s).toMatchObject({ phase: 'running', status: 'on_time', km: 319, atStationCode: 'VIN' });
+      expect(s.prev?.code).toBe('HNO');
+      expect(s.next?.code).toBe('DHA');
+      expect(s.nextStop).toMatchObject({ stationCode: 'VIN', passed: false, scheduledAt: vn('2026-12-11 02:00') });
+    }
+  });
+
+  it('is on a leg just before arrival and just after departure', () => {
+    const before = runState(dwell(), vn('2026-12-11 01:54'));
+    expect(before.atStationCode).toBeNull();
+    expect(before.km).toBeCloseTo((319 * 414) / 415, 6);
+    const after = runState(dwell(), vn('2026-12-11 02:01'));
+    expect(after.atStationCode).toBeNull();
+    expect(after.km).toBeCloseTo(319 + 369 / 360, 6);
+    expect(after.nextStop?.stationCode).toBe('HUE');
+  });
+
+  it('stands later when it runs late', () => {
+    const late = dwell([delay('2026-12-10 23:00', 7)]);
+    expect(runState(late, vn('2026-12-11 02:01')).atStationCode).toBeNull();
+    for (const at of ['02:02', '02:04', '02:07']) {
+      expect(runState(late, vn(`2026-12-11 ${at}`))).toMatchObject({ phase: 'running', delayMin: 7, km: 319, atStationCode: 'VIN' });
+    }
+    expect(runState(late, vn('2026-12-11 02:08')).nextStop?.stationCode).toBe('HUE');
+  });
+
+  it('can be stopped while standing, and stands out the rest once it resumes', () => {
+    const events = [stop('2026-12-11 01:57'), resume('2026-12-11 02:17')];
+    expect(runState(dwell(events), vn('2026-12-11 02:10'))).toMatchObject({
+      phase: 'stopped',
+      km: 319,
+      atStationCode: 'VIN',
+      nextStop: { stationCode: 'VIN' },
+      delayMin: 13,
+      motion: null,
+    });
+    expect(runState(dwell(events), vn('2026-12-11 02:19'))).toMatchObject({
+      phase: 'running',
+      km: 319,
+      atStationCode: 'VIN',
+      delayMin: 20,
+      motion: { toKm: 319, toAt: vn('2026-12-11 02:20') },
+    });
+  });
+
+  it('reaches the km of the station on arrival', () => {
+    expect(timeAtKm(dwell(), 319)).toEqual(vn('2026-12-11 01:55'));
+    expect(timeAtKm(dwell([delay('2026-12-10 23:00', 7)]), 319)).toEqual(vn('2026-12-11 02:02'));
+  });
+});
+
+/** The arrival at `code`: scheduled, then expected (or `≥ arriveNotBefore`), VN time. */
+const arrivalAt = (s: RunState, code: string) => {
+  const x = s.stops.find((e) => e.stationCode === code)!;
+  const time = x.expectedArriveAt ?? x.arriveNotBefore;
+  return [formatVnLocal(x.scheduledArriveAt).slice(11), `${x.expectedArriveAt ? '' : '≥ '}${time ? formatVnLocal(time).slice(11) : '?'}`];
+};
+
+describe('arrival at a stop', () => {
+  const departureAt = (s: RunState, code: string) => {
+    const x = s.stops.find((e) => e.stationCode === code)!;
+    return x.expectedAt && formatVnLocal(x.expectedAt).slice(11);
+  };
+
+  it('is expected at the published arrival, not at the departure, the delay included', () => {
+    const s = runState(dwell(), vn('2026-12-10 23:00'));
+    expect([arrivalAt(s, 'VIN'), departureAt(s, 'VIN')]).toEqual([['01:55', '01:55'], '02:00']);
+    const late = runState(dwell([delay('2026-12-10 22:00', 7)]), vn('2026-12-10 23:00'));
+    expect([arrivalAt(late, 'VIN'), departureAt(late, 'VIN')]).toEqual([['01:55', '02:02'], '02:07']);
+  });
+
+  it('follows the resume estimate of a stopped run, and has a lower bound without one', () => {
+    const at = vn('2026-12-10 23:10');
+    expect(arrivalAt(runState(dwell([stop('2026-12-10 23:00', null, '2026-12-10 23:30')]), at), 'VIN')).toEqual(['01:55', '02:25']);
+    expect(arrivalAt(runState(dwell([stop('2026-12-10 23:00')]), at), 'VIN')).toEqual(['01:55', '≥ 02:05']);
+  });
+
+  it('stays when the run arrived while it stands there, is held there and moves on', () => {
+    const events = [delay('2026-12-10 22:00', 7), stop('2026-12-11 02:04'), resume('2026-12-11 02:24')];
+    for (const at of ['02:03', '02:15', '02:26', '03:30']) {
+      expect(arrivalAt(runState(dwell(events), vn(`2026-12-11 ${at}`)), 'VIN')).toEqual(['01:55', '02:02']);
+    }
+    const held = runState(dwell(events), vn('2026-12-11 02:15')).stops.find((x) => x.stationCode === 'VIN');
+    expect(held).toMatchObject({ expectedAt: null, arriveNotBefore: null, notBefore: vn('2026-12-11 02:18') });
+    // The stops ahead slip with the hold.
+    expect(arrivalAt(runState(dwell(events), vn('2026-12-11 02:26')), 'HUE')).toEqual(['08:00', '08:27']);
+  });
+
+  it('is ahead again when a report puts the train back before the station', () => {
+    const s = runState(dwell([delay('2026-12-11 01:57', 20)]), vn('2026-12-11 01:58'));
+    expect(s.atStationCode).toBeNull();
+    expect(arrivalAt(s, 'VIN')).toEqual(['01:55', '02:15']);
+  });
+
+  it('equals the other times where no arrival is published, at the origin and at the terminus', () => {
+    const cases: [RunEvent[], string][] = [
+      [[], '2026-12-10 18:00'],
+      [[delay('2026-12-10 22:00', 7)], '2026-12-11 09:00'],
+      [[stop('2026-12-11 08:00')], '2026-12-11 08:30'], // held at Huế
+      [[stop('2026-12-10 18:50')], '2026-12-10 19:10'], // held at the origin
+      [[stop('2026-12-11 09:00', null, '2026-12-11 09:40')], '2026-12-11 09:10'],
+      [[], '2026-12-12 06:00'],
+    ];
+    for (const [events, at] of cases) {
+      for (const x of runState(se3(events), vn(at)).stops) {
+        expect([x.scheduledArriveAt, x.expectedArriveAt, x.arriveNotBefore]).toEqual([x.scheduledAt, x.expectedAt, x.notBefore]);
+      }
+    }
+  });
+});
+
+describe('motion', () => {
+  it('heads for the arrival at the next stop, delay included', () => {
+    expect(runState(dwell(), vn('2026-12-10 23:00')).motion).toEqual({ toKm: 319, toAt: vn('2026-12-11 01:55') });
+    expect(runState(dwell([delay('2026-12-10 23:00', 7)]), vn('2026-12-10 23:30')).motion).toEqual({
+      toKm: 319,
+      toAt: vn('2026-12-11 02:02'),
+    });
+  });
+
+  it('heads north on a northbound run', () => {
+    expect(runState(run(liveSE4, '2026-12-10'), vn('2026-12-11 10:00')).motion).toEqual({ toKm: 688, toAt: vn('2026-12-11 11:30') });
+  });
+
+  it('stays until departure while standing, then heads for the next stop', () => {
+    expect(runState(dwell(), vn('2026-12-11 01:57')).motion).toEqual({ toKm: 319, toAt: vn('2026-12-11 02:00') });
+    expect(runState(dwell(), vn('2026-12-11 02:00')).motion).toEqual({ toKm: 688, toAt: vn('2026-12-11 08:00') });
+  });
+
+  it('is null before departure, when stopped and after arrival', () => {
+    expect(runState(dwell(), vn('2026-12-10 18:00')).motion).toBeNull();
+    expect(runState(dwell([stop('2026-12-10 23:00')]), vn('2026-12-10 23:10')).motion).toBeNull();
+    expect(runState(dwell(), vn('2026-12-12 05:00')).motion).toBeNull();
   });
 });

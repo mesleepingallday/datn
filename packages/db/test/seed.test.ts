@@ -18,6 +18,7 @@ const train = (code: string, codes: string[]): Train => ({
   code,
   nameVi: code,
   nameEn: code,
+  lineId: 'BN',
   operatingDays: 127,
   stops: codes.map((stationCode, i) => ({
     stationCode,

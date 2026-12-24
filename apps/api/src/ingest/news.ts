@@ -38,8 +38,9 @@ export type NewsSyncDeps = {
   mode: NewsMode;
   /** Real time, never the demo clock. */
   now: () => Date;
-  /** The stations of the line, ordered by km. */
+  /** All stations of the North–South line, ordered by km. */
   line: NetworkStation[];
+  /** The trains of that line: a delay of any other train is not published. */
   trains: Train[];
   /** Called right after each article that was published, with its instant. A failure is only logged. */
   onPublished?: (at: Date) => Promise<void>;

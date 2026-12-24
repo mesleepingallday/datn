@@ -7,6 +7,7 @@ const train = (code: string, specs: Spec[]): Train => ({
   code,
   nameVi: code,
   nameEn: code,
+  lineId: 'BN',
   operatingDays: 127,
   stops: specs.map(([stationCode, dayOffset, min, km], i) => ({
     stationCode,

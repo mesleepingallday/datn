@@ -293,6 +293,15 @@ describe('splitTrainCodes', () => {
     expect(join(segs)).toBe(text);
   });
 
+  it('finds HĐ codes, and tells HĐ2 from HD2', () => {
+    const segs = splitTrainCodes('Tàu HĐ1, hđ 2 hoặc HD2', ['HĐ1', 'HĐ2', 'HD2']);
+    expect(segs.filter((s) => s.kind === 'train')).toEqual([
+      { kind: 'train', code: 'HĐ1', text: 'HĐ1' },
+      { kind: 'train', code: 'HĐ2', text: 'hđ 2' },
+      { kind: 'train', code: 'HD2', text: 'HD2' },
+    ]);
+  });
+
   it('ignores unknown codes and partial words', () => {
     const text = 'SE3 and XSE1 and SE10 and TN5x';
     expect(splitTrainCodes(text, known)).toEqual([{ kind: 'text', text }]);

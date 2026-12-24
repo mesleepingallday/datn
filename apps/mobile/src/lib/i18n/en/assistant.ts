@@ -9,7 +9,7 @@ export const assistant: Translations = {
   retry: 'Retry',
   name: 'Bol',
   subtitle: 'Answers from the official timetable',
-  emptyTitle: 'Ask me anything about North–South trains',
+  emptyTitle: 'Ask me anything about trains',
   emptyBody: 'I look up train times, stops and the trips that suit you.',
   suggestionsLabel: 'Suggested questions',
   suggestions: {

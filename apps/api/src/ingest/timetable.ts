@@ -140,7 +140,7 @@ export async function syncTimetable(deps: {
     };
     if (!content.ok) return reject(content.reason);
 
-    const current = await listTrains(tx);
+    const current = await listTrains(tx, { source: 'thongnhat' });
     const implausible = implausibility(current, content.data.trains);
     if (implausible) return reject(`implausible:${implausible}`);
 

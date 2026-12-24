@@ -1,4 +1,4 @@
-import type { IncidentKind, IncidentStage } from '@vr/core';
+import { MAIN_LINE_ID, type IncidentKind, type IncidentStage } from '@vr/core';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -31,14 +31,43 @@ export const stations = pgTable('stations', {
   aliases: jsonb('aliases').$type<string[]>().notNull().default([]),
 });
 
+export const railLines = pgTable('rail_lines', {
+  id: text('id').primaryKey(),
+  /** The order lines are listed in. */
+  seq: integer('seq').notNull(),
+  nameVi: text('name_vi').notNull(),
+  nameEn: text('name_en').notNull(),
+  shortVi: text('short_vi').notNull(),
+  shortEn: text('short_en').notNull(),
+  kmMarkers: boolean('km_markers').notNull(),
+  /** `YYYY-MM-DD` */
+  timetableDate: text('timetable_date'),
+});
+
+/** The stations of each line, with their km on it. A station can be on several lines. */
+export const lineStations = pgTable(
+  'line_stations',
+  {
+    lineId: text('line_id').notNull().references(() => railLines.id),
+    stationCode: text('station_code').notNull().references(() => stations.code),
+    km: doublePrecision('km').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.lineId, t.stationCode] })],
+);
+
+/** `thongnhat`: the North–South table, kept up to date by the sync. `network`: every other train, as captured. */
+export type TrainSource = 'thongnhat' | 'network';
+
 export const trains = pgTable('trains', {
   code: text('code').primaryKey(),
   nameVi: text('name_vi').notNull(),
   nameEn: text('name_en').notNull(),
-  /** 'SE' | 'TN' */
+  /** The letters of its code, such as 'SE' or 'HĐ'. */
   type: text('type').notNull(),
   /** 7-bit mask, bit 0 = Monday. */
   operatingDays: smallint('operating_days').notNull().default(127),
+  lineId: text('line_id').notNull().default(MAIN_LINE_ID).references(() => railLines.id),
+  source: text('source').$type<TrainSource>().notNull().default('thongnhat'),
 });
 
 export const trainStops = pgTable(
@@ -168,12 +197,17 @@ export const demoClock = pgTable('demo_clock', {
   speed: doublePrecision('speed').notNull().default(1),
 });
 
-export const linePoints = pgTable('line_points', {
-  seq: integer('seq').primaryKey(),
-  lat: doublePrecision('lat').notNull(),
-  lng: doublePrecision('lng').notNull(),
-  km: doublePrecision('km').notNull(),
-});
+export const linePoints = pgTable(
+  'line_points',
+  {
+    lineId: text('line_id').notNull().default(MAIN_LINE_ID).references(() => railLines.id),
+    seq: integer('seq').notNull(),
+    lat: doublePrecision('lat').notNull(),
+    lng: doublePrecision('lng').notNull(),
+    km: doublePrecision('km').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.lineId, t.seq] })],
+);
 
 // --- Accounts (Better Auth). Property names match Better Auth's model fields; columns are snake_case. ---
 

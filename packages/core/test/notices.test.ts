@@ -20,6 +20,8 @@ const DATE = '2026-12-10';
 const trains = new Map<string, Train>([
   ['SE3', liveSE3],
   ['SE4', liveSE4],
+  // SE3 with a published arrival: it stands at Đà Nẵng from 09:20 to 10:00.
+  ['SE24', { ...liveSE3, code: 'SE24', stops: liveSE3.stops.map((s) => (s.stationCode === 'DNA' ? { ...s, arrMin: 560 } : s)) }],
 ]);
 
 const report = (id: string, trainCode: string, event: RunEvent): FeedItem => ({
@@ -133,9 +135,9 @@ describe('buildNotices: run reports', () => {
         bodyVi: 'Cây đổ chắn đường tại Km 765+200 (đèo Hải Vân). Chưa có giờ chạy lại.',
         bodyEn: 'Fallen tree blocking the line at Km 765+200 (Hải Vân pass). No restart time yet.',
         expected: [
-          { stationCode: 'DNA', expectedAt: null },
-          { stationCode: 'NTR', expectedAt: null },
-          { stationCode: 'SGO', expectedAt: null },
+          { stationCode: 'DNA', expectedAt: null, expectedArriveAt: null, here: false },
+          { stationCode: 'NTR', expectedAt: null, expectedArriveAt: null, here: false },
+          { stationCode: 'SGO', expectedAt: null, expectedArriveAt: null, here: false },
         ],
       },
     ]);
@@ -155,11 +157,30 @@ describe('buildNotices: run reports', () => {
         bodyVi: 'Chậm 38 phút. Dự kiến đến Đà Nẵng 10:38.',
         bodyEn: '38 min late. Expected at Da Nang 10:38.',
         expected: [
-          { stationCode: 'DNA', expectedAt: '2026-12-11T03:38:00.000Z' },
-          { stationCode: 'NTR', expectedAt: '2026-12-11T13:38:00.000Z' },
-          { stationCode: 'SGO', expectedAt: '2026-12-11T22:38:00.000Z' },
+          { stationCode: 'DNA', expectedAt: '2026-12-11T03:38:00.000Z', expectedArriveAt: '2026-12-11T03:38:00.000Z', here: false },
+          { stationCode: 'NTR', expectedAt: '2026-12-11T13:38:00.000Z', expectedArriveAt: '2026-12-11T13:38:00.000Z', here: false },
+          { stationCode: 'SGO', expectedAt: '2026-12-11T22:38:00.000Z', expectedArriveAt: '2026-12-11T22:38:00.000Z', here: false },
         ],
       },
+    ]);
+  });
+
+  it('tells the arrival at the next stop where one is published, not the departure', () => {
+    const [notices] = noticesOf([delay('e1', 'SE24', '2026-12-11 08:30', 15)]);
+    expect(notices?.[0]).toMatchObject({ bodyVi: 'Dự kiến đến Đà Nẵng 09:35.', bodyEn: 'Expected at Da Nang 09:35.' });
+    expect(notices?.[0]?.expected[0]).toEqual({
+      stationCode: 'DNA',
+      expectedAt: '2026-12-11T03:15:00.000Z',
+      expectedArriveAt: '2026-12-11T02:35:00.000Z',
+      here: false,
+    });
+  });
+
+  it('marks the stop a held train stands at, with the time it got there', () => {
+    const [notices] = noticesOf([stop('e1', 'SE24', '2026-12-11 10:00')]);
+    expect(notices?.[0]?.expected.slice(0, 2)).toEqual([
+      { stationCode: 'DNA', expectedAt: null, expectedArriveAt: '2026-12-11T02:20:00.000Z', here: true },
+      { stationCode: 'NTR', expectedAt: null, expectedArriveAt: null, here: false },
     ]);
   });
 
@@ -172,7 +193,7 @@ describe('buildNotices: run reports', () => {
       bodyVi: 'Tàu dừng tại Km 739+500. Dự kiến chạy lại 11:45.',
       bodyEn: 'Stopped at Km 739+500. Expected to restart at 11:45.',
     });
-    expect(notices?.[0]?.expected[0]).toEqual({ stationCode: 'DNA', expectedAt: '2026-12-11T05:45:00.000Z' });
+    expect(notices?.[0]?.expected[0]).toMatchObject({ stationCode: 'DNA', expectedAt: '2026-12-11T05:45:00.000Z' });
   });
 
   it('names a section incident by its km range, leaving out an empty place', () => {

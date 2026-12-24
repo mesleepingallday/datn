@@ -132,7 +132,8 @@ const getStation = defineTool({
   name: 'get_station',
   description:
     'Get a station: names, province, facilities and every train calling there with arrival/departure as Vietnam ' +
-    'local HH:mm. dayOffset is days after the date the train left its origin; null times are not published.',
+    'local HH:mm. dayOffset is days after the date the train left its origin; null times are not published. ' +
+    'operatingDays (the days it leaves its origin) is given only for a train that is not daily.',
   input: z.object({ code_or_name: stationArg('The') }),
   async run(db, args) {
     const r = await stationDetail(db, args.code_or_name);
@@ -151,6 +152,7 @@ const getStation = defineTool({
         dayOffset: c.dayOffset,
         arr: hhmm(c.arrMin),
         dep: hhmm(c.depMin),
+        ...((c.operatingDays & 127) !== 127 && { operatingDays: operatingDaysText(c.operatingDays) }),
       })),
     };
   },
@@ -257,13 +259,29 @@ function incidentBrief(i: IncidentSummaryDto, name: NameOf, sources: ReadonlyMap
   };
 }
 
-const stopBrief = (s: StopEstimateDto, name: NameOf) => ({
-  station: name(s.stationCode),
-  scheduled: vnTime(s.scheduledAt),
-  expected: vnTime(s.expectedAt),
-  ...(s.expectedAt === null && s.notBefore !== null && { notBefore: vnTime(s.notBefore) }),
-  delayMin: s.delayMin,
+const forecast = (scheduled: string, expected: string | null, notBefore: string | null) => ({
+  scheduled: vnTime(scheduled),
+  expected: vnTime(expected),
+  ...(expected === null && notBefore !== null && { notBefore: vnTime(notBefore) }),
 });
+
+/** `here`: the train stands at this stop. */
+function stopBrief(s: StopEstimateDto, here: boolean, name: NameOf) {
+  const departure = forecast(s.scheduledAt, s.expectedAt, s.notBefore);
+  return {
+    station: name(s.stationCode),
+    ...(here && { trainIsHere: true }),
+    ...(s.scheduledArriveAt === s.scheduledAt
+      ? departure // one published time
+      : {
+          arrival: here
+            ? { scheduled: vnTime(s.scheduledArriveAt), arrived: vnTime(s.expectedArriveAt) }
+            : forecast(s.scheduledArriveAt, s.expectedArriveAt, s.arriveNotBefore),
+          departure,
+        }),
+    delayMin: s.delayMin,
+  };
+}
 
 /** Next stops listed in `train_status`. */
 const NEXT_STOPS = 3;
@@ -271,10 +289,13 @@ const NEXT_STOPS = 3;
 const trainStatus = defineTool({
   name: 'train_status',
   description:
-    'Live status of one train run now: status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
-    'estimated position as a km marker and the section between two stations (or the station it is at), the next ' +
+    'Live status of one train run now: its rail line, status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
+    'estimated position as a km marker (on lines that have them) and the section between two stations (or the station it is at), the next ' +
     'stops with scheduled and expected Vietnam local times (dd/MM HH:mm), incidents that stopped it or that the news ' +
-    'reported ahead of it, and the time of the last report. basis=timetable means nobody reported on this run: status, position and times are ' +
+    'reported ahead of it, and the time of the last report. ' +
+    'A stop gives arrival and departure apart when the timetable has both, else one time; trainIsHere=true means the train stands ' +
+    'there now, so do not say it is expected to arrive. ' +
+    'basis=timetable means nobody reported on this run: status, position and times are ' +
     'only the schedule. basis=reported means a report about the run is included. ' +
     'Use for "where is the train", "is it late", "when will it arrive".',
   input: z.object({
@@ -292,10 +313,11 @@ const trainStatus = defineTool({
     const r = await live.trainLive(args.code, args.date || undefined);
     if (!r.ok) return toolError(r);
     const v = r.value;
-    const [name, sources] = await Promise.all([stationNamer(db), newsSources(db, ctx)]);
+    const [name, sources, line] = await Promise.all([stationNamer(db), newsSources(db, ctx), live.railLine(v.lineId)]);
     const at = name(v.atStationCode);
     return {
       train: v.trainCode,
+      line: line?.nameVi ?? v.lineId,
       serviceDate: v.serviceDate,
       from: name(v.originCode),
       to: name(v.terminusCode),
@@ -303,7 +325,7 @@ const trainStatus = defineTool({
       basis: v.basis,
       phase: v.phase,
       delayMin: v.delayMin,
-      kmLabel: v.kmLabel,
+      ...(v.kmLabel !== null && { kmLabel: v.kmLabel }),
       ...(at ? { atStation: at } : { section: { prev: name(v.prev?.code), next: name(v.next?.code) } }),
       ...(v.phase === 'stopped' && {
         stoppedSince: vnTime(v.stoppedSince),
@@ -312,7 +334,7 @@ const trainStatus = defineTool({
       nextStops: v.stops
         .filter((s) => !s.passed)
         .slice(0, NEXT_STOPS)
-        .map((s) => stopBrief(s, name)),
+        .map((s) => stopBrief(s, s.stationCode === v.atStationCode, name)),
       incidents: v.incidents.map((i) => incidentBrief(i, name, sources)),
       lastReportAt: vnTime(v.lastReportAt),
       ...(v.otherLiveDates.length > 0 && { otherRunsOnLine: v.otherLiveDates }),
@@ -327,10 +349,12 @@ const MAX_INCIDENTS = 10;
 const incidentsTool = defineTool({
   name: 'incidents',
   description:
-    'Incidents on the line (fallen tree, landslide, flooding, heavy rain, technical): kind, place, km marker, stage ' +
-    '(announced, handling, reopened, normal), expected reopening as Vietnam local dd/MM HH:mm and the affected train runs. ' +
+    'Incidents on the North–South line; incidents on other lines are not tracked. Each has its kind (fallen tree, ' +
+    'landslide, flooding, heavy rain, technical), place, km marker, stage (announced, handling, reopened, normal), expected reopening as Vietnam ' +
+    'local dd/MM HH:mm and the affected train runs. ' +
     'origin=news: taken from the press, with sources (outlet, article url, publication time); its affected runs are those that ' +
-    'had the place ahead of them when the news came out: they may have passed it since, and are not known to have stopped. stale=true: no recent report, so how it ended is not known. Newest first, at most 10.',
+    'had the place ahead of them when the news came out: they may have passed it since, and are not known to have stopped. ' +
+    'Otherwise they are the runs it stopped. stale=true: no recent report, so how it ended is not known. Newest first, at most 10.',
   input: z.object({
     active: z
       .boolean()
@@ -342,7 +366,7 @@ const incidentsTool = defineTool({
     const [name, sources] = await Promise.all([stationNamer(db), newsSources(db, ctx)]);
     return {
       incidents: list.slice(0, MAX_INCIDENTS).map((i) => incidentBrief(i, name, sources)),
-      ...(list.length === 0 && { note: 'No incidents reported on the line.' }),
+      ...(list.length === 0 && { note: 'No incidents reported on the North–South line; incidents on other lines are not tracked.' }),
       ...(list.length > MAX_INCIDENTS && { note: `Only the ${MAX_INCIDENTS} newest of ${list.length} incidents are listed.` }),
       source: liveNote(ctx),
     };

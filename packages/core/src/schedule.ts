@@ -32,6 +32,8 @@ export type Train = {
   code: string;
   nameVi: string;
   nameEn: string;
+  /** The rail line it runs on. */
+  lineId: string;
   operatingDays: number;
   stops: Stop[];
 };

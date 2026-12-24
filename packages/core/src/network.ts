@@ -1,13 +1,45 @@
 import type { Station, Train } from './schedule';
+import type { LocalDate } from './time';
 
-/** A station with its distance from the northern end of the line. */
+/** `BN`, `LC`, `HP`, `DD`, `TN`, `PT` or `QN`. */
+export type RailLineId = string;
+
+/** The North–South line. */
+export const MAIN_LINE_ID = 'BN';
+
+/** A station with its km on a line. */
 export type NetworkStation = Station & { km: number };
+
+/** A rail line's names and how km on it are shown. */
+export type RailLine = {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  shortVi: string;
+  shortEn: string;
+  /** Whether its km are railway km markers passengers can be shown. */
+  kmMarkers: boolean;
+  /** The day its timetable was captured, YYYY-MM-DD; null when unknown. */
+  timetableDate: LocalDate | null;
+};
+
+/** A line with its stations in increasing km. */
+export type NetworkLine = RailLine & { stations: NetworkStation[] };
+
+/** `track` points are `[lng, lat, km]`, in increasing km. */
+export type NetworkLineDto = NetworkLine & { track: [number, number, number][] };
+
+/** `GET /network`. `line` and `track` (`[lng, lat]`) are the North–South line. */
+export type NetworkDto = { line: NetworkStation[]; track: [number, number][]; lines: NetworkLineDto[] };
 
 /** One train's call at a station, with its route endpoints. */
 export type StationCall = {
   trainCode: string;
   nameVi: string;
   nameEn: string;
+  lineId: string;
+  /** 7-bit mask, bit 0 = Monday, of the days the train leaves its origin. */
+  operatingDays: number;
   originCode: string;
   terminusCode: string;
   dayOffset: number;
@@ -58,6 +90,8 @@ export function stationCalls(trains: Train[], stationCode: string): StationCall[
       trainCode: train.code,
       nameVi: train.nameVi,
       nameEn: train.nameEn,
+      lineId: train.lineId,
+      operatingDays: train.operatingDays,
       originCode: first.stationCode,
       terminusCode: last.stationCode,
       dayOffset: stop.dayOffset,

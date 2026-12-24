@@ -1,11 +1,13 @@
-import type { StationCall } from '@vr/core';
+import { MAIN_LINE_ID, type StationCall, type Train } from '@vr/core';
+import { WEEKDAY_LONG_EN, WEEKDAY_VI } from './dates';
+import { segmentIndexes } from './timeline';
 
 /**
- * Station detail: which way each train runs and the departure groups. Pure: no react-native import.
+ * Station detail: the departure groups, by direction on the main line and by terminus elsewhere. Pure: no react-native import.
  */
 export type Direction = 'south' | 'north';
 
-/** A station's km from Hà Nội, or undefined when it is not on the line. */
+/** A station's km from Hà Nội on the main line, or undefined when it is not on it. */
 export type KmOf = (code: string) => number | undefined;
 
 /**
@@ -25,32 +27,75 @@ export function directionOf(
 }
 
 export type CallRow = StationCall & {
-  direction: Direction;
   /** The train ends at this station: show its arrival, not a departure. */
   terminates: boolean;
   /** Minutes past midnight to show: departure, else arrival (the reverse when it terminates); null when neither is published. */
   timeMin: number | null;
 };
 
-export type CallGroups = { south: CallRow[]; north: CallRow[] };
+/** Trains of the other lines to one terminus; `terminusCode` is null for those ending at this station. */
+export type TerminusGroup = { terminusCode: string | null; rows: CallRow[] };
 
-/** Splits the calls (kept in their order) by direction and flags trains ending at `stationCode`. */
-export function groupCalls(calls: readonly StationCall[], stationCode: string, kmOf: KmOf): CallGroups {
-  const groups: CallGroups = { south: [], north: [] };
+export type CallGroups = {
+  /** Null when no main line train calls here. */
+  main: Record<Direction, CallRow[]> | null;
+  others: TerminusGroup[];
+};
+
+/**
+ * Groups the calls (kept in their order) and flags trains ending at `stationCode`: main line trains
+ * by direction, the rest by terminus, in the order of `lineIds`, with those ending here last.
+ */
+export function groupCalls(calls: readonly StationCall[], stationCode: string, kmOf: KmOf, lineIds: readonly string[]): CallGroups {
+  let main: CallGroups['main'] = null;
+  const others = new Map<string | null, CallRow[]>();
   for (const c of calls) {
     const terminates = c.terminusCode === stationCode;
     const row: CallRow = {
       ...c,
-      direction: directionOf(c, kmOf),
       terminates,
       timeMin: terminates ? (c.arrMin ?? c.depMin) : (c.depMin ?? c.arrMin),
     };
-    groups[row.direction].push(row);
+    // An old server sends no line: its trains are all on the main line.
+    if ((c.lineId ?? MAIN_LINE_ID) === MAIN_LINE_ID) {
+      main ??= { south: [], north: [] };
+      main[directionOf(c, kmOf)].push(row);
+      continue;
+    }
+    const key = terminates ? null : c.terminusCode;
+    const rows = others.get(key);
+    if (rows) rows.push(row);
+    else others.set(key, [row]);
   }
-  return groups;
+  // A group's place is its first line's; trains ending here come after every line.
+  const rank = ({ terminusCode, rows }: TerminusGroup) =>
+    terminusCode === null ? lineIds.length : Math.min(...rows.map((r) => lineIds.indexOf(r.lineId)));
+  const groups = [...others].map(([terminusCode, rows]) => ({ terminusCode, rows }));
+  return { main, others: groups.sort((a, b) => rank(a) - rank(b)) };
 }
 
-/** Where `km` sits between the line's ends, 0 (Hà Nội) to 1 (Sài Gòn); 0 when unknown. */
+/**
+ * The weekdays a train is at the station, Monday first ("Thứ Sáu, Chủ Nhật"); null when daily.
+ * `operatingDays` are the days it leaves its origin, so a call on a later day moves them on.
+ */
+export function stationDays(call: Pick<StationCall, 'operatingDays' | 'dayOffset'>, lang: string): string | null {
+  const mask = (call.operatingDays ?? 127) & 127;
+  if (mask === 127) return null;
+  const names = lang === 'vi' ? WEEKDAY_VI : WEEKDAY_LONG_EN;
+  // The mask starts on Monday, the names on Sunday.
+  return [0, 1, 2, 3, 4, 5, 6]
+    .filter((day) => (mask >> ((((day - call.dayOffset) % 7) + 7) % 7)) & 1)
+    .map((day) => names[(day + 1) % 7])
+    .join(', ');
+}
+
+/** The days a train can be boarded where the segment shown starts (its origin without one); null when daily. */
+export function trainDays(train: Pick<Train, 'operatingDays' | 'stops'>, lang: string, from?: string, to?: string): string | null {
+  const { board } = segmentIndexes(train.stops, from, to);
+  return stationDays({ operatingDays: train.operatingDays, dayOffset: train.stops[board]?.dayOffset ?? 0 }, lang);
+}
+
+/** Where `km` sits between the line's ends, 0 to 1; 0 when unknown. */
 export function locatorFraction(km: number | undefined, totalKm: number): number {
   if (km === undefined || !Number.isFinite(km) || !(totalKm > 0)) return 0;
   return Math.min(1, Math.max(0, km / totalKm));

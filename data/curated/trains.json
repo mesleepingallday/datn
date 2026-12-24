@@ -2,6 +2,7 @@
   {
     "code": "SE1",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE1",
     "nameEn": "Reunification Express SE1",
@@ -163,6 +164,7 @@
   {
     "code": "SE2",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE2",
     "nameEn": "Reunification Express SE2",
@@ -324,6 +326,7 @@
   {
     "code": "SE3",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE3",
     "nameEn": "Reunification Express SE3",
@@ -501,6 +504,7 @@
   {
     "code": "SE4",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE4",
     "nameEn": "Reunification Express SE4",
@@ -694,6 +698,7 @@
   {
     "code": "SE5",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE5",
     "nameEn": "Reunification Express SE5",
@@ -919,6 +924,7 @@
   {
     "code": "SE6",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE6",
     "nameEn": "Reunification Express SE6",
@@ -1144,6 +1150,7 @@
   {
     "code": "SE7",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE7",
     "nameEn": "Reunification Express SE7",
@@ -1385,6 +1392,7 @@
   {
     "code": "SE8",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE8",
     "nameEn": "Reunification Express SE8",
@@ -1586,6 +1594,7 @@
   {
     "code": "SE9",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE9",
     "nameEn": "Reunification Express SE9",
@@ -1835,6 +1844,7 @@
   {
     "code": "SE10",
     "type": "SE",
+    "lineId": "BN",
     "operatingDays": 127,
     "nameVi": "Tàu Thống Nhất SE10",
     "nameEn": "Reunification Express SE10",

@@ -1,7 +1,17 @@
-import { incidents, insertIncident, insertIncidentUpdates, newsItems, type Db } from '@vr/db';
+import {
+  createDb,
+  incidents,
+  insertIncident,
+  insertIncidentUpdates,
+  insertRunEvents,
+  migrate,
+  newsItems,
+  seedDataset,
+  type Db,
+} from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { runTool } from '../src/assistant/tools';
-import { DATE, insertNews, insertScript, liveDb, vn } from './live-fixtures';
+import { DATE, insertNews, insertScript, liveDb, SE3, stations, vn } from './live-fixtures';
 
 // SE3 of the 10th is stopped by the fallen tree; its 10:05 reopening and 10:10 resume are still ahead.
 const now = vn('2026-12-11 09:40');
@@ -72,6 +82,39 @@ describe('train_status', () => {
     expect(await runTool(db, 'train_status', { code: 'SE3' }, ctx)).toMatchObject({ serviceDate: DATE, status: 'stopped' });
   });
 
+  it('gives the arrival and the departure apart where the timetable has both', async () => {
+    const own = await createDb('pglite:memory');
+    await migrate(own);
+    // Stands at Đà Nẵng from 09:20 to 10:00.
+    const stops = SE3.stops.map((s) => (s.stationCode === 'DNA' ? { ...s, arrMin: 560 } : s));
+    await seedDataset(own, { stations, trains: [{ ...SE3, code: 'SE24', stops }] });
+    const nextStops = async (at: string) => {
+      const r = (await runTool(own, 'train_status', { code: 'SE24', date: DATE }, { ...ctx, now: vn(`2026-12-11 ${at}`) })) as any;
+      return r.nextStops;
+    };
+
+    const [dna, ntr] = await nextStops('08:30');
+    expect(dna).toEqual({
+      station: 'Đà Nẵng',
+      arrival: { scheduled: '11/12 09:20', expected: '11/12 09:20' },
+      departure: { scheduled: '11/12 10:00', expected: '11/12 10:00' },
+      delayMin: 0,
+    });
+    // One published time: as it was.
+    expect(ntr).toEqual({ station: 'Nha Trang', scheduled: '11/12 20:00', expected: '11/12 20:00', delayMin: 0 });
+
+    await insertRunEvents(own, [
+      { id: 's1', trainCode: 'SE24', serviceDate: DATE, at: vn('2026-12-11 09:50'), kind: 'stop', scenarioId: 'x' },
+    ]);
+    expect((await nextStops('10:15'))[0]).toEqual({
+      station: 'Đà Nẵng',
+      trainIsHere: true,
+      arrival: { scheduled: '11/12 09:20', arrived: '11/12 09:20' },
+      departure: { scheduled: '11/12 10:00', expected: null, notBefore: '11/12 10:25' },
+      delayMin: 25,
+    });
+  }, 30_000);
+
   it('returns service errors as data', async () => {
     expect(await runTool(db, 'train_status', { code: 'XX9' }, ctx)).toEqual({
       error: { code: 'TRAIN_NOT_FOUND', message: 'Train not found' },
@@ -91,7 +134,7 @@ describe('incidents', () => {
   it('says so when nothing is reported yet', async () => {
     expect(await runTool(db, 'incidents', {}, { ...ctx, now: vn('2026-12-11 08:30') })).toMatchObject({
       incidents: [],
-      note: expect.any(String),
+      note: expect.stringMatching(/North–South line.*other lines are not tracked/),
     });
   });
 });

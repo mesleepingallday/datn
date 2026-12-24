@@ -3,7 +3,21 @@ import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { ApiError, createApi } from '../src/lib/api';
 import { addFollow, findFollow, parseFollows, pruneFollows, removeFollow, serializeFollows, type Follow } from '../src/lib/follows';
-import { delayText, newsSource, sectionLabel, statusLabel, minutesBetween, statusTone, vnDayMonth, vnStamp, vnTime } from '../src/lib/live-format';
+import {
+  capitalize,
+  delayText,
+  minutesBetween,
+  newsSource,
+  placeLabel,
+  runPlace,
+  sectionLabel,
+  statusLabel,
+  statusTone,
+  unaskedDate,
+  vnDayMonth,
+  vnStamp,
+  vnTime,
+} from '../src/lib/live-format';
 import { nextBackoffMs, streamLive, type LiveStreamEvent } from '../src/lib/live-stream';
 import { incidentsGeoJson, trackGeoJson, trainsGeoJson } from '../src/lib/maplibre-style';
 import { createI18n } from '../src/lib/i18n';
@@ -51,8 +65,7 @@ describe('live api', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe('RUN_NOT_FOUND');
     const api = createApi(base, (async () => json(200, { line: [{ code: 'A' }], track: [[1, 2]] })) as typeof fetch);
-    await expect(api.networkWithTrack()).resolves.toEqual({ line: [{ code: 'A' }], track: [[1, 2]] });
-    await expect(api.network()).resolves.toEqual([{ code: 'A' }]);
+    await expect(api.network()).resolves.toMatchObject({ line: [{ code: 'A' }], track: [[1, 2]] });
   });
 });
 
@@ -88,8 +101,8 @@ function notice(over: Partial<NoticeDto> = {}): NoticeDto {
     bodyVi: 'Chậm 25 phút.',
     bodyEn: '25 min late.',
     expected: [
-      { stationCode: 'DNA', expectedAt: '2026-12-11T05:30:00.000Z' },
-      { stationCode: 'HUE', expectedAt: null },
+      { stationCode: 'DNA', expectedAt: '2026-12-11T05:30:00.000Z', expectedArriveAt: '2026-12-11T05:30:00.000Z', here: false },
+      { stationCode: 'HUE', expectedAt: null, expectedArriveAt: null, here: false },
     ],
     ...over,
   };
@@ -194,6 +207,17 @@ describe('alertFor', () => {
     expect(alertFor(notice(), hue, { ...opts, lang: 'en' as const, t: tEn })?.body).toBe('25 min late. Arrival at HUE not yet known');
     expect(alertFor(notice(), [{ ...follows[0]!, toCode: undefined }], opts)?.body).toBe('Chậm 25 phút.');
   });
+  it('tells the arrival, not the departure, and says when the train is there', () => {
+    const at = (over: Partial<NoticeDto['expected'][number]>) =>
+      notice({
+        expected: [{ stationCode: 'DNA', expectedAt: '2026-12-11T06:38:00.000Z', expectedArriveAt: '2026-12-11T05:44:00.000Z', here: false, ...over }],
+      });
+    expect(alertFor(at({}), follows, opts)?.body).toBe('Chậm 25 phút. Đến Đà Nẵng dự kiến 12:44');
+    expect(alertFor(at({ here: true }), follows, opts)?.body).toBe('Chậm 25 phút. Tàu đang ở ga Đà Nẵng');
+    expect(alertFor(at({ here: true }), follows, { ...opts, lang: 'en' as const, t: tEn })?.body).toBe('25 min late. The train is at Đà Nẵng');
+    // An older API sends one time only.
+    expect(alertFor(at({ expectedArriveAt: undefined, here: undefined }), follows, opts)?.body).toBe('Chậm 25 phút. Đến Đà Nẵng dự kiến 13:38');
+  });
   it('ignores seen, stale, and unfollowed notices', () => {
     expect(alertFor(notice(), follows, { ...opts, seen: new Set(['n1']) })).toBeNull();
     expect(alertFor(notice({ at: '2026-12-11T02:50:00.000Z' }), follows, opts)).toBeNull();
@@ -212,6 +236,8 @@ describe('alertFor', () => {
     const a = alertFor(notice(), follows, opts)!;
     expect(alertHref(a)).toBe('/train/SE3?service=2026-12-10');
     expect(alertFromData(alertData(a))).toEqual({ trainCode: 'SE3', serviceDate: '2026-12-10' });
+    const hd = { trainCode: 'HĐ1', serviceDate: '2026-12-10' };
+    expect(alertFromData(alertData(hd))).toEqual(hd);
     expect(alertFromData({ trainCode: 'SE3', serviceDate: 'nope' })).toBeNull();
     expect(alertFromData(undefined)).toBeNull();
     expect(alertFromData({ trainCode: 'x/../y', serviceDate: '2026-12-10' })).toBeNull();
@@ -277,6 +303,47 @@ describe('news formatting', () => {
     expect(sectionLabel(780, 765.2)).toBe('Km 765+200 – Km 780+000');
     expect(sectionLabel(765.2, null)).toBe('Km 765+200');
     expect(sectionLabel(765.2, undefined)).toBe('Km 765+200');
+  });
+});
+
+describe('unaskedDate', () => {
+  it('is the date of a run picked by default on another day', () => {
+    expect(unaskedDate('2026-12-28', undefined, '2026-12-23')).toBe('28/12');
+    expect(unaskedDate('2026-12-22', undefined, '2026-12-23')).toBe('22/12');
+  });
+  it('is nothing for today, or for a date the page already shows', () => {
+    expect(unaskedDate('2026-12-23', undefined, '2026-12-23')).toBeNull();
+    expect(unaskedDate('2026-12-28', '2026-12-28', '2026-12-23')).toBeNull();
+  });
+});
+
+describe('runPlace', () => {
+  const run = (over: Partial<RunSummaryDto>) =>
+    ({ kmLabel: null, prev: { code: 'MMA', km: 10 }, next: { code: 'SKI', km: 62 }, atStationCode: null, ...over }) as RunSummaryDto;
+  const names: Record<string, string> = { MMA: 'Bình Thuận', SKI: 'Suối Kiết' };
+  const nameOf = (c: string) => names[c] ?? c;
+  const text = (over: Partial<RunSummaryDto>, lang: 'vi' | 'en' = 'vi') => {
+    const place = runPlace(run(over));
+    return place && placeLabel(createI18n(lang).t, place, nameOf);
+  };
+
+  it('is the km marker where the line has them', () => {
+    expect(text({ kmLabel: 'Km 765+200' })).toBe('Km 765+200');
+  });
+  it('is the section on a line without markers', () => {
+    expect(text({})).toBe('giữa Bình Thuận và Suối Kiết');
+    expect(text({}, 'en')).toBe('between Bình Thuận and Suối Kiết');
+  });
+  it('is the station when the train stands at one', () => {
+    expect(text({ atStationCode: 'MMA' })).toBe('tại ga Bình Thuận');
+    expect(text({ next: null })).toBe('tại ga Bình Thuận');
+  });
+  it('is nothing when the train cannot be placed', () => {
+    expect(text({ prev: null })).toBeNull();
+  });
+  it('starts a heading with a capital', () => {
+    expect(capitalize('giữa Bình Thuận và Suối Kiết')).toBe('Giữa Bình Thuận và Suối Kiết');
+    expect(capitalize('')).toBe('');
   });
 });
 
