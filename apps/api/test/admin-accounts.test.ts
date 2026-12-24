@@ -240,7 +240,7 @@ describe('an action', () => {
     expect(await audit()).toEqual([]);
   });
 
-  it.each(ACTIONS)("%s refuses an operator's account, their own or another", async (action, body) => {
+  it.each(ACTIONS.filter(([action]) => action !== 'unban'))("%s refuses an operator's account, their own or another", async (action, body) => {
     for (const [id, email] of [[boss.id, 'boss@example.com'], [OTHER, 'other@example.com']] as const) {
       const sent = action === 'delete' ? { confirm: email } : body;
       expect(await post(id, action, sent), email).toMatchObject(refusal(403, 'TARGET_IS_ADMIN'));
@@ -248,6 +248,19 @@ describe('an action', () => {
     }
     expect(await audit()).toEqual([]);
   });
+});
+
+it('an operator can be unbanned, and nothing else', async () => {
+  const banned = { isAdmin: true, ban: { reason: 'spam' } };
+  await db.$client.query(`update "user" set banned = true, ban_reason = 'spam' where id = $1`, [OTHER]); // before they were listed
+  expect((await get(`/accounts/${OTHER}`)).body).toMatchObject(banned);
+  for (const action of ['revoke-sessions', 'ban', 'delete']) {
+    expect(await post(OTHER, action, { reason: 'x', confirm: 'other@example.com' }), action).toMatchObject(refusal(403, 'TARGET_IS_ADMIN'));
+  }
+  expect((await get(`/accounts/${OTHER}`)).body).toMatchObject(banned);
+  expect(await post(OTHER, 'unban')).toMatchObject({ status: 200, body: { id: OTHER, isAdmin: true, ban: null } });
+  expect(await post(OTHER, 'unban')).toMatchObject(refusal(409, 'NOT_BANNED'));
+  expect(await audit()).toMatchObject([{ action: 'account.unban', actorId: boss.id, targetId: OTHER }]);
 });
 
 it('GET /admin/api/accounts/:id does not know an unknown account', async () => {

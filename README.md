@@ -289,7 +289,7 @@ The operator's page ([ADR 0010](docs/adr/0010-admin-dashboard.md)) shows what ne
 | Page | What it does |
 | --- | --- |
 | Tổng quan | What needs attention, the trains running now, how fresh the data is, the latest actions |
-| Tài khoản | Search accounts; sign one out everywhere, ban it, lift the ban or delete it. Accounts in `ADMIN_EMAILS` cannot be changed here |
+| Tài khoản | Search accounts; sign one out everywhere, ban it, lift the ban or delete it. On an account in `ADMIN_EMAILS` you can only lift a ban |
 | Nhật ký | Who did what, when and to which account. Entries stay after the account is deleted |
 
 - From another machine, through the LAN address or through a tunnel, `/admin` answers 404 like any unknown address.

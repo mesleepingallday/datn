@@ -28,7 +28,7 @@ import type { AdminDeps } from './routes';
 
 const PAGE_SIZE = 20;
 
-/** Text on one line. Postgres cannot store NUL; the page makes a space of the others. */
+/** Text on one line: Postgres refuses a NUL, and the page turns every control character into a space. */
 const line = z.string().trim().regex(/^\P{Cc}*$/u, 'must not contain control characters');
 
 const accountsQuery = z.object({
@@ -98,7 +98,7 @@ export function registerAccountRoutes(app: Hono, deps: Pick<AdminDeps, 'db' | 'e
     return accountDto(row, admins);
   }
 
-  /** The account to act on. No action is possible on an operator's. */
+  /** The account to act on, for every action but lifting a ban: that is the only one possible on an operator's. */
   async function targetOf(id: string): Promise<AdminAccountDto> {
     const target = await find(id);
     if (target.isAdmin) throw new ApiError(403, 'TARGET_IS_ADMIN', "An operator's account cannot be acted on");
@@ -140,7 +140,7 @@ export function registerAccountRoutes(app: Hono, deps: Pick<AdminDeps, 'db' | 'e
   });
 
   app.post('/admin/api/accounts/:id/unban', async (c) => {
-    const { id } = await targetOf(c.req.param('id'));
+    const { id } = await find(c.req.param('id'));
     const done = await unbanAccount(db, id, by(c));
     const account = await find(id);
     if (!done) throw new ApiError(409, 'NOT_BANNED', 'The account is not banned');

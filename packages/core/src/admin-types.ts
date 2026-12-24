@@ -16,10 +16,11 @@ export type AdminAccountDto = {
   methods: SignInMethod[];
   /** Those not expired. */
   sessions: number;
+  /** Up to a day behind: a session in use is renewed at most once a day. */
   lastActiveAt: Iso | null;
   createdAt: Iso;
   ban: { reason: string | null } | null;
-  /** An operator's account: no action is possible on it. */
+  /** An operator's account: a ban on it can be lifted, and nothing else can be done to it. */
   isAdmin: boolean;
 };
 
