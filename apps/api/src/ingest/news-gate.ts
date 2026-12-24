@@ -39,7 +39,7 @@ export type RejectReason =
   | 'not_confirmed';
 
 /** What was wrong with a quote, where another sentence of the article may do better. */
-export type QuoteProblem = 'location_not_found' | 'no_place' | 'unclear_place' | 'stage_not_found' | 'not_open' | 'stage_elsewhere';
+export type QuoteProblem = 'location_not_found' | 'no_place' | 'unclear_place' | 'stage_not_found' | 'not_open' | 'stage_elsewhere' | 'other_line_place';
 
 export type GateInput = {
   extraction: Extraction;
@@ -172,8 +172,9 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   // Repairs come with plans, and the reopened stages have a stricter check below.
   if (e.stage === 'announced' && stages.some((p) => isForTomorrow(p.text) || (isForecast(p) && !isRepairPlan(p.text)))) return reject('not_incident');
   if (texts.some(saysUnaffected)) return reject('no_disruption');
-  if (namesOtherLine(title) || places.some((p) => namesOtherLine(p.text))) return reject('other_line');
-  if (isAtOtherStation(title, places, input)) return reject('other_line');
+  if (namesOtherLine(title)) return reject('other_line');
+  // The article may tell of both lines, and the model have quoted the wrong one.
+  if (places.some((p) => namesOtherLine(p.text)) || isAtOtherStation(title, places, input)) return reject('other_line', 'other_line_place');
   const open = e.stage === 'reopened' || e.stage === 'normal';
   // Another line may be open again, and this one still closed.
   if (open && (stages.some((p) => namesOtherLine(p.text)) || isAtOtherStation('', stages, input))) return reject('other_line');

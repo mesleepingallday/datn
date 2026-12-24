@@ -41,7 +41,7 @@ const train = z.preprocess((value) => {
   return { code: typeof code === 'string' ? code : '', delayQuote: '' };
 }, validTrain);
 
-const input = z.object({
+const fields = z.object({
   isCurrentIncident: z
     .boolean()
     .describe(
@@ -87,6 +87,16 @@ const input = z.object({
     .max(MAX_TRAINS)
     .describe('Trains for which the article gives a delay of their own. Empty array if none.'),
 });
+
+/**
+ * The model is asked for text, but often leaves out a station, or gives null, when
+ * there is none. Done on the whole answer, so that the schema still requires both.
+ */
+const input = z.preprocess((value) => {
+  if (typeof value !== 'object' || value === null) return value;
+  const { stationFrom, stationTo } = value as Record<string, unknown>;
+  return { ...value, stationFrom: stationFrom ?? '', stationTo: stationTo ?? '' };
+}, fields);
 
 const TOOL = {
   name: 'report_incident',

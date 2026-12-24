@@ -93,7 +93,7 @@ const vrPage = (date: string, body = '<p>Đoạn hai.</p>') =>
 describe('parseArticle', () => {
   it.each([
     ['tuoitre', 'Sa-pô của bài.\nĐoạn một xuống dòng.\nMục nhỏ & phụ\nĐoạn hai.', null],
-    ['baochinhphu', '(Chinhphu.vn) - Sa-pô của bài.\nĐoạn một.\nĐoạn hai.', null],
+    ['baochinhphu', 'Sa-pô của bài.\nĐoạn một.\nĐoạn hai.', null],
     ['vnexpress', 'Sa-pô của bài.\nĐoạn một.\nĐoạn hai.', null],
     ['vnexpress-photo', 'Sa-pô của phóng sự ảnh.\nẢnh một.\nẢnh hai.', null],
     ['vr', 'Đoạn dẫn: từ ngày 1-1-2027 chạy thêm tàu.\nĐoạn một.\nMục nhỏ\nĐoạn hai & hết.', '02/01/2027'],
@@ -106,6 +106,14 @@ describe('parseArticle', () => {
     ['vnexpress-photo-no-lead', 'Ảnh một.'],
   ])("takes no other box's lead for a story without one (%s)", (name, text) => {
     expect(parseArticle(fixture(`article-${name}.html`)).text).toBe(text);
+  });
+
+  it.each(['TTO - ', 'TTO – ', '(Chinhphu.vn) – ', '(PLVN) - '])('leaves out the agency mark "%s" at the start', (mark) => {
+    expect(parseArticle(tuoitre(`<p>${mark}Sáng 22/12, tàu trật bánh.</p>`)).text).toBe('Sáng 22/12, tàu trật bánh.');
+  });
+
+  it.each(['SE1 - SE3 dừng tại ga Huế.', 'Huế - Đà Nẵng tê liệt.', '(Km 5+200) - đường sắt sạt lở.', 'BOT - trạm thu phí.'])('keeps "%s"', (text) => {
+    expect(parseArticle(tuoitre(`<p>${text}</p>`)).text).toBe(text);
   });
 
   const sapo = '<p class="detail-sapo">Sa-pô của tin khác.</p>';

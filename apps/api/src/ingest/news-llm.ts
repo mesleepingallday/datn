@@ -32,7 +32,7 @@ export function articleMessage(article: Article, head: string[] = []): string {
 const MAX_OUTPUT_TOKENS = 2048;
 
 /** Asks for one call of one tool and returns its valid arguments. Any other answer is `LlmError('BAD_RESPONSE')`. */
-export async function callTool<S extends z.ZodObject>(
+export async function callTool<S extends z.ZodType>(
   llm: LlmClient,
   request: { system: string; user: string; tool: { name: string; description: string; input: S } },
 ): Promise<z.output<S>> {

@@ -24,6 +24,13 @@ describe('extractIncident', () => {
     });
   });
 
+  it.each([undefined, null])('takes a station given as %s for none', async (none) => {
+    const llm = new ScriptedLlm([[call({ ...extraction, stationFrom: none, stationTo: none })]]);
+    expect(await extractIncident(llm, article)).toMatchObject({ stationFrom: null, stationTo: null });
+    const { properties, required } = llm.requests[0]!.tools[0]!.parameters as { properties: Record<string, { type?: string }>; required: string[] };
+    expect([properties.stationTo!.type, required.includes('stationTo')]).toEqual(['string', true]);
+  });
+
   it('refuses no call, two calls and another tool', async () => {
     await expect(run({ type: 'text', delta: 'Không có sự cố' })).rejects.toMatchObject(badResponse);
     await expect(run(call(extraction), call(extraction))).rejects.toMatchObject(badResponse);

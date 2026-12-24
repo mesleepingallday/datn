@@ -58,7 +58,7 @@ const QUESTIONS = {
     'Did an event of the kind in the claim really happen? no for a forecast, warning, drill, rumour, denial, plan or hypothetical case, or for an event of another kind.',
   ),
   current: answer(
-    'Is it going on now, or did it end within the last 24 hours? no for past news: a retrospective, a trial or investigation, an anniversary, or an event that was over more than a day ago.',
+    'Is it going on now, or did it end within the last 24 hours? yes also for an event of the day of publication that is already over. no for past news: a retrospective, a trial or investigation, an anniversary, or an event that was over more than a day ago.',
   ),
   trains_affected: answer('Does the article say that this event stopped, delayed, cancelled or rerouted trains, or blocked the track? no if trains ran as usual.'),
   at_place: answer(
@@ -76,7 +76,7 @@ const OPEN_QUESTIONS = {
   already_open: answer(
     'Does the article say that trains could already pass again when the article was published? no if it is planned, expected, being worked on, or set for a time later than the publish time.',
   ),
-  fully_open: answer('Is the line open again for all trains at that place? no if it is open only in part, on one track only, for a while, or for only some trains, such as freight or rescue trains.'),
+  fully_open: answer('Is the line open again for all trains at that place? yes also when trains pass at a reduced speed. no if it is open only in part, on one track only, for a while, or for only some trains, such as freight or rescue trains.'),
   still_open: answer('Is it still open by the latest news in the article? yes if the article tells of nothing after the reopening. no if the line was closed again or trains were stopped again since.'),
   same_place: answer(
     'Is the place that the article says is open again the place of the event in the claim, and is it the end of that same event? no if the article tells of the reopening of another place, another line or a road, or after an earlier event.',

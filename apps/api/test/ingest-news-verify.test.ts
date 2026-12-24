@@ -123,6 +123,14 @@ describe('verifyDraft', () => {
     expect(station).not.toContain('SE29');
   });
 
+  it('says that an event which is over since today is current, and that slow trains are trains', async () => {
+    expect((await questions()).current).toMatch(/yes also for an event of the day of publication that is already over/);
+    const llm = new ScriptedLlm([[call({ ...allYes, already_open: 'yes', fully_open: 'yes', still_open: 'yes', same_place: 'yes' })]]);
+    await verifyDraft(llm, { ...input, draft: { ...draft, stage: 'reopened' } });
+    const { properties } = llm.requests[0]!.tools[0]!.parameters as { properties: Record<string, { description: string }> };
+    expect(properties.fully_open!.description).toMatch(/yes also when trains pass at a reduced speed/);
+  });
+
   it('asks whether the line is still closed, or whether it is really open', async () => {
     const closed =
       'Going by the latest news in the article, is the line still blocked, or are trains still stopped, held back or delayed by this event? ' +

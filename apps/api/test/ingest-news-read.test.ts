@@ -46,6 +46,20 @@ describe('readNews', () => {
     for (const words of [article.title, place, work, 'Không có câu này']) expect(second.split('\n')[0]).not.toContain(words);
   });
 
+  it('tries once more when the quoted place is on another line, but not when the title is', async () => {
+    const branch = 'Đơn vị phong tỏa đường sắt giữa ga Diêu Trì và ga Quy Nhơn.';
+    const text = `${branch} ${place} ${work}`;
+    const elsewhere = report({ locationQuote: branch, stationFrom: 'Diêu Trì', stationTo: 'Quy Nhơn' });
+    const llm = new ScriptedLlm([elsewhere, report(), check()]);
+    expect(await readNews(llm, { ...article, text }, { ...network, dateOnly: false, now: () => now })).toMatchObject({ reason: null, draft: { km: 750.2 } });
+    expect(userOf(llm, 1)).toMatch(/^The sentence in locationQuote gives a place on another railway line\./);
+
+    const titled = new ScriptedLlm([elsewhere, report()]);
+    const other = { ...article, text, title: 'Sạt lở đường sắt Hà Nội - Lào Cai' };
+    expect(await readNews(titled, other, { ...network, dateOnly: false, now: () => now })).toMatchObject({ reason: 'other_line' });
+    expect(titled.requests).toHaveLength(1);
+  });
+
   it('never merges two answers, and never tries a third time', async () => {
     const llm = new ScriptedLlm([report({ locationQuote: work }), report({ stageQuote: 'Không có câu này' }), report()]);
     expect(await read(llm)).toMatchObject({ reason: 'ungrounded', draft: null, extraction: { locationQuote: place, stageQuote: 'Không có câu này' } });

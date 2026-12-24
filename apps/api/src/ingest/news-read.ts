@@ -12,6 +12,7 @@ const AGAIN = 'If another sentence of the article does, quote that one; if none 
 const HINTS: Record<QuoteProblem, string> = {
   location_not_found: `The text in locationQuote is not in the article word for word. If a sentence of the article gives the place of the incident, copy it exactly; if none does, answer the same.`,
   no_place: `The sentence in locationQuote gives neither a km marker nor a station as the place. ${AGAIN}`,
+  other_line_place: `The sentence in locationQuote gives a place on another railway line. If another sentence of the article gives the place of an incident on the Hà Nội - TP HCM line itself, quote that one; if none does, answer the same.`,
   unclear_place: `The sentence in locationQuote does not give one clear place on the railway: it has several places, a road, or a km marker that does not fit the station. If another sentence of the article gives one clear place, quote that one; if none does, answer the same.`,
   stage_not_found: `The text in stageQuote is not in the article word for word. If a sentence of the article shows the stage, copy it exactly; if none does, answer the same.`,
   not_open: `The sentence in stageQuote does not clearly say that trains already pass again, fully and at a time before the article was published. ${AGAIN}`,

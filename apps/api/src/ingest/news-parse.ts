@@ -278,6 +278,9 @@ function leadOf(all: HTMLElement[], outlet: Outlet, body: HTMLElement, blocks: H
   return found.length === 1 ? found : [];
 }
 
+/** Who sends the story, before its first sentence: "TTO - ", "(Chinhphu.vn) - ". */
+const AGENCY = /^(?:TTO|\((?:[\p{L}.]+\.vn|\p{Lu}{3,})\))\s*[-–]\s*/u;
+
 const notFound = () => new Error('article body not found');
 
 /** Throws unless the page has exactly one story body of a known outlet, with paragraphs in it. */
@@ -295,6 +298,7 @@ export function parseArticle(html: string): { text: string; date: string | null 
       .map((el) => collapse(el.text))
       .filter(Boolean)
       .join('\n')
+      .replace(AGENCY, '')
       .slice(0, MAX_TEXT);
     const date = outlet.date?.(body).map((el) => toDate(ownText(el))).find(Boolean) ?? null;
     return { text, date };
