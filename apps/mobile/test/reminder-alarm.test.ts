@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { alertTag, type Alert } from '../src/lib/notify';
-import { createReminderAlarms, type Phone } from '../src/lib/reminder-alarm';
+import { createReminderAlarms, shownWhileOpen, type Phone } from '../src/lib/reminder-alarm';
 
 const TAG = 'SE1@2026-12-24|remind';
 const DUE = Date.parse('2026-12-25T09:45:00+07:00');
@@ -126,5 +126,18 @@ describe('claiming a due reminder for the app', () => {
     await a.claim(TAG);
     await a.set(reminder(), DUE, new Date(DUE));
     expect(a.phone.alarms.size).toBe(1);
+  });
+});
+
+describe('a notification that comes while the app is open', () => {
+  it('only goes to the tray when the app posted it: the banner shows it', () => {
+    const quiet = { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
+    expect(shownWhileOpen({ channelId: 'train-updates' })).toEqual(quiet);
+    expect(shownWhileOpen(null)).toEqual(quiet);
+  });
+
+  it('is shown and heard when it is an alarm: the app has not reminded, for example without a connection', () => {
+    const loud = { shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false };
+    expect(shownWhileOpen({ type: 'date', repeats: false, value: 1, channelId: 'train-updates' })).toEqual(loud);
   });
 });

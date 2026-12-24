@@ -67,3 +67,13 @@ export function createReminderAlarms(phone: Phone) {
     },
   };
 }
+
+/**
+ * How the phone shows a notification that comes while the app is open. One the app posts only goes to
+ * the tray, as the in-app banner shows it. An alarm (its trigger has a type) goes off by then only when
+ * the app could not remind by itself, for example without a connection, so the phone has to.
+ */
+export function shownWhileOpen(trigger: unknown) {
+  const alarm = typeof trigger === 'object' && trigger !== null && 'type' in trigger;
+  return { shouldShowBanner: alarm, shouldShowList: true, shouldPlaySound: alarm, shouldSetBadge: false };
+}

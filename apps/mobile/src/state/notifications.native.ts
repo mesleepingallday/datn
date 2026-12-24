@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert as RNAlert, Linking, Platform } from 'react-native';
 import { alertData, alertFromData, alertHref, alertTag, type Alert } from '../lib/notify';
 import { REMIND_BEFORE_MIN } from '../lib/reminder';
-import { createReminderAlarms } from '../lib/reminder-alarm';
+import { createReminderAlarms, shownWhileOpen } from '../lib/reminder-alarm';
 import { useFollowedAlerts } from './alerts';
 
 import { toNotifyPermission, type NotifyPermission } from '../lib/notify-permission';
@@ -21,14 +21,8 @@ const CHANNEL_ID = 'train-updates';
 /** iOS always prompts; Android only from 13 (API 33). */
 const RUNTIME_PROMPT = Platform.OS !== 'android' || Number(Platform.Version) >= 33;
 
-// In the foreground the in-app LiveBanner shows the alert; the system one only goes to the tray.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: false,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async ({ request }) => shownWhileOpen(request.trigger),
 });
 
 export async function getNotifyPermission(): Promise<NotifyPermission> {

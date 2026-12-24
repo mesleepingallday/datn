@@ -210,6 +210,7 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 - [ ] Settings -> Thông báo off: no banner, no notification on the next step
 - [ ] The boarding reminder on the demo clock: open SE1 from Đà Nẵng's board and follow it; at 13:52 "SE1 rời Đà Nẵng lúc 14:37" comes once, beside SE1's own notification
 - [ ] The boarding reminder in real time (`pnpm demo reset`): from a station's board follow a train that leaves there in about 50 minutes, then close the app; the phone reminds you 45 minutes before it leaves. It may be up to an hour late unless the build has the exact-alarm permissions in `app.config.ts`
+- [ ] The same with the app open in airplane mode at that moment: the phone shows the reminder, with its sound
 - [ ] Unfollow such a train, or turn Thông báo off, before then: no reminder
 - [ ] Font scale 1.3 and dark mode: the live card and banner stay readable
 - [ ] Stop the API: the last data stays on screen, then it recovers when the API is back

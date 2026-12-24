@@ -46,7 +46,7 @@ A also keeps a timer (B) while the app is open, because it needs one there anywa
 ## How it works
 
 - `reminderFor` (pure) turns a follow, the live run and the server time into one of: left, unknown, wait, due.
-- Real time: while waiting, the phone holds the alarm. Five seconds before it would go off, an open app takes it back and shows the reminder itself. An app opened after that time looks whether the phone has shown it, and stays quiet if so.
+- Real time: while waiting, the phone holds the alarm. Five seconds before it would go off, an open app takes it back and shows the reminder itself. If it cannot, for example without a connection, the phone shows the alarm with its sound, although the app is open. An app opened after that time looks whether the phone has shown it, and stays quiet if so.
 - Demo time: no phone alarm. The app looks again at every clock step and reminds when due. It never judges a run that is still being fetched, because the old times with the new clock would remind wrongly.
 - "Reminded" is stored on the follow with the epoch it belongs to, so a restart does not repeat it.
 
