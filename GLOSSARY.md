@@ -154,3 +154,17 @@ _Avoid_: Quota (that word is for the Gemini free tier)
 **Breached password** (mật khẩu bị lộ):
 A password found in a public breach list (Have I Been Pwned, checked by hash prefix only). It is refused at sign-up and reset.
 _Avoid_: Weak password
+
+### Administration
+
+**Operator** (người vận hành):
+A person who runs the service from the admin dashboard. They sign in with an ordinary account whose email is listed in `ADMIN_EMAILS`.
+_Avoid_: Staff, superuser, admin user (for the person)
+
+**Audit entry** (dòng nhật ký):
+The record that an operator did something: who, when, what and on what. It outlives the account it is about.
+_Avoid_: Log line, event
+
+**Ban** (khóa tài khoản):
+Stopping an account from signing in, with a reason, until an operator lifts it. Its sessions end at once.
+_Avoid_: Block, suspend, lockout (that is the fail cap)
