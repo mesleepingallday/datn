@@ -24,6 +24,15 @@ export function formatVnPhone(e164: string): string {
   return m ? `0${m[1]} ${m[2]} ${m[3]}` : e164;
 }
 
+/**
+ * Whether what was typed names the account to delete: its email, in any letter case, or, only if it has none,
+ * its phone number in any form `normalizeVnPhone` reads. `phone` is E.164.
+ */
+export function confirmsAccount(typed: string, { email, phone }: { email: string | null; phone: string | null }): boolean {
+  if (email !== null) return typed.trim().toLowerCase() === email.toLowerCase();
+  return phone !== null && normalizeVnPhone(typed) === phone;
+}
+
 /** "nguyen@gmail.com" -> "ng•••@gmail.com". Without an "@", returned as given. */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf('@');

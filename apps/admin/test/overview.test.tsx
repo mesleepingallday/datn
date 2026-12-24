@@ -33,14 +33,14 @@ describe('what needs attention', () => {
     [{ kind: 'no_timetable' }, [/Chưa có giờ tàu/, /pnpm db:seed/]],
     [
       { kind: 'demo_clock', demoNow: '2026-12-10T23:30:00Z', since: '2026-12-24T02:00:00Z' },
-      [/hành khách đang thấy giờ demo/, /06:30 11\/12\/2026/, /09:00 24\/12\/2026/, /pnpm demo reset/],
+      [/hành khách đang thấy giờ demo/, /06:30 11\/12\/2026/, /09:00 24\/12\/2026/, /pnpm demo reset.*OPS_KEY/],
     ],
     [
       { kind: 'source_failing', sourceId: 'giotaugiave', name: 'Nguồn A', failures: 5, lastError: 'HTTP 503', lastAttemptAt: before(HOUR) },
-      [/Nguồn A.*5 lần liên tiếp/, /HTTP 503/, /1 giờ trước/, /pnpm ingest status/],
+      [/Nguồn A.*5 lần liên tiếp/, /HTTP 503/, /1 giờ trước/, /pnpm ingest status.*OPS_KEY/],
     ],
-    [{ kind: 'source_stale', sourceId: 'giotaugiave', name: 'Nguồn B', lastSuccessAt: before(48 * HOUR) }, [/Nguồn B.*đã cũ/, /2 ngày trước/, /pnpm ingest status/]],
-    [{ kind: 'timetable_rejected', reason: 'too_few_trains', lastSeenAt: before(3 * HOUR) }, [/Giờ tàu mới.*không dùng được/, /quá ít tàu/, /3 giờ trước/, /pnpm ingest status/]],
+    [{ kind: 'source_stale', sourceId: 'giotaugiave', name: 'Nguồn B', lastSuccessAt: before(48 * HOUR) }, [/Nguồn B.*đã cũ/, /2 ngày trước/, /pnpm ingest status.*OPS_KEY/]],
+    [{ kind: 'timetable_rejected', reason: 'too_few_trains', lastSeenAt: before(3 * HOUR) }, [/Giờ tàu mới.*không dùng được/, /quá ít tàu/, /3 giờ trước/, /pnpm ingest status.*OPS_KEY/]],
   ];
 
   it.each(KINDS.map(([item, texts]) => [item.kind, item, texts] as const))('%s has its sentence, detail and command', async (_, item, texts) => {

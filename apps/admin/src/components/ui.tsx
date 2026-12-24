@@ -16,20 +16,23 @@ type ButtonProps = ComponentProps<'button'> & {
   variant?: keyof typeof BUTTONS;
   /** Its request is running: it shows a spinner, keeps the focus and cannot be pressed. */
   busy?: boolean;
+  /** It cannot be pressed now, but keeps the focus, which `disabled` would lose. */
+  inactive?: boolean;
 };
 
-export function Button({ variant = 'plain', busy = false, type = 'button', className, onClick, children, ...rest }: ButtonProps) {
+export function Button({ variant = 'plain', busy = false, inactive = false, type = 'button', className, onClick, children, ...rest }: ButtonProps) {
   return (
     <button
       {...rest}
       type={type}
-      aria-disabled={busy || undefined}
+      aria-disabled={busy || inactive || undefined}
       // Also stops a submit by Enter, which presses the submit button.
-      onClick={busy ? (e) => e.preventDefault() : onClick}
+      onClick={busy || inactive ? (e) => e.preventDefault() : onClick}
       className={cx(
         'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-4 py-1.5 text-base font-medium',
-        'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-ink-2 aria-disabled:cursor-progress',
-        BUTTONS[variant],
+        'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-ink-2',
+        busy && 'cursor-progress',
+        inactive ? 'cursor-not-allowed border-transparent bg-surface-2 text-ink-2' : BUTTONS[variant],
         className,
       )}
     >

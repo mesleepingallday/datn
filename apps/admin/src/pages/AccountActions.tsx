@@ -1,4 +1,4 @@
-import { formatVnPhone, normalizeVnPhone, type AdminAccountDto } from '@vr/core';
+import { confirmsAccount, formatVnPhone, type AdminAccountDto } from '@vr/core';
 import { Ellipsis, LoaderCircle } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
@@ -43,7 +43,7 @@ export function AccountMenu({ account, busy, disabled, onAction }: MenuProps) {
         ref={button}
         aria-label={`Thao tác với ${nameOf(account)}`}
         aria-busy={busy || undefined}
-        className="inline-flex size-10 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink data-[state=open]:bg-surface-2 data-[state=open]:text-ink"
+        className="inline-flex size-10 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:-outline-offset-2 data-[state=open]:bg-surface-2 data-[state=open]:text-ink"
       >
         {busy ? <LoaderCircle aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : <Ellipsis aria-hidden className="size-5" />}
       </DropdownMenu.Trigger>
@@ -150,12 +150,6 @@ export function BanDialog({ account, onDone, ...dialog }: DialogProps) {
   );
 }
 
-/** The same rule as the server's: the email or, for an account that has none, the phone number. */
-function confirms(typed: string, { email, phone }: AdminAccountDto): boolean {
-  if (email !== null) return typed.toLowerCase() === email.toLowerCase();
-  return phone !== null && normalizeVnPhone(typed) === phone;
-}
-
 export function DeleteDialog({ account, onDone, ...dialog }: DialogProps) {
   const remove = useDelete();
   const [typed, setTyped] = useState('');
@@ -167,7 +161,7 @@ export function DeleteDialog({ account, onDone, ...dialog }: DialogProps) {
       title={`Xóa ${nameOf(account)}?`}
       description="Tài khoản và mọi phiên đăng nhập bị xóa hẳn, không thể hoàn tác."
       confirm="Xóa tài khoản"
-      disabled={!confirms(confirm, account)}
+      disabled={!confirmsAccount(confirm, account)}
       busy={remove.busy}
       error={remove.error}
       onSubmit={() => remove.run({ id: account.id, confirm }, { onSuccess: onDone })}

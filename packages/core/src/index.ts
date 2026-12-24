@@ -28,7 +28,7 @@ export { searchJourneys } from './search';
 export { normalizeTrainCode, normalizeVi } from './text';
 export type { StopChange, TimetableDiff } from './timetable-diff';
 export { diffTimetable, isEmptyDiff, tenthsOfKm } from './timetable-diff';
-export { formatVnPhone, maskEmail, normalizeVnPhone, PHONE_EMAIL_DOMAIN } from './phone';
+export { confirmsAccount, formatVnPhone, maskEmail, normalizeVnPhone, PHONE_EMAIL_DOMAIN } from './phone';
 export type {
   ClockDto,
   HeartbeatDto,

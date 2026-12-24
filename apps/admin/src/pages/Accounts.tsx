@@ -187,25 +187,29 @@ type ResultsProps = {
 
 function Results({ data: { accounts, total, page }, q, pages, loading, onPage, children }: ResultsProps) {
   if (total === 0) {
+    if (loading) return <Loading />;
     return (
       <EmptyState title={q ? `Không có tài khoản nào khớp với “${q}”` : 'Chưa có tài khoản nào'}>
         {q && 'Thử một phần của tên, email hoặc số điện thoại. Gõ không dấu cũng được.'}
       </EmptyState>
     );
   }
+  /** Not while loading: the pages are still those of the search before. */
+  const turn = (by: number) => !loading && onPage(page + by);
   return (
     <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-2">
-        <p className="text-ink-2">{total} tài khoản{q && ` khớp với “${q}”`}</p>
+        <p className="text-ink-2">{loading ? 'Đang tải…' : `${total} tài khoản${q && ` khớp với “${q}”`}`}</p>
         {pages > 1 && (
           <nav aria-label="Phân trang" className="flex items-center gap-2">
-            <Button aria-label="Trang trước" disabled={page <= 1} onClick={() => onPage(page - 1)} className="px-2!"><ChevronLeft aria-hidden className="size-5" /></Button>
+            <Button aria-label="Trang trước" inactive={page <= 1} onClick={() => turn(-1)} className="px-2!"><ChevronLeft aria-hidden className="size-5" /></Button>
             <span>Trang {page}/{pages}</span>
-            <Button aria-label="Trang sau" disabled={page >= pages} onClick={() => onPage(page + 1)} className="px-2!"><ChevronRight aria-hidden className="size-5" /></Button>
+            <Button aria-label="Trang sau" inactive={page >= pages} onClick={() => turn(1)} className="px-2!"><ChevronRight aria-hidden className="size-5" /></Button>
           </nav>
         )}
       </div>
-      <div className="overflow-x-auto">
+      {/* `relative` keeps the hidden heading, which is absolute, inside the box. */}
+      <div className="relative overflow-x-auto">
         <table className="w-full text-left">
           <thead className="text-sm text-ink-2">
             <tr className="border-b border-hairline *:py-2 *:pr-6 *:font-medium *:whitespace-nowrap">

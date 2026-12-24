@@ -78,7 +78,8 @@ export function rejectReason(reason: string | null): string {
   return reason;
 }
 
-const INGEST_STATUS = 'Xem chi tiết: chạy `pnpm ingest status`.';
+const NEEDS_KEY = '(cần OPS_KEY trong apps/api/.env)';
+const INGEST_STATUS = `Xem chi tiết: chạy \`pnpm ingest status\` ${NEEDS_KEY}.`;
 
 export function attentionNotice(item: AttentionDto): Notice {
   switch (item.kind) {
@@ -92,7 +93,7 @@ export function attentionNotice(item: AttentionDto): Notice {
       return {
         title: 'Đồng hồ demo đang bật, hành khách đang thấy giờ demo.',
         detail: [`Giờ demo là ${dateTime(item.demoNow)}, đặt từ ${dateTime(item.since)} theo giờ thật.`],
-        todo: 'Để xóa kịch bản và về giờ thật, chạy `pnpm demo reset`.',
+        todo: `Để xóa kịch bản và về giờ thật, chạy \`pnpm demo reset\` ${NEEDS_KEY}.`,
       };
     case 'source_failing':
       return {

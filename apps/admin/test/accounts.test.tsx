@@ -93,13 +93,21 @@ describe('search and pages', () => {
   it('goes through the pages', async () => {
     const { user } = show(MANY, '/accounts?q=Lan');
     await row('Lan 1');
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Trang trước' }).disabled).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Trang sau' }));
+    const [previous, next] = [screen.getByRole('button', { name: 'Trang trước' }), screen.getByRole('button', { name: 'Trang sau' })];
+    expect(previous.getAttribute('aria-disabled')).toBe('true');
+    await user.click(previous);
+    expect(params()).toEqual({ q: 'Lan' });
+    await user.click(next);
     await row('Lan 3');
     expect(params()).toEqual({ q: 'Lan', page: '2' });
     expect(screen.getByText('Trang 2/2')).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Trang sau' }).disabled).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Trang trước' }));
+    // At the end the button keeps the focus, and does nothing.
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    expect(next).toHaveProperty('disabled', false);
+    expect(document.activeElement).toBe(next);
+    await user.keyboard('{Enter}');
+    expect(params()).toEqual({ q: 'Lan', page: '2' });
+    await user.click(previous);
     await row('Lan 1');
     expect(params()).toEqual({ q: 'Lan' });
   });
@@ -114,6 +122,20 @@ describe('search and pages', () => {
     const { requests } = show(MANY, `/accounts?page=${page}`);
     await row('Anh');
     expect(requests.find((r) => r.route === 'GET /accounts')!.query.get('page')).toBe('1');
+  });
+
+  it.each(['Lan', 'Zoe'])('claims no count for a new search before its answer is there (after %s)', async (before) => {
+    const { user, routes } = show(MANY, `/accounts?q=${before}`);
+    await screen.findByText(new RegExp(`khớp với “${before}”`));
+    const { reply, send } = held();
+    routes['GET /accounts'] = () => reply;
+    await user.clear(searchBox());
+    await user.type(searchBox(), 'Anh');
+    await waitFor(() => expect(params()).toEqual({ q: 'Anh' }));
+    expect(screen.queryByText(/khớp với/)).toBeNull();
+    expect(screen.getByText('Đang tải…')).toBeTruthy();
+    await act(async () => send({ body: { accounts: [MANY[0]], total: 1, page: 1, pageSize: 2 } }));
+    await screen.findByText('1 tài khoản khớp với “Anh”');
   });
 
   it('says that nothing matches', async () => {
@@ -144,6 +166,28 @@ describe('signing out everywhere', () => {
     await choose(user, LAN.name, 'Đăng xuất khỏi mọi thiết bị');
     await screen.findByText(/Đây là tài khoản quản trị/);
   });
+});
+
+it.each([
+  ['Đăng xuất khỏi mọi thiết bị', 'revoke-sessions', LAN, { sessions: 2 }],
+  ['Mở khóa', 'unban', account({ ban: { reason: 'Spam' } }), LAN],
+])('while “%s” runs, no menu starts anything', async (item, action, target, answer) => {
+  const { reply, send } = held();
+  const { user, requests } = show([target, PHONE], '/accounts', { [`POST /accounts/a1/${action}`]: () => reply });
+  await choose(user, target.name, item);
+  await waitFor(async () => expect((await menuButton(target.name)).getAttribute('aria-busy')).toBe('true'));
+  for (const name of [target.name, PHONE.name]) {
+    await user.click(await menuButton(name));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((i) => i.getAttribute('aria-disabled'))).toEqual(['true', 'true', 'true']);
+    for (const i of items) await user.click(i);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.keyboard('{Escape}');
+  }
+  expect(requests.filter((r) => r.route.startsWith('POST')).map((r) => r.route)).toEqual([`POST /accounts/a1/${action}`]);
+  await act(async () => send({ body: answer }));
+  await user.click(await menuButton(target.name));
+  expect((await screen.findAllByRole('menuitem')).map((i) => i.getAttribute('aria-disabled'))).toEqual([null, null, null]);
 });
 
 describe('banning', () => {

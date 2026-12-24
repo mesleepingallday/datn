@@ -123,7 +123,7 @@ function Recent({ recent, unread }: Pick<AdminOverviewDto, 'recent'> & { unread:
       ) : (
         <ul className="flex flex-col gap-1">
           {recent.map(({ id, at, action, target }) => (
-            <li key={id} className="grid gap-x-4 sm:grid-cols-[8rem_14rem_1fr]">
+            <li key={id} className="grid gap-x-4 sm:grid-cols-[8rem_minmax(0,14rem)_minmax(0,1fr)]">
               <span className="text-ink-2"><Ago at={at} /></span>
               <span>{auditAction(action)}</span>
               <span className="wrap-anywhere">{target?.label}</span>

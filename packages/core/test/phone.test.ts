@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatVnPhone, maskEmail, normalizeVnPhone } from '../src/index';
+import { confirmsAccount, formatVnPhone, maskEmail, normalizeVnPhone } from '../src/index';
 
 describe('normalizeVnPhone', () => {
   it.each(['0912345678', '84912345678', '+84912345678', '+84 912 345 678', '0912.345.678', '091-234-5678', ' 0912 345 678 '])(
@@ -18,6 +18,27 @@ describe('normalizeVnPhone', () => {
 describe('formatVnPhone', () => {
   it('formats E.164 as national', () => expect(formatVnPhone('+84912345678')).toBe('0912 345 678'));
   it('returns the input unchanged when it is not a +84 mobile number', () => expect(formatVnPhone('+14155552671')).toBe('+14155552671'));
+});
+
+describe('confirmsAccount', () => {
+  const both = { email: 'Lan@example.com', phone: '+84912345678' };
+  const phoneOnly = { email: null, phone: '+84912345678' };
+
+  it.each(['Lan@example.com', 'lan@EXAMPLE.com', ' lan@example.com '])('takes the email as %j', (typed) => {
+    expect(confirmsAccount(typed, both)).toBe(true);
+  });
+  it.each(['', 'lan', 'lan@example.co', 'lan@example.comm', '0912345678', '+84912345678'])('refuses %j for an account with an email', (typed) => {
+    expect(confirmsAccount(typed, both)).toBe(false);
+  });
+  it.each(['0912345678', ' 0912 345 678 ', '+84 912.345.678'])('takes the phone number as %j when there is no email', (typed) => {
+    expect(confirmsAccount(typed, phoneOnly)).toBe(true);
+  });
+  it.each(['', '0912345679', '091234567', 'null'])('refuses %j for a phone-only account', (typed) => {
+    expect(confirmsAccount(typed, phoneOnly)).toBe(false);
+  });
+  it.each(['', 'null'])('refuses %j for an account with neither', (typed) => {
+    expect(confirmsAccount(typed, { email: null, phone: null })).toBe(false);
+  });
 });
 
 describe('maskEmail', () => {

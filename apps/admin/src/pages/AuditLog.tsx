@@ -63,7 +63,7 @@ export function AuditLog() {
 
 function EntryRow({ entry: { at, actorEmail, action, target, detail } }: { entry: AuditEntryDto }) {
   return (
-    <tr tabIndex={-1} className="border-b border-hairline *:py-3 *:pr-6 *:align-top">
+    <tr tabIndex={-1} className="border-b -outline-offset-2 border-hairline *:py-3 *:pr-6 *:align-top">
       <td className="whitespace-nowrap"><time dateTime={at}>{dateTime(at)}</time></td>
       <td className="min-w-52 wrap-anywhere">{actorEmail}</td>
       <td className="min-w-40">{auditAction(action)}</td>

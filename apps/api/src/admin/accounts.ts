@@ -1,6 +1,6 @@
 /** `/admin/api/accounts` and `/admin/api/audit` (admin spec, sections 5 and 6). */
 import {
-  normalizeVnPhone,
+  confirmsAccount,
   PHONE_EMAIL_DOMAIN,
   type AdminAccountDto,
   type AdminAccountPageDto,
@@ -85,12 +85,6 @@ export function auditDto(row: AuditRow): AuditEntryDto {
   };
 }
 
-/** Whether the operator typed the account's email or, if it has none, its phone number. */
-function confirms(typed: string, { email, phone }: AdminAccountDto): boolean {
-  if (email !== null) return typed.toLowerCase() === email.toLowerCase();
-  return phone !== null && normalizeVnPhone(typed) === phone;
-}
-
 export function registerAccountRoutes(app: Hono, deps: Pick<AdminDeps, 'db' | 'emails' | 'realNow'>): void {
   const { db, realNow } = deps;
   const admins = new Set(deps.emails.map((email) => email.toLowerCase()));
@@ -153,7 +147,7 @@ export function registerAccountRoutes(app: Hono, deps: Pick<AdminDeps, 'db' | 'e
   app.post('/admin/api/accounts/:id/delete', async (c) => {
     const target = await targetOf(c.req.param('id'));
     const { confirm } = await readBody(c, deleteBody, '{ confirm }');
-    if (!confirms(confirm, target)) {
+    if (!confirmsAccount(confirm, target)) {
       throw new ApiError(400, 'CONFIRM_MISMATCH', "confirm must be the account's email, or its phone number if it has no email");
     }
     if (!(await deleteAccount(db, target.id, by(c)))) throw notFound();
