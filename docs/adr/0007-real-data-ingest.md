@@ -4,7 +4,7 @@ Date: 2026-12-22
 
 ## Status
 
-Accepted. Built in two steps: the timetable (point 4) first; the news parts come in a second PR and are not built yet. With them, this amends ADR-0003 point 3: the operations feed will no longer be only simulated.
+Accepted. Built in two steps: the timetable (point 4) first, then the news. The news is off by default until it has met the goal under Accuracy and has run 48 hours in shadow. It amends ADR-0003 point 3: the operations feed is no longer only simulated.
 
 ## Context
 
@@ -18,6 +18,7 @@ ADR-0003 computes live status from the timetable and an operations feed, and lef
    - A keyword filter picks candidate articles; an LLM extracts fields from each.
    - The LLM never writes passenger text. Titles and update messages come from fixed templates, the source name and the article title.
    - Km markers and delay minutes are read by code from the quoted sentence, not taken from the LLM's numbers.
+   - A second, independent reading tries to refute what is about to be published; it does not see the first one's answers. Anything it does not confirm is not published, and a delay it does not confirm is dropped.
    - Only a current incident that disrupts trains on the North–South line is published.
    - The article is at most 12 hours old (10 minutes of tolerance for a future time), and the date the incident occurred is within 2 days, so retrospectives and mentions of old incidents are not published.
    - The quotes for the location and the stage appear verbatim in the article.
@@ -43,7 +44,11 @@ To be filled in after the trial: news items found, published and rejected, wrong
 ## Consequences
 
 - With no reviewer, a wrong extraction can reach passengers. `pnpm ingest retract` withdraws it.
-- Coverage depends on what newspapers report, and on their pages and feeds keeping their shape.
+- Coverage depends on what newspapers report, and on their pages and feeds keeping their shape. Article text is read only from the known layout of each outlet: a redesign stops that outlet until the code follows.
+- An article that names only a small station missing from our station list, and no km, is not published.
+- News marks the trains that had the place ahead of them when it came out. The newspaper rarely says which trains are held up, so the app says "may be affected".
+- An update that keeps the stage sends no notice. If a blockage lasts longer than a day, followers of trains that leave more than 24 hours after the first notice see it on the train's page only.
+- After a line has reopened, a second incident at the same place within 6 hours is taken for an old report and missed.
 - News from `vr.com.vn` carries a date but no time of day.
 - A train added to the official timetable is assumed to run every day, because the source gives no operating days.
 - Ingestion compares times with the real clock, never the demo clock.
