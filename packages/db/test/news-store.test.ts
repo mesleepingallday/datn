@@ -337,6 +337,24 @@ describe('publishNews, which incident a reopening opens', () => {
     expect(await publish('c', 20, { km: 700, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: north.incidentId });
   });
 
+  it('takes a late report of a reopening for that one, not for the closed line near it, for 6 hours', async () => {
+    const north = await publish('a', 0, { km: 700 });
+    const south = await publish('b', 10, { km: 706 });
+    await publish('c', 60, { km: 700, stage: 'reopened' });
+    expect(await publish('d', 60 + 360, { km: 703, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: north.incidentId });
+    expect(await stages()).toEqual({ [north.incidentId!]: 'reopened', [south.incidentId!]: 'handling' });
+    await item('e');
+    expect(await publish('e', 60 + 361, { km: 703, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: south.incidentId });
+  });
+
+  it('opens a flooded section after a landslide inside it', async () => {
+    const section = await publish('a', 0, flood);
+    const slide = await publish('b', 10, { km: 700 });
+    await db.update(incidents).set({ kmM: 650_000 }).where(eq(incidents.id, slide.incidentId!));
+    await publish('c', 60, { km: 650, stage: 'reopened' });
+    expect(await publish('d', 90, { ...flood, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: section.incidentId });
+  });
+
   it('opens a landslide inside a flooded section alone', async () => {
     const section = await publish('a', 0, flood);
     // Too far from the section to be merged into it, and later inside it.

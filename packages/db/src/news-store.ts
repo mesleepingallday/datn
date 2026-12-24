@@ -262,7 +262,9 @@ export async function publishNews(
     if (isOpen(draft.stage)) {
       // A wrong "open again" does the most harm: only one line may be meant, else none is opened.
       const closed = matches.filter((m) => !isOpen(m.stage));
-      const meant = closed.filter(mayOpen);
+      // A late report of a line opened in the last hours fits a closed one beside it too. A long section is told apart by its length.
+      const isJustOpened = (m: Match) => isOpen(m.stage) && now.getTime() - m.stageAt.getTime() <= OVER_MS && mayOpen(m);
+      const meant = closed.filter((m) => mayOpen(m) && (m.isLong || !matches.some(isJustOpened)));
       matches = meant.length === 1 ? meant : matches.filter((m) => isOpen(m.stage));
       if (closed.length > 0 && matches.length === 0) return ignored('other_event', closed[0]!.id);
     }
