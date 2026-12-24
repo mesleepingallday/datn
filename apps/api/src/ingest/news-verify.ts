@@ -67,11 +67,17 @@ const STILL_CLOSED = answer(
   'Going by the latest news in the article, is the line still blocked, or are trains still stopped, held back or delayed by this event? ' +
     'yes also when the article reports the event and says nothing of trains passing again. no if it says that trains already pass again or run normally.',
 );
-/** For a claim that it is open. */
-const REALLY_OPEN = answer(
-  'Is what the claim says of the state of the line true now, for the whole line at that place? If it says that trains can pass again or that regular running is restored, ' +
-    'the article must say that this has already happened, and fully: no if it is planned, expected, partial, on one track only, or undone since.',
-);
+/** For a claim that it is open: one thing to judge in each, as a wrong "open" does the most harm. */
+const OPEN_QUESTIONS = {
+  already_open: answer(
+    'Does the article say that trains could already pass again when the article was published? no if it is planned, expected, being worked on, or set for a time later than the publish time.',
+  ),
+  fully_open: answer('Is the line open again for all trains at that place? no if it is open only in part, on one track only, for a while, or for only some trains, such as freight or rescue trains.'),
+  still_open: answer('Is it still open by the latest news in the article? yes if the article tells of nothing after the reopening. no if the line was closed again or trains were stopped again since.'),
+  same_place: answer(
+    'Is the place that the article says is open again the place of the event in the claim, and is it the end of that same event? no if the article tells of the reopening of another place, another line or a road, or after an earlier event.',
+  ),
+};
 const MAIN_LINE_STRICT = answer(
   'Is it on the Hà Nội–Sài Gòn (North–South) railway at the place in the claim? no for a road, a street, a metro, a branch or other railway line, another place, or another country.',
 );
@@ -105,11 +111,13 @@ export async function verifyDraft(
   { title, text, publishedAt, now, draft, trainCodes }: Article & { now: Date; draft: IncidentDraft; trainCodes: ReadonlySet<string> },
 ): Promise<{ confirmed: boolean; failed: string[]; delaysConfirmed: boolean }> {
   const trains = mainLineTrains(`${title}\n${text}`, trainCodes);
-  const known = [isOnlyKm(draft) ? '' : 'the stations named in the claim', trains.length > 0 ? `the trains ${trains.join(', ')}` : ''].filter(Boolean);
+  const isOpen = draft.stage === 'reopened' || draft.stage === 'normal';
+  // The name of a small station alone may be that of another place.
+  const known = [isOnlyKm(draft) || draft.smallStations ? '' : 'the stations named in the claim', trains.length > 0 ? `the trains ${trains.join(', ')}` : ''].filter(Boolean);
   const incident = z.object({
     ...QUESTIONS,
     main_line: known.length > 0 ? mainLineKnown(known.join(' and ')) : MAIN_LINE_STRICT,
-    stage_correct: draft.stage === 'reopened' || draft.stage === 'normal' ? REALLY_OPEN : STILL_CLOSED,
+    ...(isOpen ? OPEN_QUESTIONS : { stage_correct: STILL_CLOSED }),
   });
   const input = draft.delays.length > 0 ? incident.extend({ delays_correct: DELAYS }) : incident;
   const answers = await callTool(llm, {

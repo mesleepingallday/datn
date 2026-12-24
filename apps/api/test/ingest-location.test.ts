@@ -42,15 +42,19 @@ describe('parseKm', () => {
 describe('parseKm, a marker written without "km"', () => {
   it.each([
     ['tại đoạn đường sắt 751+620 thuộc khu gian Lăng Cô - Thừa Lưu', 751.62],
-    ['Tàu trật bánh tại 751+620, khu gian Lăng Cô - Thừa Lưu', 751.62],
+    ['Tàu trật bánh trên đường sắt tại 751+620, xã Lộc Thủy', 751.62],
     ['Đường sắt sạt lở ở vị trí 1231+100', 1231.1],
-    ['lý trình 1.231+100 đường sắt Bắc Nam', 1231.1],
+    ['đường sắt Bắc Nam, đoạn đường sắt lý trình 1.231+100', 1231.1],
   ])('reads "%s"', (quote, km) => {
     expect(parseKm(quote)).toEqual({ km, kmEnd: null });
   });
 
   it.each([
     'tại vị trí 751+620',
+    // The railway words have to stand before it, in its clause.
+    'Đê sông Hồng sạt lở tại 101+500, gần đường sắt.',
+    'Gần đường sắt, đê sông Hồng sạt lở tại 101+500',
+    'Đê sông Hồng sạt lở tại 101+500 gần đường sắt',
     'tại 751+620 quốc lộ 1, gần đường sắt',
     'đường tỉnh 751+620 giao đường sắt',
     'tại đoạn đường sắt 751+62',
@@ -74,7 +78,7 @@ describe('parseKm, a marker written without "km"', () => {
   });
 
   it('reads the sentence around the quote', () => {
-    expect(parseKm('tại 751+620', ['Tàu trật bánh tại 751+620 đường sắt Bắc Nam'])).toEqual({ km: 751.62, kmEnd: null });
+    expect(parseKm('tại 751+620', ['Tàu trật bánh trên đường sắt tại 751+620'])).toEqual({ km: 751.62, kmEnd: null });
     expect(parseKm('tại đoạn đường sắt 751+620', ['Trên quốc lộ 1, tại đoạn đường sắt 751+620'])).toBeNull();
   });
 });
@@ -154,6 +158,13 @@ describe('resolveLocation', () => {
 });
 
 describe('hasLocationConflict', () => {
+  it('compares the km with the stations of the sentence also when the model named none', () => {
+    const none = (quote: string) => ({ ...at(quote, ''), stationFrom: null, stationTo: null });
+    expect(hasLocationConflict(none('Tàu trật bánh tại Km 5+200, ga Vinh'), line)).toBe(true);
+    expect(hasLocationConflict(none('Tàu trật bánh tại Km 320+500, ga Vinh'), line)).toBe(false);
+    expect(hasLocationConflict(none('Tàu từ ga Vinh trật bánh tại Km 5+200'), line)).toBe(false);
+  });
+
   it('allows up to 60 km from a station or a section', () => {
     expect(hasLocationConflict(at('Km 379+000, ga Vinh', 'Vinh'), line)).toBe(false);
     expect(hasLocationConflict(at('Km 379+001, ga Vinh', 'Vinh'), line)).toBe(true);

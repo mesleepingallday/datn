@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveLocation } from '../src/ingest/location';
+import { hasLocationConflict, resolveLocation } from '../src/ingest/location';
 import { withSmallStations } from '../src/ingest/places';
 import { extraction } from './news-fixtures';
 import { northSouth } from './news-eval';
@@ -36,5 +36,44 @@ describe('an article that names small stations only', () => {
 
   it('is placed around the station, up to the next one each way', () => {
     expect(at('Tàu hàng trật bánh gần ga Hoà Duyệt', 'Hoà Duyệt')).toMatchObject({ km: 351.6, kmEnd: 369.6, placeVi: 'khu vực ga Hòa Duyệt' });
+  });
+});
+
+describe('a name that is on the list twice', () => {
+  it('is the one nearest to the other station', () => {
+    expect(at('Sạt lở tại khu gian Kà Rôm - Phước Nhơn', 'Kà Rôm', 'Phước Nhơn')).toMatchObject({ km: 1389.7, kmEnd: 1398.4, placeVi: 'đoạn ga Kà Rôm – ga Phước Nhơn' });
+    expect(at('Sạt lở tại khu gian Cam Thịnh Đông - Kà Rôm', 'Cam Thịnh Đông', 'Kà Rôm')).toMatchObject({ km: 1372.1, kmEnd: 1382.1 });
+  });
+
+  it('is both when it stands alone', () => {
+    expect(at('Tàu trật bánh gần ga Kà Rôm', 'Kà Rôm')).toEqual({ km: 1372.1, kmEnd: 1398.4, placeVi: 'khu vực ga Kà Rôm', placeEn: 'near Ka Rom station' });
+    expect(at('Tàu trật bánh tại Km 1384+500, ga Kà Rôm', 'Kà Rôm')).toMatchObject({ km: 1384.5, placeVi: 'khu vực ga Kà Rôm' });
+  });
+});
+
+describe('a km beside small stations', () => {
+  const conflicts = (locationQuote: string, stationFrom: string, stationTo: string | null = null) =>
+    hasLocationConflict({ ...extraction, locationQuote, stationFrom, stationTo }, line);
+
+  it('contradicts them when it is more than 20 km away', () => {
+    expect(conflicts('Sạt lở tại Km 1060+400, khu gian Tân Vinh - Vân Canh.', 'Tân Vinh', 'Vân Canh')).toBe(true);
+    expect(conflicts('Sạt lở tại Km 1112+240, khu gian Tân Vinh - Vân Canh.', 'Tân Vinh', 'Vân Canh')).toBe(false);
+    expect(conflicts('Km 1143+400, ga Vân Canh', 'Vân Canh')).toBe(false);
+    expect(conflicts('Km 1143+401, ga Vân Canh', 'Vân Canh')).toBe(true);
+  });
+});
+
+describe('"đoạn A - B"', () => {
+  it('is a section between two near stations of the line', () => {
+    const quote = 'Tàu hàng HH62 khi đến đoạn Hòa Duyệt - Thanh Luyện, xã Đức Liên thì đâm vào xe tải đỗ dọc theo đường sắt.';
+    expect(at(quote, 'Hòa Duyệt', 'Thanh Luyện')).toMatchObject({ km: 357.9, kmEnd: 369.6, placeVi: 'đoạn ga Hòa Duyệt – ga Thanh Luyện' });
+  });
+
+  it.each([
+    ['Đường sắt sạt lở đoạn Huế - Đà Nẵng', 'Huế', 'Đà Nẵng'],
+    ['Xe tải lật ở đoạn Hòa Duyệt - Thanh Luyện', 'Hòa Duyệt', 'Thanh Luyện'],
+    ['Xe tải lật trên quốc lộ 15 đoạn Hòa Duyệt - Thanh Luyện, gần đường sắt', 'Hòa Duyệt', 'Thanh Luyện'],
+  ])('is none in "%s"', (quote, from, to) => {
+    expect(at(quote, from, to)).toBeNull();
   });
 });

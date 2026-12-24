@@ -1,8 +1,8 @@
-import { normalizeTrainCode, vnToday, type IncidentKind, type IncidentStage, type LocalDate } from '@vr/core';
-import { hasLocationConflict, isAtOtherStation, parseKm, resolveLocation } from './location';
+import { normalizeTrainCode, toInstant, vnToday, type IncidentKind, type IncidentStage, type LocalDate } from '@vr/core';
+import { hasLocationConflict, isAtOtherStation, isAtSmallStations, isElsewhere, parseKm, resolveLocation, sharesPlace } from './location';
 import {
-  isDoubtfulDelay, isForecast, isForTomorrow, isNotLive, isOtherDay, isWarning, MAX_DAYS_SINCE, namesDisruption, namesOtherDay, namesOtherLine,
-  namesReopeningDay, plansDisruption, saysReopened, saysUnaffected, statesDisruption,
+  isDoubtfulDelay, isForecast, isForTomorrow, isNoEvent, isNotLive, isOtherDay, isWarning, MAX_DAYS_SINCE, namesDisruption, namesEvent, namesOtherDay,
+  namesOtherLine, namesReopeningDay, plansDisruption, saysReopened, saysUnaffected, statesDisruption, withoutSpeaker,
 } from './news-claims';
 import { MAX_QUOTE_LENGTH, MAX_TRAINS, type Extraction } from './news-extract';
 import { cleanText, passagesOf, type Passage } from './news-text';
@@ -22,6 +22,8 @@ export type IncidentDraft = {
   kmReported: boolean;
   placeVi: string;
   placeEn: string;
+  /** The place is known from stations alone where no passenger train stops. */
+  smallStations?: true;
   delays: { trainCode: string; delayMin: number }[];
 };
 
@@ -146,7 +148,7 @@ function isOldArticle(publishedAt: Date, now: Date): boolean {
  * title and of every sentence that holds a quote, wherever the quote occurs.
  */
 export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { ok: false; reason: RejectReason } {
-  const { extraction: e, articleText, line, otherStations, publishedAt, now } = input;
+  const { extraction: e, articleText, line, otherStations, publishedAt, dateOnly, now } = input;
   const reject = (reason: RejectReason) => ({ ok: false as const, reason });
 
   if (!e.isCurrentIncident) return reject('not_incident');
@@ -157,7 +159,7 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   const places = find(e.locationQuote, articleText);
   const stages = find(e.stageQuote, articleText);
   const texts = [title, ...places.map((p) => p.text), ...stages.map((p) => p.text)];
-  if (texts.some(isNotLive) || isWarning(title) || places.some(isForecast)) return reject('not_incident');
+  if (texts.some(isNotLive) || isWarning(title) || places.some((p) => isForecast(p) || isNoEvent(p.text))) return reject('not_incident');
   if ([title, ...places.map((p) => p.text)].some(isForTomorrow)) return reject('not_incident');
   // A plan for the repair is no doubt about an event that the location sentence states as a fact.
   const isFact = places.length > 0 && places.every((p) => statesDisruption(p.text));
@@ -167,13 +169,18 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   if (texts.some(saysUnaffected)) return reject('no_disruption');
   if (namesOtherLine(title) || places.some((p) => namesOtherLine(p.text))) return reject('other_line');
   if (isAtOtherStation(title, places, line, otherStations)) return reject('other_line');
+  const open = e.stage === 'reopened' || e.stage === 'normal';
+  // Another line may be open again, and this one still closed.
+  if (open && (stages.some((p) => namesOtherLine(p.text)) || isAtOtherStation('', stages, line, otherStations))) return reject('other_line');
 
   if (isOldArticle(publishedAt, now)) return reject('stale');
   const today = vnToday(now);
-  const open = e.stage === 'reopened' || e.stage === 'normal';
-  const isReopened = stages.length > 0 && stages.every((p) => saysReopened(p.text, title, e.stage === 'normal', now));
-  // The news is then the reopening, not the event.
-  const maxDays = open && isReopened && stages.every((p) => namesReopeningDay(p.text, today)) ? MAX_CLOSURE_DAYS : MAX_DAYS_SINCE;
+  // Without a time of day the article may be from the morning, so no time today is surely past.
+  const asOf = dateOnly ? toInstant(vnToday(publishedAt), 0, 0) : new Date(Math.min(publishedAt.getTime(), now.getTime()));
+  const isReopened = stages.length > 0 && stages.every((p) => saysReopened(p.text, title, e.stage === 'normal', asOf));
+  // The news is then the reopening, not the event. It has to be that of this event.
+  const isEndOf = (p: Passage) => namesReopeningDay(p.text, vnToday(asOf)) && (namesEvent(p.text) || sharesPlace(withoutSpeaker(p.text), places));
+  const maxDays = open && isReopened && stages.every(isEndOf) ? MAX_CLOSURE_DAYS : MAX_DAYS_SINCE;
   if (e.occurredOn !== null && isOtherDay(e.occurredOn, today, maxDays)) return reject('stale');
   if (namesOtherDay(title, today) || places.some((p) => namesOtherDay(p.text, today, { maxDays }))) return reject('stale');
   if (stages.some((p) => namesOtherDay(p.text, today, { withPlans: !open && isRepairPlan(p.text) }))) return reject('stale');
@@ -185,6 +192,8 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   const location = resolveLocation(e, line, places);
   if (!location) return reject('no_location');
   if (hasLocationConflict(e, line, places)) return reject('location_conflict');
+  if (open && stages.some((p) => isElsewhere(withoutSpeaker(p.text), location, line, places))) return reject('location_conflict');
+  const smallStations = isAtSmallStations(e, line, places) && { smallStations: true as const };
   const kmReported = parseKm(e.locationQuote, places.map((p) => p.text)) !== null;
-  return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported, delays: acceptedDelays(input) } };
+  return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported, ...smallStations, delays: acceptedDelays(input) } };
 }

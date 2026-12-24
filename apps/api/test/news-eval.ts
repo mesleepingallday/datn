@@ -154,6 +154,12 @@ export type Row = { key: string; id: string; from: From; calls: number; outcome:
 const READ_AFTER_MS = 10 * 60_000;
 
 /** The three steps, as `syncNews` (src/ingest/news.ts) runs them on one article. */
+/** The fields of an answer that were not valid, as `callTool` names them. */
+const badFields = (err: LlmError): string => {
+  const fields = /^Invalid \w+ arguments: (.+)$/.exec(err.message)?.[1];
+  return fields ? `:${fields.replaceAll(', ', ',')}` : '';
+};
+
 async function judge(llm: LlmClient, article: Article, { line, trainCodes, otherStations }: Network): Promise<Pick<Row, 'outcome' | 'extraction'>> {
   const { title, text, publishedAt } = article;
   const now = new Date(publishedAt.getTime() + READ_AFTER_MS);
@@ -231,7 +237,7 @@ export async function runEval(deps: { llm: LlmClient; inputs: EvalInput[]; netwo
       } catch (err) {
         if (!(err instanceof LlmError)) throw err;
         if (err.code !== 'BAD_RESPONSE') return { rows, stopped: err.code, left: waiting.length - i };
-        if (attempt === MAX_ATTEMPTS) result = { outcome: { published: false, reason: `llm:${err.code}` } };
+        if (attempt === MAX_ATTEMPTS) result = { outcome: { published: false, reason: `llm:${err.code}${badFields(err)}` } };
       }
     }
     const row: Row = { key, id: caseId, from, calls: counted.calls - before, ...result };

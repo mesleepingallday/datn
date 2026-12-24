@@ -27,6 +27,20 @@ const KINDS = ['heavy_rain', 'flooding', 'fallen_tree', 'landslide', 'technical'
 const quote = () => z.string().max(MAX_QUOTE_LENGTH);
 const orNull = (s: string) => s.trim() || null;
 
+const validTrain = z.object({
+  code: z.string().describe('Train code, such as SE1.'),
+  delayQuote: quote().describe('The passage that gives this train and how long it is delayed, with the full duration.'),
+});
+/**
+ * A train that is not valid does not cost the incident. It keeps its code with
+ * an empty quote, which no article holds: the gate then drops all reports of that train.
+ */
+const train = z.preprocess((value) => {
+  if (validTrain.safeParse(value).success) return value;
+  const code = (value as { code?: unknown } | null | undefined)?.code;
+  return { code: typeof code === 'string' ? code : '', delayQuote: '' };
+}, validTrain);
+
 const input = z.object({
   isCurrentIncident: z
     .boolean()
@@ -69,12 +83,7 @@ const input = z.object({
   locationQuote: quote().describe('The whole sentence that says where on the railway the incident is, with its km marker and station names. When several sentences give the place, prefer the one with a km marker, then the one with "khu gian" or a station. Empty if there is none.'),
   stageQuote: quote().describe('The whole sentence that shows the stage. Empty if there is none.'),
   trains: z
-    .array(
-      z.object({
-        code: z.string().describe('Train code, such as SE1.'),
-        delayQuote: quote().describe('The passage that gives this train and how long it is delayed, with the full duration.'),
-      }),
-    )
+    .array(train)
     .max(MAX_TRAINS)
     .describe('Trains for which the article gives a delay of their own. Empty array if none.'),
 });

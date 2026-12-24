@@ -197,6 +197,12 @@ describe('runEval', () => {
     expect(rows.good!.outcome).toEqual({ published: false, reason: 'other_line' });
     expect(rows.gate!.outcome).toEqual({ published: false, reason: 'llm:BAD_RESPONSE' });
   });
+
+  it('names the fields that were not valid', async () => {
+    const bad = call('report_incident', { ...seen, line: 'north', stageQuote: 'a'.repeat(301) });
+    const { rows } = await runEval({ llm: new ScriptedLlm([bad, bad]), inputs: inputs.slice(0, 1), network, store: resultStore(join(dir, 'r.jsonl')), version: 'v1' });
+    expect(rows.good!.outcome).toEqual({ published: false, reason: 'llm:BAD_RESPONSE:line,stageQuote' });
+  });
 });
 
 describe('paced', () => {

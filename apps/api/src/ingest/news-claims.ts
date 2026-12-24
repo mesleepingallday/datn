@@ -9,69 +9,26 @@ const lower = (s: string): string => lowerVi(cleanText(s));
 
 const REOPENED =
   'thông (?:tuyến|đường|tàu|suốt|trở lại)|chạy (?:trở )?lại(?! ga)|(?:hoạt động|lưu thông|khai thác) trở lại|hoạt động bình thường|chạy bình thường|khôi phục';
-/** Only a completed form: "đã thông tuyến", not "tối nay thông tuyến" or "chi 5 tỷ khôi phục". */
-const HAS_REOPENED = phrase(`(?:đã|vừa)(?: được| chính thức| cơ bản| hoàn toàn)* (?:${REOPENED})`);
-/** "Hầm đường sắt đã thông trong chiều 21/4", "đã thông lúc 9h": the clause has to name the railway. */
-const HAS_OPENED_AT = phrase('đã thông(?= (?:(?:trong|vào|lúc|hồi|từ) )?(?:khoảng )?(?:\\d|ngày|sáng|trưa|chiều|tối|đêm))');
 const REGULAR = phrase('(?:chạy|tàu|hoạt động|khai thác|lưu thông|lại) bình thường');
-const RAILWAY = phrase('đường sắt', 'tàu', 'tuyến', 'đường ray');
 const CLOSED_AGAIN = 'lại (?:bị )?(?:sạt|tê liệt|tắc|ách tắc|ngập|sập|hỏng|gián đoạn)';
 const NOT_OPEN = phrase(
   'chưa', 'không thể', 'nhưng', 'quốc lộ', 'ql ?\\d+\\p{L}?', 'tỉnh lộ', 'cao tốc', 'đường bộ', 'điện lưới', CLOSED_AGAIN,
   'vẫn', 'còn', 'dự kiến', 'sẽ', 'nếu', 'một phần', '(?:1|một) trong',
   'một chiều', 'mục tiêu', 'hiện trường', 'tiếp tục bị', 'đang được', 'chờ',
 );
-/** The railway itself; "tàu" may be one train and "tuyến" a road. */
-const TRACK = phrase('đường sắt', 'đường ray', 'khu gian');
 const TITLE_NOT_OPEN = phrase('chưa', 'không thể', CLOSED_AGAIN, 'dự kiến', 'sẽ', 'nếu');
-
-/**
- * Whether `sentence` says that trains pass again, with nothing in it or in the
- * title that denies, postpones or limits this. A wrong "open" does the most
- * harm, so an unclear sentence does not count.
- */
-export function saysReopened(sentence: string, title: string, regular: boolean, now: Date): boolean {
-  const s = lower(sentence);
-  const isDone = HAS_REOPENED.test(s) || clausesOf(s).some(opensAt) || isReopenedByTime(sentence, now);
-  return (
-    isDone && RAILWAY.test(s) && (!regular || REGULAR.test(s)) && !/[?%]/.test(s) && !NOT_OPEN.test(s) && !TITLE_NOT_OPEN.test(lower(title))
-  );
-}
-
-// ---- the line is open again, told without "đã" ----
-
-const SOME = '(?:\\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|vài|mấy|nhiều)';
-const OPENS = phrase('thông (?:tuyến|suốt|trở lại)|(?:hoạt động|lưu thông|khai thác) trở lại');
-/** The sentence wishes, orders or expects it, or tells what came next. */
-const NOT_DONE = phrase(
-  'mục tiêu', 'kế hoạch', 'phương án', 'yêu cầu', 'đề nghị', 'chỉ đạo', 'lệnh', 'giao(?! thông)', 'nhiệm vụ', 'hứa', 'cam kết', '(?:hy|hi|kỳ|kì) vọng',
-  'mong', 'muốn', 'quyết tâm', 'phấn đấu', 'cố gắng', 'ước', 'ước tính', 'dự tính', 'có thể', 'đang', 'mới', 'thì', 'nữa', '(?:giờ|tiếng|phút|ngày|đêm|tuần) tới',
-  '(?:chậm|sớm|muộn) nhất', 'tối đa', 'trước (?:khoảng )?\\d+', 'trong (?:hôm nay|ngày|sáng|trưa|chiều|tối|đêm|tuần|tháng)', '(?:ngày|sáng|trưa|chiều|tối|đêm) mai',
-);
-/** Before the reopening: it is denied, a duty, a purpose or only begun. */
-const NOT_DONE_BEFORE = phrase('không(?! có (?:thương vong|thiệt hại|ai|người))', 'phải', 'cần', 'nên', 'để', 'nhằm', 'kịp', 'khó', 'sớm', 'bắt đầu', 'tiến hành', 'chuẩn bị', 'việc',
-  'sẵn sàng', 'sắp', 'dự định', 'xin', 'đề xuất', 'đề ra', 'đặt ra', 'cho phép', 'hướng dẫn', 'hỗ trợ');
 /** "Mai thông tuyến"; "Hoàng Mai" is a place. */
 const TOMORROW_ALONE = /(?<!\p{L})mai(?!\p{L})|^["'(\s-]*Mai\s/u;
-/** The railway as what is opened. */
-const TRACK_FIRST = /^(?:(?:toàn(?: bộ)?|cả|các|hai|những) )?(?:tuyến|đoạn|đường sắt|đường ray|khu gian|hầm)(?!\p{L})/u;
-const GETS_OPENED = /(?:^| )(?:được|chính thức|cơ bản|hoàn toàn)$/u;
-/**
- * The only words, besides names and numbers, that may stand between the railway
- * and its reopening: any verb there ("xin", "hẹn", "lo") could turn the sense.
- */
-const PLACE_WORDS = new Set(
-  ('toàn bộ cả các hai những tuyến đoạn đường sắt ray khu gian đoạn hầm cầu đèo ga núi sông qua từ đến giữa và ở tại thuộc trên địa bàn vực tỉnh thành phố ' +
-    'huyện quận xã phường thị trấn miền trung bắc nam - – km lý trình này').split(' '),
-);
-/** After the reopening, "đoạn" or "đến" would limit it. */
-const AFTER_WORDS = new Set('trở lại đường sắt tuyến bắc nam - này hoàn toàn'.split(' '));
-/** Whether `raw` holds only `words`, names and numbers. In a text all in capitals, names cannot be told. */
-function hasOnly(raw: string, words: Set<string>): boolean {
-  if (/\p{Lu}{2}/u.test(raw) && !/\p{Ll}/u.test(raw)) return false;
-  return raw.split(/[\s()]+/).every((w) => w === '' || words.has(lowerVi(w)) || /^(?:\p{Lu}\p{Ll}*|\p{Lu}{2}\.?|\d[\d+.]*|km\d[\d+.]*)(?:-\p{Lu}\p{Ll}*)?$/u.test(w));
-}
 
+/**
+ * The reopening in a clause. Told as done: "đã thông tuyến", or "đã thông" with
+ * a time right after it. Told without "đã" it needs its time or the length of the closure.
+ */
+const DONE = phrase(`(?:đã|vừa)(?: được| chính thức| hoàn toàn)* (?:${REOPENED})`);
+const DONE_AT = phrase('(?:đã|vừa)(?: được| chính thức| hoàn toàn)* thông(?! (?:tuyến|đường|tàu|suốt|trở lại))');
+const OPENS = phrase('(?:(?:được|chính thức) )*(?:thông (?:tuyến|suốt|trở lại)|(?:hoạt động|lưu thông|khai thác) trở lại)');
+
+const SOME = '(?:\\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|vài|mấy|nhiều)';
 const PART = '(?:sáng|trưa|chiều|tối|đêm|khuya)';
 const DATE = '(?:(?:ngày|hôm) )?\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{4})?|ngày \\d{1,2} tháng \\d{1,2}(?: năm \\d{4})?';
 /** A time of day, with its part of the day and its day: "9h", "10h sáng 16/10", "9 giờ 30 phút hôm qua". */
@@ -82,27 +39,60 @@ const CLOCKS = new RegExp(`(?<![\\d+.,/:-])${TIMED}`, 'gu');
 const CLOCK = TIMED.replace(/\?<\w+>/g, '?:');
 /** A day that is named but not understood. */
 const UNKNOWN_DAY = /^,? ?(?:(?:vào|ngày|hôm) )?(?:\d|thứ |chủ nhật|mai|kia|mốt|tuần)/u;
+/** "Sáng nay", "chiều tối ngày 21/4", "ngày 21/4", "hôm qua". */
+const DAY_TIME =
+  `(?:(?:rạng )?${PART}(?: sớm| ${PART})?(?: (?:nay|qua|cùng ngày))?(?: \\(?(?:${DATE})\\)?)?|hôm (?:nay|qua)|${DATE})(?![\\p{L}\\d/-])`;
+const AT = '(?:(?:lúc|vào|từ|hồi|trong|khoảng|tầm|ngay) )*';
+const TIME = `${AT}(?:(?:${DAY_TIME}) ${AT})?(?:${CLOCK}|${DAY_TIME})`;
+const HAS_CLOCK = new RegExp(`(?<![\\d+.,/:-])${CLOCK}`, 'u');
 /** "Sau hơn một ngày", "sau 2 giờ"; not "sau 2 giờ chiều". */
 const LENGTH =
   `sau (?:(?:hơn|gần|khoảng|chừng|trên|tầm|đúng|chỉ) )*(?:${SOME}|nửa) ?(?:giờ|tiếng|phút|ngày|đêm|tuần|h)(?: (?:đêm|rưỡi|đồng hồ))?(?: ?\\d{1,2} phút)?` +
   `(?![\\p{L}\\d])(?! (?:${PART}|nay|này|ngày|hôm|cùng ngày|thứ|trước|sau|\\d))`;
 const LENGTHS = new RegExp(`(?<!\\p{L})${LENGTH}`, 'gu');
 const WORK = phrase('khắc phục', 'xử lý', 'sửa', 'sửa chữa', 'nỗ lực', 'khẩn trương', 'tập trung', 'cứu hộ', 'thi công');
-const AT = '(?:(?:lúc|vào|vào lúc|từ|hồi|khoảng|tầm) )+';
-const STARTS_WITH_LENGTH = new RegExp(`^(?:chỉ )?${LENGTH}`, 'u');
-const ENDS_WITH_CLOCK = new RegExp(`(?<!\\p{L})${AT}${CLOCK}$`, 'u');
+const TIME_FIRST = new RegExp(`^(?:(?:đến|tới) )?(?:${TIME})(?: |$)`, 'u');
+const TIME_LAST = new RegExp(`(?:^| )(?:${TIME})$`, 'u');
+const LENGTH_FIRST = new RegExp(`^(?:chỉ )?${LENGTH}`, 'u');
 const SINCE_EVENT = /^sau (?:khi|vụ|sự cố|trận|đợt|cơn|tai nạn|mưa|bão|lũ|sạt lở)(?!\p{L})/u;
-const ONLY_CLOCK = new RegExp(`^(?:${PART}(?: nay| qua)? )?(?:đến )?(?:${AT})?${CLOCK}$`, 'u');
-/** The time at the start of a clause: "lúc 9h đường sắt ...". */
-const TIME_FIRST = new RegExp(`^(?:(?:đến )?(?:${AT})?${CLOCK}|${LENGTH}) `, 'u');
 
-const clausesOf = (s: string): string[] => s.split(/;|,(?!\d)/).map((clause) => clause.trim());
-const opensAt = (clause: string): boolean => HAS_OPENED_AT.test(clause) && TRACK.test(clause);
+const wordSet = (words: string): Set<string> => new Set(words.split(' ').map(lowerVi));
+/** The words that may stand beside names in a place of the line. */
+const PLACE_WORDS = wordSet(
+  'toàn bộ cả các hai những tuyến đoạn đường sắt ray khu gian hầm cầu đèo ga núi sông qua từ đến giữa và ở tại thuộc trên địa bàn phận khu vực vị trí ' +
+    'tỉnh thành phố tp tp. huyện quận xã phường thị trấn miền trung bắc nam - km lý trình này',
+);
+/** The words that may tell of the closure and its repair. None of them can limit or undo a reopening. */
+const EVENT_WORDS = new Set([
+  ...PLACE_WORDS,
+  ...wordSet(
+    'bị do vì bởi sau khi vụ sự cố tai nạn trận đợt cơn mưa lớn lũ bão ngập nước đất đá bùn cây xanh đổ rơi lăn xuống sạt lở sụt lún trật bánh lật va chạm đâm tông ' +
+      'cháy tê liệt gián đoạn ách tắc nghẽn phong tỏa tàu hàng khách xe tải ô tô toa đầu máy điểm khắc phục xử lý sửa chữa dọn dẹp giải quyết xong hoàn đã được ' +
+      'đơn vị lực lượng chức năng công nhân ngành khẩn trương nỗ lực tập trung thi công cứu hộ liên tục lúc sáng trưa chiều tối đêm ngày hôm qua nay giờ phút',
+  ),
+]);
+/** What the workers handle: "dùng máy cưa cắt cây", "dọn đất đá". */
+const REPAIR_WORDS = new Set([...EVENT_WORDS, ...wordSet('máy cưa xúc cẩu kích cắt gãy hư hỏng khỏi thân cành khối m³')]);
+
+/**
+ * Whether `raw` holds only `words`, names and numbers. Any verb outside the
+ * list ("xin", "hẹn", "lo") could turn the sense. In a text all in capitals, names cannot be told.
+ */
+function hasOnly(raw: string, words: Set<string>): boolean {
+  if (/\p{Lu}{2}/u.test(raw) && !/\p{Ll}/u.test(raw)) return false;
+  return raw
+    .split(/[\s(),]+/)
+    .every((w) => w === '' || words.has(lowerVi(w)) || /^(?:\p{Lu}\p{Ll}*|(?:TP\.)?\p{Lu}{2,3}\.?|(?:[Kk]m)?\d[\d+.]*)(?:-\p{Lu}\p{Ll}*)?$/u.test(w));
+}
+
+/** The clauses of a sentence. "Xã Đức Liên, huyện Vũ Quang" is one; "ông Nam cho biết đường sắt ..." is two. */
+const clausesOf = (s: string): string[] =>
+  s.split(/;|,(?!\d)(?! (?:xã|phường|thị trấn|thị xã|huyện|quận|tỉnh|thành phố|tp)(?!\p{L}))|(?<= cho (?:biết|hay)) /iu).map((clause) => clause.trim());
 
 /** The parts of the day by the hour they start. "Tối nay" said at noon is still to come. */
 const STARTS: [RegExp, number][] = [
   [phrase('chiều nay'), 12],
-  [phrase('tối nay'), 18],
+  [phrase('(?:chiều )?tối nay'), 18],
   [phrase('đêm nay'), 21],
 ];
 
@@ -113,11 +103,11 @@ function hourOf(hour: number, part: string | undefined): number {
   return isLate ? hour + 12 : hour;
 }
 
-/** Whether `s` names a time or a day that is later than `now`, or that cannot be told from one. */
-function namesLater(s: string, now: Date): boolean {
-  const today = vnToday(now);
+/** Whether `s` names a time or a day that is later than `asOf`, or that cannot be told from one. */
+function namesLater(s: string, asOf: Date): boolean {
+  const today = vnToday(asOf);
   if (daysIn(s, today).some((day) => day > today)) return true;
-  if (STARTS.some(([part, hour]) => part.test(s) && toInstant(today, 0, hour * 60) > now)) return true;
+  if (STARTS.some(([part, hour]) => part.test(s) && toInstant(today, 0, hour * 60) > asOf)) return true;
   // "Sau 18 giờ" can also mean "after 18:00", unless more words say that it is a length.
   const rest = s.replace(LENGTHS, (whole, at: number) => {
     const next = clausesOf(s.slice(at + whole.length))[0]!;
@@ -126,65 +116,155 @@ function namesLater(s: string, now: Date): boolean {
   return [...rest.matchAll(CLOCKS)].some((m) => {
     if (UNKNOWN_DAY.test(rest.slice(m.index + m[0].length).trimStart())) return true;
     const { hour, min, min2, part, day } = m.groups!;
-    const isYesterday = day === 'qua' || day === 'hôm qua';
+    // "Tối qua lúc 22h": the day may also stand before the time.
+    const isYesterday = day === 'qua' || day === 'hôm qua' || (!day && new RegExp(`(?:${PART}|hôm) qua,? ${AT}$`, 'u').test(rest.slice(0, m.index)));
     const date = isYesterday ? addDays(today, -1) : /\d/.test(day ?? '') ? daysIn(`ngày ${day!.replace(/^(?:ngày|hôm) /, '')}`, today)[0] : today;
-    return !date || toInstant(date, 0, hourOf(Number(hour), part) * 60 + Number(min ?? min2 ?? 0)) > now;
+    return !date || toInstant(date, 0, hourOf(Number(hour), part) * 60 + Number(min ?? min2 ?? 0)) > asOf;
   });
 }
 
-/** Whether `text` starts with the length of a closure and says nothing else of it: not "sau 2 giờ là điều khó". */
-function isClosureLength(text: string): boolean {
-  const length = STARTS_WITH_LENGTH.exec(text);
-  if (!length) return false;
-  const next = text.slice(length[0].length).trim().replace(/^(?:(?:bị|do|vì|kể từ|liên tục) )+/, '');
-  return next === '' || next.search(DISRUPTION) === 0 || next.search(WORK) === 0;
+type Opening = { isDone: boolean; before: string; after: string };
+
+/** The reopening told in `raw`, one clause, with the words around it. */
+function openingOf(raw: string): Opening | null {
+  const s = lowerVi(raw);
+  const cut = (m: RegExpExecArray, isDone: boolean): Opening => ({ isDone, before: raw.slice(0, m.index).trim(), after: raw.slice(m.index + m[0].length).trim() });
+  const done = DONE.exec(s);
+  if (done) return cut(done, true);
+  const at = DONE_AT.exec(s);
+  if (at && TIME_FIRST.test(s.slice(at.index + at[0].length).trim())) return cut(at, true);
+  const opens = OPENS.exec(s);
+  return opens && cut(opens, false);
+}
+
+/** The railway itself, or its trains: "tuyến" alone may be a road, and "tàu chở khách" a ship. */
+const TRACK = '(?:đường sắt|đường ray|khu gian)';
+const TRACK_SUBJECT = new RegExp(`^(?:(?:toàn(?: bộ)?|cả|các|hai|những) )?(?:(?:tuyến|đoạn|hầm|cầu|hoạt động|giao thông|của|trên) )*${TRACK}(?!\\p{L})`, 'u');
+const TRAIN_SUBJECT = /^(?:(?:các|những) )?(?:đoàn )?tàu(?!\p{L})/u;
+const WORKERS =
+  '(?:(?:các|nhiều|hàng chục|hàng trăm|\\d+) )?(?:đơn vị|lực lượng|công nhân|cảnh sát|nhân viên|kỹ sư|cán bộ|đội|ngành)(?: (?:chức năng|cứu hộ|cứu nạn|sửa chữa|đường sắt))*';
+const WORKERS_ONLY = new RegExp(`^${WORKERS}$`, 'u');
+/** "Công nhân sau đó dọn đất đá": who did it, and work that is told, not planned. */
+const REPAIRED = new RegExp(`^${WORKERS}(?: (?:sau đó|đã|nhanh chóng|kịp thời))* (?:dùng|cắt|dọn|cẩu|di dời|khắc phục|xử lý|sửa|sửa chữa|giải tỏa|san gạt)(?!\\p{L})`, 'u');
+
+/** Whether what stands before the reopening is the railway as its subject, or (told as done) the workers who opened `after`. */
+function isRailwaySubject(raw: string, { isDone, after }: Opening): boolean {
+  let subject = raw;
+  const s = lowerVi(raw);
+  if (isDone && (s === '' || WORKERS_ONLY.test(s))) return TRACK_AFTER.test(lowerVi(after));
+  // "Đoạn đường sắt bị sạt lở được thông tuyến"
+  const hit = s.search(/ bị /);
+  if (hit !== -1) {
+    if (!hasOnly(raw.slice(hit), EVENT_WORDS)) return false;
+    subject = raw.slice(0, hit);
+  }
+  if (isDone && TRAIN_SUBJECT.test(s)) return hasOnly(subject.replace(/\p{Lu}{2,3}\d{1,3}/gu, ' '), TRAIN_WORDS);
+  return TRACK_SUBJECT.test(s) && hasOnly(subject, SUBJECT_WORDS);
+}
+const TRACK_AFTER = new RegExp(`^(?:tuyến |đoạn |giao thông |hoạt động )*${TRACK}(?!\\p{L})`, 'u');
+const SUBJECT_WORDS = new Set([...PLACE_WORDS, ...wordSet('hoạt động giao thông của')]);
+const TRAIN_WORDS = new Set([...PLACE_WORDS, ...wordSet('đoàn tàu thống nhất')]);
+
+const AGAIN = /^(?:(?:trở lại|hoàn toàn|bình thường|này)(?: |$))+/u;
+const FOR_ALL_TRAINS = /(?:^| )(?:để|cho) (?:các )?(?:đoàn )?tàu (?:tiếp tục (?:hành trình|chạy|lưu thông)|chạy qua|đi qua|lưu thông|qua)$/u;
+const PLACE_AFTER = new RegExp(`^(?:tại|ở|qua|tuyến|đoạn|giao thông ${TRACK}|hoạt động ${TRACK}|${TRACK})(?!\\p{L})`, 'u');
+
+/** Whether `raw` is the length of a closure and at most what caused it: not "sau 2 giờ là điều khó". */
+function isClosureLength(raw: string): boolean {
+  const length = LENGTH_FIRST.exec(lowerVi(raw));
+  return length !== null && hasOnly(raw.slice(length[0].length), EVENT_WORDS);
+}
+
+/** What follows a reopening: again, a place, all trains, its time and the closure, in this order. Null when there is anything else. */
+function readAfter(raw: string): { hasClock: boolean; hasLength: boolean } | null {
+  const since = lowerVi(raw).search(/(?<!\p{L})sau /u);
+  const closure = since === -1 ? '' : raw.slice(since);
+  let rest = (since === -1 ? raw : raw.slice(0, since)).trim();
+  const hasLength = isClosureLength(closure);
+  if (closure !== '' && !hasLength && !(SINCE_EVENT.test(lowerVi(closure)) && hasOnly(closure, EVENT_WORDS))) return null;
+  const time = TIME_LAST.exec(lowerVi(rest));
+  if (time) rest = rest.slice(0, time.index).trim();
+  const all = FOR_ALL_TRAINS.exec(lowerVi(rest));
+  if (all) rest = rest.slice(0, all.index).trim();
+  rest = rest.slice(AGAIN.exec(lowerVi(rest))?.[0].length ?? 0);
+  if (rest !== '' && !(PLACE_AFTER.test(lowerVi(rest)) && hasOnly(rest, PLACE_WORDS))) return null;
+  return { hasClock: time !== null && HAS_CLOCK.test(time[0]), hasLength };
+}
+
+const isOnlyTime = (s: string): boolean => TIME_FIRST.exec(s)?.[0].length === s.length;
+const isRepair = (raw: string): boolean => {
+  const own = raw.slice(TIME_FIRST.exec(lowerVi(raw))?.[0].length ?? 0);
+  const work = REPAIRED.exec(lowerVi(own));
+  return work !== null && hasOnly(own.slice(work[0].length), REPAIR_WORDS);
+};
+const SAYS = /^theo (?!kế hoạch|phương án|dự|tiến độ|yêu cầu)| (?:cho biết|cho hay|xác nhận)$/u;
+const HARMLESS_BEFORE = /^(?:không có (?:thương vong|thiệt hại)|(?:nước|lũ|nước lũ) (?:đã )?rút$)/u;
+
+/** Whether the clause `raw` may stand before a reopening: a time, a length, the repair, the place, or (told as done) who says it. */
+function mayPrecede(raw: string, isDone: boolean): boolean {
+  const s = lowerVi(raw);
+  if (isOnlyTime(s) || isClosureLength(raw) || HARMLESS_BEFORE.test(s) || isRepair(raw)) return true;
+  if (/^(?:tại|ở) /.test(s) && hasOnly(raw, PLACE_WORDS)) return true;
+  return isDone ? /^sau khi /.test(s) || SAYS.test(s) : SINCE_EVENT.test(s) && hasOnly(raw, EVENT_WORDS);
+}
+
+const HARMLESS_AFTER = [
+  /^(?:đoàn )?tàu(?: \p{L}{2,3} ?\d{1,3})? là (?:đoàn )?tàu đầu tiên (?:đi qua|chạy qua|qua|lưu thông)$/u,
+  /^(?:các )?(?:đoàn )?tàu (?:đã )?(?:chạy|đi|lưu thông|qua)(?: qua)?(?: với)?(?: tốc độ \d+ ?km\/(?:h|giờ))$/u,
+  /^(?:các )?(?:đoàn )?tàu (?:đã )?(?:chạy|hoạt động|lưu thông)(?: trở lại)? bình thường$/u,
+];
+const DEALT_WITH = /^(?:sự cố|vụ|điểm) .*đã được (?:khắc phục|xử lý|giải quyết)(?: xong| hoàn toàn)?$/u;
+
+/** "Sau 5 giờ tê liệt"; "sau 2 giờ đá rơi" may be what came next. */
+const LENGTH_OF_CLOSURE = new RegExp(`^${LENGTH}(?:$| (?:bị )?(?:tê liệt|gián đoạn|ách tắc|tắc nghẽn|phong tỏa)(?!\\p{L})| ${WORK.source})`, 'u');
+
+/** Whether the clause `raw` may stand after a reopening. Any other may limit it, or tell that the line was closed again. */
+function mayFollow(raw: string): boolean {
+  const s = lowerVi(raw);
+  if (HARMLESS_AFTER.some((words) => words.test(s)) || (LENGTH_OF_CLOSURE.test(s) && isClosureLength(raw))) return true;
+  return (DEALT_WITH.test(s) || SINCE_EVENT.test(s) || /^khắc phục xong /.test(s)) && hasOnly(raw, EVENT_WORDS);
 }
 
 /**
- * Whether a sentence without "đã" tells of a reopening that is done, because it
- * gives its time or how long the closure was: "Khoảng 9h, đường sắt thông tuyến",
- * "... cắt cây, thông tuyến đường sắt sau 2 giờ". The time has to belong to the
- * reopening and to be past.
+ * Whether `sentence` says that trains pass again. Every part of it has to be of
+ * a known form, and no time in it later than `asOf`, when the article was
+ * published. A wrong "open" does the most harm, so an unclear sentence does not count.
  */
-function isReopenedByTime(sentence: string, now: Date): boolean {
+export function saysReopened(sentence: string, title: string, regular: boolean, asOf: Date): boolean {
   const raw = cleanText(sentence).replace(/[\s.!…"')\]]+$/, '');
   const s = lowerVi(raw);
-  if (NOT_DONE.test(s) || TOMORROW_ALONE.test(raw) || namesLater(s, now)) return false;
-  const clauses = clausesOf(s);
-  const i = clauses.findIndex((clause) => OPENS.test(clause));
-  if (i === -1 || !TRACK.test(clauses[i]!)) return false;
-  const clause = clauses[i]!;
-  const rawClause = clausesOf(raw)[i]!; // the same positions, with capitals
-  const opens = OPENS.exec(clause)!;
-  const before = clause.slice(0, opens.index).trim();
-  const end = opens.index + opens[0].length;
-  const after = clause.slice(end);
-  if (NOT_DONE_BEFORE.test([...clauses.slice(0, i), before].join(', '))) return false;
-  if (clauses.slice(i + 1).some((c) => DISRUPTION.test(c) && !c.startsWith('sau '))) return false;
+  if (/[?%]/.test(s) || NOT_OPEN.test(s) || TITLE_NOT_OPEN.test(lower(title)) || TOMORROW_ALONE.test(raw) || namesLater(s, asOf)) return false;
 
-  // What follows "sau" is the closure. Before it only the time may stand: "lúc 9h", not "lúc 9h cho tàu hàng".
-  const since = after.search(/(?<!\p{L})sau /u);
-  const closure = since === -1 ? '' : after.slice(since);
-  const own = (since === -1 ? after : after.slice(0, since)).trimEnd();
-  const clock = ENDS_WITH_CLOCK.exec(own);
-  if (!hasOnly(rawClause.slice(end, end + (clock?.index ?? own.length)), AFTER_WORDS)) return false;
-  const hasLength = isClosureLength(closure);
-  if (closure !== '' && !hasLength && !SINCE_EVENT.test(closure)) return false;
-  const isTimedAfter = clock !== null || hasLength;
-  const previous = clauses[i - 1] ?? '';
-  // "Cắt cây, thông tuyến đường sắt sau 2 giờ" says who did it; after "theo ông Nam" it may be a hope.
-  if (before === '') return isTimedAfter && !previous.startsWith('theo ');
+  const clauses = clausesOf(raw);
+  const i = clauses.findIndex((clause) => openingOf(clause) !== null);
+  if (i === -1) return false;
+  const opening = openingOf(clauses[i]!)!;
+  const earlier = clauses.slice(0, i);
+  const later = clauses.slice(i + 1);
+  const { isDone, before } = opening;
+  if (regular && !REGULAR.test(lowerVi([clauses[i], ...later].join(', ')))) return false;
+  if (!earlier.every((clause) => mayPrecede(clause, isDone)) || !later.every(mayFollow)) return false;
+  const after = readAfter(opening.after);
+  if (!after) return false;
 
-  const time = TIME_FIRST.exec(before)?.[0] ?? '';
-  let opened = before.slice(time.length);
-  if (!TRACK_FIRST.test(opened)) return false;
-  while (GETS_OPENED.test(opened)) opened = opened.replace(GETS_OPENED, '');
-  // "Đoạn đường sắt bị sạt lở được thông tuyến"
-  const hit = opened.search(/ bị /);
-  if (hit !== -1 && opened.slice(hit + 4).search(DISRUPTION) === 0 && opened.length < before.length - time.length) opened = opened.slice(0, hit);
-  if (!hasOnly(rawClause.slice(time.length, time.length + opened.length), PLACE_WORDS)) return false;
-  return isTimedAfter || time !== '' || ONLY_CLOCK.test(previous) || STARTS_WITH_LENGTH.test(previous);
+  const time = (TIME_FIRST.exec(lowerVi(before)) ?? LENGTH_FIRST.exec(lowerVi(before)))?.[0] ?? '';
+  let subject = before.slice(time.length).trim();
+  const middle = TIME_LAST.exec(lowerVi(subject)); // "đường sắt sáng nay đã thông tuyến"
+  if (middle) subject = subject.slice(0, middle.index).trim();
+  if (isDone) return isRailwaySubject(subject, opening);
+
+  const isTimed = after.hasClock || after.hasLength;
+  // "Công nhân cắt cây, thông tuyến đường sắt sau 2 giờ"
+  if (before === '') return isTimed && earlier.some(isRepair) && TRACK_AFTER.test(lowerVi(opening.after));
+  const isTimedBefore = [`${time}${middle?.[0] ?? ''}`, ...earlier].some((clause) => {
+    const text = lowerVi(clause).trim();
+    return (HAS_CLOCK.test(text) && isOnlyTime(text)) || LENGTH_FIRST.test(text);
+  });
+  return isRailwaySubject(subject, opening) && (isTimed || isTimedBefore);
 }
+
+/** `sentence` without the clauses that only tell who says it: "Trưởng ga Diêu Trì cho biết". */
+export const withoutSpeaker = (sentence: string): string => clausesOf(cleanText(sentence)).filter((clause) => !SAYS.test(lowerVi(clause))).join(', ');
 
 // ---- a live event ----
 
@@ -220,6 +300,8 @@ const DISRUPTION = phrase(
 
 const REOPENING = phrase(REOPENED);
 
+/** Whether `text` names a disruption. */
+export const namesEvent = (text: string): boolean => DISRUPTION.test(lower(text));
 /** Whether `text` names a disruption or its end. */
 export const namesDisruption = (text: string): boolean => DISRUPTION.test(lower(text)) || REOPENING.test(lower(text));
 
@@ -240,11 +322,23 @@ export function isForecast({ text, start, end }: Passage): boolean {
 }
 
 /** Words that make a sentence about what might happen. */
-const NOT_A_FACT = phrase('nếu', 'có thể', 'khi có', 'trường hợp', 'phòng (?:chống|tránh|ngừa)', '(?:để|nhằm|tránh) (?:tránh|ngăn|bị)', 'ngăn');
-/** Whether `text` states a disruption as a fact: nothing before it makes it a forecast or a condition. */
+const NOT_A_FACT = phrase('nếu', 'có thể', 'khi có', 'trường hợp', 'chống', 'phòng (?:tránh|ngừa)', '(?:để|nhằm|tránh) (?:tránh|ngăn|bị)', 'ngăn');
+/** When something happened: a part of a day, a day or a time. */
+const HAPPENED_AT = new RegExp(`(?<![\\p{L}\\d+.,/:-])(?:${CLOCK}|${DAY_TIME}|${PART})(?![\\p{L}\\d])`, 'u');
+/** A project, or what happens again and again. */
+const NO_EVENT = phrase('dự án', 'gói thầu', 'mỗi (?:mùa|năm|khi|lần|đợt|trận)', '(?:hằng|hàng) năm', '(?:thường|thường xuyên|hay) (?:bị |xảy ra |có )?');
+
+/** Whether the disruption in `text` is one of a project or one that comes again and again, not an event. */
+export function isNoEvent(text: string): boolean {
+  const s = lower(text);
+  const at = s.search(DISRUPTION);
+  return at !== -1 && NO_EVENT.test(s.slice(0, at));
+}
+
+/** Whether `text` states a disruption as a fact: it gives a time, and nothing before the disruption makes it a forecast or a condition. */
 export function statesDisruption(text: string): boolean {
   const at = lower(text).search(DISRUPTION);
-  return at !== -1 && !NOT_A_FACT.test(lower(text)) && ![...lower(text).matchAll(FORECAST)].some((m) => m.index < at);
+  return at !== -1 && HAPPENED_AT.test(lower(text)) && !NOT_A_FACT.test(lower(text)) && ![...lower(text).matchAll(FORECAST)].some((m) => m.index < at);
 }
 
 const REPAIR = phrase('kiểm tra', 'khắc phục', 'xử lý', 'sửa', 'sửa chữa', 'dọn', 'giải tỏa', 'gia cố', 'cứu hộ', 'khôi phục', 'thông tuyến');
@@ -284,8 +378,8 @@ const COMPARED = /(?<!\p{L})(?:kể từ|từ năm|so với)[^.,;]{0,30}?\d{4}(?
 const FULL_DATE = /(?<!\d)(\d{1,2})(?:\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*|\s+tháng\s+(\d{1,2})(?:\s+năm\s+|\s*[,/-]\s*))(\d{4})(?!\d)/gu;
 /** Needs a word for a day, so that "1/3 toa tàu" is not a date. With a dash, "tối 2-3 giờ" is none either. */
 const DAY_MONTH = new RegExp(
-  '(?<!\\p{L})(?:(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm|vào|hồi)\\s*\\(?\\s*(\\d{1,2})\\s*\\/\\s*(\\d{1,2})' +
-    '|(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm)\\s*\\(?(\\d{1,2})-(\\d{1,2})(?!\\s*(?:giờ|tiếng|phút|ngày|h(?!\\p{L})))' +
+  '(?<!\\p{L})(?<!(?:mỗi|một|từng|hằng|hàng) )(?:(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm|vào|hồi)\\s*\\(?\\s*(\\d{1,2})\\s*\\/\\s*(\\d{1,2})' +
+    '|(?:ngày|sáng|trưa|chiều|tối|đêm|khuya|nay|qua|hôm)\\s*\\(?(\\d{1,2})-(\\d{1,2})(?!\\s*(?:giờ|tiếng|phút|ngày|h|đoàn|chuyến|toa|người|lần|điểm|vị trí|m|km|mét|khối|tấn|tảng|cây)(?!\\p{L}))' +
     '|ngày\\s+(\\d{1,2})\\s+tháng\\s+(\\d{1,2}))(?![\\d/-])',
   'gu',
 );
@@ -329,7 +423,7 @@ const NEAR_DAY = new RegExp(phrase('(?:hôm|sáng|trưa|chiều|tối|đêm) (na
  */
 export function namesReopeningDay(sentence: string, today: LocalDate): boolean {
   const clauses = clausesOf(lower(sentence));
-  const i = clauses.findIndex((clause) => HAS_REOPENED.test(clause) || opensAt(clause) || OPENS.test(clause));
+  const i = clauses.findIndex((clause) => openingOf(clause) !== null);
   if (i === -1) return false;
   const previous = clauses[i - 1] ?? '';
   const text = `${DISRUPTION.test(previous) ? '' : previous} ${clauses[i]}`;

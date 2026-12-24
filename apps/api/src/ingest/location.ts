@@ -1,12 +1,14 @@
 import { kmLabel } from '@vr/core';
 import type { Extraction } from './news-extract';
-import { cleanText, lowerVi, phrase, type Passage } from './news-text';
+import { cleanText, lowerVi, phrase, TRAIN_PREFIXES, type Passage } from './news-text';
 import type { LinePlace } from './places';
 
 /** Line km of Sài Gòn station, the southern end (Hà Nội is 0). */
 const LINE_END_KM = 1726;
 /** A km marker further than this from the station named beside it contradicts it. */
 const MAX_APART_KM = 60;
+/** The same for the small stations, which stand close together. */
+const MAX_APART_SMALL_KM = 20;
 /** A longer section between two named stations is a route, not the place of an incident. */
 const MAX_SECTION_KM = 250;
 /** How far the place "near a station" reaches, when the next station is not closer. */
@@ -49,7 +51,7 @@ export function parseKm(quote: string, sentences: string[] = [quote]): KmRange |
     }));
   const [first, second] = tokens;
   if (!first) return null;
-  if (!tokens.some((t) => t.named) && !(tokens.length === 1 && isBareMarker(text, first) && sentences.every(isOnlyRailway))) return null;
+  if (!tokens.some((t) => t.named) && !(tokens.length === 1 && isBareMarker(text, first) && sentences.every((s) => isOnlyRailway(s, text.slice(first.start, first.end))))) return null;
 
   const kms: number[] = [];
   for (const [i, t] of tokens.entries()) {
@@ -65,6 +67,8 @@ export function parseKm(quote: string, sentences: string[] = [quote]): KmRange |
 const BARE_BEFORE = new RegExp(`${phrase('đường sắt(?: bắc ?-? ?nam)?', 'lý trình', 'vị trí', 'tại', 'ở', 'đoạn', 'khu vực').source}\\s*[:(]?\\s*$`, 'u');
 /** What may follow it. Any other word may be what the number counts: "200+300 hành khách". */
 const BARE_AFTER = /^\s*(?:$|[.,;:)(]|(?:thuộc|trên|ở|tại|qua|của|nằm|đoạn|khu|gần|đường sắt|khiến|làm|bị|lúc|vào|trong)(?!\p{L}))/u;
+/** The railway as the place of what the clause tells, not "gần đường sắt". "Tàu" may be a ship. */
+const ON_TRACK = phrase('(?<!(?:gần|cạnh|sát|dọc|cách) (?:tuyến )?)(?:đường sắt|đường ray|khu gian|khu đoạn)');
 const OTHER_NUMBERS = phrase('điện thoại', 'sđt', 'hotline', 'đường dây nóng', 'tổng đài', 'liên hệ', 'gọi', 'tỷ số', 'tỉ số', 'tổng cộng', 'cộng');
 
 /** Whether the one token in `text` is a full marker, "751+620", and not a phone number, a sum or a score. */
@@ -72,10 +76,11 @@ function isBareMarker(text: string, { start, end }: { start: number; end: number
   return /^[1-9][\d.]*\+\d{3}$/.test(text.slice(start, end)) && BARE_BEFORE.test(text.slice(0, start)) && BARE_AFTER.test(text.slice(end));
 }
 
-/** Whether `sentence` is about a railway, and names no road and no number of another kind. */
-function isOnlyRailway(sentence: string): boolean {
+/** Whether `sentence` names the railway before `marker` in its clause, and no road and no number of another kind. */
+function isOnlyRailway(sentence: string, marker: string): boolean {
   const s = lowerVi(cleanText(sentence));
-  return RAILWAY.test(s) && !ROAD_BEFORE.test(s) && !OTHER_NUMBERS.test(s);
+  const clause = s.slice(0, Math.max(0, s.indexOf(marker))).split(/[,;(]/).at(-1)!;
+  return ON_TRACK.test(clause) && !ROAD_BEFORE.test(s) && !OTHER_NUMBERS.test(s);
 }
 
 /** The location quote on its own, for callers without the article. */
@@ -101,8 +106,6 @@ function hasRoadKm(sentence: string): boolean {
 
 /** Words that say a sentence without a station is about a railway. */
 const ON_RAILS = phrase('đường sắt', 'tàu', 'đường ray', 'khu gian', 'khu đoạn');
-/** The same without "tàu", which is also a ship. */
-const RAILWAY = phrase('đường sắt', 'đường ray', 'khu gian', 'khu đoạn');
 
 // Names are read as runs of capitalised words, so "ga Vinh Lộc" does not name Vinh.
 const WORD = '(?![Kk][Mm](?!\\p{L}))\\p{Lu}\\p{L}*(?![\\p{L}\\d])';
@@ -115,6 +118,8 @@ const STATIONS = new RegExp(`(?<![\\p{L}\\d])(?:${SECTION}(?:${GA})?|${GA})${NAM
 const LEAD = new RegExp(`^(?:${SECTION}(?:${GA})?|${GA})`, 'u');
 const JOINED = new RegExp(`${JOIN}(?=\\p{Lu})`, 'u');
 const NAMES = new RegExp(NAME, 'gu');
+/** For `exec` from a position. `matchAll` would start where the last `exec` ended, so it is not shared. */
+const NEXT_NAME = new RegExp(NAME, 'gu');
 /** People and trains go to and come from a station; the incident is elsewhere. "Bình ga" is a gas bottle. */
 const ELSEWHERE = phrase('đến', 'về', 'tới', 'từ', 'đi', 'rời', 'khỏi', 'bình', 'khí', 'bếp').source;
 const NOT_THERE = new RegExp(`${ELSEWHERE}\\s+$`, 'u');
@@ -134,24 +139,45 @@ function placedNames({ text, start, end }: Passage): Set<string> {
 
     let at = LEAD.exec(m[0])![0].length;
     for (;;) {
-      NAMES.lastIndex = at;
-      const name = NAMES.exec(m[0]);
+      NEXT_NAME.lastIndex = at;
+      const name = NEXT_NAME.exec(m[0]);
       if (!name) break;
       const from = m.index + name.index;
       if (from >= start && from + name[0].length <= end) names.add(lowerVi(name[0]));
-      const next = JOINED.exec(m[0].slice(NAMES.lastIndex));
+      const next = JOINED.exec(m[0].slice(NEXT_NAME.lastIndex));
       if (!next) break;
-      at = NAMES.lastIndex + next.index + next[0].length;
+      at = NEXT_NAME.lastIndex + next.index + next[0].length;
     }
   }
   return names;
 }
 
+/** "Đoạn Hòa Duyệt - Thanh Luyện": a section when both are stations of `line` at most `NEAR_KM` apart, else maybe two cities. */
+const NEAR_SECTIONS = new RegExp(`(?<!\\p{L})[Đđ]oạn\\s+(?:đường sắt\\s+)?(?:từ\\s+|giữa\\s+)?(${NAME})${JOIN}(${NAME})`, 'gu');
+function nearSections({ text, start, end }: Passage, line: LinePlace[]): string[] {
+  if (!ON_RAILS.test(lowerVi(text)) || ROAD_BEFORE.test(lowerVi(text))) return [];
+  return [...text.matchAll(NEAR_SECTIONS)].flatMap((m) => {
+    const names = [lowerVi(m[1]!), lowerVi(m[2]!)] as const;
+    const [as, bs] = names.map((name) => line.filter((s) => namesOf(s).includes(name))) as [LinePlace[], LinePlace[]];
+    const isNear = as.some((a) => bs.some((b) => !tooFar(a.km, b.km, NEAR_KM)));
+    return isNear && m.index >= start && m.index + m[0].length <= end ? names : [];
+  });
+}
+
+/** Whether `a` and `b` are more than `limitKm` apart, compared in whole metres. */
+const tooFar = (a: number, b: number, limitKm: number): boolean => Math.round(Math.abs(a - b) * 1000) > limitKm * 1000;
+/** How far a km may be from the stations named with it. */
+const apartKm = (stations: LinePlace[]): number => (stations.some((s) => s.isSmall) ? MAX_APART_SMALL_KM : MAX_APART_KM);
+
+/** Every km marker in `text`; a marker that cannot be read is NaN and fits no place. */
+const kmsIn = (text: string): number[] => [...lowerVi(cleanText(text)).matchAll(KM_TOKEN)].map((m) => markerKm(m[1] ?? m[3]!, m[2] ?? m[4]) ?? NaN);
+
 /** Other ways to give a place by its stations: "đoạn Phan Thiết - Bình Thuận", "nhánh Quy Nhơn", "khi đến ga Quy Nhơn". */
 const LOOSE_PLACES = new RegExp(
   `(?<!\\p{L})(?:[Đđ]oạn\\s+(?:đường sắt\\s+)?(?:từ\\s+|giữa\\s+)?${NAME}(?:${JOIN}${NAME})+` +
     `|[Nn]hánh\\s+(?:đường sắt\\s+)?(?:đi\\s+)?${NAME}(?:${JOIN}${NAME})*` +
-    `|(?:[Kk]hi|[Gg]ần|[Ss]ắp)\\s+(?:gần\\s+|sắp\\s+|chạy\\s+)?(?:đến|tới|về)\\s+${GA}${NAME})`,
+    `|(?:[Tt]uyến|[Đđ]ường sắt)\\s+${NAME}(?:${JOIN}${NAME})+` +
+    `|(?:[Kk]hi|[Gg]ần|[Ss]ắp|[Vv]ừa)\\s+(?:gần\\s+|sắp\\s+|vừa\\s+|chạy\\s+)?(?:đến|tới|về|rời)\\s+${GA}${NAME})`,
   'gu',
 );
 const looseNames = (text: string): string[] => [...text.matchAll(LOOSE_PLACES)].flatMap((m) => m[0].match(NAMES) ?? []).map(lowerVi);
@@ -167,7 +193,15 @@ const wholeOf = (text: string): Passage => ({ text, start: 0, end: text.length }
 export function isAtOtherStation(title: string, passages: Passage[], line: LinePlace[], otherStations: string[]): boolean {
   const others = otherStations.filter((n) => n.length >= MIN_ALIAS_LENGTH).map((n) => lowerVi(cleanText(n)));
   const own = new Set(line.flatMap(namesOf));
-  const isOther = (name: string) => !own.has(name) && others.some((n) => name === n || name.startsWith(`${n} `));
+  const isOther = (name: string) => !own.has(name) && others.some((n) => name === n || name.startsWith(`${n} `) || name.endsWith(` ${n}`));
+  // A km beside a name of another line has to fit a station of `line` in the same sentence.
+  const isOtherKm = ({ text }: Passage): boolean => {
+    const names = (text.match(NAMES) ?? []).map(lowerVi);
+    if (!names.some(isOther)) return false;
+    const near = line.filter((s) => namesOf(s).some((n) => names.includes(n)));
+    return kmsIn(text).some((km) => !near.some((s) => !tooFar(km, s.km, apartKm([s]))));
+  };
+  if (passages.some(isOtherKm)) return true;
   const placed = passages.map((p) => [...placedNames(wholeOf(p.text))]);
   if (placed.some((names) => names.some(isOther))) return true;
   if (placed.every((names) => names.some((n) => own.has(n)))) return false;
@@ -188,17 +222,28 @@ const namesOf = (s: LinePlace): string[] => [s.nameVi, ...s.aliases.filter((a) =
  */
 function namedStations(e: Extraction, line: LinePlace[], passages: Passage[]): LinePlace[] {
   const wanted = [e.stationFrom, e.stationTo].flatMap((name) => (name ? [nameOnly(name)] : []));
-  const placed = passages.map(placedNames);
-  return line
+  const placed = passages.map((p) => new Set([...placedNames(p), ...nearSections(p, line)]));
+  const found = line
     .filter((s) => {
       const names = namesOf(s);
       return names.some((n) => wanted.includes(n)) && placed.every((p) => names.some((n) => p.has(n)));
     })
     .sort((a, b) => a.km - b.km);
+  // One name can be that of two stations; with a second name, the nearest to it is meant.
+  const [one, two, ...more] = [...new Set(found.map((s) => s.nameVi))].map((name) => found.filter((s) => s.nameVi === name));
+  if (!one || !two || more.length > 0) return found;
+  const pairs = one.flatMap((a) => two.map((b) => [a, b]));
+  return pairs.reduce((best, pair) => (Math.abs(pair[0]!.km - pair[1]!.km) < Math.abs(best[0]!.km - best[1]!.km) ? pair : best)).sort((a, b) => a.km - b.km);
+}
+
+/** The first and the last of `stations`, or the first alone when all have one name. */
+function endsOf(stations: LinePlace[]): [LinePlace | undefined, LinePlace | undefined] {
+  const [first, last] = [stations[0], stations.at(-1)];
+  return [first, first?.nameVi === last?.nameVi ? undefined : last];
 }
 
 function placeName(stations: LinePlace[], at: KmRange): { placeVi: string; placeEn: string } {
-  const [a, b] = stations;
+  const [a, b] = endsOf(stations);
   if (a && b) return { placeVi: `đoạn ga ${a.nameVi} – ga ${b.nameVi}`, placeEn: `between ${a.nameEn} and ${b.nameEn} stations` };
   if (a) return { placeVi: `khu vực ga ${a.nameVi}`, placeEn: `near ${a.nameEn} station` };
   const label = at.kmEnd === null ? kmLabel(at.km) : `${kmLabel(at.km)} – ${kmLabel(at.kmEnd)}`;
@@ -207,11 +252,19 @@ function placeName(stations: LinePlace[], at: KmRange): { placeVi: string; place
 
 /** The section between two stations, or around one: to the next station each way, at most `NEAR_KM`. */
 function sectionOf(stations: LinePlace[], line: LinePlace[]): KmRange | null {
-  const [a, b] = stations;
+  const [a, b] = endsOf(stations);
   if (!a) return null;
   if (b) return { km: a.km, kmEnd: b.km };
-  const i = line.indexOf(a);
-  return { km: Math.max((line[i - 1] ?? a).km, a.km - NEAR_KM), kmEnd: Math.min((line[i + 1] ?? a).km, a.km + NEAR_KM) };
+  const last = stations.at(-1)!; // another station of the same name, or `a` again
+  const before = line[line.indexOf(a) - 1] ?? a;
+  const after = line[line.indexOf(last) + 1] ?? last;
+  return { km: Math.max(before.km, a.km - NEAR_KM), kmEnd: Math.min(after.km, last.km + NEAR_KM) };
+}
+
+/** Whether the place rests on small stations alone. Their names are also those of other places. */
+export function isAtSmallStations(e: Extraction, line: LinePlace[], passages: Passage[]): boolean {
+  const stations = namedStations(e, line, passages);
+  return stations.length > 0 && stations.every((s) => s.isSmall);
 }
 
 /**
@@ -233,9 +286,6 @@ export function resolveLocation(
   return at && { ...at, ...placeName(stations, at) };
 }
 
-/** Whether `a` and `b` are more than `limitKm` apart, compared in whole metres. */
-const tooFar = (a: number, b: number, limitKm: number): boolean => Math.round(Math.abs(a - b) * 1000) > limitKm * 1000;
-
 /**
  * Whether the location quote contradicts itself or is too vague: a km marker
  * that belongs to a road, lies off the line or far from the station named with
@@ -252,6 +302,75 @@ export function hasLocationConflict(e: Extraction, line: LinePlace[], passages: 
   if (!at) return false;
   const ends = [at.km, at.kmEnd ?? at.km];
   if (ends.some((km) => km < 0 || km > LINE_END_KM) || tooFar(ends[0]!, ends[1]!, MAX_APART_KM)) return true;
-  if (!first || !last) return false;
-  return ends.some((km) => tooFar(km, Math.min(Math.max(km, first.km), last.km), MAX_APART_KM));
+  if (!first || !last) {
+    // The model named no station, but the sentence may.
+    return passages.some(({ text }) => {
+      const names = placedNames(wholeOf(text));
+      const placed = line.filter((s) => namesOf(s).some((n) => names.has(n)));
+      return placed.length > 0 && placed.every((s) => tooFar(at.km, s.km, MAX_APART_KM));
+    });
+  }
+  return ends.some((km) => tooFar(km, Math.min(Math.max(km, first.km), last.km), apartKm(stations)));
+}
+
+// ---- two sentences about one place ----
+
+/** What stands before a name and is no part of it. */
+const PLACE_KIND = /^(?:(?:đèo|hầm|cầu|ga|đoạn|tuyến|đường|tàu|khu|xã|phường|huyện|quận|tỉnh|tp|thành phố|thị trấn|thị xã) )+/u;
+/** After these a name is that of one point or section, not of a commune or province. */
+const POINT_BEFORE = /(?<!\p{L})(?:ga|khu gian|khu đoạn|đoạn|đèo|hầm|cầu)\s+$/u;
+const POINT_KIND = /^(?:ga|đèo|hầm|cầu|đoạn) /u;
+/** Names of the whole line. */
+const WHOLE_LINE = new Set(['bắc', 'nam', 'bắc nam', 'thống nhất', 'việt nam', ...TRAIN_PREFIXES.map(lowerVi)]);
+const SECTIONS = new RegExp(`${NAME}(?:${JOIN}${NAME})+`, 'gu');
+/** One km marker may be told a little differently: "Km 1231" and "Km 1231+100". */
+const SAME_KM = 1;
+
+type NamedPlace = { name: string; isPoint: boolean };
+
+/** The places `text` names, as `lowerVi`. A single capitalised word at the start is only the start of the sentence. */
+function placesIn(text: string): NamedPlace[] {
+  return [...text.matchAll(NAMES)].flatMap((m) => {
+    const whole = lowerVi(m[0]);
+    if (m.index === 0 && !whole.includes(' ')) return [];
+    const name = whole.replace(PLACE_KIND, '');
+    if (WHOLE_LINE.has(name)) return [];
+    return [{ name, isPoint: POINT_KIND.test(whole) || POINT_BEFORE.test(lowerVi(text.slice(0, m.index))) }];
+  });
+}
+
+const namesIn = (passages: Passage[]): Set<string> => new Set(passages.flatMap((p) => placesIn(p.text).map(({ name }) => name)));
+
+/** Whether `sentence` shares a name or a km marker with every one of `passages`. */
+export function sharesPlace(sentence: string, passages: Passage[]): boolean {
+  const names = placesIn(sentence).map(({ name }) => name);
+  const kms = kmsIn(sentence);
+  return passages.every((p) => {
+    const there = namesIn([p]);
+    return names.some((name) => there.has(name)) || kmsIn(p.text).some((km) => kms.includes(km));
+  });
+}
+
+/**
+ * Whether `sentence` is about another place than the incident `at`, told in
+ * `passages`: it names a km, a station, a pass or a section that they do not
+ * name, or only communes and provinces that they do not name. A section
+ * between two stations is no other place when the incident lies on it.
+ */
+export function isElsewhere(sentence: string, at: KmRange, line: LinePlace[], passages: Passage[]): boolean {
+  const end = at.kmEnd ?? at.km;
+  if (kmsIn(sentence).some((km) => km < at.km - SAME_KM || km > end + SAME_KM)) return true;
+
+  const kmsOf = (name: string): number[] => line.filter((s) => namesOf(s).some((n) => n === lowerVi(name) || n === lowerVi(name).replace(PLACE_KIND, ''))).map((s) => s.km);
+  const around = new Set<string>();
+  for (const [section] of sentence.matchAll(SECTIONS)) {
+    const names = section.match(NAMES)!;
+    const [a, b] = [kmsOf(names[0]!), kmsOf(names.at(-1)!)];
+    if (a.length === 0 || b.length === 0) continue;
+    if (Math.min(...a, ...b) <= at.km && Math.max(...a, ...b) >= end) for (const name of names) around.add(lowerVi(name).replace(PLACE_KIND, ''));
+  }
+  const there = namesIn(passages);
+  const named = placesIn(sentence).filter(({ name }) => !around.has(name));
+  if (named.some(({ name, isPoint }) => (isPoint || kmsOf(name).length > 0) && !there.has(name))) return true;
+  return named.length > 0 && !named.some(({ name }) => there.has(name));
 }

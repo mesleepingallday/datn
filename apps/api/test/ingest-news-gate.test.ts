@@ -264,7 +264,8 @@ describe('gate, a stage that says trains may pass', () => {
   it.each([
     'Khoảng 9h ngày 22/12, đường sắt Bắc Nam thông tuyến trở lại sau hơn một ngày bị tê liệt do tai nạn lật tàu hàng',
     'Cảnh sát dùng máy cưa cắt cây, thông tuyến đường sắt sau 2 giờ',
-    'Sau hơn một ngày bị tê liệt do sạt lở, đoạn đường sắt qua đèo Hải Vân được thông tuyến lúc 10h sáng 22/12',
+    // The place has to be one that the location sentence names too.
+    'Sau hơn một ngày bị tê liệt do sạt lở, đoạn đường sắt giữa ga Huế và ga Đà Nẵng được thông tuyến lúc 10h sáng 22/12',
     'Đường sắt được thông tuyến trở lại vào lúc 11h30',
     'Đến 23h15 ngày 21-12, tuyến đường sắt được thông tuyến',
     'Đoạn đường sắt bị sạt lở được thông tuyến lúc 9 giờ 30 phút sáng nay',
@@ -543,6 +544,20 @@ describe('gate, what the sentences around the quotes say', () => {
   });
 });
 
+describe('gate, a place from the list of small stations', () => {
+  const small = [...line, { nameVi: 'Kim Liên', nameEn: 'Kim Lien', aliases: [], km: 776.5, isSmall: true as const }].sort((x, y) => x.km - y.km);
+  const draftAt = (quote: string, stationFrom: string, stationTo: string | null = null) => {
+    const r = run({ occurredOn: null, stationFrom, stationTo, locationQuote: quote, stageQuote: quote, trains: [] }, { articleText: `Tàu trật bánh\n${quote}.`, line: small });
+    return r.ok ? r.draft : r.reason;
+  };
+
+  it('is marked, unless a passenger station is named with it', () => {
+    expect(draftAt('Tàu trật bánh gần ga Kim Liên', 'Kim Liên')).toMatchObject({ smallStations: true });
+    expect(draftAt('Tàu trật bánh tại khu gian Kim Liên - Đà Nẵng', 'Kim Liên', 'Đà Nẵng')).not.toHaveProperty('smallStations', true);
+    expect(draftAt('Tàu trật bánh gần ga Đà Nẵng', 'Đà Nẵng')).not.toHaveProperty('smallStations', true);
+  });
+});
+
 describe('gate, delays', () => {
   const delays = (r: ReturnType<typeof gate>) => (r.ok ? r.draft.delays : r.reason);
   const se1 = (delayQuote: string) => ({ code: 'SE1', delayQuote });
@@ -640,7 +655,7 @@ describe('gate, a plan for the repair in the stage quote', () => {
     expect(told(fact, plan)).toMatchObject({ ok: true, draft: { km: 768.875, stage: 'announced' } });
     expect(told(fact, plan, 'handling')).toMatchObject({ ok: true });
     expect(told(fact, 'Dự kiến sáng 15/3 sẽ kiểm tra vách núi.')).toMatchObject({ ok: true });
-    expect(told('Đất đá sạt lở vùi lấp đường ray tại Km 768+875.', 'Ngành đường sắt có kế hoạch gia cố nền đường.')).toMatchObject({ ok: true });
+    expect(told('Tối 14/3, đất đá sạt lở vùi lấp đường ray tại Km 768+875.', 'Ngành đường sắt có kế hoạch gia cố nền đường.')).toMatchObject({ ok: true });
   });
 
   it.each([
@@ -670,16 +685,17 @@ describe('gate, a long closure that has just ended', () => {
 
   it.each([
     opened,
-    'Ngày 21/4, đường sắt đã thông tuyến.',
-    'Đường sắt đã thông tuyến lúc 9h sáng nay.',
-    'Đường sắt đã thông tuyến từ chiều qua.',
-    'Khoảng 9h ngày 22-4, đường sắt Bắc Nam thông tuyến trở lại.',
+    'Ngày 21/4, đường sắt qua đèo Cả đã thông tuyến.',
+    'Đường sắt qua Đèo Cả đã thông tuyến lúc 9h sáng nay.',
+    'Đường sắt đã thông tuyến từ chiều qua sau khi sự cố sạt lở được xử lý.',
+    'Khoảng 9h ngày 22-4, đường sắt Bắc Nam qua đèo Cả thông tuyến trở lại.',
+    'Đường sắt đã thông tuyến tại Km 1231+100 từ chiều qua.',
   ])('accepts "%s"', (stage) => {
     expect(ended(stage)).toMatchObject({ ok: true, draft: { km: 1231.1, stage: 'reopened' } });
   });
 
   it('holds for normal too', () => {
-    expect(ended('Tàu đã chạy bình thường qua hầm từ ngày 21/4.', { stage: 'normal' })).toMatchObject({ ok: true });
+    expect(ended('Tàu đã chạy bình thường qua đèo Cả từ ngày 21/4.', { stage: 'normal' })).toMatchObject({ ok: true });
   });
 
   it.each([
@@ -761,5 +777,178 @@ describe('gate, other ways to write a code or a marker', () => {
     expect(saying({ locationQuote: old }, old)).toEqual(rejected('stale'));
     const fresh = 'Đêm 21-12, sạt lở tại Km 750+200 đường sắt';
     expect(saying({ locationQuote: fresh }, fresh)).toMatchObject({ ok: true });
+  });
+});
+
+describe('gate, "open again" judged by the publish time', () => {
+  const place = 'Sáng 22/12, đất đá sạt xuống tại Km 750+200 đường sắt Bắc Nam.';
+  const opened = (stageQuote: string, publishedAt: string, readAt: string, location = place) =>
+    run(
+      { occurredOn: null, stage: 'reopened', stationFrom: null, stationTo: null, trains: [], locationQuote: location, stageQuote },
+      { articleText: `Sạt lở đường sắt\n${location}\n${stageQuote}`, publishedAt: new Date(publishedAt), now: new Date(readAt) },
+    );
+  const yesterday = place.replace('Sáng 22/12', 'Sáng 21/12');
+
+  it.each([
+    ['Chiều nay, đường sắt thông tuyến lúc 15h.', '2026-12-22T10:00+07:00', '2026-12-22T15:30+07:00', place],
+    ['Đường sắt được thông tuyến vào lúc 15h chiều 22/12.', '2026-12-22T10:00+07:00', '2026-12-22T15:30+07:00', place],
+    ['Đường sắt đã thông tuyến lúc 15h chiều 22/12.', '2026-12-22T10:00+07:00', '2026-12-22T15:30+07:00', place],
+    ['Đường sắt thông tuyến lúc 5h ngày 22/12.', '2026-12-21T22:00+07:00', '2026-12-22T06:00+07:00', yesterday],
+    ['Đường sắt thông tuyến lúc 5h.', '2026-12-21T04:00+07:00', '2026-12-21T06:00+07:00', yesterday],
+  ])('refuses "%s" published %s and read %s', (stage, published, read, location) => {
+    expect(opened(stage, published, read, location)).toEqual(rejected('ungrounded'));
+  });
+
+  it('takes no time of today for past when the article gives only its day', () => {
+    const quote = 'Đường sắt đã thông tuyến lúc 9h.';
+    const read = (stageQuote: string, dateOnly: boolean) => run({ stage: 'reopened', stageQuote }, { articleText: `${articleText}\n${stageQuote}`, dateOnly });
+    expect(read(quote, false)).toMatchObject({ ok: true });
+    expect(read(quote, true)).toEqual(rejected('ungrounded'));
+    expect(read('Đường sắt đã thông tuyến.', true)).toMatchObject({ ok: true });
+  });
+
+  it('accepts the same words published after that time', () => {
+    expect(opened('Chiều nay, đường sắt thông tuyến lúc 15h.', '2026-12-22T15:20+07:00', '2026-12-22T15:30+07:00')).toMatchObject({ ok: true });
+    // "Today" is the day of the article, also when it is read after midnight.
+    expect(opened('Đường sắt thông tuyến lúc 21h tối nay.', '2026-12-21T22:00+07:00', '2026-12-22T01:00+07:00', yesterday)).toMatchObject({ ok: true });
+  });
+});
+
+describe('gate, "open again" with a limit, or closed since', () => {
+  const says = (quote: string) => saying({ stage: 'reopened', stageQuote: quote }, quote);
+
+  it.each([
+    // "đã thông" that is not yet all, or not yet
+    'Đến 9h sáng 22/12, hầm đường sắt qua đèo Cả đã thông 10 m.',
+    'Hầm đường sắt đã thông 80 m trên tổng số 150 m bị sạt.',
+    'Đến sáng nay, hầm đường sắt đã thông 2 trong 3 điểm sạt lở.',
+    'Đường sắt đã thông lúc 9h cho tàu cứu hộ.',
+    'Hầm đường sắt đã thông vào tối nay.',
+    'Đường sắt đã thông tuyến lúc 22h tối nay.',
+    'Đường sắt đã thông tuyến lúc 9h, đến 11h phải phong tỏa trở lại.',
+    'Lúc 9h sáng nay, đường sắt đã thông tuyến cho tàu hàng.',
+    // what follows is not harmless
+    'Đường sắt thông tuyến lúc 9h, đến 11h tàu ngừng chạy.',
+    'Đường sắt thông tuyến lúc 9h, đến 11h cấm tàu qua.',
+    'Đường sắt thông tuyến lúc 9h, đến 11h lại đóng.',
+    'Đường sắt thông tuyến lúc 9h, đến 11h đá tiếp tục rơi.',
+    'Đường sắt thông tuyến lúc 9h, sau 2 giờ đá rơi xuống đường sắt.',
+    'Đường sắt đã thông tuyến lúc 9h, sau 2 giờ tiếp tục đóng.',
+    'Đường sắt thông tuyến lúc 9h, chỉ cho tàu hàng qua.',
+    'Đường sắt thông tuyến lúc 9h, tàu khách phải chuyển tải.',
+    'Đường sắt đã thông tuyến, tàu khách phải chuyển tải.',
+    // no one did it, or it is what usually happens
+    'Ngành đường sắt đưa ra giải pháp cẩu toa xe, thông tuyến đường sắt sau 5 giờ.',
+    'Ngành đường sắt tính toán di dời toa xe, thông tuyến đường sắt sau 5 giờ.',
+    'Lãnh đạo ngành đường sắt khẳng định, thông tuyến đường sắt sau 5 giờ.',
+    'Đợt sạt lở trước, đường sắt thông tuyến sau 5 ngày.',
+    'Đợt sạt lở trước, đường sắt đã thông tuyến sau 5 ngày.',
+    'Trong vụ lật tàu ở Huế, đường sắt thông tuyến sau 5 giờ.',
+    'Thông thường, công nhân dọn đất, thông tuyến đường sắt sau 5 giờ.',
+    // another kind of line
+    'Sáng nay, tàu chở khách ra đảo Lý Sơn đã hoạt động trở lại.',
+  ])('refuses "%s"', (quote) => {
+    expect(says(quote)).toEqual(rejected('ungrounded'));
+  });
+
+  it.each([
+    'Đến 9h15, đường sắt Bắc - Nam đã thông tuyến, tàu SE1 là đoàn tàu đầu tiên đi qua.',
+    'Tuyến đường sắt đã được khôi phục lúc 9h, các tàu chạy qua với tốc độ 5 km/h.',
+    'Đường sắt đã được thông vào 21h tối 21/12.',
+    'Đường sắt đã thông tuyến từ 8h ngày 22-12 sau khi các đơn vị sửa chữa, khắc phục xong điểm sạt lở.',
+    'Lãnh đạo ngành đường sắt cho biết, đường sắt Bắc Nam đã thông tuyến lúc 9h.',
+    'Đến 9h, nước đã rút, tuyến đường sắt Bắc - Nam đã thông suốt.',
+    'Công nhân đường sắt sau đó dọn đất đá, thông tuyến đường sắt lúc 9h.',
+  ])('accepts "%s"', (quote) => {
+    expect(says(quote)).toMatchObject({ ok: true, draft: { stage: 'reopened' } });
+  });
+});
+
+describe('gate, a reopening at another place', () => {
+  const told = (location: string, stageQuote: string, occurredOn: string | null) =>
+    run(
+      { occurredOn, stage: 'reopened', stationFrom: null, stationTo: null, trains: [], locationQuote: location, stageQuote },
+      { articleText: `Sạt lở đường sắt\n${location}\n${stageQuote}` },
+    );
+  const fresh = 'Sáng 22/12, đất đá sạt xuống tại Km 750+200 đường sắt Bắc Nam.';
+
+  it.each([
+    ['Ngày 28/11, đá rơi tại Km 768+875 đường sắt qua đèo Hải Vân.', 'Sáng 22/12, đường sắt qua đèo Khe Nét đã thông tuyến.', '2026-11-28'],
+    ['Trước đó, ngày 28/11, sạt lở tại Km 1231+100 đường sắt Bắc Nam.', 'Sáng nay, đường sắt Hà Nội - Lào Cai đã thông tuyến.', '2026-11-28'],
+    ['Trước đó, ngày 28/11, sạt lở tại Km 1231+100 đường sắt Bắc Nam.', 'Sáng nay, tàu chở khách ra đảo Lý Sơn đã hoạt động trở lại.', '2026-11-28'],
+    ['Trước đó, ngày 28/11, sạt lở tại Km 1231+100 đường sắt Bắc Nam.', 'Sáng nay, đường sắt Bắc Nam đã thông tuyến.', '2026-11-28'],
+    [fresh, 'Đường sắt Yên Viên - Lào Cai thông tuyến trở lại sau 2 ngày bị sạt lở.', null],
+    [fresh, 'Đường sắt Diêu Trì - Quy Nhơn thông tuyến lúc 9h.', null],
+    [fresh, 'Đường sắt qua đèo Khe Nét đã thông tuyến lúc 9h.', null],
+    ['Sáng 22/12, đất đá sạt xuống đường sắt tại Km 750+200, khu gian Huế - Đà Nẵng.', 'Đường sắt qua đèo Khe Nét đã thông tuyến lúc 9h.', null],
+    ['Sáng 22/12, đất đá sạt xuống đường sắt tại Km 750+200, khu gian Huế - Đà Nẵng.', 'Tại ga Vinh, đường sắt đã thông tuyến lúc 9h.', null],
+    [fresh, 'Đường sắt qua Quảng Bình đã thông tuyến lúc 9h.', null],
+    [fresh, 'Đường sắt đã thông tuyến tại Km 1231+100 lúc 9h.', null],
+    [fresh, 'Đoạn đường sắt từ Diêu Trì đến Tuy Hoà đã thông tuyến lúc 9h.', null],
+  ])('refuses "%s" with "%s"', (location, stage, occurredOn) => {
+    expect(told(location, stage, occurredOn)).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    [fresh, 'Đường sắt Bắc - Nam đã thông tuyến lúc 9h.'],
+    [fresh, 'Đường sắt Hà Nội - TP HCM đã thông tuyến lúc 9h.'],
+    [fresh, 'Đoạn đường sắt từ Huế đến Đà Nẵng đã thông tuyến lúc 9h.'],
+    ['Sáng 22/12, đất đá sạt xuống tại Km 750+200 đường sắt, xã Lộc Thủy.', 'Đường sắt qua xã Lộc Thủy, huyện Phú Lộc đã thông tuyến lúc 9h.'],
+  ])('accepts "%s" with "%s"', (location, stage) => {
+    expect(told(location, stage, null)).toMatchObject({ ok: true });
+  });
+
+  it('accepts the end of a long closure that shares its pass', () => {
+    const at = new Date('2026-04-22T03:29:00Z');
+    const location =
+      'Trước đó, lúc 12h45 ngày 12/4, hầm đường sắt qua Đèo Cả (Km 1231+100, đoạn qua địa phận xã Đại Lãnh, huyện Vạn Ninh, Khánh Hòa) trên đường sắt Bắc - Nam bị sạt lở.';
+    const stage = 'Sau gần 9 ngày thi công xử lý sự cố sạt lở, hầm đường sắt qua đèo Cả đã được thông vào chiều tối 21/4.';
+    expect(
+      run(
+        { occurredOn: '2026-04-12', stage: 'reopened', stationFrom: 'Đại Lãnh', stationTo: null, trains: [], locationQuote: location, stageQuote: stage },
+        { articleText: `Khôi phục đường sắt qua Đèo Cả\n${stage}\n${location}`, now: at, publishedAt: at },
+      ),
+    ).toMatchObject({ ok: true, draft: { km: 1231.1, stage: 'reopened' } });
+  });
+});
+
+describe('gate, a km of a branch line', () => {
+  const at = (sentence: string, patch: Partial<Extraction> = {}, title = 'Tàu trật bánh') =>
+    run(
+      { occurredOn: null, stage: 'announced', stationFrom: null, stationTo: null, trains: [], locationQuote: sentence, stageQuote: sentence, ...patch },
+      { articleText: `${title}\n${sentence}` },
+    );
+
+  it.each([
+    'Tàu trật bánh tại Km 5+200 đường sắt Diêu Trì - Quy Nhơn.',
+    'Tàu trật bánh tại Km 5+200 trên tuyến Diêu Trì - Quy Nhơn.',
+    'Tàu trật bánh tại Km 9+200, tuyến Bình Thuận - Phan Thiết.',
+    'Tàu SE30 trật bánh khi vừa rời ga Quy Nhơn tại Km 9+200.',
+    'Tàu trật bánh tại Km 5+200 nhánh Quy Nhơn, cách ga Diêu Trì 5 km.',
+    'Tàu SPT1 trật bánh tại Km 5+200, phường Phan Thiết.',
+  ])('refuses "%s"', (sentence) => {
+    expect(at(sentence)).toEqual(rejected('other_line'));
+    expect(at(sentence, { stationFrom: 'Diêu Trì' })).toEqual(rejected('other_line'));
+  });
+
+  it('accepts a km that fits the main-line station named with it', () => {
+    expect(at('Tàu trật bánh tại Km 1098+200, gần ga Diêu Trì, nơi rẽ nhánh đi Quy Nhơn.', { stationFrom: 'Diêu Trì' })).toMatchObject({ ok: true, draft: { km: 1098.2 } });
+  });
+});
+
+describe('gate, numbers with a dash that are no day', () => {
+  it.each(['Sạt lở tại Km 750+200 đường sắt Bắc Nam, nơi mỗi ngày 8-10 đoàn tàu đi qua.', 'Đêm qua 2-3 toa tàu hàng trật bánh tại Km 750+200.'])('accepts "%s"', (quote) => {
+    expect(saying({ occurredOn: null, locationQuote: quote, stationFrom: null, stationTo: null }, quote)).toMatchObject({ ok: true });
+  });
+});
+
+describe('gate, a plan with no event', () => {
+  it.each([
+    ['Dự án kè chống sạt lở đường sắt tại Km 768+875 vừa được duyệt.', 'Dự kiến quý 1 sẽ khởi công.'],
+    ['Dự án kè chống sạt lở đường sắt tại Km 768+875 được duyệt sáng nay.', 'Dự kiến quý 1 sẽ khởi công.'],
+    ['Mỗi mùa mưa, đá rơi xuống đường sắt tại Km 768+875.', 'Dự kiến ngày 5/1/2027 sẽ gia cố.'],
+  ])('refuses "%s" with "%s"', (location, stage) => {
+    const patch: Partial<Extraction> = { occurredOn: null, stage: 'announced', stationFrom: null, stationTo: null, trains: [], locationQuote: location, stageQuote: stage };
+    expect(run(patch, { articleText: `Đường sắt qua đèo Hải Vân\n${location}\n${stage}` })).toEqual(rejected('not_incident'));
   });
 });

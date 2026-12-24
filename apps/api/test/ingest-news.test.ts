@@ -47,7 +47,7 @@ const verdict = (over: Record<string, string> = {}): ScriptedStep => [
     type: 'tool_call',
     id: '2',
     name: 'check_report',
-    args: { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes', delays_correct: 'yes', ...over },
+    args: { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes', delays_correct: 'yes', already_open: 'yes', fully_open: 'yes', still_open: 'yes', same_place: 'yes', ...over },
   },
 ];
 /** `llm` for reading the articles, and `check` for every second check. */

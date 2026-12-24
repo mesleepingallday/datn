@@ -42,6 +42,18 @@ describe('extractIncident', () => {
     await expect(run(call({ ...extraction, ...patch }))).rejects.toMatchObject(badResponse);
   });
 
+  it.each([
+    ['an overlong quote', { code: 'SE3', delayQuote: 'a'.repeat(301) }],
+    ['no quote', { code: 'SE3' }],
+    ['no object', 'SE3'],
+  ])('drops only the train with %s', async (_, entry) => {
+    const { trains, ...rest } = await run(call({ ...extraction, trains: [...extraction.trains, entry] }));
+    expect(rest).toEqual({ ...extraction, trains: undefined });
+    expect(trains[0]).toEqual(extraction.trains[0]);
+    // An empty quote is in no article, so the gate drops the train, also when another entry names it.
+    for (const other of trains.slice(1)) expect(other.delayQuote).toBe('');
+  });
+
   it('passes on a provider error', async () => {
     const error = new LlmError('RATE_LIMITED', 'slow down');
     await expect(extractIncident(new ScriptedLlm([error]), article)).rejects.toBe(error);

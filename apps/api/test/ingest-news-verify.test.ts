@@ -121,9 +121,31 @@ describe('verifyDraft', () => {
       'Going by the latest news in the article, is the line still blocked, or are trains still stopped, held back or delayed by this event? ' +
       'yes also when the article reports the event and says nothing of trains passing again. no if it says that trains already pass again or run normally.';
     for (const stage of ['announced', 'handling'] as const) expect((await questions({ draft: { ...draft, stage } })).stage_correct).toBe(closed);
-    for (const stage of ['reopened', 'normal'] as const) {
-      expect((await questions({ draft: { ...draft, stage } })).stage_correct).toMatch(/must say that this has already happened, and fully: no if it is planned, expected, partial/);
+  });
+
+  const openYes = { ...allYes, stage_correct: undefined, already_open: 'yes', fully_open: 'yes', still_open: 'yes', same_place: 'yes' };
+
+  it.each(['reopened', 'normal'] as const)('asks four things of a line said to be %s, and needs yes to each', async (stage) => {
+    const check = (answers: Record<string, unknown>) => verifyDraft(new ScriptedLlm([[call(answers)]]), { ...input, draft: { ...draft, stage } });
+    expect(await check(openYes)).toMatchObject({ confirmed: true, failed: [] });
+    for (const question of ['already_open', 'fully_open', 'still_open', 'same_place']) {
+      for (const answer of ['no', 'unclear']) expect(await check({ ...openYes, [question]: answer })).toMatchObject({ confirmed: false, failed: [question] });
     }
+    await expect(check(allYes)).rejects.toMatchObject({ code: 'BAD_RESPONSE' });
+
+    const llm = new ScriptedLlm([[call(openYes)]]);
+    await verifyDraft(llm, { ...input, draft: { ...draft, stage } });
+    const { properties } = llm.requests[0]!.tools[0]!.parameters as { properties: Record<string, { description: string }> };
+    expect(properties).not.toHaveProperty('stage_correct');
+    expect(properties.already_open!.description).toMatch(/when the article was published.*no if it is planned, expected/);
+    expect(properties.fully_open!.description).toMatch(/one track only.*only some trains/);
+    expect(properties.still_open!.description).toMatch(/closed again/);
+    expect(properties.same_place!.description).toMatch(/another place/);
+  });
+
+  it('gives no known fact about a place known from the list of small stations alone', async () => {
+    expect((await questions({ draft: { ...draft, smallStations: true } })).main_line).not.toMatch(known);
+    expect((await questions({ draft: { ...draft, smallStations: true }, text: 'Tàu SE3 dừng.' })).main_line).toMatch(/the trains SE3 belong to this railway/);
   });
 
   it('lets a question say when to answer yes', async () => {

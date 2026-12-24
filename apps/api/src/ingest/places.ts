@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import type { NetworkStation } from '@vr/core';
 import { cleanText, lowerVi } from './news-text';
 
-/** What an article can name as the place of an incident. Small stations have no code. */
-export type LinePlace = Pick<NetworkStation, 'nameVi' | 'nameEn' | 'aliases' | 'km'>;
+/** What an article can name as the place of an incident. `isSmall`: no passenger train stops there. */
+export type LinePlace = Pick<NetworkStation, 'nameVi' | 'nameEn' | 'aliases' | 'km'> & { isSmall?: true };
 
 const FILE = new URL('../../../../data/curated/main-line-places.json', import.meta.url);
 
@@ -17,6 +17,6 @@ const withoutAccents = (name: string): string => name.normalize('NFD').replace(/
 export function withSmallStations(line: readonly LinePlace[]): LinePlace[] {
   const { stations } = JSON.parse(readFileSync(FILE, 'utf8')) as { stations: { nameVi: string; km: number }[] };
   const known = new Set(line.map((s) => key(s.nameVi)));
-  const small = stations.filter((s) => !known.has(key(s.nameVi))).map((s) => ({ ...s, nameEn: withoutAccents(s.nameVi), aliases: [] }));
+  const small = stations.filter((s) => !known.has(key(s.nameVi))).map((s) => ({ ...s, nameEn: withoutAccents(s.nameVi), aliases: [], isSmall: true as const }));
   return [...line, ...small].sort((a, b) => a.km - b.km);
 }
