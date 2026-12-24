@@ -82,9 +82,9 @@ export function Accounts() {
 
   // An operator's row loses its button, and with it the focus, once the ban is lifted.
   useEffect(() => {
-    if (menuButton.current?.isConnected !== false || document.activeElement !== document.body) return;
-    menuButton.current = null;
-    searchBox.current?.focus();
+    if (menuButton.current?.isConnected !== false) return;
+    menuButton.current = null; // also when the focus is elsewhere: a later refresh must not take it
+    if (document.activeElement === document.body) searchBox.current?.focus();
   }, [data]);
 
   function act(action: AccountAction, account: AdminAccountDto, button: HTMLButtonElement | null) {

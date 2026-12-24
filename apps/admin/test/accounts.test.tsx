@@ -206,6 +206,23 @@ describe('signing out everywhere', () => {
     expect(document.activeElement).toBe(await menuButton(LAN.name));
   });
 
+  it('leaves the focus alone after another page has come', async () => {
+    const MORE = ['Anh', 'Bình', 'Chi'].map((name, i) => account({ id: `m${i}`, name }));
+    const { user, store, requests } = show(MORE, '/accounts', { 'POST /accounts/m0/revoke-sessions': { body: { sessions: 1 } } });
+    await choose(user, 'Anh', 'Đăng xuất khỏi mọi thiết bị');
+    await screen.findByText(/Đã đăng xuất Anh/);
+    await user.click(screen.getByRole('button', { name: 'Trang sau' }));
+    await row('Chi');
+    await user.click(document.body);
+    expect(document.activeElement).toBe(document.body);
+    store.accounts = [...MORE.slice(0, 2), { ...MORE[2]!, name: 'Dung' }];
+    const reads = requests.length;
+    act(() => void document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))); // back to this tab
+    await row('Dung');
+    expect(requests.length).toBeGreaterThan(reads);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('says what went wrong', async () => {
     const { user } = show([LAN], '/accounts', { 'POST /accounts/a1/revoke-sessions': refusal(403, 'TARGET_IS_ADMIN') });
     await choose(user, LAN.name, 'Đăng xuất khỏi mọi thiết bị');
