@@ -112,6 +112,11 @@ function isAboutTrain(quote: string, code: string): boolean {
 const RANGE_BEFORE = new RegExp(`\\d\\s*(?:${HOUR_UNIT}|${MINUTE_UNIT})?\\s*(?:[-–—~]|đến|tới)\\s*\\d*\\s*$`, 'u');
 
 /** `quote` in its sentences; none when it is too long or not in the article. */
+/** A quote from the middle of a sentence often comes with a capital that the article does not have. */
+const asWritten = (quote: string, article: string): string => {
+  const lowered = quote.charAt(0).toLowerCase() + quote.slice(1);
+  return find(quote, article).length === 0 && find(lowered, article).length > 0 ? lowered : quote;
+};
 const find = (quote: string, article: string): Passage[] => (quote.length > MAX_QUOTE_LENGTH ? [] : passagesOf(quote, article));
 
 /** Whether a sentence states the delay in `quote` as a fact of today, and `quote` is not part of a longer time. */
@@ -153,7 +158,12 @@ function isOldArticle(publishedAt: Date, now: Date): boolean {
  * title and of every sentence that holds a quote, wherever the quote occurs.
  */
 export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { ok: false; reason: RejectReason; problems: QuoteProblem[] } {
-  const { extraction: e, articleText, line, publishedAt, dateOnly, now } = input;
+  const { articleText, line, publishedAt, dateOnly, now } = input;
+  const e = {
+    ...input.extraction,
+    locationQuote: asWritten(input.extraction.locationQuote, articleText),
+    stageQuote: asWritten(input.extraction.stageQuote, articleText),
+  };
   const reject = (reason: RejectReason, ...problems: QuoteProblem[]) => ({ ok: false as const, reason, problems });
 
   if (!e.isCurrentIncident) return reject('not_incident');

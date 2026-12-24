@@ -66,6 +66,11 @@ const QUESTIONS = {
       'where a train was held, or where a train came from or was going.',
   ),
 };
+/** For a claim that the line is open: the news is then the reopening, not the event. */
+const REOPENED_NOW = answer(
+  'Did trains pass again on the day of publication or the day before? yes also when the event itself is over, or began many days earlier. ' +
+    'no for past news: a retrospective, a trial or investigation, an anniversary, or a reopening that is older than that.',
+);
 /** For a claim that the line is closed: an article that reports the event rarely adds that trains still wait. */
 const STILL_CLOSED = answer(
   'Going by the latest news in the article, is the line still blocked, or are trains still stopped, held back or delayed by this event? ' +
@@ -121,7 +126,7 @@ export async function verifyDraft(
   const incident = z.object({
     ...QUESTIONS,
     main_line: known.length > 0 ? mainLineKnown(known.join(' and ')) : MAIN_LINE_STRICT,
-    ...(isOpen ? OPEN_QUESTIONS : { stage_correct: STILL_CLOSED }),
+    ...(isOpen ? { current: REOPENED_NOW, ...OPEN_QUESTIONS } : { stage_correct: STILL_CLOSED }),
   });
   const input = draft.delays.length > 0 ? incident.extend({ delays_correct: DELAYS }) : incident;
   const answers = await callTool(llm, {

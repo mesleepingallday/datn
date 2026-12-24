@@ -110,6 +110,15 @@ describe('gate', () => {
     expect(run({ occurredOn: '2026-12-20' }, { now: late, publishedAt: late })).toEqual(rejected('stale'));
   });
 
+  it('finds a quote from the middle of a sentence that the model gave a capital, and reads the whole sentence', () => {
+    const at = (stageQuote: string, sentence: string, stage: Extraction['stage'] = 'handling') =>
+      saying({ stage, stageQuote, locationQuote: 'Sáng nay đất đá tràn xuống đường sắt tại Km 750+200.', stationFrom: null, stationTo: null, trains: [] }, 'Sáng nay đất đá tràn xuống đường sắt tại Km 750+200.', sentence);
+    expect(at('Ngành đường sắt đã tạm dừng chạy tàu.', 'Ông Nam cho biết ngành đường sắt đã tạm dừng chạy tàu.')).toMatchObject({ ok: true });
+    expect(at('Đường sắt đã thông tuyến.', 'Chưa thể nói đường sắt đã thông tuyến.', 'reopened')).toMatchObject({ ok: false });
+    // Any other difference is still a sentence that the article does not have.
+    expect(at('Ngành Đường sắt đã tạm dừng chạy tàu.', 'Ông Nam cho biết ngành đường sắt đã tạm dừng chạy tàu.')).toEqual(rejected('ungrounded'));
+  });
+
   it('refuses quotes that are empty or not in the article', () => {
     expect(run({ locationQuote: ' ' })).toEqual(rejected('ungrounded'));
     expect(run({ stageQuote: '' })).toEqual(rejected('ungrounded'));

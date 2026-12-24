@@ -129,6 +129,8 @@ describe('verifyDraft', () => {
     await verifyDraft(llm, { ...input, draft: { ...draft, stage: 'reopened' } });
     const { properties } = llm.requests[0]!.tools[0]!.parameters as { properties: Record<string, { description: string }> };
     expect(properties.fully_open!.description).toMatch(/yes also when trains pass at a reduced speed/);
+    // Then the news is the reopening: the event may be over, and may have begun many days ago.
+    expect(properties.current!.description).toMatch(/^Did trains pass again on the day of publication or the day before\?.*no for past news: a retrospective, a trial/);
   });
 
   it('asks whether the line is still closed, or whether it is really open', async () => {
