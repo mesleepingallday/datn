@@ -236,25 +236,27 @@ describe('hostile pages', () => {
     parseVrHome,
     parseRss: (s: string) => parseRss(rss(`<item><title>t</title><link>https://example.vn/1</link><description><![CDATA[${s}]]></description></item>`)),
   };
-  /** The best of three: a busy machine slows single runs far more than the best one. */
-  const timed = (run: () => unknown) =>
-    Math.min(
-      ...[0, 1, 2].map(() => {
-        const start = performance.now();
-        try {
-          run();
-        } catch (e) {
-          expect(e).toBeInstanceOf(Error);
-        }
-        return performance.now() - start;
-      }),
-    );
+  const timed = (run: () => unknown) => {
+    const start = performance.now();
+    try {
+      run();
+    } catch (e) {
+      expect(e).toBeInstanceOf(Error);
+    }
+    return performance.now() - start;
+  };
 
   // The HTML library itself is quadratic on unclosed tags (about 0.5 s at the limit), so the limit is
-  // what bounds the time. Against its bare parse, measured under the same load, a reader may add little.
+  // what bounds the time. Against its bare parse a reader may add little. The two are timed one right after
+  // the other, and the best of three rounds counts, as the load of the machine changes from second to second.
   it.each(Object.entries(shapes))('costs little more than one bare parse on %s', { timeout: 60_000 }, (_, html) => {
-    const baseline = timed(() => parse(html));
-    for (const read of Object.values(readers)) expect(timed(() => read(html))).toBeLessThan(3 * baseline + 250);
+    for (const read of Object.values(readers)) {
+      const extra = [0, 1, 2].map(() => {
+        const baseline = timed(() => parse(html));
+        return timed(() => read(html)) - 3 * baseline;
+      });
+      expect(Math.min(...extra)).toBeLessThan(250);
+    }
   });
 
   it.each(Object.entries(readers))('%s takes 6,000 "<" and refuses more', (_, read) => {
