@@ -116,13 +116,18 @@ describe('the reminder alarm', () => {
     expect(a.phone.alarms.size).toBe(1);
   });
 
-  it('is tried again after the phone refused it', async () => {
+  it('is set, and cancelled, at the next try when the phone refused', async () => {
     const a = fakePhone();
     a.phone.broken = true;
     await a.set(reminder(), DUE, new Date(DUE));
     a.phone.broken = false;
     await a.set(reminder(), DUE, new Date(DUE));
     expect(a.phone.alarms.size).toBe(1);
+    a.phone.broken = true;
+    await a.cancel(TAG);
+    a.phone.broken = false;
+    await a.cancel(TAG);
+    expect(a.phone.alarms.size).toBe(0);
   });
 });
 
@@ -205,14 +210,14 @@ describe('an alarm that did not go off', () => {
   it.each([
     ['still waiting', 0],
     ['late', 65 * MIN],
-  ])('is not taken for one that did when it is cancelled: %s', async (_, later) => {
+  ])('is not taken for one that did once it was cancelled, also after a restart: %s', async (_, later) => {
     const a = fakePhone();
     await a.set(reminder(), DUE, new Date(DUE));
     vi.setSystemTime(Date.now() + later);
     await a.cancel(TAG);
     expect(a.phone.alarms.size).toBe(0);
     vi.setSystemTime(DUE + 5 * MIN);
-    await a.set(reminder('SE1 rời Huế lúc 10:50'), LATER, new Date(LATER));
+    await a.reopen().set(reminder('SE1 rời Huế lúc 10:50'), LATER, new Date(LATER));
     expect(a.phone.alarms.size).toBe(1);
   });
 
@@ -331,6 +336,16 @@ describe('where the app still has to show a due reminder', () => {
     const a = fakePhone();
     a.phone.broken = true;
     expect(await a.claim(TAG)).toBe('everywhere');
+  });
+
+  it('leaves an alarm the phone did not take back to be cancelled later, when alerts are switched off', async () => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.phone.broken = true;
+    await a.claim(TAG);
+    a.phone.broken = false;
+    await a.cancel(TAG);
+    expect(a.phone.alarms.size).toBe(0);
   });
 
   it('lets the same alarm be set again afterwards', async () => {
