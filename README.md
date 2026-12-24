@@ -278,6 +278,25 @@ Set these in `apps/api/.env` (see `.env.example`):
 | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID` | Google sign-in. Blank web client ID turns Google off. The secret is only for the web redirect flow. |
 | `SMS_ENDPOINT`, `SMS_TOKEN` | Phone sign-in. The API POSTs `{ "to": "+84...", "text": "..." }` with `Authorization: Bearer <SMS_TOKEN>`; adapt `httpSmsSender` in `apps/api/src/auth/sms.ts` to your provider. Without an endpoint, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else phone sign-in is disabled (503 `SMS_UNAVAILABLE`). |
 
+## Admin page
+
+The operator's page ([ADR 0010](docs/adr/0010-admin-dashboard.md)) shows what needs attention, manages accounts and keeps a log of every action. It is **off by default** and opens only on the machine that runs the API.
+
+1. In `apps/api/.env` set `ADMIN_EMAILS` to your email (several: comma-separated). It must belong to an account of the app with a confirmed email and a password. An account made with Google sets a password through "Quên mật khẩu" in the app.
+2. Run `pnpm admin:build`, then `pnpm dev`. The API prints `Admin page: http://localhost:3000/admin`.
+3. Open that address and sign in with the email and password.
+
+| Page | What it does |
+| --- | --- |
+| Tổng quan | What needs attention, the trains running now, how fresh the data is, the latest actions |
+| Tài khoản | Search accounts; sign one out everywhere, ban it, lift the ban or delete it. Accounts in `ADMIN_EMAILS` cannot be changed here |
+| Nhật ký | Who did what, when and to which account. Entries stay after the account is deleted |
+
+- From another machine, through the LAN address or through a tunnel, `/admin` answers 404 like any unknown address.
+- The page and the passenger web on `localhost:8081` share one sign-in in the same browser: signing out of one signs out of both.
+- A banned account loses its sessions at once and cannot sign in until the ban is lifted.
+- To work on the page itself, run `pnpm dev` and `pnpm admin`, and open `http://localhost:5174/admin/` (with the last slash).
+
 ## Assistant
 
 The assistant answers timetable questions in Vietnamese or English. It calls five typed tools backed by the same code as the REST API, so times come from the database, never from the model ([ADR 0002](docs/adr/0002-assistant-llm-provider.md)). The server is stateless: the app sends the conversation with each `POST /chat`.
