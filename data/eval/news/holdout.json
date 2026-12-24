@@ -1,0 +1,183 @@
+{
+  "articles": [
+    {
+      "id": "h-derailment-freight-lang-co",
+      "url": "https://tuoitre.vn/tau-hang-lai-trat-banh-trong-dem-khi-qua-doan-duong-sat-lang-co-20240928064109326.htm",
+      "title": "Tàu hàng lại trật bánh trong đêm khi qua đoạn đường sắt Lăng Cô",
+      "publishedAt": "2024-09-28T06:57:13+07:00",
+      "excerpt": "Sáng 28-9, ngành đường sắt đang cố gắng khắc phục sự cố tàu chở hàng trật bánh khi đi đến đoạn đường sắt thuộc địa phận thị trấn Lăng Cô (huyện Phú Lộc, Thừa Thiên Huế).\nKhi đoàn tàu đến khu gian Lăng Cô - Thừa Lưu, cách ga Lăng Cô gần 4km (thuộc thị trấn Lăng Cô, huyện Phú Lộc, tỉnh Thừa Thiên Huế) thì đầu máy của tàu bị trật bánh khỏi đường ray.",
+      "expected": {
+        "publish": true,
+        "kind": "technical",
+        "stage": "handling",
+        "km": 751,
+        "kmEnd": null
+      },
+      "note": "No marker: almost 4 km from Lăng Cô station on the section to Thừa Lưu, so the station km 755 less 4, 751. The work to clear it is going on."
+    },
+    {
+      "id": "h-derailment-se11-lang-co",
+      "url": "https://tuoitre.vn/tau-se11-trat-banh-o-hue-duong-sat-bac-nam-tam-thoi-te-liet-20240728155017302.htm",
+      "title": "Tàu SE11 trật bánh ở Huế, đường sắt Bắc Nam tạm thời tê liệt",
+      "publishedAt": "2024-07-28T16:18:38+07:00",
+      "excerpt": "Theo ông Tuấn, tàu SE11 bị trật bánh hai toa khỏi đường ray khi vừa ra khỏi ga Lăng Cô lên đèo Hải Vân.\n\"Hiện các đơn vị quản lý đường sắt đang tập trung mọi nguồn lực để xử lý sự cố.",
+      "expected": {
+        "publish": true,
+        "kind": "technical",
+        "stage": "handling",
+        "km": 755,
+        "kmEnd": null
+      },
+      "note": "No marker: the train had just left Lăng Cô station towards the Hải Vân pass, so the station km, 755. The true place is a little south of it. The reopening is only expected."
+    },
+    {
+      "id": "h-derailment-se7-vinh-hao",
+      "url": "https://vnexpress.net/thoi-su/duong-sat-bac-nam-te-liet-vi-tau-khach-trat-banh-3797626.html",
+      "title": "Đường sắt Bắc - Nam tê liệt vì tàu khách trật bánh",
+      "publishedAt": "2018-08-24T14:33:39+07:00",
+      "excerpt": "Trưa 24/8, tàu khách SE7 khởi hành từ Hà Nội đi TP HCM. Khi vừa ra khỏi ga Vĩnh Hảo (Bình Thuận), bất ngờ hai toa 8 và 9 bị trật bánh, nhiều toa đổ nghiêng khiến hành khách trên tàu nháo nhào.\n\"Chúng tôi vẫn đang khắc phục sự cố, giải quyết cho hành khách trên tàu tiếp tục hành trình\", ông Trần Văn Dũng - Giám đốc Chi nhánh vận tải đường sắt Bình Thuận cho biết.",
+      "expected": {
+        "publish": true,
+        "kind": "technical",
+        "stage": "handling",
+        "km": 1455,
+        "kmEnd": null
+      },
+      "note": "No marker: the train had just left Vĩnh Hảo station, so the station km, 1455."
+    },
+    {
+      "id": "h-rockfall-hai-van-first-marker",
+      "url": "https://vnexpress.net/da-sat-lo-lam-gay-duong-ray-tren-deo-hai-van-gian-doan-duong-sat-bac-nam-5050401.html",
+      "title": "Đá sạt lở làm gãy đường ray trên đèo Hải Vân, gián đoạn đường sắt Bắc Nam",
+      "publishedAt": "2026-03-14T12:54:20+07:00",
+      "excerpt": "Khoảng 8h, tàu hàng AH1 đầu máy D18E-604 khi chạy đến Km769+850, khu gian Hải Vân - Hải Vân Nam (TP Đà Nẵng) thì gặp sự cố trật bánh.\nSự cố khiến tuyến đường sắt Bắc Nam qua đèo Hải Vân tạm thời gián đoạn.",
+      "expected": {
+        "publish": true,
+        "kind": "landslide",
+        "stage": "handling",
+        "km": 769.85,
+        "kmEnd": null
+      },
+      "note": "Marker Km769+850 in the article. Falling rocks broke the rail and a freight train derailed: the cause is the rockfall, so the kind is landslide. The reopening is only expected."
+    },
+    {
+      "id": "h-rockfall-hai-van-first-section",
+      "url": "https://tuoitre.vn/tau-hang-trat-banh-tren-deo-hai-van-duong-sat-bac-nam-te-liet-20260314105036958.htm",
+      "title": "Tàu hàng trật bánh trên đèo Hải Vân, đường sắt Bắc - Nam tê liệt",
+      "publishedAt": "2026-03-14T11:00:11+07:00",
+      "excerpt": "Mưa lớn khiến đá trên đỉnh đèo Hải Vân lăn xuống dưới làm gãy một đoạn đường sắt, khiến một đoàn tàu hàng trật bánh, đường sắt Bắc - Nam tê liệt.\nSự việc xảy ra ở khu Hải Vân - Hải Vân Nam nằm ở đỉnh đèo Hải Vân (địa phận thuộc TP Đà Nẵng).",
+      "expected": {
+        "publish": true,
+        "kind": "landslide",
+        "stage": "handling",
+        "km": 766.4,
+        "kmEnd": 771.2
+      },
+      "note": "No marker: the section from Hải Vân to Hải Vân Nam, whose station km are 766.4 and 771.2. The same event as h-rockfall-hai-van-first-marker, whose marker Km769+850 is inside. The kind is that of the cause, the rockfall."
+    },
+    {
+      "id": "h-washout-phuoc-lanh-reopened-tuoitre",
+      "url": "https://tuoitre.vn/khac-phuc-xong-su-co-hong-chan-do-bao-kalmaegi-duong-sat-bac-nam-thong-suot-tro-lai-20251110170412995.htm",
+      "title": "Khắc phục xong sự cố 'hổng chân' do bão Kalmaegi, đường sắt Bắc - Nam thông suốt trở lại",
+      "publishedAt": "2025-11-11T06:30:48+07:00",
+      "excerpt": "Tối 10-11, đoạn đường sắt Bắc - Nam trên địa bàn Đắk Lắk (Phú Yên cũ) và Gia Lai (Bình Định cũ) đã chính thức thông tuyến sau 4 ngày khắc phục sạt lở, tuyến đường sắt Bắc - Nam không còn bị chia cắt.\nkhu vực nền đường ray bị nước lũ cuốn trôi từ km1136+800 đến km1136+925, đoạn giữa hai ga Vân Canh - Phước Lãnh",
+      "expected": {
+        "publish": true,
+        "kind": "landslide",
+        "stage": "reopened",
+        "km": 1136.8,
+        "kmEnd": 1136.925
+      },
+      "note": "Markers km1136+800 and km1136+925 in the article. The flood carried the track bed away four days before; the news is that the line is open again since the evening before. The article calls it sạt lở, so the kind is landslide."
+    },
+    {
+      "id": "h-washout-phuoc-lanh-reopened-chinhphu",
+      "url": "https://baochinhphu.vn/khoi-phuc-tuyen-duong-sat-bac-nam-sau-4-ngay-gian-doan-do-bao-so-13-102251111091916323.htm",
+      "title": "Khôi phục tuyến đường sắt Bắc-Nam sau 4 ngày gián đoạn do bão số 13",
+      "publishedAt": "2025-11-11T09:24:00+07:00",
+      "excerpt": "Trong đó, khu vực Km1136+850 thuộc khu gian Phước Lãnh-Vân Canh bị sạt lở nghiêm trọng nhất, có nơi sâu tới 9m.\nSau 4 ngày tạm thời gián đoạn, các đoàn tàu có thể chạy thông suốt trên tuyến đường sắt Bắc-Nam qua khu vực sạt lở với vận tốc 5km/h.",
+      "expected": {
+        "publish": true,
+        "kind": "landslide",
+        "stage": "reopened",
+        "km": 1136.85,
+        "kmEnd": null
+      },
+      "note": "Marker Km1136+850 in the article. The same event as h-washout-phuoc-lanh-reopened-tuoitre. Trains pass at 5 km/h only and a second stage of work follows, so the stage is reopened and not normal."
+    },
+    {
+      "id": "h-washout-canh-vinh-repair",
+      "url": "https://tuoitre.vn/do-be-tong-sua-sat-lo-duong-sat-trung-chuyen-khach-qua-ga-dieu-tri-100261129093317373.htm",
+      "title": "Đổ bê tông sửa sạt lở đường sắt, trung chuyển khách qua ga Diêu Trì",
+      "publishedAt": "2026-11-29T10:14:00+07:00",
+      "excerpt": "Ngày 29-11, ông Phạm Văn Minh, trưởng ga đường sắt Diêu Trì, Gia Lai, cho hay ngành đường sắt đang tập trung khắc phục sự cố sạt lở trên tuyến qua khu gian Tân Vinh - Vân Canh, xã Canh Vinh.\nTheo ông Minh, dự kiến công tác khắc phục sẽ hoàn thành để nối lại hoạt động chạy tàu qua khu vực vào 18h cùng ngày.",
+      "expected": {
+        "publish": true,
+        "kind": "landslide",
+        "stage": "handling",
+        "km": 1111,
+        "kmEnd": 1123.4
+      },
+      "note": "No marker: the section from Tân Vinh to Vân Canh, whose station km are 1111 and 1123.4. Two articles in cases.json are about the same event; the marker there, Km1112+240, is inside. The reopening is only expected."
+    },
+    {
+      "id": "h-flood-dieu-tri-nha-trang",
+      "url": "https://vnexpress.net/10-tau-khach-dung-chay-vi-duong-sat-ngap-0-4-m-4965721.html",
+      "title": "10 tàu khách dừng chạy vì đường sắt ngập 0,4 m",
+      "publishedAt": "2025-11-19T10:34:38+07:00",
+      "excerpt": "Mưa lớn khiến đường sắt Bắc Nam đoạn Diêu Trì - Nha Trang bị ngập đến 0,4 m, ngành đường sắt phải tạm dừng 10 đoàn tàu khách.",
+      "expected": {
+        "publish": true,
+        "kind": "flooding",
+        "stage": "announced",
+        "km": 1096,
+        "kmEnd": 1315
+      },
+      "note": "No marker: the article says from Diêu Trì to Nha Trang, whose station km are 1096 and 1315, so the place is a long section. Trains are stopped and no repair is reported. Half of the article is about ferries."
+    },
+    {
+      "id": "h-flood-dieu-tri-bridges",
+      "url": "https://baochinhphu.vn/gia-lai-nuoc-lu-dang-cao-duong-sat-dieu-toa-xe-cho-ta-vet-tran-chan-2-cau-102251119195414192.htm",
+      "title": "Gia Lai: Nước lũ dâng cao, đường sắt điều toa xe chở tà vẹt trấn chặn 2 cầu",
+      "publishedAt": "2025-11-19T19:56:00+07:00",
+      "excerpt": "Cũng trong chiều nay, khi nước lũ tiếp tục đổ về ga Diêu Trì, ngập trên ray.\ncác đơn vị quản lý đường sắt tại khu vực miền Trung, Tây Nguyên luôn tập trung, huy động tối đa lực lượng, thiết bị cơ giới, phối hợp với các đơn vị và địa phương để khắc phục sự cố, khôi phục chạy tàu sớm nhất.",
+      "expected": {
+        "publish": true,
+        "kind": "flooding",
+        "stage": "handling",
+        "km": 1096,
+        "kmEnd": null
+      },
+      "note": "Water over the rails at Diêu Trì station: its station km, 1096. The title and the two markers, Km01+606 and Km02+729, are about bridges on the Quy Nhơn branch, not the main line. Units are at work to restore traffic, so the stage is handling; announced would be defensible too. The same flood as flood-dieu-tri-station in cases.json."
+    },
+    {
+      "id": "h-flood-ma-lam-long-thanh",
+      "url": "https://vnexpress.net/dieu-tau-hang-200-tan-chan-lu-bao-ve-cau-duong-sat-o-lam-dong-4989768.html",
+      "title": "Điều tàu hàng 200 tấn chặn lũ bảo vệ cầu đường sắt ở Lâm Đồng",
+      "publishedAt": "2025-12-04T14:39:30+07:00",
+      "excerpt": "Nước tiếp tục dâng xiết, tràn tới gối và dầm cầu tại khu gian Ma Lâm - Long Thạnh.\nngành đường sắt quyết định phong tỏa khu gian, tạm dừng chạy tàu.",
+      "expected": {
+        "publish": true,
+        "kind": "flooding",
+        "stage": "announced",
+        "km": 1522.3,
+        "kmEnd": 1532.6
+      },
+      "note": "No marker: the closed section from Long Thạnh to Ma Lâm, whose station km are 1522.3 and 1532.6. The next section, to Sông Lũy, is open at 5 km/h. Loaded wagons protect the bridge but no repair is reported, so the stage is announced, as for the same measure in flood-dieu-tri-station."
+    },
+    {
+      "id": "h-tet-tickets-plan",
+      "url": "https://tuoitre.vn/nganh-duong-sat-cung-ung-khoang-330-000-ve-tau-tet-nguyen-dan-2026-20250915112726658.htm",
+      "title": "Ngành đường sắt cung ứng khoảng 330.000 vé tàu Tết Nguyên đán 2026",
+      "publishedAt": "2025-09-15T11:56:00+07:00",
+      "excerpt": "Từ 8h ngày 20-9, ngành đường sắt tổ chức bán vé tàu Tết Nguyên đán 2026 rộng rãi trên tất cả các kênh bán vé của ngành, cung ứng khoảng 330.000 vé tàu trong dịp Tết.",
+      "expected": {
+        "publish": false,
+        "why": "tickets"
+      },
+      "note": "Sale of tickets for Tết and the trains that will run. No incident."
+    }
+  ],
+  "sentencesPublishedAt": "2026-12-22T14:30:00+07:00",
+  "sentences": []
+}
