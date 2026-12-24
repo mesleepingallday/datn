@@ -31,7 +31,6 @@ export const live = {
   runPickerHint: 'Tàu {{code}} có nhiều chuyến đang chạy hoặc sắp chạy.',
   viewOnMap: 'Xem trên bản đồ',
   openTrain: 'Xem chuyến',
-  incidentAhead: 'Có sự cố phía trước. Giờ và vị trí theo lịch có thể không còn đúng.',
-  incidentsAhead: '{{count}} sự cố phía trước. Giờ và vị trí theo lịch có thể không còn đúng.',
+  incidentOnRoute: 'Sự cố trên tuyến của chuyến này: {{title}}. Giờ và vị trí theo lịch có thể không còn đúng.',
   banner: { dismiss: 'Đóng thông báo' },
 } as const;

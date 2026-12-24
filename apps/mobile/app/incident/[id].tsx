@@ -129,6 +129,7 @@ export default function IncidentScreen() {
   // Both absent from an old server or a cached response.
   const stale = data.stale ?? false;
   const news = data.origin === 'news';
+  const isOpen = data.stage === 'reopened' || data.stage === 'normal';
   const reopening = data.expectedClearAt ? vnTime(data.expectedClearAt) : '';
   const runs = sortAffectedRuns(data.affectedRuns);
 
@@ -159,7 +160,7 @@ export default function IncidentScreen() {
               {place}
             </Text>
             <Text>{t('incident.location', { km: place, between })}</Text>
-            {stale ? null : reopening ? (
+            {stale || isOpen ? null : reopening ? (
               <View className="flex-row flex-wrap items-center gap-x-1">
                 <Text className="font-medium">{t('incident.reopening', { time: '' }).trimEnd()}</Text>
                 <Time value={reopening} size="body" />
@@ -175,29 +176,32 @@ export default function IncidentScreen() {
             />
           </View>
 
-          {/* The news does not say which trains it holds up: these only have to pass the place. */}
-          <InsetGroup
-            title={
-              news
-                ? `${t('incident.possibleTrains')} (${t('incident.possibleCount', { count: runs.length })})`
-                : `${t('incident.affectedTrains')} (${t('incident.affectedCount', { count: runs.length })})`
-            }
-          >
-            {runs.map((r) => (
-              <ListRow
-                key={`${r.trainCode}@${r.serviceDate}`}
-                title={r.trainCode}
-                subtitle={[
-                  t('live.runDate', { date: vnDayMonth(r.serviceDate) }),
-                  isFollowing(r.trainCode, r.serviceDate) ? t('incident.yourTrain') : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                trailing={<StatusPill status={r.status} basis={r.basis} delayMin={r.delayMin} />}
-                onPress={() => router.push({ pathname: '/train/[code]', params: { code: r.trainCode, service: r.serviceDate } })}
-              />
-            ))}
-          </InsetGroup>
+          {/* The news does not say which trains it holds up: these only have to pass the place. An empty list
+              (no fresh news, or the line is open again) does not mean that no train is late, so it is not shown. */}
+          {news && runs.length === 0 ? null : (
+            <InsetGroup
+              title={
+                news
+                  ? `${t('incident.possibleTrains')} (${t('incident.possibleCount', { count: runs.length })})`
+                  : `${t('incident.affectedTrains')} (${t('incident.affectedCount', { count: runs.length })})`
+              }
+            >
+              {runs.map((r) => (
+                <ListRow
+                  key={`${r.trainCode}@${r.serviceDate}`}
+                  title={r.trainCode}
+                  subtitle={[
+                    t('live.runDate', { date: vnDayMonth(r.serviceDate) }),
+                    isFollowing(r.trainCode, r.serviceDate) ? t('incident.yourTrain') : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  trailing={<StatusPill status={r.status} basis={r.basis} delayMin={r.delayMin} />}
+                  onPress={() => router.push({ pathname: '/train/[code]', params: { code: r.trainCode, service: r.serviceDate } })}
+                />
+              ))}
+            </InsetGroup>
+          )}
 
           <View className="gap-2">
             <Text variant="headline" accessibilityRole="header">

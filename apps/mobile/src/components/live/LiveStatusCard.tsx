@@ -20,7 +20,7 @@ type LiveStatusCardProps = {
 
 /**
  * The train detail's live card: status pill, the locator with the km as its headline, the
- * expected arrival, links to the incident holding the train and to news incidents ahead, and an honest "estimated" note.
+ * expected arrival, links to the incident holding the train and to news incidents on its route, and an honest "estimated" note.
  */
 function LiveStatusCard({ run, to, lang, nameOf, updatedAt }: LiveStatusCardProps) {
   const { t } = useTranslation();
@@ -28,9 +28,8 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt }: LiveStatusCardProp
   const onLine = run.phase === 'running' || run.phase === 'stopped';
   const arrival = arrivalStop(run.stops, to);
   const incident = run.incidents.find((i) => run.incidentIds.includes(i.id));
-  // Absent from an old server or a cached response.
-  const ahead = run.routeIncidentIds ?? [];
-  const firstAhead = ahead[0];
+  // Absent from an old server or a cached response. The run may have passed them since the news came out.
+  const onRoute = run.incidents.filter((i) => (run.routeIncidentIds ?? []).includes(i.id));
   const stoppedLate = run.status === 'stopped' && run.delayMin >= DELAYED_FROM_MIN;
 
   let arrivalText: string | null = null;
@@ -66,12 +65,9 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt }: LiveStatusCardProp
       ) : null}
       {arrivalText ? <Text variant="body">{arrivalText}</Text> : null}
       {incident ? <AlertLink text={lang === 'vi' ? incident.titleVi : incident.titleEn} incidentId={incident.id} /> : null}
-      {firstAhead ? (
-        <AlertLink
-          text={ahead.length > 1 ? t('live.incidentsAhead', { count: ahead.length }) : t('live.incidentAhead')}
-          incidentId={firstAhead}
-        />
-      ) : null}
+      {onRoute.map((i) => (
+        <AlertLink key={i.id} text={t('live.incidentOnRoute', { title: lang === 'vi' ? i.titleVi : i.titleEn })} incidentId={i.id} />
+      ))}
       <Text variant="caption" className="text-ink-2">
         {t('live.estimate', { time: updatedAt })}
       </Text>
