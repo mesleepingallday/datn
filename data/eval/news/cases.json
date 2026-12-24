@@ -169,7 +169,7 @@
       "id": "flood-khanh-hoa",
       "url": "https://tuoitre.vn/ngap-duong-sat-bac-nam-doan-qua-khanh-hoa-nhieu-doan-tau-tam-dung-lo-trinh-20251116205435767.htm",
       "title": "Ngập đường sắt Bắc - Nam đoạn qua Khánh Hòa, nhiều đoàn tàu tạm dừng lộ trình",
-      "publishedAt": "2025-11-16T21:17:00+07:00",
+      "publishedAt": "2025-11-16T21:57:00+07:00",
       "excerpt": "Theo đó, tại km1369+421, nước ngập đường ray khoảng 0,25m, còn tại km1367+050 mưa lớn cuốn theo đất đá làm lấp khe ray đường sắt.\nĐến 21h30 tối cùng ngày, nước đã rút, tuyến đường sắt Bắc - Nam đoạn qua địa bàn tỉnh Khánh Hoà đã thông suốt.",
       "expected": {
         "publish": true,
@@ -178,7 +178,7 @@
         "km": 1367.05,
         "kmEnd": 1369.421
       },
-      "note": "Markers km1369+421 and km1367+050 in the article. Its last sentence, that the line was clear again at 21:30, was added at 21:57, after the publish time; the latest stage in the text counts."
+      "note": "Markers km1369+421 and km1367+050 in the article. First published at 21:17. Its last sentence, that the line was clear again at 21:30, was added at 21:57: the text belongs to that time, so publishedAt is 21:57."
     },
     {
       "id": "tunnel-deo-ca-reopened",
