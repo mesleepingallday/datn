@@ -9,6 +9,8 @@ export type Alert = {
   body: string;
   trainCode: string;
   serviceDate: string;
+  /** A boarding reminder: it stands beside the run's latest notice. */
+  reminder?: true;
 };
 
 export type AlertOpts = {
@@ -74,4 +76,9 @@ export function alertFromData(data: unknown): AlertTarget | null {
   if (typeof trainCode !== 'string' || !/^[A-Za-z0-9]{1,12}$/.test(trainCode)) return null;
   if (typeof serviceDate !== 'string' || !isValidLocalDate(serviceDate)) return null;
   return { trainCode, serviceDate };
+}
+
+/** An alert's place in the phone's tray: a newer one with the same tag replaces it. */
+export function alertTag(a: Pick<Alert, 'runKey' | 'reminder'>): string {
+  return a.reminder ? `${a.runKey}|remind` : a.runKey;
 }

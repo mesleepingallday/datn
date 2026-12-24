@@ -11,4 +11,7 @@ export const notify = {
   expectedAt: 'Đến {{station}} dự kiến {{time}}',
   expectedUnknown: 'Đến {{station}} chưa xác định',
   banner: 'Mở chuyến {{train}}',
+  remindTitle: '{{train}} rời {{station}} lúc {{time}}',
+  remindBody: 'Nếu đi, hãy chuẩn bị hành lý và ra ga.',
+  remindLate: 'Tàu chậm {{min}} phút. Nếu đi, hãy chuẩn bị hành lý và ra ga.',
 } as const;

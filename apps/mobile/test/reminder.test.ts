@@ -1,0 +1,117 @@
+import type { StopEstimateDto } from '@vr/core';
+import { describe, expect, it } from 'vitest';
+import type { Follow } from '../src/lib/follows';
+import { createI18n } from '../src/lib/i18n';
+import { alertTag } from '../src/lib/notify';
+import { boardingStop, reminderFor } from '../src/lib/reminder';
+
+/** A time on 25/12 in Vietnam. */
+const at = (hhmm: string) => new Date(`2026-12-25T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}+07:00`);
+
+/** What a reminder reads of a stop. */
+const stop = (stationCode: string, expected: string | null, extra: Partial<StopEstimateDto> = {}) =>
+  ({
+    stationCode,
+    expectedAt: expected === null ? null : at(expected).toISOString(),
+    delayMin: 0,
+    passed: false,
+    ...extra,
+  }) as StopEstimateDto;
+
+const stops = [stop('VIN', '03:28', { passed: true }), stop('HUE', '10:30'), stop('DNA', '13:29'), stop('SGO', '23:10')];
+const follow = (fromCode?: string): Follow => ({ trainCode: 'SE1', serviceDate: '2026-12-24', fromCode, addedAt: 'a' });
+
+const names: Record<string, string> = { VIN: 'Vinh', HUE: 'Huế', DNA: 'Đà Nẵng' };
+const opts = (now: string, lang: 'vi' | 'en' = 'vi') => {
+  const i18n = createI18n(lang);
+  return {
+    now: at(now),
+    t: (key: string, params: Record<string, string>) => i18n.t(key, params),
+    stationName: (code: string) => names[code] ?? code,
+  };
+};
+
+describe('boardingStop', () => {
+  it('is the station the passenger chose', () => {
+    expect(boardingStop(stops, 'HUE')?.stationCode).toBe('HUE');
+  });
+  it('is the first station when none was chosen, or nobody can board there', () => {
+    expect(boardingStop(stops)?.stationCode).toBe('VIN');
+    expect(boardingStop(stops, 'XYZ')?.stationCode).toBe('VIN');
+    expect(boardingStop(stops, 'SGO')?.stationCode).toBe('VIN');
+  });
+});
+
+describe('reminderFor', () => {
+  const state = (now: string, stopsNow = stops, from = 'HUE') => reminderFor(follow(from), { stops: stopsNow }, opts(now)).state;
+
+  it('is due 45 minutes before the train leaves, a few seconds ahead of the alarm', () => {
+    expect(reminderFor(follow('HUE'), { stops }, opts('09:00'))).toMatchObject({ state: 'wait', at: at('09:45').getTime() });
+    expect(state('09:44:54')).toBe('wait');
+    expect(state('09:44:55')).toBe('due');
+    expect(state('10:29')).toBe('due');
+  });
+
+  it('has nothing to say once the train has left', () => {
+    expect(state('10:30')).toBe('left');
+    expect(state('09:50', stops, 'VIN')).toBe('left');
+  });
+
+  it('waits for a time when nobody knows when the train will leave', () => {
+    expect(state('10:00', [stop('VIN', '03:28', { passed: true }), stop('HUE', null), stop('SGO', null)])).toBe('unknown');
+  });
+
+  it('says which train, where, when, and what to do', () => {
+    const r = reminderFor(follow('HUE'), { stops }, opts('09:50'));
+    expect(r).toMatchObject({
+      state: 'due',
+      alert: {
+        title: 'SE1 rời Huế lúc 10:30',
+        body: 'Nếu đi, hãy chuẩn bị hành lý và ra ga.',
+        trainCode: 'SE1',
+        serviceDate: '2026-12-24',
+      },
+    });
+    expect(reminderFor(follow('HUE'), { stops }, opts('09:50', 'en'))).toMatchObject({
+      alert: { title: 'SE1 leaves Huế at 10:30', body: 'If you are taking it, pack up and head to the station.' },
+    });
+  });
+
+  it('says how late the train is, from 5 minutes', () => {
+    const late = (delayMin: number, lang: 'vi' | 'en' = 'vi') => {
+      const r = reminderFor(follow('DNA'), { stops: [stop('HUE', '10:30'), stop('DNA', '14:37', { delayMin }), stop('SGO', '23:59')] }, opts('14:00', lang));
+      return 'alert' in r ? r.alert : null;
+    };
+    expect(late(68)).toMatchObject({
+      title: 'SE1 rời Đà Nẵng lúc 14:37',
+      body: 'Tàu chậm 68 phút. Nếu đi, hãy chuẩn bị hành lý và ra ga.',
+    });
+    expect(late(5)?.body).toMatch(/^Tàu chậm 5 phút\./);
+    expect(late(4)?.body).toBe('Nếu đi, hãy chuẩn bị hành lý và ra ga.');
+    expect(late(68, 'en')?.body).toBe('The train is 68 minutes late. If you are taking it, pack up and head to the station.');
+  });
+
+  it("stands beside the run's notice, not in its place", () => {
+    const r = reminderFor(follow('HUE'), { stops }, opts('09:50'));
+    const reminder = 'alert' in r ? r.alert : null;
+    expect(reminder && alertTag(reminder)).toBe('SE1@2026-12-24|remind');
+    expect(alertTag({ runKey: 'SE1@2026-12-24' })).toBe('SE1@2026-12-24');
+  });
+
+  it('follows SE1 through the Hải Vân incident, boarding at Đà Nẵng', () => {
+    // The expected time at Đà Nẵng after each step of the scenario.
+    const steps: [now: string, expected: string | null][] = [
+      ['12:29', '13:29'],
+      ['12:32', '13:39'],
+      ['12:54', null],
+      ['12:56', null],
+      ['13:06', '14:24'],
+      ['13:21', '14:24'],
+      ['13:24', '14:39'],
+      ['13:50', '14:39'],
+      ['13:52', '14:37'],
+    ];
+    const seen = steps.map(([now, expected]) => state(now, [stop('HUE', '10:30', { passed: true }), stop('DNA', expected), stop('SGO', '23:59')], 'DNA'));
+    expect(seen).toEqual(['wait', 'wait', 'unknown', 'unknown', 'wait', 'wait', 'wait', 'wait', 'due']);
+  });
+});

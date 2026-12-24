@@ -13,4 +13,7 @@ export const notify: Translations = {
   expectedAt: 'Expected at {{station}} {{time}}',
   expectedUnknown: 'Arrival at {{station}} not yet known',
   banner: 'Open trip {{train}}',
+  remindTitle: '{{train}} leaves {{station}} at {{time}}',
+  remindBody: 'If you are taking it, pack up and head to the station.',
+  remindLate: 'The train is {{min}} minutes late. If you are taking it, pack up and head to the station.',
 };
