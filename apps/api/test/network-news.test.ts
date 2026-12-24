@@ -172,7 +172,7 @@ describe('the news job with the whole network', () => {
       locationQuote: 'khu vực ga La Hai',
     });
     expect(outcome).toEqual(['published', null]);
-    // La Hai is at Km 1154: 30 km to each side, where the next station is not closer.
-    expect(await db.select().from(incidents)).toMatchObject([{ placeVi: 'khu vực ga La Hai', kmM: 1_124_000, kmEndM: 1_184_000 }]);
+    // From Phước Lãnh to Xuân Sơn Nam, the next station on each side.
+    expect(await db.select().from(incidents)).toMatchObject([{ placeVi: 'khu vực ga La Hai', kmM: 1_139_200, kmEndM: 1_162_200 }]);
   }, 60_000);
 });
