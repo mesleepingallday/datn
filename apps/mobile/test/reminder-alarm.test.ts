@@ -21,7 +21,7 @@ const reminder = (title = 'SE1 rời Huế lúc 10:30'): Alert => ({
 function fakePhone() {
   const alarms = new Map<string, { title: string; date: Date }>();
   const tray: string[] = [];
-  const state = { alarms, tray, sets: 0, cancels: 0, broken: false, notes: null as string | null };
+  const state = { alarms, tray, sets: 0, cancels: 0, broken: false, mayNotify: true, notes: null as string | null };
   const phone: Phone = {
     async set(alert, date) {
       state.sets++;
@@ -42,6 +42,14 @@ function fakePhone() {
       if (state.broken) throw new Error('refused');
       return tray;
     },
+    async dismiss(tag) {
+      if (state.broken) throw new Error('refused');
+      if (tray.includes(tag)) tray.splice(tray.indexOf(tag), 1);
+    },
+    async mayNotify() {
+      if (state.broken) throw new Error('refused');
+      return state.mayNotify;
+    },
     async load() {
       return state.notes;
     },
@@ -49,11 +57,11 @@ function fakePhone() {
       state.notes = notes;
     },
   };
-  /** The alarm goes off. */
+  /** The alarm goes off. Android drops it unseen when the app may not notify. */
   const ring = () => {
     vi.setSystemTime(alarms.get(TAG)!.date);
     alarms.delete(TAG);
-    tray.push(TAG);
+    if (state.mayNotify) tray.push(TAG);
   };
   /** The app is closed and started again. */
   const reopen = (changed: Partial<Phone> = {}) => createReminderAlarms({ ...phone, ...changed });
@@ -93,7 +101,7 @@ describe('the reminder alarm', () => {
 
   it('is gone when the passenger unfollows right after following', async () => {
     const a = fakePhone();
-    await Promise.all([a.set(reminder(), DUE, new Date(DUE)), a.cancel(TAG)]);
+    await Promise.all([a.set(reminder(), DUE, new Date(DUE)), a.forget(TAG)]);
     expect(a.phone.alarms.size).toBe(0);
   });
 
@@ -148,11 +156,31 @@ describe.each(['in the same run of the app', 'after a restart'])('an alarm that 
     expect(await a.claim(TAG)).toBe('banner');
   });
 
-  it('is told of when it is cancelled, and is then forgotten: the run may be followed again', async () => {
+  it('stays noted when it is cancelled, because the train has left or alerts are off', async () => {
     const a = await rang('swiped it away');
-    expect(await a.cancel(TAG)).toBe(true);
-    expect(await setLater(a)).toBe(false);
-    expect(a.phone.alarms.get(TAG)?.date).toEqual(new Date(LATER));
+    await a.cancel(TAG);
+    await setLater(a);
+    expect(a.phone.alarms.size).toBe(0);
+    vi.setSystemTime(LATER);
+    expect(await a.claim(TAG)).toBe('banner');
+  });
+
+  describe.each(['left it in the tray', 'opened it', 'swiped it away'] as const)('is forgotten with the run: they %s', (what) => {
+    it.each(['at once', 'after the train had left', 'after the app had looked for it'])('and set afresh when they follow it again, unfollowed %s', async (how) => {
+      const a = await rang(what);
+      if (how === 'after the train had left') await a.cancel(TAG);
+      if (how === 'after the app had looked for it') await a.claim(TAG);
+      await a.forget(TAG);
+      expect(a.phone.tray).toEqual([]);
+      expect(await setLater(a)).toBe(false);
+      expect(a.phone.alarms.get(TAG)?.date).toEqual(new Date(LATER));
+    });
+
+    it('and does not hide a reminder that is due as soon as they follow it again', async () => {
+      const a = await rang(what);
+      await a.forget(TAG);
+      expect(await a.claim(TAG)).toBe('everywhere');
+    });
   });
 });
 
@@ -174,15 +202,27 @@ describe('an alarm that did not go off', () => {
     expect(a.phone.alarms.get(TAG)).toEqual({ title: 'SE1 rời Huế lúc 10:50', date: new Date(LATER) });
   });
 
-  it('is not said to have gone off when it is cancelled: still waiting, late, or never set', async () => {
-    const waiting = fakePhone();
-    await waiting.set(reminder(), DUE, new Date(DUE));
-    expect(await waiting.cancel(TAG)).toBe(false);
-    const late = fakePhone();
-    await late.set(reminder(), DUE, new Date(DUE));
+  it.each([
+    ['still waiting', 0],
+    ['late', 65 * MIN],
+  ])('is not taken for one that did when it is cancelled: %s', async (_, later) => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    vi.setSystemTime(Date.now() + later);
+    await a.cancel(TAG);
+    expect(a.phone.alarms.size).toBe(0);
     vi.setSystemTime(DUE + 5 * MIN);
-    expect(await late.cancel(TAG)).toBe(false);
-    expect(await fakePhone().cancel(TAG)).toBe(false);
+    await a.set(reminder('SE1 rời Huế lúc 10:50'), LATER, new Date(LATER));
+    expect(a.phone.alarms.size).toBe(1);
+  });
+
+  it('is set again when the app may not notify: Android dropped it, and nobody saw it', async () => {
+    const a = fakePhone();
+    a.phone.mayNotify = false;
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.ring();
+    expect(await a.set(reminder('SE1 rời Huế lúc 10:50'), LATER, new Date(LATER))).toBe(false);
+    expect(a.phone.alarms.get(TAG)?.date).toEqual(new Date(LATER));
   });
 });
 
@@ -221,6 +261,23 @@ describe('where the app still has to show a due reminder', () => {
     expect(await (when === 'after a restart' ? a.reopen() : a).claim(TAG)).toBe('banner');
   });
 
+  it('is everywhere when nobody saw it, because the app may not notify', async () => {
+    const a = fakePhone();
+    a.phone.mayNotify = false;
+    await a.set(reminder(), DUE, new Date(DUE));
+    a.ring();
+    expect(await a.claim(TAG)).toBe('everywhere');
+  });
+
+  it('is nowhere when the phone shows it at that very moment, with the alarm still in its list', async () => {
+    const a = fakePhone();
+    await a.set(reminder(), DUE, new Date(DUE));
+    vi.setSystemTime(DUE);
+    a.phone.tray.push(TAG);
+    expect(await a.claim(TAG)).toBe('nowhere');
+    expect(a.phone.alarms.size).toBe(0);
+  });
+
   it('is everywhere when the phone never had it: followed late, alerts were off, or lost before its time', async () => {
     vi.setSystemTime(DUE + 5 * MIN);
     const late = fakePhone();
@@ -240,16 +297,6 @@ describe('where the app still has to show a due reminder', () => {
     await lost.set(reminder(), DUE, new Date(DUE));
     lost.phone.alarms.clear();
     expect(await lost.reopen().claim(TAG)).toBe('everywhere');
-  });
-
-  it('is everywhere when what they have is an older one: the run was followed again, from another station', async () => {
-    const a = fakePhone();
-    await a.set(reminder(), DUE, new Date(DUE));
-    a.ring();
-    a.noteOpened(TAG);
-    await a.cancel(TAG);
-    await a.set(reminder('SE1 rời Đà Nẵng lúc 13:29'), LATER, new Date(LATER));
-    expect(await a.claim(TAG)).toBe('everywhere');
   });
 
   it('is the banner for one that went off and is gone, though an older one was opened', async () => {
@@ -301,7 +348,7 @@ describe('where the app still has to show a due reminder', () => {
     a.phone.broken = how === 'did not answer';
     await a.claim(TAG);
     a.phone.broken = false;
-    await a.cancel(TAG);
+    await a.forget(TAG);
     await a.set(reminder('SE1 rời Đà Nẵng lúc 13:29'), LATER, new Date(LATER));
     expect(a.phone.alarms.size).toBe(1);
   });

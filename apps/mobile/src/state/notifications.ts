@@ -30,9 +30,10 @@ export function openQuestion(): Promise<unknown> | null {
 export function openNotificationSettings(): void {}
 
 /** No alarms on the web: an open page reminds by itself. */
-export const reminderAlarms: Pick<ReminderAlarms, 'set' | 'cancel' | 'claim'> = {
+export const reminderAlarms: Pick<ReminderAlarms, 'set' | 'cancel' | 'forget' | 'claim'> = {
   set: async () => false,
-  cancel: async () => false,
+  cancel: async () => {},
+  forget: async () => {},
   claim: async () => 'everywhere',
 };
 

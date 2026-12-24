@@ -116,6 +116,8 @@ export const reminderAlarms = createReminderAlarms({
   cancel: (tag) => Notifications.cancelScheduledNotificationAsync(tag),
   pending: async () => (await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier),
   inTray: async () => (await Notifications.getPresentedNotificationsAsync()).map((n) => n.request.identifier),
+  dismiss: (tag) => Notifications.dismissNotificationAsync(tag),
+  mayNotify: async () => (await getNotifyPermission()) === 'granted',
   load: () => AsyncStorage.getItem(ALARMS_KEY),
   save: (notes) => AsyncStorage.setItem(ALARMS_KEY, notes),
 });

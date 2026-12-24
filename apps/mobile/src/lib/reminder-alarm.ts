@@ -9,6 +9,10 @@ export type Phone = {
   pending(): Promise<readonly string[]>;
   /** Tags of the notifications in the tray now. */
   inTray(): Promise<readonly string[]>;
+  /** Takes a notification out of the tray. */
+  dismiss(tag: string): Promise<unknown>;
+  /** Whether it shows what the app gives it. Without the permission an alarm goes off and nobody sees it. */
+  mayNotify(): Promise<boolean>;
   /** What was last saved, also by an earlier run of the app; null when nothing was. */
   load(): Promise<string | null>;
   save(notes: string): Promise<unknown>;
@@ -45,9 +49,6 @@ export function createReminderAlarms(phone: Phone) {
     const notes = [...times].map(([tag, time]): Note => ({ tag, time, opened: opened.has(tag) }));
     phone.save(JSON.stringify(notes)).catch(() => {});
   };
-  const forget = (tag: string) => {
-    if (times.delete(tag)) save();
-  };
 
   // One call after the other, so that a cancel cannot overtake the set before it.
   let last: Promise<unknown> = load().catch(() => {});
@@ -57,11 +58,18 @@ export function createReminderAlarms(phone: Phone) {
     return result;
   };
 
-  const isPending = async (tag: string) => (await phone.pending()).includes(tag);
-  const timeIsOver = (tag: string) => (times.get(tag) ?? Infinity) <= Date.now();
-  /** One that Android is late with is still pending, and one the phone lost before its time never came. */
-  const wentOff = async (tag: string) => timeIsOver(tag) && !(await isPending(tag));
+  /**
+   * Whether the phone gave this reminder, as far as can be told. Not one that Android is late with, which is still
+   * pending, one the phone lost before its time, or any while the app may not notify.
+   */
+  const wentOff = async (tag: string) =>
+    (times.get(tag) ?? Infinity) <= Date.now() && !(await phone.pending()).includes(tag) && (await phone.mayNotify());
   const passengerHas = async (tag: string) => opened.has(tag) || (await phone.inTray()).includes(tag);
+  /** Takes the alarm from the phone, and its note with it. */
+  const drop = async (tag: string) => {
+    await phone.cancel(tag);
+    if (times.delete(tag)) save();
+  };
 
   return {
     /**
@@ -90,21 +98,31 @@ export function createReminderAlarms(phone: Phone) {
       );
     },
 
-    /** The phone must not remind any more. Gives whether it had already, which is forgotten with this. */
-    async cancel(tag: string): Promise<boolean> {
-      if (held.get(tag) === null) return false;
+    /**
+     * The phone must not remind for now: the train has left, or alerts are off. One that went off stays noted, so
+     * that it does not come a second time should the train turn out to be late, or alerts be switched on again.
+     */
+    async cancel(tag: string): Promise<void> {
+      if (held.get(tag) === null) return;
       held.set(tag, null);
-      return inTurn(
+      await inTurn(
         async () => {
-          const already = await wentOff(tag);
-          await phone.cancel(tag);
-          forget(tag);
-          return already;
+          if (!(await wentOff(tag))) await drop(tag);
         },
-        () => {
-          held.delete(tag);
-          return false;
+        () => void held.delete(tag),
+      );
+    },
+
+    /** The run is no longer followed: takes the reminder back from everywhere, so that following again starts afresh. */
+    async forget(tag: string): Promise<void> {
+      held.set(tag, null);
+      await inTurn(
+        async () => {
+          await drop(tag);
+          opened.delete(tag);
+          await phone.dismiss(tag);
         },
+        () => void held.delete(tag),
       );
     },
 
@@ -117,14 +135,10 @@ export function createReminderAlarms(phone: Phone) {
       held.set(tag, null);
       return inTurn<ShowIn>(
         async () => {
-          const waiting = await isPending(tag);
-          const over = timeIsOver(tag);
-          await phone.cancel(tag);
-          forget(tag);
-          // Still to go off: one in the tray is then from before they followed the run again.
-          if (waiting) return 'everywhere';
+          const gone = await wentOff(tag);
+          await drop(tag);
           if (await passengerHas(tag)) return 'nowhere';
-          return over ? 'banner' : 'everywhere';
+          return gone ? 'banner' : 'everywhere';
         },
         () => {
           held.delete(tag);

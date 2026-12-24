@@ -1,7 +1,7 @@
 /** Runs the real state/notifications.native.ts. Stand-ins: the phone behind expo-notifications, and its storage. */
 import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Alert } from '../src/lib/notify';
+import { alertData, type Alert } from '../src/lib/notify';
 
 type Button = { text: string; onPress?: () => void };
 const phone = vi.hoisted(() => ({
@@ -14,6 +14,10 @@ const phone = vi.hoisted(() => ({
   /** Answers the phone's dialog, while that is on screen. */
   answer: null as ((granted: boolean) => void) | null,
   app: { currentState: 'active' },
+  /** The notification the passenger tapped last. */
+  tapped: null as { actionIdentifier: string; notification: object } | null,
+  /** Tells the app that a demo scenario starts or ends. */
+  newEpoch: () => {},
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
@@ -31,7 +35,7 @@ vi.mock('expo-notifications', () => ({
     new Promise((resolve) => {
       phone.answer = (granted) => {
         phone.answer = null;
-        phone.mayNotify = { granted, status: granted ? 'granted' : 'denied', canAskAgain: false };
+        phone.mayNotify = { granted, status: granted ? 'granted' : 'denied', canAskAgain: true };
         resolve(phone.mayNotify);
       };
     }),
@@ -39,8 +43,16 @@ vi.mock('expo-notifications', () => ({
   cancelScheduledNotificationAsync: async (id: string) => void phone.alarms.delete(id),
   getAllScheduledNotificationsAsync: async () => [...phone.alarms.keys()].map((identifier) => ({ identifier })),
   getPresentedNotificationsAsync: async () => phone.tray.map((identifier) => ({ request: { identifier } })),
+  dismissNotificationAsync: async (id: string) => void (phone.tray = phone.tray.filter((tag) => tag !== id)),
+  dismissAllNotificationsAsync: async () => void (phone.tray = []),
+  DEFAULT_ACTION_IDENTIFIER: 'default',
+  useLastNotificationResponse: () => phone.tapped,
+  clearLastNotificationResponse: () => {},
 }));
-vi.mock('expo-router', () => ({ router: {} }));
+vi.mock('expo-router', () => ({ router: { push: () => {} } }));
+// The one hook in here is called as a plain function, with its effects run at once.
+vi.mock('react', () => ({ useEffect: (effect: () => void) => effect(), useRef: (current: unknown) => ({ current }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', () => ({
   Alert: {
     // As on Android: a dialog asked for while the app is not on screen never comes, and nothing says so.
@@ -55,7 +67,7 @@ vi.mock('react-native', () => ({
   Linking: {},
   Platform: { OS: 'android', Version: 34 },
 }));
-vi.mock('../src/state/alerts', () => ({ useFollowedAlerts: () => {} }));
+vi.mock('../src/state/alerts', () => ({ useFollowedAlerts: (_post: unknown, newEpoch: () => void) => void (phone.newEpoch = newEpoch) }));
 
 /** The app is started, or closed and started again. */
 const startApp = () => {
@@ -84,27 +96,70 @@ beforeEach(() => {
   phone.dialog = null;
   phone.answer = null;
   phone.app.currentState = 'active';
+  phone.tapped = null;
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe('the reminder alarms on the phone', () => {
-  it.each([
-    ['in the tray', true],
-    ['gone from it', false],
-  ])('are not set again once one went off, also by the app started anew: it is %s', async (_, inTray) => {
+  /** The alarm went off at 09:45 with the app closed; now it is 09:50 and the app is started again. */
+  const wentOff = async (mayNotify: typeof phone.mayNotify) => {
+    phone.mayNotify = mayNotify;
     vi.setSystemTime(at('09:00'));
     const app = await startApp();
     await app.reminderAlarms.set(reminder('10:30'), at('09:45'), new Date(at('09:45')));
     expect(phone.alarms.get(TAG)?.date).toEqual(new Date(at('09:45')));
-
     phone.alarms.clear();
-    if (inTray) phone.tray.push(TAG);
+    if (mayNotify.granted) phone.tray.push(TAG);
     vi.setSystemTime(at('09:50'));
-    const again = await startApp();
-    expect(await again.reminderAlarms.set(reminder('10:50'), at('10:05'), new Date(at('10:05')))).toBe(inTray);
+    return startApp();
+  };
+  const ALLOWED = { granted: true, status: 'granted', canAskAgain: true };
+  const NOT_YET = { granted: false, status: 'denied', canAskAgain: true };
+
+  it.each([
+    ['in the tray', true],
+    ['gone from it', false],
+  ])('are not set again once one went off, also by the app started anew: it is %s', async (_, inTray) => {
+    const app = await wentOff(ALLOWED);
+    if (!inTray) phone.tray = [];
+    expect(await app.reminderAlarms.set(reminder('10:50'), at('10:05'), new Date(at('10:05')))).toBe(inTray);
     expect(phone.alarms.size).toBe(0);
+  });
+
+  it('are set again when the app may not notify, so that nobody saw it', async () => {
+    const app = await wentOff(NOT_YET);
+    expect(await app.reminderAlarms.set(reminder('10:50'), at('10:05'), new Date(at('10:05')))).toBe(false);
+    expect(phone.alarms.get(TAG)?.date).toEqual(new Date(at('10:05')));
+  });
+
+  describe('when the passenger opened the one that went off, which starts the app', () => {
+    const openedIt = async () => {
+      const app = await wentOff(ALLOWED);
+      phone.tray = [];
+      phone.tapped = { actionIdentifier: 'default', notification: { date: at('09:45'), request: { identifier: TAG, content: { data: alertData(reminder('10:30')) } } } };
+      app.useSystemNotifications(true);
+      return app;
+    };
+
+    it('do not come again', async () => {
+      const app = await openedIt();
+      expect(await app.reminderAlarms.claim(TAG)).toBe('nowhere');
+    });
+
+    it('come again once a demo scenario has started or ended', async () => {
+      const app = await openedIt();
+      phone.newEpoch();
+      expect(await app.reminderAlarms.claim(TAG)).not.toBe('nowhere');
+    });
+  });
+
+  it('are taken out of the tray with the run they are for', async () => {
+    const app = await wentOff(ALLOWED);
+    phone.tray.push('SE3@2026-12-24|remind');
+    await app.reminderAlarms.forget(TAG);
+    expect(phone.tray).toEqual(['SE3@2026-12-24|remind']);
   });
 });
 
@@ -180,8 +235,11 @@ describe('the question whether the app may notify', () => {
     expect(app.openQuestion()).toBeNull();
   });
 
-  it.each([true, false])('is not asked again once the phone has their answer (allowed: %s)', async (granted) => {
-    phone.mayNotify = { granted, status: granted ? 'granted' : 'denied', canAskAgain: false };
+  it.each([
+    ['allowed', { granted: true, status: 'granted', canAskAgain: true }],
+    ['refused for good', { granted: false, status: 'denied', canAskAgain: false }],
+  ])('is not asked when the phone has their answer: %s', async (_, mayNotify) => {
+    phone.mayNotify = mayNotify;
     const { app } = await follow();
     expect(phone.dialog).toBeNull();
     expect(app.openQuestion()).toBeNull();

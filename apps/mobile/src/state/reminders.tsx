@@ -26,11 +26,12 @@ export function BoardingReminders() {
   const { follows } = useFollows();
 
   // No longer followed, or alerts switched off: the phone must not remind any more.
-  const held = useRef<string[]>([]);
+  const followed = useRef<string[]>([]);
   useEffect(() => {
-    const tags = notifyEnabled ? follows.map(tagOf) : [];
-    for (const tag of held.current) if (!tags.includes(tag)) void reminderAlarms.cancel(tag);
-    held.current = tags;
+    const tags = follows.map(tagOf);
+    for (const tag of followed.current) if (!tags.includes(tag)) void reminderAlarms.forget(tag);
+    if (!notifyEnabled) for (const tag of tags) void reminderAlarms.cancel(tag);
+    followed.current = tags;
   }, [follows, notifyEnabled]);
 
   // Before the first reading it is not known which clock the server runs on.
@@ -54,13 +55,15 @@ function BoardingReminder({ follow, epoch }: { follow: Follow; epoch: string }) 
   // A step can also move the clock and leave the run as it was.
   const { dataUpdatedAt: clockRead } = useClock();
   const [look, setLook] = useState(0);
+  const tag = tagOf(follow);
+
+  // The phone's alarm goes by real time, which the demo clock does not.
+  useEffect(() => {
+    if (demo) void reminderAlarms.forget(tag);
+  }, [demo, tag]);
 
   useEffect(() => {
     if (!run || index.size === 0) return;
-    const tag = tagOf(follow);
-    // The phone's alarm goes by real time, which the demo clock does not.
-    if (demo) void reminderAlarms.cancel(tag);
-
     const now = serverNow();
     const r = reminderFor(follow, run, {
       now,
@@ -74,8 +77,7 @@ function BoardingReminder({ follow, epoch }: { follow: Follow; epoch: string }) 
     if (r.state === 'unknown') return;
     const mark = () => markReminded(follow.trainCode, follow.serviceDate, epoch);
     if (r.state === 'left') {
-      // If the phone reminded them, that was it, also when the train turns out to be late after all.
-      void reminderAlarms.cancel(tag).then((reminded) => reminded && mark());
+      void reminderAlarms.cancel(tag);
       return;
     }
     if (r.state === 'due') {
@@ -98,7 +100,7 @@ function BoardingReminder({ follow, epoch }: { follow: Follow; epoch: string }) 
     const wait = Math.min(LOOK_MS, Math.max(1000, (left - EARLY_MS) / speed));
     const timer = setTimeout(() => setLook((n) => n + 1), wait);
     return () => clearTimeout(timer);
-  }, [run, index, follow, epoch, demo, speed, serverNow, lang, t, markReminded, clockRead, look]);
+  }, [run, index, follow, tag, epoch, demo, speed, serverNow, lang, t, markReminded, clockRead, look]);
 
   return null;
 }
