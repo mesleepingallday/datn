@@ -10,6 +10,7 @@ import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { BookingSheet } from '../../src/components/train/BookingSheet';
 import { Timeline } from '../../src/components/train/Timeline';
 import { TrainHero } from '../../src/components/train/TrainHero';
+import { useRunToBoard } from '../../src/hooks/useRunToBoard';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { ScreenHeader } from '../../src/components/ui/screen-header';
@@ -22,6 +23,7 @@ import { localName } from '../../src/lib/i18n';
 import { applyLive } from '../../src/lib/live-join';
 import { vnDayMonth, vnTime } from '../../src/lib/live-format';
 import { segmentIndexes, segmentSummary, timelineRows } from '../../src/lib/timeline';
+import { runChoices } from '../../src/lib/run-to-board';
 import { useFollows } from '../../src/state/follows';
 import { askOnFirstFollow } from '../../src/state/notifications';
 import { useLiveStatus } from '../../src/state/live';
@@ -39,8 +41,11 @@ export default function TrainScreen() {
   const train = useTrain(code);
   const index = useStationIndex();
   const runs = useTrainRuns(code);
+  // Until it is known which run is meant, none is shown: following the server's own choice would be for another day.
+  const choosing = useRunToBoard(code, from, service);
   const liveQuery = useTrainLive(code, service);
-  const live = liveQuery.data && !liveQuery.isPlaceholderData && liveQuery.data.trainCode === code ? liveQuery.data : undefined;
+  const live =
+    !choosing && liveQuery.data && !liveQuery.isPlaceholderData && liveQuery.data.trainCode === code ? liveQuery.data : undefined;
   const { serverNow } = useLiveStatus();
   const { follow, unfollow, isFollowing } = useFollows();
   const [expanded, setExpanded] = useState<{ before?: boolean; after?: boolean }>({});
@@ -93,23 +98,23 @@ export default function TrainScreen() {
   const toName = summary ? nameOf(summary.to.stationCode) : '';
   const trip = bookingTrip({ code, fromName, toName, service, boardDayOffset: allStops[board]?.dayOffset ?? 0 });
 
-  const runList = runs.data?.runs ?? [];
-  const selected = live?.serviceDate ?? service ?? runList[0]?.serviceDate;
+  const runDates = runChoices(runs.data?.runs ?? [], live?.serviceDate);
+  const selected = live?.serviceDate ?? service ?? runDates[0];
   const followed = live ? isFollowing(code, live.serviceDate) : false;
   const status = (
     <>
-      {runList.length > 1 ? (
+      {runDates.length > 1 ? (
         <View className="gap-2" accessibilityRole="radiogroup" accessibilityLabel={t('live.runPicker')}>
           <Text variant="footnote" className="text-ink-2">
             {t('live.runPickerHint', { code })}
           </Text>
           <View className="flex-row flex-wrap gap-2">
-            {runList.map((r) => (
+            {runDates.map((date) => (
               <Chip
-                key={r.serviceDate}
-                label={t('live.runDate', { date: vnDayMonth(r.serviceDate) })}
-                selected={r.serviceDate === selected}
-                onPress={() => router.setParams({ service: r.serviceDate })}
+                key={date}
+                label={t('live.runDate', { date: vnDayMonth(date) })}
+                selected={date === selected}
+                onPress={() => router.setParams({ service: date })}
               />
             ))}
           </View>
