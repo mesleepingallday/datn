@@ -137,6 +137,8 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
 
   const auth = betterAuth({
     appName: 'Tra cứu Đường sắt',
+    // An unexpected error goes to `app.onError`. Otherwise the router prints it whole, with emails and password hashes.
+    onAPIError: { throw: true },
     logger: { log: (level, message, ...args) => authLog[level](String(loggable(message)), ...args.map(loggable)) },
     baseURL: env.BETTER_AUTH_URL || `http://localhost:${port}`,
     basePath: '/api/auth',

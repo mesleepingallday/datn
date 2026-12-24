@@ -62,6 +62,7 @@ describe('authErrorInfo', () => {
   });
   it('unknown errors are generic', () => {
     expect(authErrorInfo({ status: 500 }).key).toBe('auth.errors.generic');
+    expect(authErrorInfo({ status: 500, error: { code: 'INTERNAL', message: 'Internal error' } }, 'sign-in')).toEqual({ key: 'auth.errors.generic', params: {} });
   });
 });
 

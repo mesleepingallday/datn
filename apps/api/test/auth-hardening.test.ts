@@ -201,13 +201,27 @@ describe('the console gets no values of a failed query', () => {
       await db.$client.exec(`alter table hidden rename to "${table}"`);
     }
   }
-  // Better Auth prints the error itself, or only its message when that holds a word such as "table".
-  it.each(['secret@example.com', 'table.secret@example.com'])("in Better Auth's log, for %s", async (email) => {
-    const lines = await printed(() => without('user', () => post('/api/auth/sign-in/email', { email, password: 'correct horse battery' })));
-    const own = lines.filter((line) => line.includes('[Better Auth]:'));
-    expect(own).toHaveLength(1);
-    expect(own[0]).toMatch(/^\S*\d{4}-\d\d-\d\dT.*ERROR.*\[Better Auth\]:.*Failed query: select .* from "user"/);
-    expect(own[0]).not.toMatch(/secret|params/);
+  const password = 'correct horse battery';
+  it.each([
+    ['an email', 'user', '/api/auth/sign-in/email', { email: 'secret@example.com', password }],
+    ['an email that holds a word of SQL', 'user', '/api/auth/sign-in/email', { email: 'table.secret@example.com', password }],
+    ['a phone number', 'verification', '/api/auth/phone-number/send-otp', { phoneNumber: '+84973000003' }],
+    ['a password hash', 'account', '/api/auth/sign-up/email', { name: 'Secret', email: 'secret@example.com', password }],
+  ])('when a sign-in route fails: %s', async (_what, table, path, body) => {
+    let res!: Response;
+    const lines = await printed(() => without(table, async () => { res = await post(path, body); }));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal error' } });
+    expect(lines).toEqual([expect.stringMatching(new RegExp(`^Failed query: .* "${table}"[^]*relation "${table}" does not exist \\(42P01\\)\\n\\s+at `))]);
+    expect(lines[0]).not.toMatch(/secret|973000003|argon2|params/i);
+  });
+
+  it('and an error with a code is answered by Better Auth, without a line', async () => {
+    let res!: Response;
+    const lines = await printed(async () => { res = await post('/api/auth/sign-in/email', { email: 'nobody@example.com', password }); });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ code: 'INVALID_EMAIL_OR_PASSWORD', message: 'Invalid email or password' });
+    expect(lines).toEqual([]);
   });
 
   const dup = { id: 'dup', name: 'Dup', email: 'dup@example.com', phoneNumber: '+84973000001' };
