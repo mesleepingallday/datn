@@ -230,7 +230,7 @@ describe('gate, a stage that says trains may pass', () => {
   it.each([
     'Đường sắt đã thông tuyến lúc 9h',
     'Sau khi sửa chữa, đường sắt đã thông tuyến',
-    'Tàu SE 1 đã chạy trở lại',
+    'Các tàu đã chạy trở lại',
     'Sau khi đắp đê bao, đường sắt đã thông tuyến',
     'Không có thương vong, đường sắt đã thông tuyến',
     'Sau hơn 5 giờ khẩn trương khắc phục, đường sắt đã thông tuyến',
@@ -952,6 +952,62 @@ describe('gate, "open again" with a limit, or closed since', () => {
     'Sau khoảng ba tiếng, hiện trường được giải toả giúp thông tuyến đường sắt Bắc - Nam và các tàu này tiếp tục chạy trở lại bình thường.',
     '"Sau khoảng ba tiếng, hiện trường được giải tỏa giúp thông tuyến đường sắt Bắc - Nam", ông Tùng nói.',
     'Lúc 9h, đất đá đã được dọn dẹp xong giúp thông tuyến đường sắt.',
+  ])('accepts "%s"', (quote) => {
+    expect(says(quote)).toMatchObject({ ok: true, draft: { stage: 'reopened' } });
+  });
+});
+
+describe('gate, "open again" by whom and for whom', () => {
+  const says = (quote: string, stage: 'reopened' | 'normal' = 'reopened') => saying({ stage, stageQuote: quote }, quote);
+
+  it.each([
+    // no one who has to know
+    'Theo thông tin lan truyền trên mạng xã hội, đường sắt đã thông tuyến.',
+    'Theo cam kết của nhà thầu, đường sắt đã thông tuyến lúc 9h.',
+    'Theo lịch, đường sắt đã thông tuyến lúc 9h.',
+    'Theo ghi nhận, đường sắt đã thông tuyến.',
+    'Theo ông Nam hứa, đường sắt đã thông tuyến.',
+    'Theo cam kết của ông Nam, đường sắt đã thông tuyến.',
+    'Theo Công ty Đường sắt Hà Hải hứa, đường sắt đã thông tuyến.',
+    'Theo lãnh đạo ngành đường sắt mong muốn, đường sắt đã thông tuyến.',
+    'Nhiều người cho biết đường sắt đã thông tuyến.',
+    'Mạng xã hội cho hay, đường sắt đã thông tuyến.',
+    'Hành khách xác nhận, đường sắt đã thông tuyến.',
+    'Công ty cây xanh hẹn khách nói, đường sắt đã thông tuyến.',
+    // more than the event before it
+    'Sau khi thử tải không đạt, đường sắt đã thông tuyến.',
+    'Sau khi xin phép, đường sắt đã thông tuyến.',
+    // one train goes on
+    'Tàu SE1 đã chạy lại.',
+    'Tàu SE 1 đã chạy trở lại.',
+    'Tàu SE8 đã hoạt động trở lại lúc 9h.',
+    'Các tàu SE1 và SE3 đã chạy lại.',
+    'Đoàn tàu đã chạy lại.',
+    'Tàu này đã chạy lại.',
+    'Các tàu này đã chạy lại.',
+    'Tàu đã chạy lại.',
+  ])('refuses "%s"', (quote) => {
+    expect(says(quote)).toEqual(rejected('ungrounded'));
+  });
+
+  it.each(['Tàu SE1 đã chạy bình thường.', 'Đoàn tàu đã chạy bình thường.', 'Tàu này đã hoạt động bình thường.'])('refuses "%s" as normal', (quote) => {
+    expect(says(quote, 'normal')).toEqual(rejected('ungrounded'));
+  });
+
+  it.each([
+    'Theo ông Nam, đường sắt đã thông tuyến.',
+    'Theo ông Nguyễn Văn Nam cho biết, đường sắt đã thông tuyến.',
+    'Bà Lan xác nhận, đường sắt đã thông tuyến.',
+    'Theo Tổng công ty Đường sắt Việt Nam, đường sắt đã thông tuyến lúc 9h.',
+    'Theo Công ty CP Đường sắt Hà Hải, đường sắt đã thông tuyến.',
+    'Theo đại diện Cục Đường sắt Việt Nam, đường sắt đã thông tuyến.',
+    'Trưởng ga Huế cho biết đường sắt đã thông tuyến.',
+    'Theo UBND tỉnh Thừa Thiên Huế, đường sắt đã thông tuyến.',
+    'Theo ngành đường sắt, đường sắt đã thông tuyến.',
+    'Lãnh đạo Công an phường cho hay, đường sắt đã thông tuyến.',
+    'Sau khi khắc phục xong điểm sạt lở, đường sắt đã thông tuyến.',
+    'Các tàu đã chạy lại.',
+    'Các đoàn tàu đã chạy lại sau 2 giờ.',
   ])('accepts "%s"', (quote) => {
     expect(says(quote)).toMatchObject({ ok: true, draft: { stage: 'reopened' } });
   });

@@ -68,7 +68,7 @@ const EVENT_WORDS = new Set([
   ...wordSet(
     'bị do vì bởi sau khi vụ sự cố tai nạn trận đợt cơn mưa lớn lũ bão ngập nước đất đá bùn cây xanh đổ rơi lăn xuống sạt lở sụt lún trật bánh lật va chạm đâm tông ' +
       'cháy tê liệt gián đoạn ách tắc nghẽn phong tỏa tàu hàng khách xe tải ô tô toa đầu máy điểm khắc phục xử lý sửa chữa dọn dẹp giải quyết xong hoàn đã được ' +
-      'đơn vị lực lượng chức năng công nhân ngành khẩn trương nỗ lực tập trung thi công cứu hộ liên tục lúc sáng trưa chiều tối đêm ngày hôm qua nay giờ phút',
+      'đắp đê bao đơn vị lực lượng chức năng công nhân ngành khẩn trương nỗ lực tập trung thi công cứu hộ liên tục lúc sáng trưa chiều tối đêm ngày hôm qua nay giờ phút',
   ),
 ]);
 /** What the workers handle: "dùng máy cưa cắt cây", "dọn đất đá". */
@@ -131,12 +131,12 @@ function namesLater(s: string, asOf: Date): boolean {
   });
 }
 
-type Opening = { isDone: boolean; before: string; after: string };
+type Opening = { isDone: boolean; isRegular: boolean; before: string; after: string };
 
 /** The reopening told in `raw`, one clause, with the words around it. */
 function openingOf(raw: string): Opening | null {
   const s = lowerVi(raw);
-  const cut = (m: RegExpExecArray, isDone: boolean): Opening => ({ isDone, before: raw.slice(0, m.index).trim(), after: raw.slice(m.index + m[0].length).trim() });
+  const cut = (m: RegExpExecArray, isDone: boolean): Opening => ({ isDone, isRegular: REGULAR.test(s), before: raw.slice(0, m.index).trim(), after: raw.slice(m.index + m[0].length).trim() });
   const done = DONE.exec(s);
   if (done) return cut(done, true);
   const at = DONE_AT.exec(s);
@@ -148,7 +148,10 @@ function openingOf(raw: string): Opening | null {
 /** The railway itself, or its trains: "tuyến" alone may be a road, and "tàu chở khách" a ship. */
 const TRACK = '(?:đường sắt|đường ray|khu gian)';
 const TRACK_SUBJECT = new RegExp(`^(?:(?:toàn(?: bộ)?|cả|các|hai|những) )?(?:(?:tuyến|đoạn|hầm|cầu|hoạt động|giao thông|của|trên) )*${TRACK}(?!\\p{L})`, 'u');
-const TRAIN_SUBJECT = /^(?:(?:các|những) )?(?:đoàn )?tàu(?!\p{L})/u;
+/** One train that goes on does not show that the line is open. "Tàu đã chạy bình thường" is of all trains, "tàu đã chạy lại" may be of one. */
+const TRAINS = /^(?:các|những) (?:đoàn )?tàu(?!\p{L})/u;
+const ANY_TRAIN = /^tàu(?!\p{L})/u;
+const CERTAIN_TRAINS = /\p{Lu}{1,4} ?\d{1,3}(?![\d+])|(?<!\p{L})này(?!\p{L})/u;
 const WORKERS =
   '(?:(?:các|nhiều|hàng chục|hàng trăm|\\d+) )?(?:đơn vị|lực lượng|công nhân|cảnh sát|nhân viên|kỹ sư|cán bộ|đội|ngành)(?: (?:chức năng|cứu hộ|cứu nạn|sửa chữa|đường sắt))*';
 const WORKERS_ONLY = new RegExp(`^${WORKERS}$`, 'u');
@@ -163,7 +166,7 @@ const CLEARED_SITE = new RegExp(`(?<!\\p{L})${CLEARED}(?= giúp )`, 'u');
 const HELPED = new RegExp(`^${CLEARED} giúp$`, 'u');
 
 /** Whether what stands before the reopening is the railway as its subject, or (told as done) the workers who opened `after`. */
-function isRailwaySubject(raw: string, { isDone, after }: Opening): boolean {
+function isRailwaySubject(raw: string, { isDone, isRegular, after }: Opening): boolean {
   let subject = raw;
   const s = lowerVi(raw);
   if (isDone && (s === '' || WORKERS_ONLY.test(s))) return TRACK_AFTER.test(lowerVi(after));
@@ -173,7 +176,7 @@ function isRailwaySubject(raw: string, { isDone, after }: Opening): boolean {
     if (!hasOnly(raw.slice(hit), EVENT_WORDS)) return false;
     subject = raw.slice(0, hit);
   }
-  if (isDone && TRAIN_SUBJECT.test(s)) return hasOnly(subject.replace(/\p{Lu}{2,3}\d{1,3}/gu, ' '), TRAIN_WORDS);
+  if (isDone && (TRAINS.test(s) || (isRegular && ANY_TRAIN.test(s)))) return !CERTAIN_TRAINS.test(subject) && hasOnly(subject, TRAIN_WORDS);
   return TRACK_SUBJECT.test(s) && hasOnly(subject, SUBJECT_WORDS);
 }
 const TRACK_AFTER = new RegExp(`^(?:tuyến |đoạn |giao thông |hoạt động )*${TRACK}(?!\\p{L})`, 'u');
@@ -212,7 +215,29 @@ const isRepair = (raw: string): boolean => {
   const work = REPAIRED.exec(lowerVi(own));
   return work !== null && hasOnly(own.slice(work[0].length), REPAIR_WORDS);
 };
-const SAYS = /^theo (?!kế hoạch|phương án|dự|tiến độ|yêu cầu)| (?:nói|cho biết|cho hay|xác nhận)$/u;
+const SAYS = /^theo | (?:nói|cho biết|cho hay|xác nhận)$/u;
+const PERSON = /^(?:[Ôô]ng|[Bb]à|[Aa]nh|[Cc]hị)(?: \p{Lu}\p{Ll}*)+$/u;
+/** Who has to know: someone in office at the railway, an authority or a company, or that body itself. */
+const AUTHORITY = phrase(
+  '(?:phó )?(?:tổng )?giám đốc', '(?:phó )?cục trưởng', '(?:phó )?trưởng ga', '(?:phó )?chủ tịch', 'lãnh đạo', 'đại diện',
+  '(?:tổng )?công ty', 'chi nhánh', 'xí nghiệp', 'trung tâm', 'cục', 'ngành đường sắt', 'ga', 'sở', 'bộ', 'ủy ban', 'ubnd', 'công an', 'cảnh sát', 'csgt',
+);
+/** The words of their titles and names. Any other ("hứa", "cam kết") could turn the sense. */
+const AUTHORITY_WORDS = new Set([
+  ...PLACE_WORDS,
+  ...wordSet(
+    'phó tổng giám đốc cục trưởng chủ tịch lãnh đạo đại diện của công ty cp cổ phần tnhh mtv chi nhánh xí nghiệp trung tâm ngành sở bộ ủy ban nhân dân ubnd an ' +
+      'cảnh sát giao thông csgt vận tải khai thác quản lý điều hành xây dựng việt ông bà',
+  ),
+]);
+
+/** Whether the clause `raw` only tells that a named person or an authority says it. */
+function isSaidByKnown(raw: string): boolean {
+  if (!SAYS.test(lowerVi(raw))) return false;
+  const who = raw.replace(/^theo /iu, '').replace(/ (?:nói|cho biết|cho hay|xác nhận)$/iu, '');
+  return PERSON.test(who) || (lowerVi(who).search(AUTHORITY) === 0 && hasOnly(who, AUTHORITY_WORDS));
+}
+
 /** Who said it, after the words: "ông Tùng nói". */
 const SPEAKER = /^(?:theo )?(?:ông|bà|anh|chị)(?: \p{Lu}\p{Ll}*)+(?: (?:nói|cho biết|cho hay|chia sẻ|thông tin))?$/u;
 const NOW_FIRST = /^(?:hiện(?! trường)(?: nay| tại)?|đến nay)(?: |$)/u;
@@ -224,7 +249,8 @@ function mayPrecede(raw: string, isDone: boolean): boolean {
   if (isOnlyTime(s) || s.replace(NOW_FIRST, '') === '' || isClosureLength(raw) || HARMLESS_BEFORE.test(s) || isRepair(raw)) return true;
   if (isDone && DEALT_WITH.test(s) && hasOnly(raw, EVENT_WORDS)) return true;
   if (/^(?:tại|ở) /.test(s) && hasOnly(raw, PLACE_WORDS)) return true;
-  return isDone ? /^sau khi /.test(s) || SAYS.test(s) : SINCE_EVENT.test(s) && hasOnly(raw, EVENT_WORDS);
+  if (isDone && isSaidByKnown(raw)) return true;
+  return (isDone ? /^sau khi / : SINCE_EVENT).test(s) && hasOnly(raw, EVENT_WORDS);
 }
 
 const HARMLESS_AFTER = [
@@ -290,7 +316,7 @@ export function saysReopened(sentence: string, title: string, regular: boolean, 
 
 /** `sentence` without the clauses that only tell who says it: "Trưởng ga Diêu Trì cho biết". */
 export const withoutSpeaker = (sentence: string): string =>
-  clausesOf(withoutMarks(sentence)).filter((clause) => !SAYS.test(lowerVi(clause)) && !SPEAKER.test(clause)).join(', ');
+  clausesOf(withoutMarks(sentence)).filter((clause) => !isSaidByKnown(clause) && !SPEAKER.test(clause)).join(', ');
 
 // ---- a live event ----
 
