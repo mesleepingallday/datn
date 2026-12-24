@@ -45,6 +45,8 @@ const hash8 = (...parts: unknown[]): string => createHash('sha256').update(JSON.
 /**
  * Stores an article to be processed. A known one goes back to pending when its
  * content changed, unless its incident was retracted: an edit must not undo that.
+ * One without a time from the source then counts as first seen at the edit, so
+ * that its age is that of the text to be read.
  */
 export async function upsertNewsItem(
   db: Db,
@@ -56,7 +58,17 @@ export async function upsertNewsItem(
     .values({ ...item, status: 'pending' })
     .onConflictDoUpdate({
       target: newsItems.id,
-      set: { title, publishedAt, contentHash, status: 'pending', attempts: 0, reason: null, extraction: null, processedAt: null },
+      set: {
+        title,
+        publishedAt,
+        contentHash,
+        ...(publishedAt === null ? { firstSeenAt: item.firstSeenAt } : {}),
+        status: 'pending',
+        attempts: 0,
+        reason: null,
+        extraction: null,
+        processedAt: null,
+      },
       setWhere: sql`${newsItems.contentHash} is distinct from ${contentHash} and not exists (
         select 1 from ${incidents} where ${incidents.id} = ${newsItems.incidentId} and ${incidents.retractedAt} is not null
       )`,
@@ -117,7 +129,7 @@ type Match = {
   latestArticleAt: Date | null;
 };
 
-/** The news incidents at the place of `section` that have not expired, nearest first, then newest. */
+/** The news incidents at the place of `section` that have not expired: those not back to normal first, then nearest, then newest. */
 async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date): Promise<Match[]> {
   const rows = await tx
     .select()
@@ -144,7 +156,8 @@ async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date
       latestArticleAt: articles[0]?.publishedAt ?? null,
     });
   }
-  return matches.sort((a, b) => a.gap - b.gap || b.announcedAt.getTime() - a.announcedAt.getTime());
+  const isNormal = (m: Match) => Number(m.stage === 'normal');
+  return matches.sort((a, b) => isNormal(a) - isNormal(b) || a.gap - b.gap || b.announcedAt.getTime() - a.announcedAt.getTime());
 }
 
 /** The incident whose retraction forbids publishing this article, if any. */

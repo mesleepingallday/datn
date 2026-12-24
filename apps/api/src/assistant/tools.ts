@@ -216,7 +216,7 @@ type NewsSource = { outlet: string; url: string; publishedAt: string | null };
 
 /** The articles behind each news incident, oldest first. Scenario incidents have none. */
 async function newsSources(db: Db, ctx: ToolContext): Promise<Map<string, NewsSource[]>> {
-  const incidents = await visibleIncidents(db, ctx.now, { scenarioOnly: ctx.demo });
+  const incidents = await visibleIncidents(db, ctx.now, { scenarioOnly: ctx.demo, skipOldNews: true });
   return new Map(
     incidents.map((i) => {
       const byUrl = new Map<string, NewsSource>();
@@ -273,8 +273,8 @@ const trainStatus = defineTool({
   description:
     'Live status of one train run now: status (on_time, delayed, stopped, not_started, arrived), delay in minutes, ' +
     'estimated position as a km marker and the section between two stations (or the station it is at), the next ' +
-    'stops with scheduled and expected Vietnam local times (dd/MM HH:mm), incidents that stopped it or were reported in the news ' +
-    'on its way, and the time of the last report. basis=timetable means nobody reported on this run: status, position and times are ' +
+    'stops with scheduled and expected Vietnam local times (dd/MM HH:mm), incidents that stopped it or that the news ' +
+    'reported ahead of it, and the time of the last report. basis=timetable means nobody reported on this run: status, position and times are ' +
     'only the schedule. basis=reported means a report about the run is included. ' +
     'Use for "where is the train", "is it late", "when will it arrive".',
   input: z.object({
@@ -321,13 +321,16 @@ const trainStatus = defineTool({
   },
 });
 
+/** Incidents listed in `incidents`: the list goes into the model's prompt. */
+const MAX_INCIDENTS = 10;
+
 const incidentsTool = defineTool({
   name: 'incidents',
   description:
     'Incidents on the line (fallen tree, landslide, flooding, heavy rain, technical): kind, place, km marker, stage ' +
     '(announced, handling, reopened, normal), expected reopening as Vietnam local dd/MM HH:mm and the affected train runs. ' +
     'origin=news: taken from the press, with sources (outlet, article url, publication time); its affected runs are those that ' +
-    'have to pass the place, not runs known to have stopped. stale=true: no recent report, so how it ended is not known. Newest first.',
+    'had the place ahead of them when the news came out: they may have passed it since, and are not known to have stopped. stale=true: no recent report, so how it ended is not known. Newest first, at most 10.',
   input: z.object({
     active: z
       .boolean()
@@ -338,8 +341,9 @@ const incidentsTool = defineTool({
     const list = await liveService(db, ctx).incidents(args.active);
     const [name, sources] = await Promise.all([stationNamer(db), newsSources(db, ctx)]);
     return {
-      incidents: list.map((i) => incidentBrief(i, name, sources)),
+      incidents: list.slice(0, MAX_INCIDENTS).map((i) => incidentBrief(i, name, sources)),
       ...(list.length === 0 && { note: 'No incidents reported on the line.' }),
+      ...(list.length > MAX_INCIDENTS && { note: `Only the ${MAX_INCIDENTS} newest of ${list.length} incidents are listed.` }),
       source: liveNote(ctx),
     };
   },

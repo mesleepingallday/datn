@@ -47,7 +47,7 @@ const verdict = (over: Record<string, string> = {}): ScriptedStep => [
     type: 'tool_call',
     id: '2',
     name: 'check_report',
-    args: { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes', ...over },
+    args: { happened: 'yes', current: 'yes', main_line: 'yes', trains_affected: 'yes', stage_correct: 'yes', delays_correct: 'yes', ...over },
   },
 ];
 /** `llm` for reading the articles, and `check` for every second check. */
@@ -125,6 +125,14 @@ describe('syncNews', () => {
     });
   });
 
+  it('publishes the incident without a delay that the second check does not confirm', async () => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    expect((await sync(new ScriptedLlm([report()]), tuoitre, 'on', verdict({ delays_correct: 'no' }))).counts).toEqual({ published: 1 });
+    expect(await db.select().from(incidents)).toHaveLength(1);
+    expect(await db.select().from(runEvents)).toEqual([]);
+    expect(await items()).toMatchObject([{ status: 'published', extraction: { draft: { delays: [] } } }]);
+  });
+
   it('reports no delay for a train with two runs on the line', async () => {
     clockNow = vn('2026-12-22 15:00'); // SE9 of the 21st and of the 22nd
     serve(tuoitre, [{ slug: 'a', at: new Date(+clockNow - MIN) }], BODY.replaceAll('SE3', 'SE9'));
@@ -196,9 +204,18 @@ describe('syncNews', () => {
     }
     expect(await items()).toMatchObject([
       { status: 'pending', attempts: 0, reason: `llm:${code}` },
-      { status: 'pending', attempts: 0, reason: null },
+      { status: 'pending', attempts: 0, reason: `llm:${code}` },
     ]);
     expect((await sync(llm)).counts).toEqual({ published: 2 });
+  });
+
+  it('does not let an article that always fails hold up a newer one', async () => {
+    serve(tuoitre, [{ slug: 'a', at: new Date(+NOW - 20 * MIN) }, { slug: 'b' }]);
+    const down = () => new LlmError('UNAVAILABLE', 'x');
+    const llm = new ScriptedLlm([down(), report(), down()]);
+    expect((await sync(llm)).counts).toEqual({ pending: 2 });
+    expect((await sync(llm)).counts).toEqual({ published: 1, pending: 1 });
+    expect(await items()).toMatchObject([{ status: 'pending', reason: 'llm:UNAVAILABLE' }, { status: 'published' }]);
   });
 
   it('gives up on an article at the 5th bad answer', async () => {
@@ -258,6 +275,15 @@ describe('syncNews', () => {
     expect((await run({})).counts).toEqual({ shadow: 2, pending: 1 });
     expect((await run({ stopping: () => true })).counts).toEqual({ pending: 1 });
     expect((await run({ stopping: () => false })).counts).toEqual({ shadow: 1 });
+  });
+
+  it('does not start the second check once told to stop', async () => {
+    serve(tuoitre, [{ slug: 'a' }]);
+    const llm = new ScriptedLlm([report()]);
+    const stopping = () => llm.requests.length > 0;
+    const r = await syncNews({ db, source: tuoitre, fetchText, llm, mode: 'on', now: () => clockNow, line, trains, stopping });
+    expect(r).toEqual({ publishedAt: [], counts: { pending: 1 } });
+    expect(await items()).toMatchObject([{ status: 'pending', attempts: 0, reason: null }]);
   });
 
   it('skips an entry that cannot be stored', async () => {
@@ -390,6 +416,18 @@ describe('vr.com.vn', () => {
       { status: 'rejected', reason: 'no_date', dateOnly: true },
     ]);
     expect(await db.select().from(runEvents)).toEqual([]); // no time of day: no delays
+  });
+
+  it('still reads an article that is edited later the same day', async () => {
+    pages.set(vr.url, home('a'));
+    pages.set('https://vr.com.vn/tin-tuc/a', page(BODY, '22/12/2026'));
+    await sync(new ScriptedLlm([report()]), vr);
+    clockNow = vn('2026-12-22 22:00');
+    pages.set(vr.url, `<a href="/tin-tuc/a">Đã thông tuyến đường sắt Bắc - Nam</a>`);
+    pages.set('https://vr.com.vn/tin-tuc/a', page(`${BODY} Đường sắt đã thông tuyến.`, '22/12/2026'));
+    const llm = new ScriptedLlm([report({ stage: 'reopened', stageQuote: 'Đường sắt đã thông tuyến' })]);
+    expect((await sync(llm, vr)).counts).toEqual({ published: 1 });
+    expect((await db.select().from(incidentUpdates)).map((u) => u.stage).sort()).toEqual(['handling', 'reopened']);
   });
 
   it('gives an instant for a date', () => {

@@ -1,5 +1,5 @@
-import type { Incident, IncidentKind, IncidentStage, IncidentUpdate, LinePoint, RunEvent } from '@vr/core';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, or } from 'drizzle-orm';
+import { addDays, vnToday, type Incident, type IncidentKind, type IncidentStage, type IncidentUpdate, type LinePoint, type RunEvent } from '@vr/core';
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lte, max, notInArray, or } from 'drizzle-orm';
 import type { Db } from './client';
 import { demoClock, incidentUpdates, incidents, linePoints, newsItems, runEvents, sources } from './schema';
 
@@ -8,12 +8,21 @@ import { demoClock, incidentUpdates, incidents, linePoints, newsItems, runEvents
  * rows are written ahead of time and become visible as the clock passes them.
  * Nor do they return a retracted incident, its updates or its run events.
  * With `scenarioOnly` they return only the rows of a scenario: a demo runs on
- * its own clock and must not mix with real news.
+ * its own clock and must not mix with real news. With `skipOldNews` they leave
+ * out the news that no list, run or notice of the last 24 h can need, so the
+ * cost of a read does not grow with every article ever published.
  */
+
+const DAY = 24 * 3_600_000;
+/** No run is on the line this long after its service date, even one that is very late. */
+const RUN_DAYS = 7;
+
+/** Scenario incidents never expire. */
+const notOldNews = (now: Date) => or(isNull(incidents.expiresAt), gte(incidents.expiresAt, new Date(now.getTime() - DAY)))!;
 
 export type VisibleRunEvent = { id: string; trainCode: string; serviceDate: string; event: RunEvent };
 
-export type RunEventFilter = { trainCode?: string; serviceDate?: string; since?: Date; scenarioOnly?: boolean };
+export type RunEventFilter = { trainCode?: string; serviceDate?: string; since?: Date; scenarioOnly?: boolean; skipOldNews?: boolean };
 
 type RunEventRow = typeof runEvents.$inferSelect;
 
@@ -32,6 +41,7 @@ export async function visibleRunEvents(db: Db, now: Date, filter: RunEventFilter
   if (filter.serviceDate !== undefined) where.push(eq(runEvents.serviceDate, filter.serviceDate));
   if (filter.since !== undefined) where.push(gt(runEvents.at, filter.since));
   if (filter.scenarioOnly) where.push(isNotNull(runEvents.scenarioId));
+  if (filter.skipOldNews) where.push(or(isNull(runEvents.newsItemId), gte(runEvents.serviceDate, addDays(vnToday(now), -RUN_DAYS))));
   const rows = await db
     .select()
     .from(runEvents)
@@ -64,10 +74,11 @@ function toUpdate({ u: r, source }: UpdateRow): IncidentUpdate {
   };
 }
 
-export async function visibleIncidents(db: Db, now: Date, opts: { id?: string; scenarioOnly?: boolean } = {}): Promise<Incident[]> {
+export async function visibleIncidents(db: Db, now: Date, opts: { id?: string; scenarioOnly?: boolean; skipOldNews?: boolean } = {}): Promise<Incident[]> {
   const where = [lte(incidents.announcedAt, now), isNull(incidents.retractedAt)];
   if (opts.id !== undefined) where.push(eq(incidents.id, opts.id));
   if (opts.scenarioOnly) where.push(isNotNull(incidents.scenarioId));
+  if (opts.skipOldNews) where.push(notOldNews(now));
   const rows = await db
     .select()
     .from(incidents)
@@ -110,11 +121,12 @@ export async function visibleIncidents(db: Db, now: Date, opts: { id?: string; s
 export async function visibleIncidentUpdates(
   db: Db,
   now: Date,
-  opts: { since?: Date; scenarioOnly?: boolean } = {},
+  opts: { since?: Date; scenarioOnly?: boolean; skipOldNews?: boolean } = {},
 ): Promise<{ id: string; incidentId: string; update: IncidentUpdate }[]> {
   const where = [lte(incidentUpdates.at, now), lte(incidents.announcedAt, now), isNull(incidents.retractedAt)];
   if (opts.since !== undefined) where.push(gt(incidentUpdates.at, opts.since));
   if (opts.scenarioOnly) where.push(isNotNull(incidents.scenarioId));
+  if (opts.skipOldNews) where.push(notOldNews(now));
   const rows = await selectUpdates(db)
     .innerJoin(incidents, eq(incidents.id, incidentUpdates.incidentId))
     .where(and(...where))

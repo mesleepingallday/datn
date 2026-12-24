@@ -136,8 +136,8 @@ async function runsFor(deps: NewsSyncDeps, delays: IncidentDraft['delays'], now:
 
 /**
  * Reads the source, stores its railway articles and processes those that wait,
- * oldest first. An article that fails is tried again by the next syncs; it
- * never stops the others. Throws when the source itself cannot be read.
+ * new ones before those that failed, each oldest first. An article that fails is
+ * tried again by the next syncs; it never stops the others. Throws when the source itself cannot be read.
  */
 export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
   const { db, source, fetchText, llm, mode, now, line, trains, onPublished, stopping = () => false } = deps;
@@ -204,19 +204,22 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
       line,
       trainCodes,
     });
-    const kept = bounded(verdict.ok ? { ...extraction, draft: verdict.draft } : extraction);
-    if (!verdict.ok) return finish('rejected', verdict.reason, published, kept);
+    if (!verdict.ok) return finish('rejected', verdict.reason, published, bounded(extraction));
+    if (stopping()) return 'pending';
     calls++;
-    const { confirmed, failed } = await verifyDraft(llm, { ...read, now: now(), draft: verdict.draft });
+    const { confirmed, failed, delaysConfirmed } = await verifyDraft(llm, { ...read, now: now(), draft: verdict.draft });
+    // Kept as published: `extraction.trains` still shows the delays that were dropped.
+    const draft = delaysConfirmed ? verdict.draft : { ...verdict.draft, delays: [] };
+    const kept = bounded({ ...extraction, draft });
     if (!confirmed) return finish('rejected', `not_confirmed:${failed.join(',')}`, published, kept);
     if (mode === 'shadow') return finish('shadow', null, published, kept);
 
     // Two articles at one instant would share their notices.
     const at = new Date(Math.max(now().getTime(), (publishedAt.at(-1)?.getTime() ?? 0) + 1));
-    const runs = await runsFor(deps, verdict.draft.delays, at);
+    const runs = await runsFor(deps, draft.delays, at);
     // Before publishing: a failure afterwards would have the article handled twice.
     await updateNewsItem(db, item.id, { extraction: kept });
-    const result = await publishNews(db, { newsItemId: item.id, draft: verdict.draft, runs, publishedAt: published, now: at });
+    const result = await publishNews(db, { newsItemId: item.id, draft, runs, publishedAt: published, now: at });
     if (result.action === 'ignored') return finish('rejected', `merged_ignored:${result.why}`, published);
     publishedAt.push(at);
     try {
@@ -239,11 +242,17 @@ export async function syncNews(deps: NewsSyncDeps): Promise<NewsSyncResult> {
     return status;
   }
 
+  // Those that failed before come last: one that always fails must not hold up the others.
+  const failedBefore = (item: NewsItem) => Number(item.reason !== null);
   // Articles without a time tie: the page lists the newest first.
   const position = new Map(entries.map((e, i) => [idOf(e.url), i]));
   const timeOf = (item: NewsItem) => (item.publishedAt ?? item.firstSeenAt).getTime();
   const waiting = (await pendingNews(db, source.id)).sort(
-    (a, b) => (dateOnly ? 0 : timeOf(a) - timeOf(b)) || (position.get(b.id) ?? Infinity) - (position.get(a.id) ?? Infinity) || 0,
+    (a, b) =>
+      failedBefore(a) - failedBefore(b) ||
+      (dateOnly ? 0 : timeOf(a) - timeOf(b)) ||
+      (position.get(b.id) ?? Infinity) - (position.get(a.id) ?? Infinity) ||
+      0,
   );
 
   const counts: NewsSyncResult['counts'] = {};

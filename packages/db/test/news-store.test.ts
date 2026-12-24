@@ -130,6 +130,16 @@ describe('publishNews', () => {
     expect(await publish('d', 30, { km: 703 })).toMatchObject({ incidentId: north.incidentId });
   });
 
+  it('prefers an open incident to a nearer one that is back to normal', async () => {
+    const a = await publish('a', 0, { km: 750 });
+    await publish('b', 60, { km: 750, stage: 'normal' });
+    const b = await publish('c', 60 + 361, { km: 752 });
+    expect(b.action).toBe('created');
+    expect(await publish('d', 60 + 370, { km: 750.5, stage: 'normal' })).toEqual({ action: 'updated', incidentId: b.incidentId });
+    const [first] = await db.select().from(incidents).where(eq(incidents.id, a.incidentId!));
+    expect(first!.expiresAt).toEqual(at(60 + 24 * 60));
+  });
+
   it('only moves the stage forward', async () => {
     await publish('a', 0, { stage: 'handling' });
     await publish('b', 60, { stage: 'reopened' });
@@ -304,6 +314,10 @@ describe('news items', () => {
     expect((await pendingNews(db, 'tuoitre')).find((n) => n.id === 'a')).toMatchObject({
       title: 'Mới', attempts: 0, reason: null, processedAt: null, extraction: null, publishedAt: at(8), firstSeenAt: t0,
     });
+    // Without a time from the source, the age of an article counts from its latest edit.
+    await item('a', { contentHash: 'newer', firstSeenAt: at(20), publishedAt: null });
+    await item('a', { contentHash: 'newer', firstSeenAt: at(30), publishedAt: null });
+    expect((await pendingNews(db, 'tuoitre')).find((n) => n.id === 'a')).toMatchObject({ publishedAt: null, firstSeenAt: at(20) });
   });
 
   it('lists the latest, and always those behind an incident still shown', async () => {

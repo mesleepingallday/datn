@@ -151,11 +151,11 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
   const isDemo = (): boolean => clock?.demo ?? false;
 
   async function loadFeed(at: Date, demo: boolean): Promise<Feed> {
-    const scenarioOnly = demo;
+    const rows = { scenarioOnly: demo, skipOldNews: true };
     const [events, incidents, updates] = await Promise.all([
-      visibleRunEvents(db, at, { scenarioOnly }),
-      visibleIncidents(db, at, { scenarioOnly }),
-      visibleIncidentUpdates(db, at, { scenarioOnly }),
+      visibleRunEvents(db, at, rows),
+      visibleIncidents(db, at, rows),
+      visibleIncidentUpdates(db, at, rows),
     ]);
     const incidentsById = new Map(incidents.map((i) => [i.id, i]));
     const items: FeedItem[] = [];
@@ -400,7 +400,8 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
     async incident(id: string): Promise<ServiceResult<IncidentDetailDto>> {
       const s = await loadStatics();
       const feed = await currentFeed();
-      const incident = feed.incidentsById.get(id);
+      // Old news is not in the feed, but links to it still work.
+      const incident = feed.incidentsById.get(id) ?? (await visibleIncidents(db, feed.at, { id, scenarioOnly: feed.demo }))[0];
       if (!incident) return fail('INCIDENT_NOT_FOUND', 'Incident not found');
       const base = incidentSummary(s, feed, incident);
       return ok({

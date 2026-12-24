@@ -190,7 +190,7 @@ export type RunSummaryDto = {
   nextStop: StopEstimateDto | null;
   /** Incidents that stopped this run and are not yet at stage `normal`. */
   incidentIds: string[];
-  /** Current news incidents on the run's way (announced or being handled). */
+  /** Current news incidents (announced or being handled) that the run had ahead of it when they came out. */
   routeIncidentIds: string[];
 };
 
@@ -228,7 +228,7 @@ export type IncidentSummaryDto = {
   announcedAt: Iso;
   updatedAt: Iso;
   expectedClearAt: Iso | null;
-  /** Runs stopped by this incident; for news, the runs that have to pass it, none once it is reopened or expired. */
+  /** Runs stopped by this incident; for news, the runs that had it ahead of them when it came out (they may have passed it since), none once it is reopened or expired. */
   affected: { trainCode: string; serviceDate: LocalDate }[];
 };
 

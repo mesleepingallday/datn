@@ -481,6 +481,43 @@ describe('news incidents', () => {
     });
   });
 
+  it('leave the lists 24 h after they expired, but stay readable by id until retracted', async () => {
+    const old = await liveDb();
+    await insertNews(old);
+    const app = createApp(old, { now });
+    await at('2026-12-13 09:30', async () => expect((await get('/incidents', app)).body).toHaveLength(1));
+    await at('2026-12-13 09:31', async () => {
+      expect((await get('/incidents', app)).body).toEqual([]);
+      const { status, body } = await get('/incidents/news-1', app);
+      expect(status).toBe(200);
+      expect(body).toMatchObject({ stage: 'handling', active: false, stale: true, affected: [] });
+      expect(body.updates).toHaveLength(2);
+      const clock = new DemoClock();
+      clock.set(t, 0);
+      expect((await get('/incidents/news-1', createApp(old, { clock }))).status).toBe(404);
+      await old.update(incidents).set({ retractedAt: t });
+      expect((await get('/incidents/news-1', app)).status).toBe(404);
+    });
+  });
+
+  it('give the same notice whatever is reported after it', async () => {
+    const own = await liveDb();
+    await insertNews(own);
+    const app = createApp(own, { now });
+    const first = (await at('2026-12-11 09:25', () => get(NOTICES, app))).body;
+    expect(first.map((n: any) => n.kind)).toEqual(['incident_stage', 'delay']);
+
+    // SE4 becomes 5 h late, the line reopens and the incident lives longer.
+    await insertRunEvents(own, [{ id: 'late', trainCode: 'SE4', serviceDate: DATE, at: vn('2026-12-11 10:00'), kind: 'delay', delayMin: 300 }]);
+    await insertIncidentUpdates(own, [
+      { id: 'open', incidentId: 'news-1', at: vn('2026-12-11 20:00'), stage: 'reopened', messageVi: '', messageEn: '' },
+    ]);
+    await own.update(incidents).set({ expiresAt: vn('2026-12-12 20:00') });
+    const second = (await at('2026-12-11 21:00', () => get(NOTICES, app))).body;
+    expect(second.map((n: any) => n.kind)).toEqual(['incident_stage', 'delay', 'delay', 'incident_stage']);
+    expect(second.slice(0, 2)).toEqual(first);
+  });
+
   it('do not exist while the clock is a demo clock', async () => {
     const clock = new DemoClock();
     clock.set(t, 0);

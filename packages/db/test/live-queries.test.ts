@@ -207,6 +207,27 @@ describe('news rows', () => {
     expect(await visibleRunEvents(db, now)).toHaveLength(2);
   });
 
+  it('skipOldNews leaves out news expired more than 24 h ago and reports of runs long gone', async () => {
+    await insertRunEvents(db, [
+      { id: 'sc-old', trainCode: 'SE3', serviceDate: '2026-12-01', at: t('01:00'), kind: 'resume', scenarioId: 'hai-van' },
+    ]);
+    const report = { trainCode: 'SE3', at: t('01:00'), kind: 'delay' as const, delayMin: 5, newsItemId: 'n1' };
+    await db.insert(runEvents).values([
+      { ...report, id: 'gone', serviceDate: '2026-12-01' },
+      { ...report, id: 'near', serviceDate: '2026-12-07' },
+    ]);
+    const old = new Date(expiresAt.getTime() + 24 * 3_600_000);
+    const later = new Date(old.getTime() + 1);
+    const skip = { skipOldNews: true };
+    expect((await visibleIncidents(db, old, skip)).map((i) => i.id)).toEqual(['news', 'sc']);
+    expect((await visibleIncidentUpdates(db, old, skip)).map((u) => u.id)).toEqual(['news-u1', 'sc-u', 'news-u2']);
+    expect((await visibleIncidents(db, later, skip)).map((i) => i.id)).toEqual(['sc']);
+    expect((await visibleIncidentUpdates(db, later, skip)).map((u) => u.id)).toEqual(['sc-u']);
+    expect((await visibleRunEvents(db, later, skip)).map((e) => e.id)).toEqual(['near', 'sc-old', 'news-e', 'sc-e']);
+    // Without it, and by id, an old incident is still there.
+    expect((await visibleIncidents(db, later, { id: 'news' })).map((i) => i.updates.length)).toEqual([2]);
+  });
+
   it('stay when a scenario is deleted', async () => {
     await deleteScenarioRows(db, 'hai-van');
     expect(await storedScenarioId(db)).toBeNull();

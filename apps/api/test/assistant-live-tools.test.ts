@@ -1,4 +1,4 @@
-import { insertIncident, insertIncidentUpdates, newsItems, type Db } from '@vr/db';
+import { incidents, insertIncident, insertIncidentUpdates, newsItems, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { runTool } from '../src/assistant/tools';
 import { DATE, insertNews, insertScript, liveDb, vn } from './live-fixtures';
@@ -127,6 +127,18 @@ describe('news incidents', () => {
     await dated.update(newsItems).set({ dateOnly: true });
     const r = await runTool(dated, 'incidents', {}, ctx);
     expect(r).toMatchObject({ incidents: [{ sources: [{ publishedAt: '11/12' }, { publishedAt: '11/12' }] }] });
+  });
+
+  it('list the 10 newest, and say so', async () => {
+    const many = await liveDb();
+    const text = { titleVi: '', titleEn: '', placeVi: '', placeEn: '' };
+    const row = (i: number) => ({ ...text, id: `n${i}`, kind: 'other' as const, kmM: 1000, announcedAt: new Date(now.getTime() - i * 60_000), origin: 'news' as const, expiresAt: vn('2026-12-12 09:00') });
+    await many.insert(incidents).values(Array.from({ length: 10 }, (_, i) => row(i)));
+    expect(await runTool(many, 'incidents', {}, ctx)).not.toHaveProperty('note');
+    await many.insert(incidents).values([row(10), row(11)]);
+    const r = (await runTool(many, 'incidents', {}, ctx)) as { incidents: { id: string }[]; note: string };
+    expect(r.incidents.map((i) => i.id)).toEqual(Array.from({ length: 10 }, (_, i) => `n${i}`));
+    expect(r.note).toMatch(/10 newest of 12/);
   });
 
   it('do not exist in a demo', async () => {

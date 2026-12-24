@@ -2,12 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { formatVnLocal } from '@vr/core';
-import { createDb, getDemoClock, migrate, seedDataset, storedScenarioId, validateDataset, visibleIncidents, visibleRunEvents, type Db } from '@vr/db';
+import { createDb, getDemoClock, incidents, incidentUpdates, migrate, seedDataset, storedScenarioId, validateDataset, visibleIncidents, visibleRunEvents, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock, loadClock } from '../src/clock';
 import { LiveBus, type BusEvent } from '../src/live/bus';
-import { insertNews } from './live-fixtures';
+import { insertNews, vn } from './live-fixtures';
 
 const dir = fileURLToPath(new URL('../../../data/curated/', import.meta.url));
 const read = (name: string): unknown => JSON.parse(readFileSync(`${dir}${name}`, 'utf8'));
@@ -176,6 +176,38 @@ describe('with real news stored', () => {
     await call(app, 'POST', '/ops/scenario/reset');
     expect((await visibleIncidents(own, FAR)).map((i) => [i.id, i.updates.length])).toEqual([['news-1', 2]]);
     expect((await visibleRunEvents(own, FAR)).map((e) => e.id)).toEqual(['news-d']);
+  }, 60_000);
+});
+
+describe('morning news on the real timetable', () => {
+  it('concerns the evening trains, in the notices and on each run', async () => {
+    const own = await curatedDb();
+    const at = vn('2026-12-11 07:00');
+    const text = { titleVi: '', titleEn: '', placeVi: '', placeEn: '' };
+    await own.insert(incidents).values({ ...text, id: 'n', kind: 'landslide', kmM: 765_000, announcedAt: at, origin: 'news', expiresAt: vn('2026-12-12 10:00') });
+    await own.insert(incidentUpdates).values([
+      { id: 'u1', incidentId: 'n', at, stage: 'handling', messageVi: '', messageEn: '' },
+      { id: 'u2', incidentId: 'n', at: vn('2026-12-11 10:00'), stage: 'reopened', messageVi: '', messageEn: '' },
+    ]);
+    let now = at;
+    const app = createApp(own, { now: () => now });
+    const live = (path: string) => call(app, 'GET', path);
+    const keys = (runs: any[]) => runs.map((r) => `${r.trainCode}@${r.serviceDate}`);
+    const evening = ['SE1', 'SE2', 'SE3', 'SE4'].map((c) => `${c}@2026-12-11`);
+
+    const affected = keys((await live('/incidents/n')).body.affected);
+    expect(affected).toEqual(expect.arrayContaining(evening));
+    expect(affected).not.toContain('SE9@2026-12-12'); // leaves 30 h later
+    for (const code of ['SE1', 'SE2', 'SE3', 'SE4']) {
+      expect((await live(`/trains/${code}/live?date=2026-12-11`)).body.routeIncidentIds, code).toEqual(['n']);
+    }
+    expect((await live('/trains/SE9/live?date=2026-12-12')).body.routeIncidentIds).toEqual([]);
+
+    now = vn('2026-12-11 10:00');
+    const { body } = await live('/notices?since=2026-12-10T23:00:00Z');
+    expect(body.map((n: any) => n.stage)).toEqual(['handling', 'reopened']);
+    for (const n of body) expect(keys(n.affected)).toEqual(expect.arrayContaining(evening));
+    expect(keys(body[0].affected)).toEqual(affected);
   }, 60_000);
 });
 

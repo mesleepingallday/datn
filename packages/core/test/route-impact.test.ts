@@ -104,6 +104,21 @@ describe('affectedRuns', () => {
     ]);
   });
 
+  it('news: runs that leave less than 24 h later, not 12', () => {
+    const at = '2026-12-11 06:00'; // SE3 and SE4 leave at 19:00
+    const dates = (now: string) => affectedRuns([], news(at), env, vn(now)).filter((r) => r.trainCode === 'SE3').map((r) => r.serviceDate);
+    expect(dates(at)).toEqual([DATE, '2026-12-11']);
+    expect(dates('2026-12-11 19:00')).toEqual([DATE, '2026-12-11']);
+    expect(dates('2026-12-11 19:01')).toEqual([DATE, '2026-12-11', '2026-12-12']);
+  });
+
+  it('news: a longer life of the incident adds no runs', () => {
+    const incident = news('2026-12-11 06:00');
+    const longer = { ...incident, expiresAt: vn('2026-12-20 06:00') };
+    const now = vn('2026-12-11 06:00');
+    expect(affectedRuns([], longer, env, now)).toEqual(affectedRuns([], incident, env, now));
+  });
+
   it('news: none once the incident has expired', () => {
     const incident = news('2026-12-11 09:20');
     expect(affectedRuns([], incident, env, incident.expiresAt!)).toEqual([]);
