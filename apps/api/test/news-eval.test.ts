@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ScriptedLlm } from '../src/assistant/fake-llm';
 import { LlmError, type LlmEvent } from '../src/assistant/llm';
 import type { FetchText } from '../src/ingest/http';
@@ -14,6 +14,10 @@ import { extraction } from './news-fixtures';
 
 const { articles, sentences } = readCases();
 const incidents = articles.filter((c) => c.expected.publish);
+let network: Awaited<ReturnType<typeof northSouth>>;
+beforeAll(async () => {
+  network = await northSouth();
+});
 
 describe('data/eval/news/cases.json', () => {
   it('has 15 incidents, 15 articles to reject, and 20 sentences of each', () => {
@@ -46,7 +50,7 @@ describe('data/eval/news/cases.json', () => {
   });
 
   it('places every incident on the line', () => {
-    const last = northSouth().line.at(-1)!.km;
+    const last = network.line.at(-1)!.km;
     for (const { id, expected } of incidents) {
       if (!expected.publish) continue;
       expect(expected.km, id).toBeGreaterThan(0);
@@ -57,10 +61,11 @@ describe('data/eval/news/cases.json', () => {
 });
 
 describe('northSouth', () => {
-  it('runs from Hà Nội to Sài Gòn', () => {
-    const { line, trainCodes } = northSouth();
+  it('runs from Hà Nội to Sài Gòn, without the trains of other lines', () => {
+    const { line, trainCodes } = network;
     expect([line[0]!.nameVi, line[0]!.km, line.at(-1)!.nameVi, line.at(-1)!.km]).toEqual(['Hà Nội', 0, 'Sài Gòn', 1726]);
     expect(trainCodes).toContain('SE1');
+    expect(trainCodes).not.toContain('SP3');
   });
 });
 
@@ -135,7 +140,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('runEval', () => {
   const inputs = ['good', 'gate', 'verify', 'late'].map(input);
-  const run = (llm: ScriptedLlm, version = 'v1') => runEval({ llm, inputs, network: northSouth(), store: resultStore(join(dir, 'r.jsonl')), version });
+  const run = (llm: ScriptedLlm, version = 'v1') => runEval({ llm, inputs, network, store: resultStore(join(dir, 'r.jsonl')), version });
 
   it('stops at the first refusal, ends cleanly on a quota error, and resumes after the finished cases', async () => {
     const first = new ScriptedLlm([
@@ -166,7 +171,7 @@ describe('runEval', () => {
   it('shows the finished cases also when it stops before their turn', async () => {
     const store = resultStore(join(dir, 'r.jsonl'));
     const refuse = call('report_incident', { ...seen, line: 'other' });
-    await runEval({ llm: new ScriptedLlm([refuse]), inputs: inputs.slice(3), network: northSouth(), store, version: 'v1' });
+    await runEval({ llm: new ScriptedLlm([refuse]), inputs: inputs.slice(3), network, store, version: 'v1' });
     const { rows, stopped, left } = await run(new ScriptedLlm([refuse, new LlmError('UNAVAILABLE', 'down')]));
     expect([Object.keys(rows).sort(), stopped, left]).toEqual([['good', 'late'], 'UNAVAILABLE', 2]);
   });
@@ -185,7 +190,7 @@ describe('runEval', () => {
   it('asks again once after an answer that is not valid, then counts the article as not published', async () => {
     const bad = call('unknown_tool', {});
     const llm = new ScriptedLlm([bad, call('report_incident', { ...seen, line: 'other' }), bad, bad]);
-    const { rows } = await runEval({ llm, inputs: inputs.slice(0, 2), network: northSouth(), store: resultStore(join(dir, 'r.jsonl')), version: 'v1' });
+    const { rows } = await runEval({ llm, inputs: inputs.slice(0, 2), network, store: resultStore(join(dir, 'r.jsonl')), version: 'v1' });
     expect(rows.good!.outcome).toEqual({ published: false, reason: 'other_line' });
     expect(rows.gate!.outcome).toEqual({ published: false, reason: 'llm:BAD_RESPONSE' });
   });

@@ -7,8 +7,8 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INCIDENT_STAGES, kmLabel, lineOrder, type IncidentStage, type NetworkStation } from '@vr/core';
-import { validateDataset } from '@vr/db';
+import { INCIDENT_STAGES, kmLabel, type IncidentStage, type NetworkStation } from '@vr/core';
+import { createDb, migrate, readCurated, seedDataset } from '@vr/db';
 import { z } from 'zod';
 import { LlmError, type LlmClient } from '../src/assistant/llm';
 import type { FetchText } from '../src/ingest/http';
@@ -18,6 +18,7 @@ import type { Article } from '../src/ingest/news-llm';
 import { parseArticle } from '../src/ingest/news-parse';
 import { verifyDraft } from '../src/ingest/news-verify';
 import { SOURCES } from '../src/ingest/sources';
+import { loadMainLine } from '../src/live/main-line';
 
 const at = (path: string): string => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const readJson = (path: string): unknown => JSON.parse(readFileSync(at(path), 'utf8'));
@@ -80,12 +81,19 @@ export const hostsFor = (url: string): readonly string[] =>
 
 export type Network = { line: NetworkStation[]; trainCodes: ReadonlySet<string> };
 
-/** The North–South line and its trains. Once data/curated holds other lines too, keep only this one here. */
-export function northSouth(): Network {
-  const curated = validateDataset(readJson('data/curated/stations.json'), readJson('data/curated/trains.json'));
+/** The North–South line and its trains, read as `newsJob` reads them, from a database with the curated data. */
+export async function northSouth(): Promise<Network> {
+  const curated = readCurated(at('data/curated'));
   if (!curated.ok) throw new Error(`curated dataset is invalid:\n${curated.errors.join('\n')}`);
-  const { trains, stations } = curated.data;
-  return { line: lineOrder(trains, stations), trainCodes: new Set(trains.map((t) => t.code)) };
+  const db = await createDb('pglite:memory');
+  try {
+    await migrate(db);
+    await seedDataset(db, curated.data);
+    const { line, trains } = await loadMainLine(db);
+    return { line, trainCodes: new Set(trains.map((t) => t.code)) };
+  } finally {
+    await db.$client.close();
+  }
 }
 
 // ---- what the agent reads ----

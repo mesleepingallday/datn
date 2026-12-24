@@ -33,7 +33,7 @@ describe.skipIf(!process.env.GEMINI_LIVE)('News agent accuracy, live', () => {
     const articles = only === 'sentences' ? [] : cases.articles;
     const sentences = only === 'articles' ? [] : cases.sentences;
     const read = pageReader({ dir: PAGES_DIR, fetchText: createFetchText() });
-    const network = northSouth();
+    const network = await northSouth();
     const llm = paced(gemini, rpm);
     const file = join(RESULTS_DIR, model.replace(/[^\w.-]/g, '_'));
     const run = await runEval({
