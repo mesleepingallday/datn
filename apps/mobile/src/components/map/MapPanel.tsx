@@ -1,4 +1,4 @@
-import { ChevronUp, List } from 'lucide-react-native';
+import { ChevronUp, Clock, List } from 'lucide-react-native';
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanResponder, View } from 'react-native';
@@ -10,6 +10,7 @@ import { Icon } from '../ui/icon';
 import { Tap } from '../ui/tap';
 import { Text } from '../ui/text';
 import { StaleNote, type Stale } from './StaleNote';
+import { SlotCard } from './TimeBar';
 
 /** Under the chips, while the keyboard is open. */
 const CHIPS = 60;
@@ -27,10 +28,12 @@ type MapBottomProps = {
   aboveBar?: ReactNode;
   /** "34 tàu đang chạy". */
   count: string;
-  /** Set when the trains are not live any more; the list and the card say so themselves. */
+  /** Set when the trains are not live any more. The list says so itself, and so does the card of a train: null then. */
   stale: Stale | null;
   open: boolean;
   onOpen(open: boolean): void;
+  /** Opens the time slider, which stands in `aboveBar`; left out while something of it is there. */
+  onTime?(): void;
   /** The list, drawn while `open`. */
   list: ReactNode;
   /** What is selected; it takes the bar's place. */
@@ -42,11 +45,11 @@ type MapBottomProps = {
  * card of what is selected, one at a time), then `aboveBar`. The chat button and the credits stand
  * on top of it all.
  */
-export function MapBottom({ mapHeight, slotHeight, onSlotHeight, onHeight, aboveBar, count, stale, open, onOpen, list, card }: MapBottomProps) {
+export function MapBottom({ mapHeight, slotHeight, onSlotHeight, onHeight, aboveBar, count, stale, open, onOpen, onTime, list, card }: MapBottomProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const keyboard = useKeyboardState((s) => (s.isVisible ? s.height : 0));
-  const height = Math.min(Math.floor((mapHeight * 2) / 3) - slotHeight, mapHeight - keyboard - slotHeight - CHIPS);
+  const height = Math.min(Math.floor((mapHeight * 2) / 3) - slotHeight, mapHeight - keyboard - Math.max(slotHeight, CHIPS));
   const drag = useMemo(
     () =>
       PanResponder.create({
@@ -62,6 +65,11 @@ export function MapBottom({ mapHeight, slotHeight, onSlotHeight, onHeight, above
     <View pointerEvents="box-none" className="absolute bottom-0 left-0 right-0" style={{ zIndex: 1000, paddingBottom: open ? keyboard : 0 }} onLayout={heightOf(onHeight)}>
       <View pointerEvents="box-none" onLayout={heightOf(onSlotHeight)}>
         {aboveBar}
+        {stale && card && !open ? (
+          <SlotCard>
+            <StaleNote stale={stale} />
+          </SlotCard>
+        ) : null}
       </View>
       {open ? (
         <View className="overflow-hidden rounded-t-sheet" style={[...surface, { height }]} accessibilityLabel={t('map.list')}>
@@ -82,19 +90,35 @@ export function MapBottom({ mapHeight, slotHeight, onSlotHeight, onHeight, above
         (card ?? (
           <View className="rounded-t-card" style={surface}>
             {stale ? <StaleNote stale={stale} className="border-b border-hairline pl-5 pr-3" /> : null}
-            <Tap
-              className="min-h-14 flex-row items-center gap-3 rounded-t-card px-5 web:hover:bg-surface-2 active:bg-surface-2"
-              ring="inside"
-              accessibilityRole="button"
-              accessibilityLabel={`${count}. ${t('map.openList')}`}
-              accessibilityState={{ expanded: false }}
-              aria-expanded={false}
-              onPress={() => onOpen(true)}
-            >
-              <Icon as={List} size={20} className="text-go" />
-              <Text className="flex-1 font-medium">{count}</Text>
-              <Icon as={ChevronUp} size={20} className="text-ink-2" />
-            </Tap>
+            <View className="flex-row">
+              <Tap
+                className="min-h-14 flex-1 flex-row items-center gap-3 rounded-t-card pl-5 pr-3 web:hover:bg-surface-2 active:bg-surface-2"
+                ring="inside"
+                accessibilityRole="button"
+                accessibilityLabel={`${count}. ${t('map.openList')}`}
+                accessibilityState={{ expanded: false }}
+                aria-expanded={false}
+                onPress={() => onOpen(true)}
+              >
+                <Icon as={List} size={20} className="text-go" />
+                <Text className="flex-1 font-medium">{count}</Text>
+                <Icon as={ChevronUp} size={20} className="text-ink-2" />
+              </Tap>
+              {onTime ? (
+                <Tap
+                  className="flex-row items-center gap-2 border-l border-hairline px-4 web:hover:bg-surface-2 active:bg-surface-2"
+                  ring="inside"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('map.timeOpenLabel')}
+                  onPress={onTime}
+                >
+                  <Icon as={Clock} size={20} className="text-go" />
+                  <Text variant="footnote" className="font-semibold text-go">
+                    {t('map.timeOpen')}
+                  </Text>
+                </Tap>
+              ) : null}
+            </View>
           </View>
         ))
       )}

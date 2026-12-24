@@ -18,7 +18,7 @@ export type MapAction =
   /** `keepSelection`: see `selectionOnLine`. */
   | { type: 'line'; line: string | null; keepSelection: boolean }
   | { type: 'select'; selected: MapSelection | null }
-  /** Another screen opens the map, on a place or with none. */
+  /** Another screen opens the map as it is now, on a place or with none. */
   | { type: 'open'; selected: MapSelection | null }
   | { type: 'follow'; on: boolean }
   | { type: 'at'; at: Date | null };
@@ -37,11 +37,11 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
       return same ? state : { ...state, selected, following: false };
     }
     case 'open':
-      return { ...state, line: null, selected: action.selected, following: false };
+      return { ...state, line: null, selected: action.selected, following: false, at: null };
     case 'follow':
       return { ...state, following: action.on && state.selected?.kind === 'train' };
     case 'at':
-      return { ...state, at: action.at };
+      return action.at?.getTime() === state.at?.getTime() ? state : { ...state, at: action.at };
   }
 }
 

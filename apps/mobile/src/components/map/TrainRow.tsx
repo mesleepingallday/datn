@@ -17,7 +17,7 @@ const chosen = (selected: boolean) => ({ accessibilityState: { selected }, 'aria
 
 type RowProps<T> = { row: T; selected: boolean; onPress(row: T): void };
 
-/** A train in the list: code, route, where it is and its status in words. Drawn again only when one of them changes. */
+/** A train in the list: code, route, departure if sorted by it, where it is and its status in words. Drawn again only when one of them changes. */
 export const TrainRow = memo(function TrainRow({ row: r, selected, onPress }: RowProps<TrainRowData>) {
   return (
     <Tap
@@ -25,7 +25,7 @@ export const TrainRow = memo(function TrainRow({ row: r, selected, onPress }: Ro
       className={cn(row(selected), 'flex-row items-center gap-3')}
       onPress={() => onPress(r)}
       accessibilityRole="button"
-      accessibilityLabel={[r.code, r.route, r.status, r.where].filter(Boolean).join(', ')}
+      accessibilityLabel={[r.code, r.route, r.departs, r.status, r.where].filter(Boolean).join(', ')}
       {...chosen(selected)}
     >
       <View className="min-w-16">
@@ -40,6 +40,7 @@ export const TrainRow = memo(function TrainRow({ row: r, selected, onPress }: Ro
             {r.status}
           </Text>
         </View>
+        {r.departs ? <Text variant="footnote">{r.departs}</Text> : null}
         {r.where ? (
           <Text variant="footnote" className="text-ink-2">
             {r.where}

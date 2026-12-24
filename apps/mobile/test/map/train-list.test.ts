@@ -89,6 +89,9 @@ describe('texts', () => {
     expect(runStatusText(vi, run({ status: 'delayed', delayMin: 25 }))).toBe('Chậm 25 phút');
     expect(runStatusText(vi, run({ status: 'stopped', delayMin: 2 }))).toBe('Đang dừng');
     expect(runStatusText(vi, run({ status: 'stopped', delayMin: 40 }))).toBe('Đang dừng, chậm 40 phút');
+    // How late it will be by then is not known: it may run again before.
+    expect(runStatusText(vi, run({ status: 'stopped', delayMin: 640 }), true)).toBe('Đang dừng');
+    expect(runStatusText(vi, run({ status: 'delayed', delayMin: 25 }), true)).toBe('Chậm 25 phút');
   });
 });
 
@@ -123,10 +126,10 @@ describe('trainRows', () => {
       { trainCode: 'SE10', departAt: iso(-60) }, { trainCode: 'SE9' }, { trainCode: 'SE4', departAt: iso(-60) },
       { trainCode: 'SE1', departAt: iso(-30) }, { trainCode: 'SE1', serviceDate: '2026-12-22', departAt: iso(-1470) },
     ].map(placed);
-    expect(trainRows(trains, at, vi, nameOf, 'time').map((r) => r.key)).toEqual([
+    expect(trainRows(trains, at, vi, nameOf, { sort: 'time' }).map((r) => r.key)).toEqual([
       'SE1@2026-12-22', 'SE4@2026-12-23', 'SE10@2026-12-23', 'SE1@2026-12-23', 'SE9@2026-12-23',
     ]);
-    expect(trainRows(trains, at, vi, nameOf, 'code').map((r) => r.code)).toEqual(['SE1', 'SE1', 'SE4', 'SE9', 'SE10']);
+    expect(trainRows(trains, at, vi, nameOf, { sort: 'code' }).map((r) => r.code)).toEqual(['SE1', 'SE1', 'SE4', 'SE9', 'SE10']);
   });
 });
 
@@ -161,6 +164,26 @@ describe('searchTrains', () => {
   });
   it('does not search in the words around the names', () => expect(codes('phut')).toEqual([]));
   it('is every train without a query, and the same list', () => expect(searchTrains(rows, '  ')).toBe(rows));
+});
+
+describe('trainRows by departure', () => {
+  const runs = [
+    placed({ trainCode: 'SE1', serviceDate: '2026-12-23', departAt: '2026-12-23T13:50:00Z' }),
+    placed({ trainCode: 'SE1', serviceDate: '2026-12-22', departAt: '2026-12-22T13:50:00Z' }),
+    placed({ trainCode: 'SE3', serviceDate: '2026-12-23', departAt: undefined }),
+  ];
+  const texts = (sort: 'code' | 'time') => trainRows(runs, at, vi, nameOf, { sort }).map((r) => [r.route, r.departs]);
+  it('says when each train left, with the date of an older run', () => {
+    expect(texts('time')).toEqual([
+      ['Hà Nội → Sài Gòn', 'Khởi hành 20:50, 22/12'],
+      ['Hà Nội → Sài Gòn', 'Khởi hành 20:50'],
+      ['Hà Nội → Sài Gòn', ''],
+    ]);
+  });
+  it('says nothing of it while sorted by code', () => {
+    expect(texts('code').map(([, departs]) => departs)).toEqual(['', '', '']);
+    expect(texts('code').filter(([route]) => route!.includes('22/12'))).toHaveLength(1);
+  });
 });
 
 describe('legSpeed', () => {

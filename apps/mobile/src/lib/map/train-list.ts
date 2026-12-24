@@ -2,6 +2,7 @@ import {
   DELAYED_FROM_MIN,
   normalizeTrainCode,
   normalizeVi,
+  vnToday,
   type NetworkLineDto,
   type NetworkStation,
   type RunSummaryDto,
@@ -52,10 +53,13 @@ export function minutesText(t: TFunction, minutes: number): string {
   return minutes < 60 ? t('map.minutes', { count: minutes }) : t('results.duration', durationParts(minutes));
 }
 
-/** "Đúng giờ", "Chậm 25 phút", "Đang dừng, chậm 40 phút". */
-export function runStatusText(t: TFunction, run: Pick<RunSummaryDto, 'status' | 'delayMin'>): string {
+/**
+ * "Đúng giờ", "Chậm 25 phút", "Đang dừng, chậm 40 phút". For a moment to come (`forecast`) the delay
+ * of a stopped train is left out: it only says that the train is taken to stand until then.
+ */
+export function runStatusText(t: TFunction, run: Pick<RunSummaryDto, 'status' | 'delayMin'>, forecast = false): string {
   const status = statusLabel(t, run.status, run.delayMin);
-  if (run.status !== 'stopped' || run.delayMin < DELAYED_FROM_MIN) return status;
+  if (forecast || run.status !== 'stopped' || run.delayMin < DELAYED_FROM_MIN) return status;
   const late = statusLabel(t, 'delayed', run.delayMin);
   return `${status}, ${late.charAt(0).toLowerCase()}${late.slice(1)}`;
 }
@@ -71,6 +75,8 @@ export type TrainRowData = {
   code: string;
   /** "Hà Nội → Sài Gòn", with the date when two runs of the train are on the line. */
   route: string;
+  /** "Khởi hành 19:25" while sorted by it, for an older run with the date, which `route` then leaves out; else empty. */
+  departs: string;
   status: string;
   tone: Tone;
   /** "Ga Huế · còn 12 phút", "Đang dừng ở ga Huế", "Dự kiến đã đến ga Huế". */
@@ -109,19 +115,28 @@ function byTime(a: PlacedTrain, b: PlacedTrain): number {
   return x === y ? byCode(a, b) : x - y;
 }
 
-/** A row per train at the moment `at`. */
-export function trainRows(trains: readonly PlacedTrain[], at: Date, t: TFunction, nameOf: NameOf, sort: TrainSort = 'code'): TrainRowData[] {
+/** A row per train at the moment `at`; `forecast` when that is still to come. */
+export function trainRows(
+  trains: readonly PlacedTrain[],
+  at: Date,
+  t: TFunction,
+  nameOf: NameOf,
+  { sort = 'code', forecast = false }: { sort?: TrainSort; forecast?: boolean } = {},
+): TrainRowData[] {
   const latest = new Map<string, string>();
   for (const { run } of trains) if (run.serviceDate > (latest.get(run.trainCode) ?? '')) latest.set(run.trainCode, run.serviceDate);
   return [...trains].sort(sort === 'time' ? byTime : byCode).map(({ key, run }) => {
     const where = whereNow(run, at);
     const ends = `${nameOf(run.originCode)} → ${nameOf(run.terminusCode)}`;
     const older = run.serviceDate !== latest.get(run.trainCode);
+    const departAt = sort === 'time' && run.departAt ? run.departAt : null;
+    const departs = departAt ? vnTime(departAt) + (older ? `, ${vnDayMonth(vnToday(new Date(departAt)))}` : '') : '';
     return {
       key,
       code: run.trainCode,
-      route: older ? `${ends} · ${t('live.runDate', { date: vnDayMonth(run.serviceDate) })}` : ends,
-      status: runStatusText(t, run),
+      route: older && !departs ? `${ends} · ${t('live.runDate', { date: vnDayMonth(run.serviceDate) })}` : ends,
+      departs: departs && t('map.departs', { time: departs }),
+      status: runStatusText(t, run, forecast),
       tone: statusTone(run.status),
       where: whereText(t, run, where, nameOf),
       names: [run.originCode, run.terminusCode, where?.code].map((c) => (c ? nameOf(c) : '')).join('|'),

@@ -23,10 +23,10 @@ describe('mapReducer', () => {
     expect(mapReducer(s, { type: 'select', selected: hue })).toEqual(state({ selected: hue }));
     expect(mapReducer(s, { type: 'select', selected: null })).toEqual(state());
   });
-  it('shows a place asked for by another screen on the map of every line', () => {
+  it('shows a place asked for by another screen on the map of every line, now', () => {
     const at = new Date(0);
     const hue = { kind: 'station', id: 'HUE' } as const;
-    expect(mapReducer(state({ line: 'HP', selected: train, following: true, at }), { type: 'open', selected: hue })).toEqual(state({ selected: hue, at }));
+    expect(mapReducer(state({ line: 'HP', selected: train, following: true, at }), { type: 'open', selected: hue })).toEqual(state({ selected: hue }));
   });
   it('follows only a selected train', () => {
     expect(mapReducer(state({ selected: train }), { type: 'follow', on: true }).following).toBe(true);
@@ -39,6 +39,10 @@ describe('mapReducer', () => {
     const at = new Date('2026-12-24T12:05:00Z');
     expect(mapReducer(s, { type: 'at', at })).toEqual({ ...s, at });
     expect(mapReducer({ ...s, at }, { type: 'at', at: null })).toEqual(s);
+    // The same moment again is no change, so nothing is asked again.
+    const there = { ...s, at };
+    expect(mapReducer(there, { type: 'at', at: new Date(at) })).toBe(there);
+    expect(mapReducer(s, { type: 'at', at: null })).toBe(s);
   });
 });
 

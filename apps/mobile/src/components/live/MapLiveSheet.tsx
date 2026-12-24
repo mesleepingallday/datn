@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useTheme } from '../../design/theme';
 import { shadow } from '../../design/tokens';
+import { momentText } from '../../lib/map/time-slider';
 import { cn } from '../../lib/utils';
 import { useFabLift } from '../../state/fab-lift';
 import { useSettings } from '../../state/settings';
@@ -63,10 +64,13 @@ function Frame({
 /** The selected incident on the map: title, km, link to its page. */
 function IncidentSheet({
   incident,
+  forecast,
   placement,
   onClose,
 }: {
   incident: IncidentSummaryDto;
+  /** The map shows a moment to come, maybe after the line is expected to reopen: nobody knows more yet. */
+  forecast: boolean;
   placement: Placement;
   onClose(): void;
 }) {
@@ -81,6 +85,13 @@ function IncidentSheet({
       <Text variant="footnote" className="text-ink-2">
         {[t(`incident.kind.${incident.kind}`), incident.kmLabel].filter(Boolean).join(', ')}
       </Text>
+      {forecast ? (
+        <Text variant="footnote">
+          {incident.expectedClearAt
+            ? t('map.forecastReopening', { time: momentText(new Date(incident.expectedClearAt)) })
+            : t('map.forecastReopeningUnknown')}
+        </Text>
+      ) : null}
       <Button
         label={t('map.incidentDetails')}
         onPress={() => router.push({ pathname: '/incident/[id]', params: { id: incident.id } })}

@@ -6,6 +6,7 @@ import { FlatList, View } from 'react-native';
 import { shortLineName } from '../../lib/network-lines';
 import type { LiveState } from '../../lib/map/live-state';
 import type { MapSelection } from '../../lib/map/map-state';
+import { momentText } from '../../lib/map/time-slider';
 import type { TrainPositions } from '../../hooks/useTrainPositions';
 import {
   keepRows,
@@ -29,6 +30,11 @@ type TrainPanelProps = TrainPositions & {
   live: LiveState;
   stale: Stale | null;
   onRetry(): void;
+  /** The chosen moment is shown, not now; `forecast` when it is still to come. */
+  travelling: boolean;
+  forecast: boolean;
+  sort: TrainSort;
+  onSort(sort: TrainSort): void;
   lines: readonly NetworkLineDto[];
   /** The chosen line; `trains` are already only its own. */
   line: NetworkLineDto | null;
@@ -60,19 +66,18 @@ function Note({ text, hint, onRetry }: { text: string; hint?: string; onRetry?: 
 }
 
 /** The trains and the stations of the map as lists, with one search field. */
-export function TrainPanel({ trains, at, live, stale, onRetry, lines, line, nameOf, selected, onTrain, onStation }: TrainPanelProps) {
+export function TrainPanel({ trains, at, live, stale, onRetry, travelling, forecast, sort, onSort, lines, line, nameOf, selected, onTrain, onStation }: TrainPanelProps) {
   const { t } = useTranslation();
   const { lang } = useSettings();
   const [tab, setTab] = useState<Tab>('trains');
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<TrainSort>('code');
 
   // The trains move every second; the rows, and with them the list, change when their text does.
   const kept = useRef(NO_ROWS);
   const rows = useMemo(() => {
-    kept.current = keepRows(kept.current, at ? trainRows(trains, at, t, nameOf, sort) : NO_ROWS);
+    kept.current = keepRows(kept.current, at ? trainRows(trains, at, t, nameOf, { sort, forecast }) : NO_ROWS);
     return kept.current;
-  }, [trains, at, t, nameOf, sort]);
+  }, [trains, at, t, nameOf, sort, forecast]);
   const foundTrains = useMemo(() => searchTrains(rows, query), [rows, query]);
   const stations = useMemo(() => stationRows(lines, line?.id ?? null, lang), [lines, line, lang]);
   const foundStations = useMemo(() => searchStations(stations, query), [stations, query]);
@@ -90,6 +95,14 @@ export function TrainPanel({ trains, at, live, stale, onRetry, lines, line, name
   );
 
   const typed = query.trim();
+  const time = travelling && at ? momentText(at) : null;
+  const none = line
+    ? time
+      ? t('map.noTrainsOnLineAt', { line: shortLineName(line, lang), time })
+      : t('map.noTrainsOnLine', { line: shortLineName(line, lang) })
+    : time
+      ? t('map.noTrainsAt', { time })
+      : t('map.noTrainsNow');
   const noTrains =
     live === 'loading' ? (
       <Note text={t('map.trainsLoading')} />
@@ -98,7 +111,7 @@ export function TrainPanel({ trains, at, live, stale, onRetry, lines, line, name
     ) : rows.length > 0 ? (
       <Note text={t('map.noTrainFound', { query: typed })} />
     ) : (
-      <Note text={line ? t('map.noTrainsOnLine', { line: shortLineName(line, lang) }) : t('map.noTrainsNow')} />
+      <Note text={none} />
     );
   // It scrolls away with the rows: a phone has little room.
   const sorting =
@@ -111,7 +124,7 @@ export function TrainPanel({ trains, at, live, stale, onRetry, lines, line, name
           className="flex-1"
           accessibilityLabel={t('map.sortBy')}
           value={sort}
-          onChange={setSort}
+          onChange={onSort}
           options={[
             { value: 'code', label: t('map.sortCode') },
             { value: 'time', label: t('map.sortTime') },
@@ -150,6 +163,11 @@ export function TrainPanel({ trains, at, live, stale, onRetry, lines, line, name
           ]}
         />
       </View>
+      {forecast ? (
+        <Text variant="footnote" className="border-b border-hairline px-4 pb-2 text-ink-2">
+          {t('map.forecast')}
+        </Text>
+      ) : null}
       {stale ? <StaleNote stale={stale} className="border-b border-hairline pl-4 pr-2" /> : null}
       {tab === 'trains' ? (
         <FlatList

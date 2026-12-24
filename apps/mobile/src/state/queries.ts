@@ -75,6 +75,25 @@ export function useLive(opts?: LiveOpts) {
   });
 }
 
+/**
+ * The trains at the moment `at`, asked once; null asks nothing. Under a key of its own, so that no
+ * other screen and no notice ever takes it for the trains of now. `epoch`: a demo clock that was
+ * set anew has other trains at the same moment.
+ */
+export function useLiveAt(at: Date | null, epoch: string | null) {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({
+    queryKey: [apiUrl, 'live-at', epoch, at?.toISOString() ?? null],
+    queryFn: () => api.live(at ?? undefined),
+    enabled: at !== null,
+    retry: false,
+    // By itself it could ask when the clock has long gone on, out of the server's range.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
 export function useTrainRuns(code: string) {
   const { apiUrl } = useSettings();
   const api = useApi();

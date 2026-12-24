@@ -1,15 +1,22 @@
-import { type IncidentSummaryDto, type LiveSnapshotDto, type NetworkLineDto, type RunSummaryDto } from '@vr/core';
+import { runKey, type NetworkLineDto, type RunSummaryDto } from '@vr/core';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { regionFor } from '../lib/map-geometry';
 import type { MapView } from '../lib/map/camera';
 import { initialMapState, mapReducer, selectionOnLine, type MapSelection } from '../lib/map/map-state';
+import { canAsk, isForecast } from '../lib/map/time-slider';
+import type { TrainSort } from '../lib/map/train-list';
 import { lineById, stationOnNetwork } from '../lib/network-lines';
+import { useLiveStatus } from '../state/live';
 import { useDismiss } from './useDismiss';
+import { useMapLive } from './useMapLive';
 import { useTrainPositions } from './useTrainPositions';
 
 export type MapTab = 'map' | 'line';
 
 const NO_RUNS: RunSummaryDto[] = [];
+
+/** How often to look whether the server still answers for the chosen moment. */
+const RANGE_CHECK_MS = 5000;
 
 /** What the route's params ask to be selected. */
 const placeAsked = (focus?: string, incident?: string): MapSelection | null =>
@@ -19,24 +26,23 @@ type MapScreenInput = {
   /** `k` is fresh on every "Show on map", so pressing it again for the same station recenters and reselects. */
   params: { focus?: string; k?: string; incident?: string };
   lines: NetworkLineDto[];
-  /** The last answer and the local time it came. */
-  snapshot: LiveSnapshotDto | undefined;
-  receivedMs: number;
-  incidents: readonly IncidentSummaryDto[] | undefined;
-  /** The tab is showing and the answer is good enough to move the trains by. */
-  moving: boolean;
+  /** The tab is the one shown, and the app is in front. */
   focused: boolean;
+  appActive: boolean;
   wide: boolean;
 };
 
 /**
  * What the map screen shows and where its camera looks: the chosen line, the selection, the open
- * list, the followed train, and the trains where they are now.
+ * list, the followed train, and the trains where they are now, or at the moment chosen on the slider.
  */
-export function useMapScreen({ params, lines, snapshot, receivedMs, incidents, moving, focused, wide }: MapScreenInput) {
+export function useMapScreen({ params, lines, focused, appActive, wide }: MapScreenInput) {
   const { focus, k, incident } = params;
   const [state, dispatch] = useReducer(mapReducer, { ...initialMapState, selected: placeAsked(focus, incident) });
-  const { selected } = state;
+  const { selected, at } = state;
+  const showing = focused && appActive;
+  const live = useMapLive(at, showing);
+  const { snapshot, incidents } = live;
   const [view, setView] = useState<MapTab>('map');
   const runs = snapshot?.runs ?? NO_RUNS;
 
@@ -45,6 +51,7 @@ export function useMapScreen({ params, lines, snapshot, receivedMs, incidents, m
   const [ended, setEnded] = useState<string | null>(null);
   const endedSeen = useCallback(() => setEnded(null), []);
   const closeList = useCallback(() => setListOpen(false), []);
+  const [sort, setSort] = useState<TrainSort>('code');
   useDismiss(listOpen && focused && !wide && view === 'map', closeList);
 
   // What the camera was last asked to show: a place chosen on this screen, else the place another
@@ -59,9 +66,38 @@ export function useMapScreen({ params, lines, snapshot, receivedMs, incidents, m
     if (focus || incident) setView('map');
   }, [focus, k, incident]);
 
+  // The chosen moment, and on a phone whether the slider is open. It is the map's own: on another
+  // tab, or in the view of one line, it is now again.
+  const [timeOpen, setTimeOpen] = useState(false);
+  const setAt = useCallback((next: Date | null) => dispatch({ type: 'at', at: next }), []);
+  const onMap = focused && view === 'map';
+  useEffect(() => {
+    if (onMap) return;
+    setAt(null);
+    setTimeOpen(false);
+  }, [onMap, setAt]);
+  const { serverNow, subscribeEpoch } = useLiveStatus();
+  useEffect(() => subscribeEpoch(() => setAt(null)), [subscribeEpoch, setAt]);
+  useEffect(() => {
+    if (!at || !showing) return;
+    const check = () => {
+      if (!canAsk(at, serverNow())) setAt(null);
+    };
+    check();
+    const timer = setInterval(check, RANGE_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [at, showing, serverNow, setAt]);
+  useEffect(() => {
+    if (live.outOfRange) setAt(null);
+  }, [live.outOfRange, setAt]);
+  const retry = () => (at && !canAsk(at, serverNow()) ? setAt(null) : live.refetch());
+
   const byId = useMemo(() => new Map(lines.map((l) => [l.id, l])), [lines]);
+  // The selected train as it last ran: at a chosen moment it may not, and its line is still known.
+  const lastRun = useRef<RunSummaryDto | null>(null);
   const pickLine = (line: string | null) => {
-    const keepSelection = selectionOnLine(selected, line, lines, runs);
+    const known = at && lastRun.current ? [...runs, lastRun.current] : runs;
+    const keepSelection = selectionOnLine(selected, line, lines, known);
     dispatch({ type: 'line', line, keepSelection });
     // The camera stays on a followed train.
     if (keepSelection && state.following) return;
@@ -88,8 +124,8 @@ export function useMapScreen({ params, lines, snapshot, receivedMs, incidents, m
   }, [lines, state.line, focusPlace, target]);
 
   const { trains, at: shownAt } = useTrainPositions(snapshot, byId, {
-    active: moving && view === 'map' && state.at === null,
-    receivedMs,
+    active: live.moving && view === 'map',
+    receivedMs: live.receivedMs,
   });
   const lineTrains = useMemo(
     () => (state.line === null ? trains : trains.filter((t) => lineById(lines, t.run.lineId)?.id === state.line)),
@@ -124,13 +160,20 @@ export function useMapScreen({ params, lines, snapshot, receivedMs, incidents, m
 
   const trainKey = selected?.kind === 'train' ? selected.id : null;
   const train = trainKey === null ? undefined : trains.find((p) => p.key === trainKey);
+  if (train) lastRun.current = train.run;
   const follow = state.following && train ? train : null;
   const setFollow = (on: boolean) => {
     if (on && train) goTo(train);
     dispatch({ type: 'follow', on });
   };
-  // Its run is over, or the demo clock was set to another day.
-  const lost = state.following && trainKey !== null && snapshot !== undefined && !train;
+  // Its run is over, or the demo clock was set to another day. Read from the answer itself: `trains`
+  // are a moment behind it on the way back to now. At a chosen moment a train may well not run.
+  const lost =
+    state.following &&
+    at === null &&
+    !live.waiting &&
+    snapshot !== undefined &&
+    !runs.some((r) => runKey(r.trainCode, r.serviceDate) === trainKey);
   useEffect(() => {
     if (!lost) return;
     setEnded(trainKey?.split('@')[0] ?? null);
@@ -149,11 +192,24 @@ export function useMapScreen({ params, lines, snapshot, receivedMs, incidents, m
     pressMap,
     listOpen,
     setListOpen,
+    sort,
+    setSort,
+    /** The chosen moment, null for now. */
+    at,
+    setAt,
+    timeOpen,
+    setTimeOpen,
+    live,
+    retry,
+    /** What is shown is worked out for a moment to come. */
+    forecast: snapshot !== undefined && isForecast(snapshot),
     /** The trains of the chosen line, at `shownAt`. */
     lineTrains,
     shownAt,
     /** The selected train. */
     train,
+    /** The key of the selected train when it does not run at the chosen moment. */
+    absent: at && !train ? trainKey : null,
     follow,
     following: state.following,
     setFollow,
