@@ -6,6 +6,8 @@ import type { DemoClock } from '../clock';
 import type { IngestRunner } from '../ingest/runner';
 import type { LiveService } from '../live/service';
 import { requireAdmin } from './access';
+import { registerAccountRoutes } from './accounts';
+import { registerOverviewRoute } from './overview';
 
 export type AdminDeps = {
   db: Db;
@@ -27,6 +29,8 @@ export function registerAdminRoutes(app: Hono, deps: AdminDeps): void {
     const { name, email } = c.get('user');
     return c.json({ name, email } satisfies AdminMeDto);
   });
+  registerOverviewRoute(app, deps);
+  registerAccountRoutes(app, deps);
 
   // Last: an unknown path here must not fall through to the page.
   app.all('/admin/api/*', (c) => c.notFound());
