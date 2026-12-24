@@ -330,6 +330,12 @@ describe('publishNews, which incident a reopening opens', () => {
     expect(await publish('c', 60, { stage: 'reopened' })).toEqual({ action: 'updated', incidentId });
   });
 
+  it('does not open an incident that is itself of another kind, whatever its edited article says now', async () => {
+    await publish('a', 0);
+    await updateNewsItem(db, 'a', { extraction: { draft: draft({ kind: 'technical' }) } });
+    expect(await publish('b', 60, { kind: 'technical', stage: 'reopened' })).toEqual(otherEvent);
+  });
+
   it('is opened by its own article once that is edited', async () => {
     const { incidentId } = await publish('a', 0, around);
     expect(await publish('a', 60, { ...around, stage: 'reopened' })).toEqual({ action: 'updated', incidentId });
@@ -384,6 +390,33 @@ describe('publishNews, which incident a reopening opens', () => {
     expect(await stages()).toEqual({ [section.incidentId!]: 'handling', [slide.incidentId!]: 'reopened' });
   });
 
+  it('counts an incident in reach by each report merged into it, not only by its own place', async () => {
+    await publish('a', 0, { km: 650 });
+    const south = await publish('b', 10, { km: 694 });
+    expect(await publish('c', 20, flood)).toMatchObject({ action: 'updated' }); // merged into the first, 28 km from the news below
+    expect(await publish('d', 60, { ...flood, km: 680, kmEnd: 695, oneStation: true, stage: 'reopened' })).toEqual(otherEvent);
+    expect(await publish('d', 60, { km: 694, stage: 'reopened' })).toEqual({ action: 'updated', incidentId: south.incidentId });
+  });
+
+  it('opens nothing at a km that another incident was also reported at', async () => {
+    await publish('a', 0, { km: 690.5 });
+    await publish('b', 10, { km: 696.2 });
+    const merged = await publish('c', 20, { km: 693 });
+    await updateNewsItem(db, 'c', { extraction: { draft: draft({ km: 695.4 }) } });
+    expect(merged).toMatchObject({ action: 'updated' });
+    expect(await publish('d', 60, { km: 695.8, stage: 'reopened' })).toEqual(otherEvent);
+  });
+
+  it('does not open an incident reported at two places over 1 km apart', async () => {
+    const { incidentId } = await publish('a', 0, { km: 700 });
+    await publish('b', 10, { km: 701 });
+    const over = { km: 700, stage: 'reopened' } as const;
+    await publish('c', 20, { km: 701.001 });
+    expect(await publish('d', 60, over)).toEqual(otherEvent);
+    await updateNewsItem(db, 'c', { extraction: { draft: draft({ km: 700.5 }) } });
+    expect(await publish('d', 60, over)).toEqual({ action: 'updated', incidentId });
+  });
+
   it('writes nothing for the reopening of another incident', async () => {
     await publish('a', 0);
     const before = await rows();
@@ -412,8 +445,9 @@ describe('publishNews, a reopening among random incidents', () => {
     const from = (p: Place) => m(p.km);
     const to = (p: Place) => m(p.kmEnd ?? p.km);
     const apart = (p: Place) => (from(p) > to(news) ? from(p) - to(news) : to(p) < from(news) ? from(news) - to(p) : 0);
-    const reached = all.filter((c) => apart(c.row) <= 5000);
-    const beside = reached.filter((c) => c.row.kmEnd === null && apart(c.row) <= 1000);
+    const places = (c: Case) => [c.row, ...c.others].filter((p) => p !== null);
+    const reached = all.filter((c) => places(c).some((p) => apart(p) <= 5000));
+    const beside = reached.filter((c) => places(c).some((p) => p.kmEnd === null && apart(p) <= 1000));
     return all.flatMap((c, i) => {
       if (c.stage === 'reopened' || c.stage === 'normal' || !reached.includes(c)) return [];
       if (reached.length > 1 && !(news.kmEnd === null && beside.length === 1 && beside[0] === c)) return [];
@@ -423,7 +457,9 @@ describe('publishNews, a reopening among random incidents', () => {
         if (p.kmEnd === null || p.oneStation) return apart(p) <= 5000;
         return news.kmEnd !== null && !news.oneStation && from(news) <= from(p) + 5000 && to(news) >= to(p) - 5000;
       });
-      return agree ? [i] : [];
+      const spots = places(c).filter((p) => p.kmEnd === null).map(from);
+      const isOnePlace = spots.every((a) => spots.every((b) => Math.abs(a - b) <= 1000));
+      return agree && isOnePlace ? [i] : [];
     });
   }
 
@@ -431,7 +467,7 @@ describe('publishNews, a reopening among random incidents', () => {
     const random = seeded(20261224);
     const pick = <T,>(...of: T[]): T => of[Math.floor(random() * of.length)]!;
     const place = (): Place => {
-      const km = 700 + Math.round(random() * 160) / 10;
+      const km = 700 + Math.round(random() * random() * 160) / 10;
       const kind = pick<IncidentKind>('flooding', 'landslide', 'landslide', 'landslide', 'technical');
       const kmEnd = random() < 0.6 ? null : Math.round((km + 1 + random() * 14) * 10) / 10;
       return { kind, km, kmEnd, ...(kmEnd !== null && random() < 0.5 ? { oneStation: true as const } : {}) };
@@ -440,13 +476,13 @@ describe('publishNews, a reopening among random incidents', () => {
     const stored = (p: Place | null) => ({ extraction: p && { draft: p } });
     const seen = { opened: 0, kept: 0 };
 
-    for (let run = 0; run < 400; run++) {
+    for (let run = 0; run < 600; run++) {
       await db.delete(incidentUpdates);
       await db.delete(newsItems);
       await db.delete(incidents);
-      const cases: Case[] = Array.from({ length: pick(1, 1, 2, 3) }, () => ({
+      const cases: Case[] = Array.from({ length: pick(1, 1, 1, 2, 2, 3) }, () => ({
         stage: pick<IncidentStage>('announced', 'handling', 'handling', 'reopened', 'normal'),
-        day: day(), row: place(), others: Array.from({ length: pick(0, 0, 1, 2) }, () => (random() < 0.1 ? null : place())),
+        day: day(), row: place(), others: Array.from({ length: pick(0, 0, 0, 1, 2) }, () => (random() < 0.1 ? null : place())),
       }));
       const article = { sourceId: 'tuoitre', title: 't', status: 'published' as const, firstSeenAt: t0 };
       await db.insert(incidents).values(cases.map(({ row, day }, i) => ({

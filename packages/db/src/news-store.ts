@@ -164,6 +164,8 @@ type Match = {
   /** The incident as it is stored, and as each of its articles tells it. */
   reports: (Report | null)[];
   gap: number;
+  /** Whether any of `reports` is in reach, which may be far from the incident's own place. */
+  isReported: boolean;
   announcedAt: Date;
   stage: IncidentStage;
   /** When that stage was first reported. */
@@ -172,15 +174,14 @@ type Match = {
   latestArticleAt: Date | null;
 };
 
-/** The news incidents at the place of `section` that have not expired: those not back to normal first, then nearest, then newest. */
-async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date): Promise<Match[]> {
+/** The news incidents that have not expired, in or out of reach of `section`: those not back to normal first, then nearest, then newest. */
+async function liveIncidents(tx: Tx, section: Section, newsItemId: string, now: Date): Promise<Match[]> {
   const rows = await tx
     .select()
     .from(incidents)
     .where(and(eq(incidents.origin, 'news'), isNull(incidents.retractedAt), gt(incidents.expiresAt, now)));
-  const near = rows.filter((r) => gapM(r, section) <= MERGE_M);
   const matches: Match[] = [];
-  for (const { id, kind, kmM, kmEndM, announcedAt } of near) {
+  for (const { id, kind, kmM, kmEndM, announcedAt } of rows) {
     const place: Section = { kmM, kmEndM };
     const updates = await tx
       .select({ stage: incidentUpdates.stage, at: incidentUpdates.at, extraction: newsItems.extraction })
@@ -188,9 +189,9 @@ async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date
       .leftJoin(newsItems, eq(newsItems.id, incidentUpdates.newsItemId))
       .where(eq(incidentUpdates.incidentId, id))
       .orderBy(asc(incidentUpdates.at));
-    const reports = updates.map((u) => storedReport(u.extraction));
+    const told = updates.map((u) => storedReport(u.extraction));
     // The article that created the incident knows whether its section is that around one station.
-    const first = reports[0];
+    const first = told[0];
     const isSpot = kmEndM === null || (first?.isSpot === true && first.section.kmM === kmM && first.section.kmEndM === kmEndM);
     const articles = await tx
       .select({ publishedAt: newsItems.publishedAt })
@@ -198,14 +199,16 @@ async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date
       .where(and(eq(newsItems.incidentId, id), ne(newsItems.id, newsItemId), eq(newsItems.dateOnly, false), isNotNull(newsItems.publishedAt)))
       .orderBy(desc(newsItems.publishedAt))
       .limit(1);
+    const reports = [{ kind, section: place, isSpot }, ...told];
     // Stages only move forward, so the furthest is the current one.
     const stage = INCIDENT_STAGES[Math.max(0, ...updates.map((u) => rank(u.stage)))]!;
     matches.push({
       id,
       kind,
       section: place,
-      reports: [{ kind, section: place, isSpot }, ...reports],
+      reports,
       gap: gapM(place, section),
+      isReported: reports.some((r) => r !== null && gapM(r.section, section) <= MERGE_M),
       announcedAt,
       stage,
       stageAt: updates.find((u) => u.stage === stage)?.at ?? announcedAt,
@@ -224,13 +227,17 @@ async function matchesAt(tx: Tx, section: Section, newsItemId: string, now: Date
  * already open.
  */
 function reopenedOne(reach: Match[], opening: Report, reopenedOn: LocalDate | null, dateOnly: boolean): Match | undefined {
-  const isAtKm = (m: Match) => opening.section.kmEndM === null && m.section.kmEndM === null && m.gap <= SAME_KM_M;
+  const kmsOf = (m: Match) => m.reports.flatMap((r) => (r && r.section.kmEndM === null ? [r.section.kmM] : []));
+  const isAtKm = (m: Match) => opening.section.kmEndM === null && kmsOf(m).some((kmM) => Math.abs(kmM - opening.section.kmM) <= SAME_KM_M);
   const [meant, ...others] = reach.length === 1 ? reach : reach.filter(isAtKm);
   if (meant && others.length === 0 && !isOpen(meant.stage) && reopenedOn !== null) {
     const announcedOn = vnToday(meant.announcedAt);
     // Without a time of day, the news may be from before an announcement of the same day.
     const isSince = dateOnly ? reopenedOn > announcedOn : reopenedOn >= announcedOn;
-    if (isSince && meant.reports.every((report) => endsWith(report, opening))) return meant;
+    // Reports of two places are two events, and the news is the end of one.
+    const kms = kmsOf(meant);
+    const isOnePlace = kms.length === 0 || Math.max(...kms) - Math.min(...kms) <= SAME_KM_M;
+    if (isSince && isOnePlace && meant.reports.every((report) => endsWith(report, opening))) return meant;
   }
   const [nearest] = reach.filter((m) => isOpen(m.stage)).sort((a, b) => a.gap - b.gap);
   return nearest && isSameGroup(nearest.kind, opening.kind) ? nearest : undefined;
@@ -298,7 +305,8 @@ export async function publishNews(
     /** Finished, so that this article must be about something new. */
     const isOver = (m: Match) =>
       isEarlier(m) && isOpen(m.stage) && now.getTime() - m.stageAt.getTime() > OVER_MS;
-    const matches = await matchesAt(tx, section, newsItemId, now);
+    const live = await liveIncidents(tx, section, newsItemId, now);
+    const matches = live.filter((m) => m.gap <= MERGE_M || (isOpen(draft.stage) && m.isReported));
     const match = isOpen(draft.stage) ? reopenedOne(matches, report, draft.reopenedOn, article.dateOnly) : matches.find((m) => !isOver(m));
     if (!match && isOpen(draft.stage) && matches.length > 0) return ignored('other_event', matches[0]!.id);
 

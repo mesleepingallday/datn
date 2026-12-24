@@ -219,7 +219,7 @@ export function gate(input: GateInput): { ok: true; draft: IncidentDraft } | { o
   const publishedOn = vnToday(asOf);
   // Without a time of day the model may have taken the date of the article for that of the event.
   const eventDay = earliestDay(places.map((p) => p.text).join(' '), publishedOn, dateOnly) ?? (dateOnly ? null : e.occurredOn);
-  const days = open ? stages.map((p) => reopeningDay(p.text, publishedOn, dateOnly) ?? eventDay) : [null];
+  const days = open ? stages.map((p) => reopeningDay(p.text, eventDay, publishedOn, dateOnly)) : [null];
   const reopenedOn = days.includes(null) ? null : days.sort()[0]!;
   const kmReported = parseKm(e.locationQuote, places.map((p) => p.text)) !== null;
   return { ok: true, draft: { kind: e.kind, stage: e.stage, ...location, kmReported, reopenedOn, ...oneStation, ...smallStations, delays: acceptedDelays(input) } };

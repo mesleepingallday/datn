@@ -914,6 +914,28 @@ describe('gate, the day of a reopening', () => {
     expect(dayOf(quote, {}, noDay)).toBeNull();
   });
 
+  it.each([
+    'Sáng 22/12, Trưởng ga Đà Nẵng cho biết đường sắt đã thông tuyến.',
+    'Sáng nay, ông Nam cho biết đường sắt đã thông tuyến.',
+    'Theo ông Nam cho biết sáng 22/12, đường sắt đã thông tuyến.',
+  ])('does not take the day on which someone says it: "%s"', (quote) => {
+    expect(dayOf(quote)).toBe('2026-12-21');
+    expect(dayOf(quote, {}, place.replace('Ngày 21/12, đ', 'Đ'))).toBeNull();
+  });
+
+  it('knows that a line was open at the latest when someone said so', () => {
+    const today = place.replace('Ngày 21/12', 'Sáng nay');
+    expect(dayOf('Tối qua, ông Nam cho biết đường sắt đã thông tuyến.', {}, today)).toBe('2026-12-21');
+  });
+
+  it.each([
+    ['Ông Nam cho biết đường sắt đã thông tuyến lúc 8h sáng 22/12.', '2026-12-22'],
+    ['Theo ông Nam, sáng nay đường sắt đã thông tuyến.', '2026-12-22'],
+    ['Đường sắt đã thông tuyến lúc 9h sáng nay, ông Nam cho biết.', '2026-12-22'],
+  ])('keeps the day of the reopening beside a speaker: "%s"', (quote, day) => {
+    expect(dayOf(quote)).toBe(day);
+  });
+
   it('takes only a day given by its number when the article has only a date', () => {
     const noDay = place.replace('Ngày 21/12, đ', 'Đ');
     expect(dayOf('Đường sắt đã thông tuyến.', { dateOnly: true }, noDay, '2026-12-22')).toBeNull();

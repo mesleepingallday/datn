@@ -506,15 +506,21 @@ export function earliestDay(text: string, today: LocalDate, dateOnly: boolean): 
 
 /** The event before a reopening: "sau khi bị sạt lở tối qua". */
 const SINCE = /(?<!\p{L})sau (?:khi|vụ|sự cố|trận|đợt|cơn|tai nạn|mưa|bão|lũ|sạt lở)(?!\p{L}).*$/u;
+const IS_SAID = / (?:nói|cho biết|cho hay|xác nhận)$/u;
 const FIXED = phrase('khắc phục', 'xử lý', 'sửa', 'dọn', 'giải tỏa', 'giải quyết', 'xong', 'hoàn', 'cứu hộ', 'thi công');
 
 /**
- * The day on which trains passed again by `sentence`, null when it names none.
- * Of several days the earliest, but not that of the event itself.
+ * The day on which trains passed again by `sentence`, else `eventDay`. Of several
+ * days the earliest, but not that of the event itself. The day on which someone
+ * says it ("Sáng 22/12, ông Nam cho biết ...") is only the latest that it can be.
  */
-export function reopeningDay(sentence: string, today: LocalDate, dateOnly: boolean): LocalDate | null {
+export function reopeningDay(sentence: string, eventDay: LocalDate | null, today: LocalDate, dateOnly: boolean): LocalDate | null {
   const withoutEvent = (clause: string) => clause.replace(SINCE, (part) => (DISRUPTION.test(part) && !FIXED.test(part) ? '' : part));
-  return earliestDay(clausesOf(lower(sentence)).map(withoutEvent).join(', '), today, dateOnly);
+  const clauses = clausesOf(lower(sentence)).map(withoutEvent);
+  const day = earliestDay(clauses.join(', '), today, dateOnly);
+  if (day === null || !clauses.some((clause) => IS_SAID.test(clause))) return day ?? eventDay;
+  const own = earliestDay(clauses.find((clause) => openingOf(clause) !== null) ?? '', today, dateOnly);
+  return own ?? (eventDay !== null && eventDay < day ? eventDay : eventDay && day);
 }
 
 const TOMORROW = '(?:ngày|sáng|trưa|chiều|tối|đêm) mai';
