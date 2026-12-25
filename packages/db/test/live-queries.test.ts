@@ -49,6 +49,7 @@ const train = (code: string): Train => ({
   code,
   nameVi: code,
   nameEn: code,
+  lineId: 'BN',
   operatingDays: 127,
   stops: [
     { stationCode: 'AAA', seq: 1, dayOffset: 0, arrMin: null, depMin: 600, km: 0 },
@@ -60,7 +61,7 @@ let db: Db;
 beforeEach(async () => {
   db = await createDb('pglite:memory');
   await migrate(db);
-});
+}, 30_000);
 
 describe('visibleRunEvents', () => {
   const ev = (id: string, at: string, over: Partial<Parameters<typeof insertRunEvents>[1][number]> = {}) => ({

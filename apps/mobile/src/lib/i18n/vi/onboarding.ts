@@ -1,5 +1,5 @@
 export const onboarding = {
-  tagline: 'Giờ tàu, ga và lộ trình tuyến Bắc – Nam.',
+  tagline: 'Giờ tàu, ga và lộ trình trên các tuyến đường sắt Việt Nam.',
   language: 'Ngôn ngữ',
   langVi: 'Tiếng Việt',
   langEn: 'English',

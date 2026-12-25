@@ -14,21 +14,55 @@
 - All trains are modeled as `type: "SE"`, `operatingDays: 127` (daily).
 - TN trains are not published on the site.
 
+## Network timetable
+
+- Files: `network-trains.json` (every train but SE1–SE10) and `lines.json` (seven lines, their stations and km), built by `pnpm data:network`, or offline by `pnpm data:convert`.
+- Source: the "train times by date" API of https://giotaugiave.dsvn.vn/: `/api/mactaus`, `/api/mactaus/{paTau}/gas` and `/api/giotaus`. Captured 2026-12-23 for the seven service dates 2026-12-24 (Thursday) to 2026-12-30. Raw responses are in `data/raw/giotaugiave/network/`.
+- It is one week, repeated: `operatingDays` has the weekdays a code appeared on. Holiday trains and later changes are not in it.
+- Lines (`maTuyen`): 1 BN, 2 HP, 3 DD, 4 TN, 5 LC, 8 PT, 9 QN. A train listed under 8 or 9 is on that branch if it calls at Phan Thiết or Quy Nhơn. The site lists runs under 9 that do not (those of SE48, a charter, left out below).
+- Codes: `HÐ` (U+00D0) is written `HĐ` (U+0110). HĐ2 (Đà Nẵng – Huế) and HD2 (Hải Dương – Hà Nội) are two trains.
+- SE1–SE10 are left out: `trains.json` has them, from the North–South table.
+- Dropped as second codes of the same train: JSE17 (SE17) and JSE18 (SE18). Same stations, days, start and end; departures on the way may differ by up to 10 minutes (JSE17 leaves Đông Hà 8 minutes after SE17).
+- MR1 goes on to China; it ends at Đồng Đăng here, with its arrival there.
+- SE21 stands at Bình Thuận from 23:55 to 00:00. A stop has one date, so only its departure is kept.
+- When a code has other times on some days, those of most days are used, the latest on a tie. No code had this in the captured week.
+- Charters are left out: a code whose stations change from day to day (SE45, SE46, SE48, SE61), and a train seen on one day only that equals one of their runs (SE47 on Thursday is SE45's Tuesday run, Đà Nẵng – Bình Thuận). They run elsewhere the next week.
+- SP9 (Hà Nội – Lào Cai) was seen on one day only, 2026-12-28; it is kept, as a Monday train.
+- GL2 (Gia Lâm – Hà Nội) was listed on 2026-12-23 but on none of the captured dates, so it is not included.
+- `timetableDate` in `lines.json` is the day of capture, 2026-12-23. BN carries it too, for its network trains, although it also has SE1–SE10 from the North–South table captured 2026-11-26: it has one date, and most of its trains are from the later capture.
+- Line km: BN from the North–South table; LC, HP, DD and TN from Hà Nội (km 0) and Gia Lâm (km 5); PT from Phan Thiết; QN from Quy Nhơn. Each train's own distances place its other stations, and trains may not disagree by more than 1.5 km. PT and QN go on down the main line from Bình Thuận (km 10) and Diêu Trì (km 10).
+
 ## Coordinates
 
 - Coordinates come from vi.wikipedia / Wikidata; each entry in `station-coords.json` carries its own `source`.
 - Nam Định's province was inferred.
+- The 26 stations of the network timetable were added 2026-12-23 from Wikidata and checked against the OpenStreetMap `railway=station` node of the same name: all within 0.3 km. Phong Nha (TLC) is on Wikidata under its old name, Thọ Lộc. Provinces are those after the 2025 merger.
 - `nameEn` values are romanizations.
 
 ## Track geometry
 
-- File: `line-track.json` (1,847 points, `{ lat, lng, km }`), built by `pnpm data:track`.
-- Source: OpenStreetMap relation 2709148 ("Đường sắt Bắc Nam"), via the Overpass API, captured 2026-12-11. Raw capture in `data/raw/osm/`.
+- File: `line-tracks.json`, the seven lines of `lines.json`, each `{ relations, method, points: { lat, lng, km }[] }`, built by `pnpm data:track`.
+- Source: OpenStreetMap via the Overpass API. Captured 2026-12-11 (relation 2709148, North–South) and 2026-12-23 (the rest). Raw captures and their queries are in `data/raw/osm/`.
 - Licence: ODbL 1.0. Attribution: "© OpenStreetMap contributors".
-- Method: the relation's ways form an undirected graph (edge weight is haversine metres). Each of the 38 stations is snapped to the nearest node of the largest connected component. Dijkstra paths between consecutive stations (in `lineOrder` order) are concatenated into one Hà Nội to Sài Gòn polyline of about 16,000 vertices.
-- km calibration: each station anchor takes its line km from `lineOrder` (HNO 0, SGO 1726). Every vertex between two anchors gets km by linear interpolation on path length. The line is then simplified with Douglas-Peucker (25 m tolerance, anchors kept).
-- Station coordinates are not snapped to the track; they sit up to about 100 m from it.
-- Validation (all passed): total path 1731.5 km vs 1726 km (+0.3 %); maximum station distance from the path 104 m; every segment within 15 % of its km difference (worst: BHO-DIA -7.2 %, DIA-SGO +5.1 %, DNA-TKI +4.5 %); km strictly increasing; all points inside Vietnam's bounding box.
+- Relations: BN 2709148, LC 8351998, HP 3539672, DD 9101638, TN 9101640. No relation has the Phan Thiết and Quy Nhơn branches; their ways come from box queries. PT and QN follow their branch to Bình Thuận or Diêu Trì, then have BN's own points to Sài Gòn; `relations` names 2709148 for them.
+- Method: all ways form one undirected graph (edge weight is haversine metres). Each station of a line is snapped to the nearest node of the largest connected component, and Dijkstra paths between consecutive stations are joined.
+- Where the path would enter a siding and come back out, the station does not steer it and is anchored to the nearest vertex of the direct path instead: Yên Viên on LC, Gia Lâm on HP, Bình Thuận on PT.
+- km calibration: each station anchor takes its km from `lines.json`. Every vertex between two anchors gets km by linear interpolation on path length. The line is then simplified with Douglas-Peucker (25 m tolerance, anchors kept).
+- Station coordinates are not snapped to the track.
+- Checks: each segment within 15 % or 1.5 km of its km difference, whichever is more; the total within 3 % or 2 km; stations within 1 km of the path; km strictly increasing; all points inside Vietnam's bounding box; no turn over 150° except at a known reversal. The only one is Đà Nẵng, a terminus on a spur, on BN.
+- A line that fails gets `method: "straight"`, and only with `--allow-straight`. None did.
+
+| Line | Path km | Line km | Points | Farthest station from the path |
+| --- | --- | --- | --- | --- |
+| BN | 1731.5 | 1726 | 1,850 | 104 m |
+| LC | 293.7 | 294 | 627 | 184 m |
+| HP | 101.8 | 102 | 86 | 44 m |
+| DD | 161.1 | 162 | 237 | 68 m |
+| TN | 68.3 | 68 | 43 | 317 m |
+| PT | 185.2 | 185 | 217 | 72 m |
+| QN | 643.6 | 640 | 693 | 104 m |
+
+- Over 15 % but within 1.5 km: Hà Nội – Giáp Bát (path 5.1 km, timetable 4 km) on BN, and Long Biên – Gia Lâm (path 3.5 km, timetable 3 km) on HP, DD and TN.
 
 ## Spot-check (pending, by the user)
 

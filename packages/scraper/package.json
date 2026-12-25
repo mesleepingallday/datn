@@ -3,9 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/to-curated.ts"
+  },
   "scripts": {
     "capture:giotaugiave": "tsx src/capture-giotaugiave.ts",
     "data:convert": "tsx src/to-curated-cli.ts",
+    "data:network": "tsx src/capture-network-cli.ts",
     "data:track": "tsx src/osm-track-cli.ts"
   },
   "devDependencies": {
@@ -14,6 +18,7 @@
   },
   "dependencies": {
     "@vr/core": "workspace:*",
-    "@vr/db": "workspace:*"
+    "@vr/db": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

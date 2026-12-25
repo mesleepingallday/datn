@@ -10,42 +10,22 @@
  * `apps/api/.env` is loaded if present.
  */
 import { formatVnLocal } from '@vr/core';
+import { callOps, fail, requireOpsKey } from './ops-client';
 
 type Step = { at: string; titleVi: string; titleEn: string };
 type Notice = { id: string; kind: string; at: string; titleVi: string; titleEn?: string; trainCode?: string | null };
 
-const API_URL = (process.env.API_URL || 'http://localhost:3000').replace(/\/+$/, '');
-const OPS_KEY = process.env.OPS_KEY ?? '';
 const USAGE = 'Cách dùng (usage): pnpm demo start [hai-van] | next | reset | status';
 
 const hm = (iso: string) => formatVnLocal(new Date(iso)).slice(11);
 const when = (iso: string) => formatVnLocal(new Date(iso));
 
-function fail(message: string): never {
-  console.error(`Lỗi (error): ${message}`);
-  process.exit(1);
-}
-
-async function ops(method: 'GET' | 'POST', path: string, body?: unknown): Promise<any> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}/ops/scenario/${path}`, {
-      method,
-      headers: { 'content-type': 'application/json', 'x-ops-key': OPS_KEY },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  } catch {
-    fail(`không kết nối được API tại ${API_URL} (API unreachable). Chạy \`pnpm dev\` trước (start the API first).`);
-  }
-  const json: any = await res.json().catch(() => ({}));
-  if (res.ok) return json;
-  const code: string = json?.error?.code ?? `HTTP_${res.status}`;
-  if (res.status === 401) fail('OPS_KEY sai (wrong OPS_KEY): khoá ở CLI phải trùng với khoá của API.');
-  if (res.status === 404) fail('API chưa bật /ops (ops disabled): đặt OPS_KEY trong apps/api/.env rồi khởi động lại API.');
-  if (code === 'NO_SCENARIO') fail('chưa có kịch bản (no scenario): chạy `pnpm demo start`.');
-  if (code === 'SCENARIO_DONE') fail('kịch bản đã hết bước (scenario done): `pnpm demo reset` hoặc `pnpm demo start`.');
-  fail(`${code}: ${json?.error?.message ?? res.statusText}`);
-}
+const ops = (method: 'GET' | 'POST', path: string, body?: unknown) =>
+  callOps(method, `scenario/${path}`, body, (code) => {
+    if (code === 'NO_SCENARIO') return 'chưa có kịch bản (no scenario): chạy `pnpm demo start`.';
+    if (code === 'SCENARIO_DONE') return 'kịch bản đã hết bước (scenario done): `pnpm demo reset` hoặc `pnpm demo start`.';
+    return undefined;
+  });
 
 function printSteps(steps: Step[], mark = -1): void {
   steps.forEach((s, i) => {
@@ -68,7 +48,7 @@ function printNotices(notices: Notice[]): void {
 async function main(): Promise<void> {
   const [cmd, arg] = process.argv.slice(2);
   if (!cmd || !['start', 'next', 'reset', 'status'].includes(cmd)) fail(`lệnh không hợp lệ (unknown command) ${cmd ?? ''}\n${USAGE}`);
-  if (!OPS_KEY) fail('thiếu OPS_KEY (missing OPS_KEY): đặt nó trong apps/api/.env hoặc biến môi trường, giống khoá của API.');
+  requireOpsKey();
 
   if (cmd === 'start') {
     const r = await ops('POST', 'start', { id: arg ?? 'hai-van' });

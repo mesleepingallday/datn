@@ -18,7 +18,7 @@ const TEXT_VARIANTS = {
   headline: 'font-semibold text-lg',
   /** 16/24 regular: the default. */
   body: 'font-sans text-base',
-  /** 13/18 regular: secondary lines, group titles, notes. */
+  /** 14/20 regular: secondary lines, group titles, notes. */
   footnote: 'font-sans text-sm',
   /** 12/16 medium: tags, small labels. */
   caption: 'font-medium text-xs',

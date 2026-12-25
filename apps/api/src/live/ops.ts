@@ -7,13 +7,13 @@
  * restart between steps continues where it stopped.
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { lineOrder, vnToday, type LocalDate, type NoticeDto } from '@vr/core';
+import { MAIN_LINE_ID, vnToday, type LocalDate, type NoticeDto } from '@vr/core';
 import {
   deleteScenarioRows,
   insertIncident,
   insertIncidentUpdates,
   insertRunEvents,
-  listStations,
+  listNetworkLines,
   listTrains,
   storedScenarioId,
   visibleIncidents,
@@ -26,6 +26,7 @@ import { z } from 'zod';
 import { saveClock, type DemoClock } from '../clock';
 import { ApiError } from '../http';
 import type { LiveBus } from './bus';
+import { placeableTrains } from './placeable';
 import { buildScenario, isScenarioId, SCENARIO_IDS, type ScenarioStep } from './scenarios';
 import type { LiveService } from './service';
 
@@ -68,8 +69,10 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
   });
 
   async function scenarioInput(serviceDate: LocalDate, nonce: string) {
-    const [trains, stations] = await Promise.all([listTrains(db), listStations(db)]);
-    return { trains, line: lineOrder(trains, stations), serviceDate, nonce };
+    const [trains, lines] = await Promise.all([listTrains(db), listNetworkLines(db)]);
+    const main = lines.find((l) => l.id === MAIN_LINE_ID);
+    if (!main) throw new Error(`No rail line ${MAIN_LINE_ID} in the database`);
+    return { trains: placeableTrains(trains, lines).filter((t) => t.lineId === MAIN_LINE_ID), line: main.stations, serviceDate, nonce };
   }
 
   /** Every distinct stored row instant, ascending. */
@@ -127,9 +130,10 @@ export function registerOpsRoutes(app: Hono, deps: OpsDeps): void {
     const { id } = parsed.data;
     if (!isScenarioId(id)) throw new ApiError(400, 'UNKNOWN_SCENARIO', `Unknown scenario ${id}; known: ${SCENARIO_IDS.join(', ')}`);
 
-    await resetRows();
     const nonce = randomUUID().replace(/-/g, '').slice(0, 8);
     const sc = buildScenario(id, await scenarioInput(vnToday(realNow()), nonce));
+    // Only now: a start that fails leaves the running scenario.
+    await resetRows();
     for (const incident of sc.incidents) await insertIncident(db, incident);
     await insertIncidentUpdates(db, sc.updates);
     await insertRunEvents(db, sc.events);

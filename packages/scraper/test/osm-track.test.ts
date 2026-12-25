@@ -124,6 +124,18 @@ describe('validateTrackQuality', () => {
     const r = run(consistent.map((s, i) => (i === 1 ? { ...s, km: lenKm * 0.8 } : s)));
     expect(r.errors.some((e) => e.startsWith('segment A-B'))).toBe(true);
   });
+  it('allows 1.5 km on a short segment, where 15 % is finer than whole-km data', () => {
+    // Segments of about 5.5 km: 1.3 km off is more than 15 % but allowed, 1.8 km is not.
+    const moved = (km: number) => run(consistent.map((s, i) => (i === 1 ? { ...s, km: lenKm / 2 + km } : s)));
+    expect(moved(-1.3).errors).toEqual([]);
+    expect(moved(-1.8).errors.length).toBeGreaterThan(0);
+  });
+  it('allows 2 km in total on a short line', () => {
+    const totals = (km: number) =>
+      run(consistent.map((s) => ({ ...s, km: s.km * (1 + km / lenKm) }))).errors.filter((e) => e.startsWith('total'));
+    expect(totals(1.8)).toEqual([]);
+    expect(totals(2.2)).toHaveLength(1);
+  });
 });
 
 describe('fetchOverpass', () => {

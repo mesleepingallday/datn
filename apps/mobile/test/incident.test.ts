@@ -21,6 +21,10 @@ describe('normalizeTrainCode', () => {
   it('trims, uppercases and drops inner spaces', () => {
     expect(normalizeTrainCode('  se 1 ')).toBe('SE1');
   });
+  it('accepts HĐ codes, however the Đ is written', () => {
+    expect(normalizeTrainCode('h\u0111-1')).toBe('H\u01101');
+    expect(normalizeTrainCode('H\u00d01')).toBe('H\u01101');
+  });
   it('rejects empty and non-alphanumeric input', () => {
     expect(normalizeTrainCode('   ')).toBeNull();
     expect(normalizeTrainCode('SE/1')).toBeNull();

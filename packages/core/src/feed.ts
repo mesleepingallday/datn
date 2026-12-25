@@ -15,10 +15,12 @@ import type { LocalDate } from './time';
 export type FeedEnv = {
   /** Trains by code; reports about other codes give no run notices. */
   trains: ReadonlyMap<string, Train>;
-  /** The line in km order, as `lineOrder` returns it. */
-  line: NetworkStation[];
-  /** Station display name; defaults to the line's names, then the code. */
+  /** The line `train` runs on, in increasing km. */
+  lineOf: (train: Train) => NetworkStation[];
+  /** Station display name; defaults to the names on the trains' lines, then the code. */
   stationName?: (code: string, lang: 'vi' | 'en') => string;
+  /** See `NoticeContext.kmText`. */
+  kmText?: NoticeContext['kmText'];
 };
 
 type RunItem = Extract<FeedItem, { kind: 'run' }>;
@@ -46,7 +48,8 @@ export function runsStoppedBy(items: readonly FeedItem[], incidentId: string, tr
  */
 export function noticesFromFeed(items: readonly FeedItem[], env: FeedEnv): NoticeDto[] {
   const feed = [...items].sort(compareFeedItems);
-  const names = new Map(env.line.map((s) => [s.code, s]));
+  const lines = new Set([...env.trains.values()].map((t) => env.lineOf(t)));
+  const names = new Map([...lines].flat().map((s) => [s.code, s]));
   const stationName =
     env.stationName ??
     ((code: string, lang: 'vi' | 'en') => {
@@ -71,10 +74,11 @@ export function noticesFromFeed(items: readonly FeedItem[], env: FeedEnv): Notic
         const events: RunEvent[] = reports
           .filter((r) => r.trainCode === trainCode && r.serviceDate === serviceDate)
           .map((r) => r.event);
-        return runState({ train, serviceDate, line: env.line, events, incidents: known }, item.at);
+        return runState({ train, serviceDate, line: env.lineOf(train), events, incidents: known }, item.at);
       },
       affectedBy: (incidentId) => runsStoppedBy(history, incidentId, env.trains),
       stationName,
+      kmText: env.kmText,
     };
     out.push(...buildNotices(item, ctx));
   });

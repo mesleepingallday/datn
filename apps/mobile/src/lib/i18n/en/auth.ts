@@ -97,6 +97,7 @@ export const auth: Translations = {
     notConfigured: "This server doesn't have accounts turned on.",
     badLogin: 'Email or password is wrong. Check them, or choose Forgot password.',
     unverified: "This email isn't verified yet. We've sent a new code.",
+    banned: "This account is locked, so you can't sign in.",
     breached: 'This password has appeared in a data breach. Choose another one.',
     shortPassword: 'Use at least 8 characters.',
     badEmail: "That email doesn't look right, e.g. name@gmail.com.",

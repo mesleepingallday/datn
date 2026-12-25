@@ -49,7 +49,7 @@ Out of scope this round:
 - Sign in with Apple and two-factor sign-in
 - App Store or Play Store release
 - syncing recents or followed runs to the account
-- admin tools
+- admin tools (added later, see ADR-0010)
 
 ## 4. Anti-goals
 

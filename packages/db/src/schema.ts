@@ -1,4 +1,5 @@
-import type { IncidentKind, IncidentStage } from '@vr/core';
+import { MAIN_LINE_ID, type IncidentKind, type IncidentStage } from '@vr/core';
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   bigserial,
@@ -13,6 +14,7 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 export const stations = pgTable('stations', {
@@ -29,14 +31,43 @@ export const stations = pgTable('stations', {
   aliases: jsonb('aliases').$type<string[]>().notNull().default([]),
 });
 
+export const railLines = pgTable('rail_lines', {
+  id: text('id').primaryKey(),
+  /** The order lines are listed in. */
+  seq: integer('seq').notNull(),
+  nameVi: text('name_vi').notNull(),
+  nameEn: text('name_en').notNull(),
+  shortVi: text('short_vi').notNull(),
+  shortEn: text('short_en').notNull(),
+  kmMarkers: boolean('km_markers').notNull(),
+  /** `YYYY-MM-DD` */
+  timetableDate: text('timetable_date'),
+});
+
+/** The stations of each line, with their km on it. A station can be on several lines. */
+export const lineStations = pgTable(
+  'line_stations',
+  {
+    lineId: text('line_id').notNull().references(() => railLines.id),
+    stationCode: text('station_code').notNull().references(() => stations.code),
+    km: doublePrecision('km').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.lineId, t.stationCode] })],
+);
+
+/** `thongnhat`: the North–South table, kept up to date by the sync. `network`: every other train, as captured. */
+export type TrainSource = 'thongnhat' | 'network';
+
 export const trains = pgTable('trains', {
   code: text('code').primaryKey(),
   nameVi: text('name_vi').notNull(),
   nameEn: text('name_en').notNull(),
-  /** 'SE' | 'TN' */
+  /** The letters of its code, such as 'SE' or 'HĐ'. */
   type: text('type').notNull(),
   /** 7-bit mask, bit 0 = Monday. */
   operatingDays: smallint('operating_days').notNull().default(127),
+  lineId: text('line_id').notNull().default(MAIN_LINE_ID).references(() => railLines.id),
+  source: text('source').$type<TrainSource>().notNull().default('thongnhat'),
 });
 
 export const trainStops = pgTable(
@@ -51,6 +82,41 @@ export const trainStops = pgTable(
     km: real('km').notNull(),
   },
   (t) => [primaryKey({ columns: [t.trainCode, t.seq] })],
+);
+
+// Data sources that ingestion reads, and what it read from them.
+
+export type SourceKind = 'timetable' | 'rss' | 'html';
+
+export const sources = pgTable('sources', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  kind: text('kind').$type<SourceKind>().notNull(),
+  url: text('url').notNull(),
+  lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true, mode: 'date' }),
+  lastSuccessAt: timestamp('last_success_at', { withTimezone: true, mode: 'date' }),
+  lastError: text('last_error'),
+  /** Failed attempts in a row. */
+  failures: integer('failures').notNull().default(0),
+});
+
+/** History of fetched timetables. The one in use is in `trains` and `train_stops`. */
+export const timetableVersions = pgTable(
+  'timetable_versions',
+  {
+    id: text('id').primaryKey(),
+    sourceId: text('source_id').notNull().references(() => sources.id),
+    contentHash: text('content_hash').notNull(),
+    status: text('status').$type<'candidate' | 'active' | 'superseded' | 'rejected'>().notNull(),
+    /** Null when the response was not JSON. */
+    raw: jsonb('raw').$type<unknown>(),
+    /** Null for the first version. */
+    diff: jsonb('diff').$type<unknown>(),
+    rejectReason: text('reject_reason'),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true, mode: 'date' }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'date' }).notNull(),
+  },
+  (t) => [uniqueIndex('timetable_versions_one_active_idx').on(t.status).where(sql`${t.status} = 'active'`)],
 );
 
 // Live status. No foreign keys to trains/stations/train_stops: seedDataset
@@ -68,6 +134,30 @@ export const incidents = pgTable('incidents', {
   placeEn: text('place_en').notNull(),
   announcedAt: timestamp('announced_at', { withTimezone: true, mode: 'date' }).notNull(),
   scenarioId: text('scenario_id'),
+  origin: text('origin').$type<'scenario' | 'news'>().notNull().default('scenario'),
+  expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }),
+  retractedAt: timestamp('retracted_at', { withTimezone: true, mode: 'date' }),
+});
+
+/** One article found at a source, and what ingestion did with it. The article text is not stored. */
+export const newsItems = pgTable('news_items', {
+  id: text('id').primaryKey(),
+  sourceId: text('source_id').notNull().references(() => sources.id),
+  url: text('url').notNull().unique(),
+  title: text('title').notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true, mode: 'date' }),
+  /** True when the source gives a date but no time of day. */
+  dateOnly: boolean('date_only').notNull().default(false),
+  contentHash: text('content_hash'),
+  status: text('status').$type<'pending' | 'rejected' | 'shadow' | 'published' | 'failed'>().notNull(),
+  /** Why the item was published or rejected. */
+  reason: text('reason'),
+  /** Extracted fields with short quotes. */
+  extraction: jsonb('extraction').$type<unknown>(),
+  attempts: integer('attempts').notNull().default(0),
+  incidentId: text('incident_id').references(() => incidents.id, { onDelete: 'set null' }),
+  firstSeenAt: timestamp('first_seen_at', { withTimezone: true, mode: 'date' }).notNull(),
+  processedAt: timestamp('processed_at', { withTimezone: true, mode: 'date' }),
 });
 
 export const incidentUpdates = pgTable('incident_updates', {
@@ -78,6 +168,7 @@ export const incidentUpdates = pgTable('incident_updates', {
   messageVi: text('message_vi').notNull(),
   messageEn: text('message_en').notNull(),
   expectedClearAt: timestamp('expected_clear_at', { withTimezone: true, mode: 'date' }),
+  newsItemId: text('news_item_id').references(() => newsItems.id, { onDelete: 'set null' }),
 });
 
 export const runEvents = pgTable(
@@ -93,6 +184,7 @@ export const runEvents = pgTable(
     incidentId: text('incident_id').references(() => incidents.id, { onDelete: 'cascade' }),
     expectedResumeAt: timestamp('expected_resume_at', { withTimezone: true, mode: 'date' }),
     scenarioId: text('scenario_id'),
+    newsItemId: text('news_item_id').references(() => newsItems.id, { onDelete: 'set null' }),
   },
   (t) => [index('run_events_run_idx').on(t.trainCode, t.serviceDate), index('run_events_at_idx').on(t.at)],
 );
@@ -105,12 +197,17 @@ export const demoClock = pgTable('demo_clock', {
   speed: doublePrecision('speed').notNull().default(1),
 });
 
-export const linePoints = pgTable('line_points', {
-  seq: integer('seq').primaryKey(),
-  lat: doublePrecision('lat').notNull(),
-  lng: doublePrecision('lng').notNull(),
-  km: doublePrecision('km').notNull(),
-});
+export const linePoints = pgTable(
+  'line_points',
+  {
+    lineId: text('line_id').notNull().default(MAIN_LINE_ID).references(() => railLines.id),
+    seq: integer('seq').notNull(),
+    lat: doublePrecision('lat').notNull(),
+    lng: doublePrecision('lng').notNull(),
+    km: doublePrecision('km').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.lineId, t.seq] })],
+);
 
 // --- Accounts (Better Auth). Property names match Better Auth's model fields; columns are snake_case. ---
 
@@ -125,6 +222,12 @@ export const user = pgTable('user', {
   phoneNumberVerified: boolean('phone_number_verified').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  /** This and the ban fields are those of Better Auth's admin plugin. */
+  role: text('role'),
+  banned: boolean('banned').default(false),
+  banReason: text('ban_reason'),
+  /** Null for a ban without an end. */
+  banExpires: timestamp('ban_expires', { withTimezone: true }),
 });
 
 export const session = pgTable(
@@ -137,6 +240,7 @@ export const session = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
+    impersonatedBy: text('impersonated_by'),
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
@@ -202,4 +306,24 @@ export const authCodeLog = pgTable(
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('auth_code_log_destination_sent_idx').on(t.destinationHash, t.sentAt)],
+);
+
+// Administration.
+
+/** What administrators did. No foreign keys: an entry outlives the account it is about. */
+export const adminAudit = pgTable(
+  'admin_audit',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull(),
+    actorId: text('actor_id').notNull(),
+    actorEmail: text('actor_email').notNull(),
+    action: text('action').notNull(),
+    targetType: text('target_type'),
+    targetId: text('target_id'),
+    /** Masked: the log holds no address or number of a user. */
+    targetLabel: text('target_label'),
+    detail: jsonb('detail').$type<Record<string, string | number>>().notNull().default({}),
+  },
+  (t) => [index('admin_audit_target_idx').on(t.targetType, t.targetId)],
 );
