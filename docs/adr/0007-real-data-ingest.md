@@ -4,7 +4,7 @@ Date: 2026-12-22
 
 ## Status
 
-Accepted. Built in two steps: the timetable (point 4) first, then the news. The news is off by default until it has met the goal under Accuracy and has run 48 hours in shadow. It amends ADR-0003 point 3: the operations feed is no longer only simulated.
+Accepted. Built in two steps: the timetable (point 4) first, then the news. The news is off by default, and stays off until it has met the goal under Accuracy and has run 48 hours in shadow. It amends ADR-0003 point 3: the operations feed is no longer only simulated.
 
 ## Context
 
@@ -40,7 +40,24 @@ ADR-0003 computes live status from the timetable and an operations feed, and lef
 
 ## Accuracy
 
-To be filled in after the trial: news items found, published and rejected, wrong publications, missed incidents, and the time from publication to the app. Until then no accuracy is claimed. Only `gemini-3.1-flash-lite` has been measured for reading news, so `shadow` and `on` need `GEMINI_MODEL_NEWS=gemini-3.1-flash-lite`, on the free tier only.
+**The goal is not met, so the news stays off.** Measured on 2026-12-25 with `gemini-3.1-flash-lite` on the free tier, one run per case. The goal was set before: no article published that must be refused, and at least 11 of 15 true incidents accepted within 5 km.
+
+| Set | Must be refused, published | True incidents accepted within 5 km | Only as a section of over 10 km |
+|---|---|---|---|
+| `cases.json`, articles | 0 of 15 | 10 of 15 | 5 of the 10 |
+| `cases.json`, made-up sentences | 5 of 20 | 16 of 20, place not compared | not counted |
+| `holdout.json`, articles never used before | 0 of 1 | 4 of 11 | 3 of the 4 |
+
+What this says, and what it does not:
+
+- On articles nobody had tuned for, the agent finds about one incident in three. The prompts and checks were changed over seven runs on `cases.json`, so its 10 of 15 is too kind. The hold-out set was run once; now that its results are known it cannot serve as unseen again.
+- Nothing wrong was published from a real article, but 0 of 16 does not mean never: the true rate could still be about 17 % (95 % upper bound). The hold-out set has one article to refuse, so it says little about this.
+- The five made-up sentences are partly or not yet done repairs near Huế. All were published as still being handled, none as open again.
+- In the hold-out set four of the seven misses had no place the code could take from the quote.
+- The same article can be judged differently from run to run: the run before accepted 11 of 15.
+- Not measured: the choice of articles by keyword, articles with only a date, which incident a report is merged into, delay minutes, and the time from publication to the app.
+
+Before `INGEST_NEWS=on`: a new set of unseen articles, with enough that must be refused, that meets the goal; then 48 hours in `shadow`. Only this model was measured, so `shadow` and `on` need `GEMINI_MODEL_NEWS=gemini-3.1-flash-lite`, on the free tier only.
 
 ## Considered options
 
