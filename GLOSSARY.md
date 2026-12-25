@@ -22,6 +22,10 @@ _Avoid_: Schedule days, frequency
 The arrival time at an intermediate stop. VNR publishes only departure times there, so arrival is an estimate.
 _Avoid_: Arrival time (when the stop is intermediate)
 
+**Timetable version** (phiên bản giờ tàu):
+One fetched copy of the official timetable, kept as history with what changed and whether it is a candidate, active, superseded or rejected. At most one is active.
+_Avoid_: Snapshot, release
+
 ### Stations and booking
 
 **Station code** (mã ga):
@@ -85,8 +89,20 @@ How far an incident has got: announced (đã ghi nhận), being handled (đang k
 _Avoid_: Incident status
 
 **Operations feed** (nguồn tin vận hành):
-The reports about runs and incidents that live status is computed from. In this app a scenario simulates it.
+The reports about runs and incidents that live status is computed from. A scenario simulates it for the demo; ingestion will write real incident reports to it from news items.
 _Avoid_: Data source, live data
+
+**Source** (nguồn):
+A public website or feed that the app reads real data from: the official timetable, a newspaper's RSS feed or the vr.com.vn home page.
+_Avoid_: Provider, operations feed (that is what the reports are written to)
+
+**News item** (tin báo):
+One article found at a source, known by its link, with the outcome of checking it. The app keeps its title, link and extracted fields, not its text.
+_Avoid_: Article (for the stored record), post
+
+**Retraction** (rút tin):
+Withdrawing an incident that was published from news, so passengers no longer see it.
+_Avoid_: Deletion, rollback
 
 **Scenario** (kịch bản):
 A scripted set of reports, such as heavy rain and a fallen tree at the Hải Vân pass, played on the demo clock.

@@ -60,7 +60,7 @@ let db: Db;
 beforeEach(async () => {
   db = await createDb('pglite:memory');
   await migrate(db);
-});
+}, 30_000);
 
 describe('visibleRunEvents', () => {
   const ev = (id: string, at: string, over: Partial<Parameters<typeof insertRunEvents>[1][number]> = {}) => ({

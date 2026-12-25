@@ -41,6 +41,11 @@ const errorsOf = (st: unknown, tr: unknown): string[] => {
 };
 
 describe('validateDataset', () => {
+  it('rejects a train that lists a station twice', () => {
+    const stops = withStop(2, { stationCode: 'DN' });
+    expect(errorsOf(stations(), [train(stops)])[0]).toBe('SE1 repeats station DN');
+  });
+
   it('accepts a valid dataset', () => {
     const r = validateDataset(stations(), [train(goodStops())]);
     expect(r.ok).toBe(true);

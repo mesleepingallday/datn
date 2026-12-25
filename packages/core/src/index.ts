@@ -12,6 +12,8 @@ export type { FeedEnv } from './feed';
 export { noticesFromFeed, runsStoppedBy } from './feed';
 export { searchJourneys } from './search';
 export { normalizeVi } from './text';
+export type { StopChange, TimetableDiff } from './timetable-diff';
+export { diffTimetable, isEmptyDiff, tenthsOfKm } from './timetable-diff';
 export { formatVnPhone, maskEmail, normalizeVnPhone } from './phone';
 export type {
   ClockDto,

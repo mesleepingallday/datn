@@ -13,10 +13,12 @@ import { CLIENT_IP_HEADER, type Auth } from './auth/auth';
 import { requireSession } from './auth/session';
 import { ApiError, numberParam, parseQuery, unwrap } from './http';
 import { nearestStations, searchTrips, trainByCode } from './services';
+import { registerDataStatusRoute, registerIngestOpsRoutes } from './ingest/ops';
+import type { IngestRunner } from './ingest/runner';
 import { LiveBus } from './live/bus';
 import { registerOpsRoutes } from './live/ops';
 import { registerLiveRoutes } from './live/routes';
-import { createLiveService } from './live/service';
+import { createLiveService, type LiveService } from './live/service';
 import { filterStations } from './stations';
 
 const nearestQuery = z.object({
@@ -62,6 +64,10 @@ export type AppOptions = {
   clock?: DemoClock | null;
   /** Live events fanned out to `/live/stream`; a private bus when omitted. */
   bus?: LiveBus;
+  /** The live read model, when something else shares it; the app makes its own when omitted. */
+  live?: LiveService;
+  /** Real-data ingestion, for `/ops/ingest/*`. */
+  ingest?: IngestRunner;
   /** Interval of SSE heartbeats on `/live/stream` (default 15 s). */
   heartbeatMs?: number;
   /** `OPS_KEY` for `/ops/*` (header `x-ops-key`); unset or empty answers 404 there. */
@@ -102,7 +108,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   // The scenario controls drive a clock: give them one (real time until a start) when none is passed.
   const clock = opts.clock ?? (opsKey ? new DemoClock() : null);
   const now = opts.now ?? (clock ? () => clock.now() : () => new Date());
-  const live = createLiveService(db, { now, clock });
+  const live = opts.live ?? createLiveService(db, { now, clock });
   const app = new Hono();
   const hops = opts.trustProxyHops ?? parseTrustProxyHops(process.env.TRUST_PROXY_HOPS);
 
@@ -171,7 +177,11 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   });
 
   registerLiveRoutes(app, { live, now, bus, heartbeatMs });
-  if (clock) registerOpsRoutes(app, { db, live, clock, bus, opsKey });
+  registerDataStatusRoute(app, db);
+  if (clock) {
+    registerOpsRoutes(app, { db, live, clock, bus, opsKey }); // checks the key for all of /ops/*
+    registerIngestOpsRoutes(app, { db, ingest: opts.ingest });
+  }
 
   app.post('/chat', requireSession(auth), async (c) => {
     if (!llm) throw new ApiError(503, 'ASSISTANT_UNAVAILABLE', 'The assistant is not configured');

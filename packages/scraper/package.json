@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/to-curated.ts"
+  },
   "scripts": {
     "capture:giotaugiave": "tsx src/capture-giotaugiave.ts",
     "data:convert": "tsx src/to-curated-cli.ts",

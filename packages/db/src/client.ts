@@ -8,6 +8,9 @@ import * as schema from './schema';
 
 export type Db = ReturnType<typeof drizzle<typeof schema, PGlite>>;
 
+/** The handle a `db.transaction` callback gets. */
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
 const DEFAULT_URL = 'pglite:.data/pglite';
 
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));

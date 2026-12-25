@@ -1,6 +1,6 @@
 import type { Station, Stop, Train } from '@vr/core';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import type { Db } from './client';
+import type { Db, Tx } from './client';
 import { stations, trainStops, trains } from './schema';
 
 export type { Station };
@@ -19,7 +19,7 @@ const stationCols = {
   aliases: stations.aliases,
 };
 
-export async function listStations(db: Db): Promise<Station[]> {
+export async function listStations(db: Db | Tx): Promise<Station[]> {
   return db.select(stationCols).from(stations).orderBy(asc(stations.code));
 }
 
@@ -35,7 +35,7 @@ const trainCols = {
   operatingDays: trains.operatingDays,
 };
 
-async function withStops(db: Db, rows: Omit<Train, 'stops'>[]): Promise<Train[]> {
+async function withStops(db: Db | Tx, rows: Omit<Train, 'stops'>[]): Promise<Train[]> {
   if (rows.length === 0) return [];
   const stops = await db
     .select()
@@ -75,7 +75,7 @@ export async function loadTrainsServing(db: Db, fromCode: string, toCode: string
 }
 
 /** All trains with their stops, ordered by code. */
-export async function listTrains(db: Db): Promise<Train[]> {
+export async function listTrains(db: Db | Tx): Promise<Train[]> {
   const rows = await db.select(trainCols).from(trains).orderBy(asc(trains.code));
   return withStops(db, rows);
 }

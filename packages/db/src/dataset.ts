@@ -67,6 +67,7 @@ function checkTrain(t: z.infer<typeof trainSchema>, known: Set<string>, errors: 
   let prevKm = 0;
   let prevDepAbs: number | null = null;
   const last = t.stops.length - 1;
+  for (const c of duplicates(t.stops.map((s) => s.stationCode))) errors.push(`${t.code} repeats station ${c}`);
   for (const [i, s] of t.stops.entries()) {
     const at = `${t.code} stop ${s.seq}`;
     if (!known.has(s.stationCode)) errors.push(`${at}: unknown station ${s.stationCode}`);
