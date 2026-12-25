@@ -30,7 +30,10 @@ appId: vn.datn.vr
 - inputText: 'tau-bac-nam-2026'
 - hideKeyboard: { optional: true }
 - tapOn: { text: 'Đăng nhập', enabled: true }
-- tapOn: { text: 'Not Now|Để sau|Lúc khác', optional: true }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { text: 'Not Now|Để sau|Lúc khác|Không phải bây giờ', optional: true }
 - extendedWaitUntil: { visible: 'Tìm tàu', timeout: 30000 }
 - waitForAnimationToEnd: { timeout: 2000 }
 - stopRecording
@@ -52,7 +55,7 @@ appId: vn.datn.vr
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: trang-chu
 - tapOn: 'Tìm tàu'
-- extendedWaitUntil: { visible: '.*SE1[ ,.].*', timeout: 20000 }
+- extendedWaitUntil: { visible: '\d+ chuyến', timeout: 20000 }
 - waitForAnimationToEnd: { timeout: 2000 }
 - stopRecording
 
@@ -106,6 +109,7 @@ appId: vn.datn.vr
 - stopRecording
 
 - startRecording: '07'
+- scrollUntilVisible: { element: 'Xem trên bản đồ', direction: UP, speed: 30, timeout: 15000 }
 - tapOn: 'Xem trên bản đồ'
 - waitForAnimationToEnd: { timeout: 9000 }
 - takeScreenshot: ban-do
@@ -120,7 +124,8 @@ appId: vn.datn.vr
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: theo-doi
 - tapOn: '.*Chuyến ngày.*'
-- extendedWaitUntil: { visible: 'Đặt vé trên dsvn.vn', timeout: 15000 }
+- extendedWaitUntil: { visible: 'Chi tiết tàu', timeout: 15000 }
+- scrollUntilVisible: { element: 'Đặt vé trên dsvn.vn', direction: DOWN, speed: 30, timeout: 15000 }
 - waitForAnimationToEnd: { timeout: 1500 }
 - tapOn: 'Đặt vé trên dsvn.vn'
 - extendedWaitUntil: { visible: 'Mở dsvn.vn', timeout: 10000 }
