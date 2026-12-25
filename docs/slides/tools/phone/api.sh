@@ -10,5 +10,4 @@ pnpm --silent db:seed
   nohup node --import tsx src/server.ts > "$API_LOG" 2>&1 & )
 for _ in $(seq 60); do curl -sf http://localhost:3107/network -o /dev/null && break; sleep 1; done
 node docs/slides/tools/record.mjs accounts
-ops() { curl -sf -X POST "http://localhost:3107/ops/scenario/$1" -H 'content-type: application/json' -H 'x-ops-key: scratch-ops' -d "$2" -o /dev/null; }
-ops reset '{}'; ops start '{"id":"hai-van"}'; ops next '{}'
+bash docs/slides/tools/phone/scenario.sh
