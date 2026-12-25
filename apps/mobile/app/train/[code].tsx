@@ -18,6 +18,7 @@ import { Button } from '../../src/components/ui/button';
 import { Chip } from '../../src/components/ui/chip';
 import { Text } from '../../src/components/ui/text';
 import { bookingTrip } from '../../src/lib/booking';
+import { readingTime } from '../../src/lib/offline-cache';
 import { formatDate } from '../../src/lib/format';
 import { localName } from '../../src/lib/i18n';
 import { applyLive } from '../../src/lib/live-join';
@@ -42,7 +43,7 @@ export default function TrainScreen() {
   const runs = useTrainRuns(code);
   const liveQuery = useTrainLive(code, service);
   const live = liveQuery.data && !liveQuery.isPlaceholderData && liveQuery.data.trainCode === code ? liveQuery.data : undefined;
-  const { serverNow } = useLiveStatus();
+  const { serverNow, demo } = useLiveStatus();
   const { follow, unfollow, isFollowing } = useFollows();
   const [expanded, setExpanded] = useState<{ before?: boolean; after?: boolean }>({});
   const [booking, setBooking] = useState(false);
@@ -58,8 +59,11 @@ export default function TrainScreen() {
     const base = timelineRows(stops, { from, to, expanded });
     return applyLive(base, live, (time) => (time ? `${t('live.expected')} ${time}` : t('live.unknown')));
   }, [stops, from, to, expanded, live, t]);
-  // The reading's time: the server clock when the data last changed.
-  const updatedAt = useMemo(() => vnTime(serverNow().toISOString()), [live, serverNow]);
+  const fetchedAt = liveQuery.dataUpdatedAt;
+  const updatedAt = useMemo(() => {
+    const ms = readingTime({ dataUpdatedAt: fetchedAt, localNow: Date.now(), serverNow: serverNow().getTime(), demo });
+    return vnTime(new Date(ms).toISOString());
+  }, [fetchedAt, serverNow, demo]);
   const summary = useMemo(() => (stops ? segmentSummary(stops, from, to) : null), [stops, from, to]);
 
   const name = train.data ? localName(train.data, lang) : '';

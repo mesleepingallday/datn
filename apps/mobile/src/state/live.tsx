@@ -15,6 +15,7 @@ import {
   type ClockSample,
 } from '../lib/live-sync';
 import { useFollows } from './follows';
+import { failedOn } from '../lib/offline-cache';
 import { LIVE_QUERY_ROOTS } from './queries';
 import { useSettings } from './settings';
 
@@ -202,6 +203,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
               if (!caughtUp) {
                 caughtUp = true;
                 setConnection('open');
+                // The server answers again: also refresh the timetable screens that failed meanwhile.
+                void qc.invalidateQueries({ predicate: (q) => failedOn(apiUrl, q) });
                 await catchUp();
                 if (life.signal.aborted) break;
                 const cur = getCursor();

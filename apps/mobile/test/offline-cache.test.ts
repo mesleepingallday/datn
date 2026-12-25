@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cachedDataNote, shouldPersistQuery } from '../src/lib/offline-cache';
+import { cachedDataNote, failedOn, readingTime, shouldPersistQuery } from '../src/lib/offline-cache';
 
 const API = 'http://localhost:3000';
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,5 +32,26 @@ describe('cachedDataNote', () => {
   });
   it('time and date when it is from an earlier day', () => {
     expect(cachedDataNote({ hasData: true, isError: true, dataUpdatedAt: at }, at + DAY)).toEqual({ time: '08:05', date: '21/12' });
+  });
+});
+
+describe('readingTime', () => {
+  const now = at + 10 * 60_000;
+  it('is when the data was fetched, not when the screen opened', () => {
+    expect(readingTime({ dataUpdatedAt: at, localNow: now, serverNow: now, demo: false })).toBe(at);
+  });
+  it('is in server time when the phone clock is off', () => {
+    expect(readingTime({ dataUpdatedAt: at, localNow: now, serverNow: now + 3000, demo: false })).toBe(at + 3000);
+  });
+  it('is the demo clock while a demo runs (it jumps, so elapsed time means nothing)', () => {
+    expect(readingTime({ dataUpdatedAt: at, localNow: now, serverNow: 5, demo: true })).toBe(5);
+  });
+});
+
+describe('failedOn', () => {
+  it('picks failed queries of this server only', () => {
+    expect(failedOn(API, { queryKey: [API, 'train', 'SE1'], state: { status: 'error' } })).toBe(true);
+    expect(failedOn(API, { queryKey: [API, 'train', 'SE1'], state: { status: 'success' } })).toBe(false);
+    expect(failedOn(API, { queryKey: ['http://other', 'train', 'SE1'], state: { status: 'error' } })).toBe(false);
   });
 });

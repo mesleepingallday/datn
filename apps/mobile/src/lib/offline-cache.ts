@@ -44,3 +44,16 @@ export function cachedDataNote(
   const sameDay = d.toISOString().slice(0, 10) === n.toISOString().slice(0, 10);
   return sameDay ? { time } : { time, date: `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}` };
 }
+
+/**
+ * The server time (ms) of a live reading, for "updated HH:MM": when it was fetched, so saved data
+ * never looks fresh. During a demo the clock is frozen and jumps, so it is the demo clock itself.
+ */
+export function readingTime(o: { dataUpdatedAt: number; localNow: number; serverNow: number; demo: boolean }): number {
+  return o.demo ? o.serverNow : o.serverNow - (o.localNow - o.dataUpdatedAt);
+}
+
+/** Whether a query of this server failed (it may still show saved data): fetch it again on reconnect. */
+export function failedOn(apiUrl: string, q: { queryKey: readonly unknown[]; state: { status: string } }): boolean {
+  return q.queryKey[0] === apiUrl && q.state.status === 'error';
+}
