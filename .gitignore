@@ -16,3 +16,5 @@ docs/slides/tools/bia.json
 # News accuracy set: saved article pages (never published) and measurements
 data/eval/news/pages/
 data/eval/news/results/
+phone-app/
+phone-out/
