@@ -10,9 +10,18 @@ import { useSettings } from './settings';
 /** No dedupe here: LiveProvider hands each notice to subscribers once. */
 const NO_SEEN: ReadonlySet<string> = new Set();
 
+// A module store, so no provider is needed.
+const reminderListeners = new Set<(a: Alert) => void>();
+
+/** Hands a due boarding reminder to every `useFollowedAlerts`: the banner and, on a phone, the tray. */
+export function sendReminder(alert: Alert): void {
+  for (const fn of reminderListeners) fn(alert);
+}
+
 /**
- * Calls `onAlert` for each fresh notice on a followed run while alerts are on in Settings, and
- * `onEpoch` when the demo epoch changes (every alert shown so far is then out of date).
+ * Calls `onAlert` for each fresh notice on a followed run while alerts are on in Settings and for
+ * each boarding reminder, and `onEpoch` when the demo epoch changes (every alert shown so far is
+ * then out of date).
  */
 export function useFollowedAlerts(onAlert: (a: Alert) => void, onEpoch?: () => void): void {
   const { t } = useTranslation();
@@ -42,5 +51,12 @@ export function useFollowedAlerts(onAlert: (a: Alert) => void, onEpoch?: () => v
       }),
     [subscribeNotices],
   );
+  useEffect(() => {
+    const fn = (a: Alert) => latest.current.onAlert(a);
+    reminderListeners.add(fn);
+    return () => {
+      reminderListeners.delete(fn);
+    };
+  }, []);
   useEffect(() => subscribeEpoch(() => latest.current.onEpoch?.()), [subscribeEpoch]);
 }

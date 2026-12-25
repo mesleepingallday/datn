@@ -6,6 +6,8 @@ export type Follow = {
   fromCode?: string | undefined;
   toCode?: string | undefined;
   addedAt: string;
+  /** The epoch whose boarding reminder was given ('' in real time); a new demo scenario reminds afresh. */
+  remindedIn?: string | undefined;
 };
 
 export function followKey(f: Pick<Follow, 'trainCode' | 'serviceDate'>): string {
@@ -28,6 +30,11 @@ export function addFollow(list: readonly Follow[], f: Follow): Follow[] {
 
 export function removeFollow(list: readonly Follow[], trainCode: string, serviceDate: string): Follow[] {
   return list.filter((f) => !(f.trainCode === trainCode && f.serviceDate === serviceDate));
+}
+
+/** Notes that the run's boarding reminder was given in `epoch`. */
+export function markReminded(list: readonly Follow[], trainCode: string, serviceDate: string, epoch: string): Follow[] {
+  return list.map((f) => (f.trainCode === trainCode && f.serviceDate === serviceDate ? { ...f, remindedIn: epoch } : f));
 }
 
 const DAY_MS = 86_400_000;
@@ -66,6 +73,7 @@ export function parseFollows(raw: string | null): Follow[] {
       fromCode: str(o.fromCode) ? o.fromCode : undefined,
       toCode: str(o.toCode) ? o.toCode : undefined,
       addedAt: o.addedAt,
+      remindedIn: typeof o.remindedIn === 'string' ? o.remindedIn : undefined,
     });
   }
   return out;

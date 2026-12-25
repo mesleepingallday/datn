@@ -105,6 +105,7 @@ Run `pnpm dev` (API) and `pnpm mobile` or `pnpm mobile:web` (app). The app reads
 | `/incident/:id` | Stage, location with km marker, expected reopening, affected runs, updates |
 | `/map` (tab) | Every train of the seven lines with its code, moving each second, and incident pins; the trains up to 12 hours back or ahead |
 | Banner and notifications | A banner in the app, and on Android a system notification, when a followed run has a notice. Settings -> "Thông báo" turns it on or off |
+| Boarding reminder | The same way, once, 45 minutes before a followed run leaves your boarding station: the one you searched from, or whose board you opened the train from. On a phone also with the app closed. The same switch turns it off |
 
 To try it with the demo scenario:
 
@@ -244,6 +245,12 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 - [ ] Map: train dots move on `next`; tapping a train or pin opens its card; the map's sources are readable
 - [ ] Theo dõi tab lists SE1 and the incident; Unfollow removes SE1
 - [ ] Settings -> Thông báo off: no banner, no notification on the next step
+- [ ] The boarding reminder on the demo clock: open SE1 from Đà Nẵng's board and follow it; at 13:52 "SE1 rời Đà Nẵng lúc 14:37" comes once, beside SE1's own notification
+- [ ] The boarding reminder in real time (`pnpm demo reset`): from a station's board follow a train that leaves there in about 50 minutes, then close the app; the phone reminds you 45 minutes before it leaves. It may be up to an hour late unless the build has the exact-alarm permissions in `app.config.ts`
+- [ ] Swipe that reminder away and open the app before the train leaves: its banner shows once, and nothing comes back to the tray
+- [ ] The same with the app closed, then opened again in airplane mode before that moment: the phone shows the reminder, with its sound
+- [ ] Unfollow such a train, or turn Thông báo off, before then: no reminder. Unfollow it after the reminder came: the reminder leaves the tray
+- [ ] On Android 13 or later, with the app's data cleared: from a station's board follow a train that leaves there in less than 45 minutes. The question comes first and no banner shows behind it. After "Cho phép" and the phone's own question the banner shows and one reminder is in the tray; after "Để sau" (clear the data again) only the banner shows
 - [ ] Font scale 1.3 and dark mode: the live card and banner stay readable
 - [ ] Stop the API: the last data stays on screen, then it recovers when the API is back
 - [ ] `pnpm demo reset` at the end; the notification goes away

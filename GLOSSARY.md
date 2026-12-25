@@ -124,6 +124,10 @@ _Avoid_: Subscription, saved trip
 A significant change in a run or an incident that passengers are told about: a stop, a restart, a delay change of 10 minutes or more, a revised estimate, or a new incident stage.
 _Avoid_: Alert, notification (the notification is how a notice is shown)
 
+**Boarding reminder** (nhắc ra ga):
+A message a passenger gets once per followed run, 45 minutes before it is expected to leave their boarding station (its first station when they chose none), to pack and go there.
+_Avoid_: Notice (a notice reports a change), alarm
+
 
 ### Accounts
 

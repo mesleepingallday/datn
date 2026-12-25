@@ -25,8 +25,13 @@ import { useFollows } from '../../src/state/follows';
 import { useIncidents, useStationIndex, useTrainLive } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 
-function openTrain(code: string, service?: string) {
-  router.push({ pathname: '/train/[code]', params: service ? { code, service } : { code } });
+function openTrain(code: string) {
+  router.push({ pathname: '/train/[code]', params: { code } });
+}
+
+function openFollow({ trainCode, serviceDate, fromCode, toCode }: Follow) {
+  const params = { code: trainCode, service: serviceDate, ...(fromCode ? { from: fromCode } : {}), ...(toCode ? { to: toCode } : {}) };
+  router.push({ pathname: '/train/[code]', params });
 }
 
 function FollowRow({ follow }: { follow: Follow }) {
@@ -50,7 +55,7 @@ function FollowRow({ follow }: { follow: Follow }) {
           <Icon as={ChevronRight} size={18} className="text-ink-3" />
         </View>
       }
-      onPress={() => openTrain(follow.trainCode, follow.serviceDate)}
+      onPress={() => openFollow(follow)}
     />
   );
 }

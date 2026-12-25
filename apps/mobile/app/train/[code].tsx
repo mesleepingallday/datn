@@ -10,6 +10,7 @@ import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { BookingSheet } from '../../src/components/train/BookingSheet';
 import { Timeline } from '../../src/components/train/Timeline';
 import { TrainHero } from '../../src/components/train/TrainHero';
+import { useRunToBoard } from '../../src/hooks/useRunToBoard';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { useServerToday } from '../../src/hooks/useServerToday';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
@@ -25,6 +26,7 @@ import { unaskedDate, vnDayMonth, vnTime } from '../../src/lib/live-format';
 import { lineById } from '../../src/lib/network-lines';
 import { trainDays } from '../../src/lib/station-calls';
 import { segmentIndexes, segmentSummary, timelineRows } from '../../src/lib/timeline';
+import { runChoices } from '../../src/lib/run-to-board';
 import { useFollows } from '../../src/state/follows';
 import { askOnFirstFollow } from '../../src/state/notifications';
 import { useLiveStatus } from '../../src/state/live';
@@ -45,8 +47,11 @@ export default function TrainScreen() {
   const index = useStationIndex();
   const network = useNetwork();
   const runs = useTrainRuns(code);
+  // Until it is known which run is meant, none is shown: following the server's own choice would be for another day.
+  const choosing = useRunToBoard(code, from, service);
   const liveQuery = useTrainLive(code, service);
-  const live = liveQuery.data && !liveQuery.isPlaceholderData && liveQuery.data.trainCode === code ? liveQuery.data : undefined;
+  const live =
+    !choosing && liveQuery.data && !liveQuery.isPlaceholderData && liveQuery.data.trainCode === code ? liveQuery.data : undefined;
   const { serverNow } = useLiveStatus();
   const today = useServerToday();
   const { follow, unfollow, isFollowing } = useFollows();
@@ -96,28 +101,30 @@ export default function TrainScreen() {
 
   const allStops = train.data.stops;
   const line = network.data ? lineById(network.data.lines, train.data.lineId) : undefined;
-  const { board } = segmentIndexes(allStops, from, to);
+  const { board, whole } = segmentIndexes(allStops, from, to);
   const fromName = summary ? nameOf(summary.from.stationCode) : '';
   const toName = summary ? nameOf(summary.to.stationCode) : '';
-  const trip = bookingTrip({ code, fromName, toName, service, boardDayOffset: allStops[board]?.dayOffset ?? 0 });
+  // With only the boarding station known the trip is the whole run, whose first day need not be the passenger's.
+  const bookingDate = from && whole && from !== allStops[0]?.stationCode ? undefined : service;
+  const trip = bookingTrip({ code, fromName, toName, service: bookingDate, boardDayOffset: allStops[board]?.dayOffset ?? 0 });
 
-  const runList = runs.data?.runs ?? [];
-  const selected = live?.serviceDate ?? service ?? runList[0]?.serviceDate;
+  const runDates = runChoices(runs.data?.runs ?? [], live?.serviceDate);
+  const selected = live?.serviceDate ?? service ?? runDates[0];
   const followed = live ? isFollowing(code, live.serviceDate) : false;
   const status = (
     <>
-      {runList.length > 1 ? (
+      {runDates.length > 1 ? (
         <View className="gap-2" accessibilityRole="radiogroup" accessibilityLabel={t('live.runPicker')}>
           <Text variant="footnote" className="text-ink-2">
             {t('live.runPickerHint', { code })}
           </Text>
           <View className="flex-row flex-wrap gap-2">
-            {runList.map((r) => (
+            {runDates.map((date) => (
               <Chip
-                key={r.serviceDate}
-                label={t('live.runDate', { date: vnDayMonth(r.serviceDate) })}
-                selected={r.serviceDate === selected}
-                onPress={() => router.setParams({ service: r.serviceDate })}
+                key={date}
+                label={t('live.runDate', { date: vnDayMonth(date) })}
+                selected={date === selected}
+                onPress={() => router.setParams({ service: date })}
               />
             ))}
           </View>

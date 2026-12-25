@@ -30,7 +30,9 @@ Passengers want to find out for themselves where their train is (km marker, prev
 ## Consequences
 
 - Every position and expected time is an estimate from the timetable and the latest report, and the app labels it as one.
-- Notifications arrive only while the app runs (foreground or recently backgrounded), which matches the demo.
+- Notices arrive only while the app runs (foreground or recently backgrounded), which matches the demo.
+- The boarding reminder (added 2026-12-24) also comes with the app closed. Its time is known ahead, so the phone keeps it as a local alarm, which the app moves when the expected time changes. A change reported while the app is closed does not move it: with a new delay it comes too early, with a delay made up it can come too late. On the demo clock only an open app reminds, because the phone's alarms go by real time.
+- For that alarm to be on time to the minute, the app declares Android's exact-alarm permissions; without them Android 12 and later may be up to an hour late with it. Google Play allows `USE_EXACT_ALARM` only for alarm and calendar apps. The app is installed from an EAS build, so that does not apply yet; remove the permission before publishing there.
 - Pre-written future rows must never leak; all live reads go through `packages/db/src/live-queries.ts`, which is tested for it.
 - The demo clock also moves "today" for search and for the assistant, so the whole app agrees on the time.
 - Connecting a real Vietnam Railways feed means writing an adapter that inserts `run_events` and `incident_updates`.

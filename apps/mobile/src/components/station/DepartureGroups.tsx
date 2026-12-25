@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { trainLink } from '../../lib/station-calls';
 import { formatMinutes } from '../../lib/format';
 import { stationDays, type CallGroups, type CallRow, type Direction } from '../../lib/station-calls';
 import { useSettings } from '../../state/settings';
@@ -95,7 +96,7 @@ function DepartureRow({ row, nameOf, fromOrigin = false, first }: RowProps & { r
     <Tap
       ring="inside"
       className="min-h-14 flex-row items-center gap-3 px-4 py-2.5 web:hover:bg-surface-2 active:bg-surface-2"
-      onPress={() => router.push({ pathname: '/train/[code]', params: { code: row.trainCode } })}
+      onPress={() => router.push(trainLink(row))}
       accessibilityRole="button"
       accessibilityLabel={days ? `${label}, ${days}` : label}
     >
