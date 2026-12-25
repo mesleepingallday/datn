@@ -21,6 +21,12 @@ describe('buildShareMessage', () => {
     ]);
   });
 
+  it('leaves out a status that is an old reading', () => {
+    const run = { trainCode: 'SE1', serviceDate: '2026-12-21', status: 'delayed', delayMin: 12 } as const;
+    const msg = buildShareMessage(t, { base: 'https://x.vn', run, fromName: 'A', toName: 'B', isOld: true });
+    expect(msg.split('\n')).toEqual([expect.stringContaining('train.shareMessage'), 'https://x.vn/t/SE1?date=2026-12-21']);
+  });
+
   it('uses the plain status key when not delayed and omits missing stations', () => {
     const msg = buildShareMessage(t, {
       base: 'https://x.vn/',

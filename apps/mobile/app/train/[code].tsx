@@ -22,7 +22,7 @@ import { Chip } from '../../src/components/ui/chip';
 import { Text } from '../../src/components/ui/text';
 import { bookingTrip } from '../../src/lib/booking';
 import { shareBase } from '../../src/lib/share';
-import { momentLabel, readingTime } from '../../src/lib/offline-cache';
+import { isUnconfirmed, momentLabel, readingTime } from '../../src/lib/offline-cache';
 import { formatDate } from '../../src/lib/format';
 import { localName } from '../../src/lib/i18n';
 import { applyLive, stopTimesText } from '../../src/lib/live-join';
@@ -159,7 +159,7 @@ export default function TrainScreen() {
               if (notifyEnabled) void askOnFirstFollow(t);
             }}
           />
-          <ShareTripButton base={shareBase(apiUrl)} run={live} from={from} to={to} fromName={fromName} toName={toName} />
+          <ShareTripButton base={shareBase(apiUrl)} run={live} from={from} to={to} fromName={fromName} toName={toName} isOld={isUnconfirmed(liveQuery, Date.now())} />
         </>
       ) : null}
     </>
