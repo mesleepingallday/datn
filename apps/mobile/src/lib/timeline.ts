@@ -1,6 +1,7 @@
 import type { LocalDate, Stop } from '@vr/core';
 import { addDays, WEEKDAY_LONG_EN, WEEKDAY_VI, weekdayIndex } from './dates';
 import { formatMinutes } from './format';
+import type { Place } from './live-format';
 
 /**
  * The train-detail timeline (spec §3 "Train detail"): which rows to draw for a train's stops and
@@ -34,7 +35,7 @@ export type StopRow = {
 export type DayRow = { kind: 'day'; key: string; dayOffset: number; seg: Seg };
 export type CollapsedRow = { kind: 'collapsed'; key: string; side: 'before' | 'after'; count: number; seg: Seg };
 /** M4 slot: "the train is here", between two stops. */
-export type HereRow = { kind: 'here'; key: string; km: number; seg: Seg };
+export type HereRow = { kind: 'here'; key: string; place: Place; seg: Seg };
 export type TimelineRow = StopRow | DayRow | CollapsedRow | HereRow;
 
 export type TimelineOptions = {

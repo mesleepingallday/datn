@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, createApi } from '../src/lib/api';
+import { ApiError, createApi, withAuth } from '../src/lib/api';
 
 const base = 'http://x:3000';
 
@@ -36,10 +36,21 @@ describe('createApi', () => {
     expect(urls[0]).toBe(`${base}/trains`);
   });
 
-  it('unwraps network line', async () => {
-    const { urls, fetchImpl } = recorder(() => json(200, { line: [{ code: 'HNO' }] }));
-    await expect(createApi(base, fetchImpl).network()).resolves.toEqual([{ code: 'HNO' }]);
-    expect(urls[0]).toBe(`${base}/network`);
+  it('gives the network, and one line from an old server', async () => {
+    const sent = { line: [], track: [], lines: [{ id: 'LC' }] };
+    const now = recorder(() => json(200, sent));
+    await expect(createApi(base, now.fetchImpl).network()).resolves.toEqual(sent);
+    expect(now.urls).toEqual([`${base}/network`]);
+    const old = recorder(() => json(200, { line: [{ code: 'HNO' }] }));
+    const network = await createApi(base, old.fetchImpl).network();
+    expect(network.lines.map((l) => l.id)).toEqual(['BN']);
+  });
+
+  it('asks for the trains now, or at a moment', async () => {
+    const { fetchImpl, urls } = recorder(() => json(200, { runs: [] }));
+    await createApi(base, fetchImpl).live();
+    await createApi(base, fetchImpl).live(new Date('2026-12-24T12:05:00Z'));
+    expect(urls).toEqual([`${base}/live`, `${base}/live?at=2026-12-24T12%3A05%3A00.000Z`]);
   });
 
   it('rejects with the server error code', async () => {
@@ -102,5 +113,50 @@ describe('createApi', () => {
     await createApi('http://x:3000', b.fetchImpl).stations('ha');
     expect(a.urls[0]).toBe(b.urls[0]);
     expect(a.urls[0]).toBe('http://x:3000/stations?q=ha');
+  });
+});
+
+describe('withAuth', () => {
+  const seen: { url: string; cookie: string | null; credentials?: string }[] = [];
+  const inner = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    seen.push({ url: String(input), cookie: new Headers(init?.headers).get('cookie'), credentials: init?.credentials });
+    return json(200, {});
+  }) as typeof fetch;
+  const hook = (over: Partial<import('../src/lib/api').AuthHook> = {}) => ({
+    getCookie: async () => 'vr.session_token=abc',
+    withCredentials: false,
+    onUnauthorized: () => {},
+    ...over,
+  });
+
+  it('sends the cookie to /chat only', async () => {
+    seen.length = 0;
+    const f = withAuth(inner, hook());
+    await f(`${base}/chat`, { method: 'POST' });
+    await f(`${base}/stations`);
+    expect(seen[0]).toMatchObject({ cookie: 'vr.session_token=abc', credentials: 'omit' });
+    expect(seen[1]!.cookie).toBeNull();
+  });
+
+  it('web: credentials include, no manual cookie', async () => {
+    seen.length = 0;
+    await withAuth(inner, hook({ getCookie: async () => null, withCredentials: true }))(`${base}/chat`, { method: 'POST' });
+    expect(seen[0]).toMatchObject({ cookie: null, credentials: 'include' });
+  });
+
+  it('a 401 signs out as expired', async () => {
+    let called = 0;
+    const f = withAuth((async () => json(401, { error: { code: 'UNAUTHENTICATED', message: 'x' } })) as typeof fetch, hook({ onUnauthorized: () => called++ }));
+    const res = await f(`${base}/chat`, { method: 'POST' });
+    expect(res.status).toBe(401);
+    expect(called).toBe(1);
+    await f(`${base}/stations`);
+    expect(called).toBe(1);
+  });
+
+  it('createApi accepts the hook', async () => {
+    seen.length = 0;
+    await createApi(base, inner, 1000, hook()).health();
+    expect(seen[0]!.cookie).toBeNull();
   });
 });

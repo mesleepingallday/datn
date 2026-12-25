@@ -13,6 +13,13 @@ describe('fabVisibleFor', () => {
     expect(fabVisibleFor('/pick-station')).toBe(false);
   });
 
+  it('is hidden on every sign-in route', () => {
+    for (const path of ['/auth', '/auth/', '/auth/email', '/auth/verify', '/auth/privacy']) {
+      expect(fabVisibleFor(path), path).toBe(false);
+    }
+    expect(fabVisibleFor('/authors')).toBe(true);
+  });
+
   it('is shown everywhere else, including tabs added later', () => {
     for (const path of [
       '/map',

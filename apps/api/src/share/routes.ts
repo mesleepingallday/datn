@@ -20,6 +20,12 @@ const esc = (s: string): string =>
 
 const hhmm = (iso: string | null): string => (iso ? formatVnLocal(new Date(iso)).slice(11) : '—');
 
+/** A time to expect, or only the earliest possible one. */
+const timeText = (expected: string | null, notBefore: string | null): string =>
+  expected ? hhmm(expected) : notBefore ? `sớm nhất ${hhmm(notBefore)}` : '—';
+const departure = (s: StopEstimateDto): string => timeText(s.expectedAt, s.notBefore);
+const arrival = (s: StopEstimateDto): string => timeText(s.expectedArriveAt, s.arriveNotBefore);
+
 function statusText(run: RunDetailDto): string {
   switch (run.status) {
     case 'not_started':
@@ -72,8 +78,8 @@ export function registerShareRoutes(app: Hono, deps: ShareRouteDeps): void {
     const title = `Tàu ${run.trainCode} · ${name(from)} → ${name(to)}`;
     const status = statusText(run);
     const description = `Ngày ${run.serviceDate}. ${status}.`;
-    const row = (label: string, s: StopEstimateDto | undefined) =>
-      s ? `<tr><td>${esc(label)} ${esc(name(s.stationCode))}</td><td>${hhmm(s.expectedAt ?? s.notBefore)}${s.delayMin > 0 ? ` <span class="late">(+${s.delayMin}′)</span>` : ''}</td></tr>` : '';
+    const row = (label: string, s: StopEstimateDto | undefined, time: (s: StopEstimateDto) => string) =>
+      s ? `<tr><td>${esc(label)} ${esc(name(s.stationCode))}</td><td>${time(s)}${s.delayMin > 0 ? ` <span class="late">(+${s.delayMin}′)</span>` : ''}</td></tr>` : '';
     const appLink = `vr://train/${encodeURIComponent(run.trainCode)}?${new URLSearchParams({
       service: run.serviceDate,
       ...(trip.from ? { from: trip.from } : {}),
@@ -81,11 +87,17 @@ export function registerShareRoutes(app: Hono, deps: ShareRouteDeps): void {
     }).toString()}`;
     const canonical = deps.publicBase ? buildTripLink(deps.publicBase, trip) : url;
     const cls = run.status === 'delayed' || run.status === 'stopped' ? 'late' : 'ok';
+    const next = run.nextStop;
+    const place = run.atStationCode
+      ? `<div>Đang ở ga <b>${esc(name(run.atStationCode))}</b></div>`
+      : next
+        ? `<div>Ga kế tiếp: <b>${esc(name(next.stationCode))}</b>, đến ${arrival(next)}</div>`
+        : '';
     const body = `<h1>Tàu ${esc(run.trainCode)}</h1>
 <div class="muted">${esc(name(from))} → ${esc(name(to))} · ngày ${esc(run.serviceDate)}</div>
 <div class="status ${cls}">${esc(status)}</div>
-${run.nextStop ? `<div>Ga kế tiếp: <b>${esc(name(run.nextStop.stationCode))}</b> lúc ${hhmm(run.nextStop.expectedAt ?? run.nextStop.notBefore)}</div>` : ''}
-<table>${row('Đi', stop(from))}${row('Đến', stop(to))}</table>
+${place}
+<table>${row('Đi', stop(from), departure)}${row('Đến', stop(to), arrival)}</table>
 <a class="btn" href="${esc(appLink)}">Mở trong ứng dụng</a>
 <p class="muted">Dữ liệu lúc ${esc(formatVnLocal(deps.now()).slice(11))} (giờ Việt Nam). Tải lại trang để cập nhật.</p>`;
     return page(title, description, body, canonical);

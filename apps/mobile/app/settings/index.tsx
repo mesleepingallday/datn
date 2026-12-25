@@ -1,10 +1,11 @@
 import Constants from 'expo-constants';
 import { router, Stack } from 'expo-router';
-import { Bell, Database, Info, RotateCcw, Server, Settings2 } from 'lucide-react-native';
+import { Bell, Database, Info, RotateCcw, Server, Settings2, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Avatar } from '../../src/components/auth/Avatar';
 import { InsetGroup, ListRow } from '../../src/components/ui/list';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { ScreenHeader } from '../../src/components/ui/screen-header';
@@ -19,6 +20,8 @@ import {
   SYSTEM_NOTIFICATIONS,
   type NotifyPermission,
 } from '../../src/state/notifications';
+import { formatVnPhone } from '@vr/core';
+import { useAuth } from '../../src/state/auth';
 import { useSettings } from '../../src/state/settings';
 
 /** The official timetable the data is scraped from. */
@@ -43,6 +46,7 @@ export default function SettingsScreen() {
     if (on && permission === 'undetermined') void requestNotifyPermission(t).then(setPermission);
   };
   const blocked = SYSTEM_NOTIFICATIONS && notifyEnabled && permission === 'denied';
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const version = Constants.expoConfig?.version ?? '-';
 
@@ -65,6 +69,17 @@ export default function SettingsScreen() {
       >
         <ScreenHeader variant="back" title={t('settings.title')} />
         <View className="gap-7 pt-2">
+          {user ? (
+            <InsetGroup title={t('settings.account')}>
+              <ListRow
+                leading={<Avatar name={user.name} image={user.image} />}
+                title={user.name}
+                subtitle={user.phoneNumber ? formatVnPhone(user.phoneNumber) : user.email}
+                onPress={() => router.push('/settings/account')}
+              />
+            </InsetGroup>
+          ) : null}
+
           <InsetGroup title={t('settings.language')}>
             {langs.map((l) => (
               <ListRow key={l.code} title={l.label} selected={lang === l.code} onPress={() => setLang(l.code)} />
@@ -111,6 +126,7 @@ export default function SettingsScreen() {
           <InsetGroup title={t('settings.about')} footer={t('settings.dataSourceNote')}>
             <ListRow icon={Info} title={t('settings.version')} value={version} />
             <ListRow icon={Database} title={t('settings.dataSource')} value={DATA_SOURCE} />
+            <ListRow icon={ShieldCheck} title={t('settings.privacy')} onPress={() => router.push('/privacy')} />
           </InsetGroup>
 
           <InsetGroup title={t('settings.advanced')}>

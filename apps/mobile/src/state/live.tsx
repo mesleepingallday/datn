@@ -4,18 +4,19 @@ import { fetch as expoFetch } from 'expo/fetch';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import { createApi } from '../lib/api';
+import { isLiveKey } from '../lib/live-keys';
 import { nextBackoffMs, streamLive } from '../lib/live-stream';
 import {
   advanceCursor,
   clockSample,
   freshNotices,
   serverNowMs,
-  syncCursor,
+  epochStep,
   watchdogExpired,
   type ClockSample,
 } from '../lib/live-sync';
 import { useFollows } from './follows';
-import { LIVE_QUERY_ROOTS } from './queries';
+import { failedOn } from '../lib/offline-cache';
 import { useSettings } from './settings';
 
 export type LiveConnection = 'connecting' | 'open' | 'reconnecting';
@@ -97,10 +98,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
     const invalidate = (withClock: boolean) => {
       void qc.invalidateQueries({
-        predicate: (q) =>
-          q.queryKey[0] === apiUrl &&
-          ((LIVE_QUERY_ROOTS as readonly unknown[]).includes(q.queryKey[1]) ||
-            (withClock && q.queryKey[1] === 'clock')),
+        predicate: ({ queryKey: key }) => isLiveKey(apiUrl, key) || (withClock && key[0] === apiUrl && key[1] === 'clock'),
       });
     };
 
@@ -137,11 +135,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         };
         return next.speed === c.speed && next.epoch === c.epoch && next.demo === c.demo ? c : next;
       });
-      if (!epoch) return;
       const prev = epochRef.current;
-      const { cursor, epochChanged } = syncCursor(getCursor(), epoch, now);
+      const step = epochStep(epoch, prev, getCursor(), now);
+      if (!step || epoch === undefined) return;
+      const { cursor } = step;
       epochRef.current = epoch;
-      if (epochChanged || (prev !== null && prev !== epoch)) {
+      if (step.changed) {
         seenRef.current = new Set();
         setCursor(cursor);
         invalidate(true);
@@ -201,6 +200,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
               if (!caughtUp) {
                 caughtUp = true;
                 setConnection('open');
+                // The server answers again: also refresh the timetable screens that failed meanwhile.
+                void qc.invalidateQueries({ predicate: (q) => failedOn(apiUrl, q) });
                 await catchUp();
                 if (life.signal.aborted) break;
                 const cur = getCursor();

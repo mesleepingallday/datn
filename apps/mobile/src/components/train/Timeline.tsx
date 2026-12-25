@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, TrainFront } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { placeLabel } from '../../lib/live-format';
 import type { TimelineRow } from '../../lib/timeline';
 import { dayLabel } from '../../lib/timeline';
 import { cn } from '../../lib/utils';
@@ -79,9 +80,9 @@ export function Timeline({ rows, service, lang, nameOf, onPressStation, onToggle
           return (
             <RailRow key={row.key} above={row.seg} below={row.seg} dot="none">
               <View className="flex-row items-center gap-2">
-                <Icon as={TrainFront} size={18} className="text-go" />
-                <Text variant="footnote" className="font-semibold text-go">
-                  {t('train.here', { km: row.km })}
+                <Icon as={TrainFront} size={18} className="shrink-0 text-go" />
+                <Text variant="footnote" className="shrink font-semibold text-go">
+                  {t('train.here', { place: placeLabel(t, row.place, nameOf) })}
                 </Text>
               </View>
             </RailRow>

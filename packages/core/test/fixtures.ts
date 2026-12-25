@@ -10,6 +10,7 @@ export const SE1: Train = {
   code: 'SE1',
   nameVi: 'Tàu Thống Nhất SE1',
   nameEn: 'Reunification Express SE1',
+  lineId: 'BN',
   operatingDays: 127,
   stops: [
     { stationCode: 'HN', seq: 1, dayOffset: 0, arrMin: null, depMin: hm(19, 25), km: 0 },
@@ -23,6 +24,7 @@ export const SE2: Train = {
   code: 'SE2',
   nameVi: 'Tàu Thống Nhất SE2',
   nameEn: 'Reunification Express SE2',
+  lineId: 'BN',
   operatingDays: 127,
   stops: [
     { stationCode: 'SG', seq: 1, dayOffset: 0, arrMin: null, depMin: hm(20, 35), km: 0 },
@@ -36,6 +38,7 @@ export const SE5: Train = {
   code: 'SE5',
   nameVi: 'Tàu Thống Nhất SE5',
   nameEn: 'Reunification Express SE5',
+  lineId: 'BN',
   operatingDays: 0b0011111,
   stops: [
     { stationCode: 'HN', seq: 1, dayOffset: 0, arrMin: null, depMin: hm(8, 50), km: 0 },
@@ -82,6 +85,7 @@ export const liveSE3: Train = {
   code: 'SE3',
   nameVi: 'Tàu Thống Nhất SE3',
   nameEn: 'Reunification Express SE3',
+  lineId: 'BN',
   operatingDays: 127,
   stops: [
     { stationCode: 'HNO', seq: 1, dayOffset: 0, arrMin: null, depMin: hm(19, 0), km: 0 },
@@ -101,6 +105,7 @@ export const liveSE4: Train = {
   code: 'SE4',
   nameVi: 'Tàu Thống Nhất SE4',
   nameEn: 'Reunification Express SE4',
+  lineId: 'BN',
   operatingDays: 127,
   stops: [
     { stationCode: 'SGO', seq: 1, dayOffset: 0, arrMin: null, depMin: hm(19, 0), km: 0 },
@@ -117,6 +122,7 @@ export const liveSE9: Train = {
   code: 'SE9',
   nameVi: 'Tàu Thống Nhất SE9',
   nameEn: 'Reunification Express SE9',
+  lineId: 'BN',
   operatingDays: 127,
   stops: [
     { stationCode: 'HNO', seq: 1, dayOffset: 0, arrMin: null, depMin: hm(13, 0), km: 0 },

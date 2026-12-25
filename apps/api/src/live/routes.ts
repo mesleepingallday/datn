@@ -17,6 +17,10 @@ export type LiveRouteDeps = {
 /** `/notices` never looks back further than this. */
 export const NOTICES_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+const instantParam = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
+
+const liveQuery = z.object({ at: instantParam.optional() });
+
 const trainLiveQuery = z.object({
   date: z.string().refine(isValidLocalDate, 'must be a valid YYYY-MM-DD').optional(),
 });
@@ -26,7 +30,7 @@ const incidentsQuery = z.object({
 });
 
 const noticesQuery = z.object({
-  since: z.iso.datetime({ offset: true }).transform((s) => new Date(s)),
+  since: instantParam,
 });
 
 function frameOf(event: BusEvent): SSEMessage {
@@ -40,7 +44,10 @@ export function registerLiveRoutes(app: Hono, deps: LiveRouteDeps): void {
 
   app.get('/clock', async (c) => c.json(await live.clock()));
 
-  app.get('/live', async (c) => c.json(await live.snapshot()));
+  app.get('/live', async (c) => {
+    const { at } = parseQuery(liveQuery, c.req.query());
+    return c.json(unwrap(await live.snapshot(at)));
+  });
 
   app.get('/trains/:code/runs', async (c) => c.json(unwrap(await live.trainRuns(c.req.param('code')))));
 

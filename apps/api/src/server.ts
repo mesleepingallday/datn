@@ -1,13 +1,17 @@
 import { serve } from '@hono/node-server';
 import { createDb, migrate } from '@vr/db';
-import { AuthConfigError, createAuth } from './auth/auth';
-import { parseWebOrigins } from './auth/env';
+import { AuthConfigError, createAuth, safetySwitches } from './auth/auth';
+import { parseAdminEmails, parseWebOrigins } from './auth/env';
 import { mailerFromEnv } from './auth/mailer';
 import { smsFromEnv } from './auth/sms';
 import { createApp } from './app';
 import { geminiFromEnv } from './assistant/gemini';
 import { loadClock } from './clock';
+import { createFetchText } from './ingest/http';
+import { parseSwitch, timetableJob } from './ingest/jobs';
+import { createIngestRunner, type Job } from './ingest/runner';
 import { LiveBus } from './live/bus';
+import { createLiveService } from './live/service';
 import { parsePort } from './port';
 
 const port = parsePort(process.env.PORT);
@@ -19,6 +23,9 @@ console.log(llm ? `Assistant: Gemini ${process.env.GEMINI_MODEL}` : 'Assistant: 
 
 const env = process.env;
 const webOrigins = parseWebOrigins(env);
+for (const name of safetySwitches(env).ignored) {
+  console.warn(`!!! WARNING: ${name} is IGNORED outside local development / tests (NODE_ENV=${env.NODE_ENV ?? 'unset'}). Remove it from the environment.`);
+}
 let auth: ReturnType<typeof createAuth> | null = null;
 const mailer = mailerFromEnv(env);
 if (!mailer) {
@@ -47,9 +54,25 @@ if (clock.demo) console.log(`Demo clock: ${clock.now().toISOString()} at speed $
 const bus = new LiveBus();
 console.log(process.env.OPS_KEY ? 'Scenario controls: /ops/* enabled' : 'Scenario controls: disabled (set OPS_KEY in apps/api/.env)');
 
-const server = serve({ fetch: createApp(db, { llm, clock, bus, opsKey: process.env.OPS_KEY, auth, webOrigins, publicBase: env.PUBLIC_BASE_URL || env.BETTER_AUTH_URL || null }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const adminEmails = parseAdminEmails(env);
+console.log(adminEmails.length > 0 ? `Admin page: http://localhost:${port}/admin` : 'Admin page: disabled (set ADMIN_EMAILS in apps/api/.env)');
+
+const live = createLiveService(db, { now: () => clock.now(), clock });
+const realNow = () => new Date();
+const jobs: Job[] = [];
+if (parseSwitch('INGEST_TIMETABLE', env.INGEST_TIMETABLE)) {
+  jobs.push(timetableJob({ db, fetchText: createFetchText(), now: realNow, clock, live }));
+}
+const ingest = createIngestRunner({ db, jobs, now: realNow });
+console.log(jobs.length > 0 ? 'Timetable sync: enabled' : 'Timetable sync: disabled (set INGEST_TIMETABLE=on in apps/api/.env)');
+ingest.start();
+
+const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, bus, opsKey: process.env.OPS_KEY, auth, webOrigins, admin: { emails: adminEmails }, publicBase: env.PUBLIC_BASE_URL || env.BETTER_AUTH_URL || null }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
+
+/** `tsx watch` kills the process after 5 s. A job still fetching by then has written nothing, so it can be cut off. */
+const STOP_MS = 4_000;
 
 // PGlite is single-process and file-backed: close it cleanly so the data dir is not left locked or torn.
 let closing = false;
@@ -59,6 +82,7 @@ async function shutdown(signal: string): Promise<void> {
   console.log(`${signal} received, closing`);
   bus.close(); // ends every live stream, so none holds the server or reads the DB after it closes
   server.close();
+  await Promise.race([ingest.stop(), new Promise((resolve) => setTimeout(resolve, STOP_MS))]);
   await new Promise((resolve) => setTimeout(resolve, 50));
   await db.$client.close();
   process.exit(0);

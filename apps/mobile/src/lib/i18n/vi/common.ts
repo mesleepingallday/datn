@@ -1,4 +1,6 @@
 export const common = {
+  cachedAt: 'Mất kết nối, đang hiện dữ liệu lúc {{time}}',
+  cachedAtDate: 'Mất kết nối, đang hiện dữ liệu lúc {{time}} ngày {{date}}',
   retry: 'Thử lại',
   loading: 'Đang tải…',
   back: 'Quay lại',
@@ -9,6 +11,9 @@ export const common = {
   approxTime: 'khoảng {{time}}',
   routeLine: 'Đi {{dep}}, đến {{arr}}, {{duration}}',
   dayDivider: 'Ngày {{day}}',
-  locator: '{{name}}, km {{km}} trên tuyến Hà Nội – Sài Gòn',
+  locator: '{{name}}, km {{km}} trên tuyến {{line}}',
+  locatorNoKm: '{{name}} trên tuyến {{line}}',
+  pickLine: 'Chọn tuyến',
+  allLines: 'Tất cả',
   pickDate: 'Chọn ngày',
 } as const;

@@ -7,7 +7,7 @@ export function watchdogExpired(lastEventMs: number, nowMs: number, timeoutMs: n
   return nowMs - lastEventMs > timeoutMs;
 }
 
-/** A server time reading taken at local time `localMs`; server time runs `speed`× local time. */
+/** A server time reading taken at local time `localMs`; server time runs `speed`× local time, and stands still at 0. */
 export type ClockSample = { serverMs: number; localMs: number; speed: number };
 
 export function clockSample(serverIso: string, speed: number, localMs: number): ClockSample | null {
@@ -16,7 +16,7 @@ export function clockSample(serverIso: string, speed: number, localMs: number): 
   return {
     serverMs,
     localMs,
-    speed: Number.isFinite(speed) && speed > 0 ? speed : 1,
+    speed: Number.isFinite(speed) && speed >= 0 ? speed : 1,
   };
 }
 
@@ -42,6 +42,21 @@ export function syncCursor(
     cursor: { since: serverNowIso, epoch },
     epochChanged: cursor !== null,
   };
+}
+
+/**
+ * What a server reading's epoch means: null when it carries none. An empty epoch is a real one (no
+ * scenario), so a demo reset counts as a change and the alerts shown so far are cleared.
+ */
+export function epochStep(
+  epoch: string | undefined,
+  prev: string | null,
+  cursor: NoticeCursor | null,
+  serverNowIso: string,
+): { cursor: NoticeCursor; changed: boolean } | null {
+  if (epoch === undefined) return null;
+  const s = syncCursor(cursor, epoch, serverNowIso);
+  return { cursor: s.cursor, changed: s.epochChanged || (prev !== null && prev !== epoch) };
 }
 
 /** Moves the cursor to `atIso` if that is later; otherwise returns it unchanged. */

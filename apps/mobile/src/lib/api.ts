@@ -5,7 +5,7 @@ import type {
   Journey,
   LiveSnapshotDto,
   LocalDate,
-  NetworkStation,
+  NetworkDto,
   NoticeDto,
   RunDetailDto,
   Station,
@@ -13,6 +13,7 @@ import type {
   Train,
   TrainRunsDto,
 } from '@vr/core';
+import { toNetwork, type NetworkResponse } from './network-lines';
 
 /** A journey as it travels over JSON: instants are ISO strings, not Dates. */
 export type JourneyDto = Omit<Journey, 'departAt' | 'arriveAt'> & { departAt: string; arriveAt: string };
@@ -44,19 +45,16 @@ export type Api = {
   trains(): Promise<Candidate[]>;
   train(code: string): Promise<Train>;
   search(p: { from: string; to: string; date?: LocalDate }): Promise<JourneyDto[]>;
-  network(): Promise<NetworkStation[]>;
-  /** `/network` with the optional track polyline ([lng, lat] pairs; absent on an old server). */
-  networkWithTrack(): Promise<NetworkResponse>;
+  network(): Promise<NetworkDto>;
   clock(): Promise<ClockDto>;
-  live(): Promise<LiveSnapshotDto>;
+  /** The trains now, or at a moment within 24 h of now. */
+  live(at?: Date): Promise<LiveSnapshotDto>;
   trainRuns(code: string): Promise<TrainRunsDto>;
   trainLive(code: string, date?: LocalDate): Promise<RunDetailDto>;
   incidents(active?: boolean): Promise<IncidentSummaryDto[]>;
   incident(id: string): Promise<IncidentDetailDto>;
   notices(since: string): Promise<NoticeDto[]>;
 };
-
-export type NetworkResponse = { line: NetworkStation[]; track?: [number, number][] };
 
 function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   try {
@@ -79,8 +77,48 @@ export function errorEnvelope(value: unknown): { code: string; message: string; 
   };
 }
 
-export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, timeoutMs = 10_000): Api {
+/** What the app does to requests that need the signed-in session (today: `/chat`). */
+export type AuthHook = {
+  /** Native: the stored session cookie, sent as a Cookie header. Null on the web, where the browser sends its own. */
+  getCookie(): Promise<string | null>;
+  /** Web: send the browser's cookie with the request. */
+  withCredentials: boolean;
+  /** The server answered 401: the session is gone. */
+  onUnauthorized(): void;
+};
+
+/** Paths that need the session; every other call is a public read and goes out untouched. */
+const SESSION_PATHS = ['/chat'];
+
+function pathOf(input: Parameters<typeof fetch>[0]): string {
+  const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  try {
+    return new URL(raw).pathname.replace(/\/+$/, '');
+  } catch {
+    return raw;
+  }
+}
+
+/** Wraps `fetchImpl` so requests to a session path carry the session, and a 401 reports it. */
+export function withAuth(fetchImpl: typeof fetch, hook: AuthHook): typeof fetch {
+  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    if (!SESSION_PATHS.some((p) => pathOf(input).endsWith(p))) return fetchImpl(input, init);
+    const headers = new Headers(init?.headers);
+    const cookie = await hook.getCookie();
+    if (cookie) headers.set('cookie', cookie);
+    const res = await fetchImpl(input, {
+      ...init,
+      headers,
+      credentials: hook.withCredentials ? 'include' : 'omit',
+    });
+    if (res.status === 401) hook.onUnauthorized();
+    return res;
+  }) as typeof fetch;
+}
+
+export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, timeoutMs = 10_000, auth?: AuthHook): Api {
   const base = baseUrl.replace(/\/+$/, '');
+  if (auth) fetchImpl = withAuth(fetchImpl, auth);
 
   async function request<T>(path: string, params?: Record<string, string | undefined>): Promise<T> {
     const query = new URLSearchParams();
@@ -125,10 +163,9 @@ export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, time
     trains: () => request('/trains'),
     train: (code) => request(`/trains/${seg(code)}`),
     search: ({ from, to, date }) => request('/search', { from, to, date }),
-    network: () => request<NetworkResponse>('/network').then((b) => b.line),
-    networkWithTrack: () => request<NetworkResponse>('/network'),
+    network: () => request<NetworkResponse>('/network').then(toNetwork),
     clock: () => request('/clock'),
-    live: () => request('/live'),
+    live: (at) => request('/live', { at: at?.toISOString() }),
     trainRuns: (code) => request(`/trains/${seg(code)}/runs`),
     trainLive: (code, date) => request(`/trains/${seg(code)}/live`, { date }),
     incidents: (active) => request('/incidents', { active: active ? '1' : undefined }),

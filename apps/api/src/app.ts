@@ -5,6 +5,9 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
+import { adminGate } from './admin/access';
+import { ADMIN_DIST, adminHeaders, registerAdminPage } from './admin/page';
+import { registerAdminRoutes } from './admin/routes';
 import { runAgent } from './assistant/agent';
 import type { LlmClient } from './assistant/llm';
 import { DemoClock } from './clock';
@@ -13,10 +16,13 @@ import { CLIENT_IP_HEADER, type Auth } from './auth/auth';
 import { requireSession } from './auth/session';
 import { ApiError, numberParam, parseQuery, unwrap } from './http';
 import { nearestStations, searchTrips, trainByCode } from './services';
+import { registerDataStatusRoute, registerIngestOpsRoutes } from './ingest/ops';
+import type { IngestRunner } from './ingest/runner';
 import { LiveBus } from './live/bus';
 import { registerOpsRoutes } from './live/ops';
 import { registerLiveRoutes } from './live/routes';
-import { createLiveService } from './live/service';
+import { createLiveService, type LiveService } from './live/service';
+import { loggable } from './log';
 import { registerShareRoutes } from './share/routes';
 import { filterStations } from './stations';
 
@@ -63,6 +69,10 @@ export type AppOptions = {
   clock?: DemoClock | null;
   /** Live events fanned out to `/live/stream`; a private bus when omitted. */
   bus?: LiveBus;
+  /** The live read model, when something else shares it; the app makes its own when omitted. */
+  live?: LiveService;
+  /** Real-data ingestion, for `/ops/ingest/*`. */
+  ingest?: IngestRunner;
   /** Interval of SSE heartbeats on `/live/stream` (default 15 s). */
   heartbeatMs?: number;
   /** `OPS_KEY` for `/ops/*` (header `x-ops-key`); unset or empty answers 404 there. */
@@ -75,7 +85,24 @@ export type AppOptions = {
   clientIp?: ((c: Context) => string | undefined) | undefined;
   /** Public base of share links (`PUBLIC_BASE_URL`); null: the request's own URL. */
   publicBase?: string | null | undefined;
+  /** Reverse proxies in front of the server (`TRUST_PROXY_HOPS`); 0 (default) ignores X-Forwarded-For. */
+  trustProxyHops?: number | undefined;
+  /** The admin page and its API at `/admin`, for these accounts (`ADMIN_EMAILS`) on this machine. Without any, 404. */
+  admin?: { emails: string[]; distDir?: string; realNow?: () => Date } | undefined;
 };
+
+/** `TRUST_PROXY_HOPS` as a non-negative integer; anything else is 0 (off). */
+export function parseTrustProxyHops(raw: string | undefined): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+/** The n-th entry from the right of X-Forwarded-For (each trusted proxy appends the address it saw), else the socket's. */
+export function forwardedClientIp(xff: string | null | undefined, hops: number, socket: string | undefined): string | undefined {
+  if (hops <= 0) return socket;
+  const parts = (xff ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return parts[parts.length - hops] ?? socket;
+}
 
 function socketIp(c: Context): string | undefined {
   try {
@@ -90,8 +117,10 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   // The scenario controls drive a clock: give them one (real time until a start) when none is passed.
   const clock = opts.clock ?? (opsKey ? new DemoClock() : null);
   const now = opts.now ?? (clock ? () => clock.now() : () => new Date());
-  const live = createLiveService(db, { now, clock });
+  const live = opts.live ?? createLiveService(db, { now, clock });
   const app = new Hono();
+  const hops = opts.trustProxyHops ?? parseTrustProxyHops(process.env.TRUST_PROXY_HOPS);
+  const clientIp = opts.clientIp ?? ((c: Context) => forwardedClientIp(c.req.header('x-forwarded-for'), hops, socketIp(c)));
 
   // Public reads work from any origin; only the allowlisted web origins may send credentials (the session cookie).
   app.use(
@@ -109,7 +138,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
     // Overwrite any client-sent value: the rate limiter must key on the socket address, not on X-Forwarded-For.
     const headers = new Headers(c.req.raw.headers);
     headers.delete(CLIENT_IP_HEADER);
-    const ip = (opts.clientIp ?? socketIp)(c);
+    const ip = clientIp(c);
     if (ip) headers.set(CLIENT_IP_HEADER, ip);
     return auth.handler(new Request(c.req.raw, { headers }));
   });
@@ -145,7 +174,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
 
   app.get('/trains', async (c) => {
     const all = await listTrains(db);
-    return c.json(all.map((t) => ({ code: t.code, nameVi: t.nameVi, nameEn: t.nameEn })));
+    return c.json(all.map((t) => ({ code: t.code, nameVi: t.nameVi, nameEn: t.nameEn, lineId: t.lineId })));
   });
 
   app.get('/trains/:code', async (c) => {
@@ -159,7 +188,16 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
 
   registerLiveRoutes(app, { live, now, bus, heartbeatMs });
   registerShareRoutes(app, { db, live, now, publicBase: opts.publicBase ?? null });
-  if (clock) registerOpsRoutes(app, { db, live, clock, bus, opsKey });
+  registerDataStatusRoute(app, db);
+  if (clock) {
+    registerOpsRoutes(app, { db, live, clock, bus, opsKey }); // checks the key for all of /ops/*
+    registerIngestOpsRoutes(app, { db, ingest: opts.ingest });
+  }
+
+  const { emails = [], distDir = ADMIN_DIST, realNow = () => new Date() } = opts.admin ?? {};
+  app.use('/admin/*', adminGate({ emails, clientIp }), adminHeaders); // `/admin` too
+  registerAdminRoutes(app, { db, auth, emails, realNow, live, clock, ingest: opts.ingest });
+  registerAdminPage(app, distDir);
 
   app.post('/chat', requireSession(auth), async (c) => {
     if (!llm) throw new ApiError(503, 'ASSISTANT_UNAVAILABLE', 'The assistant is not configured');
@@ -186,7 +224,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
       const candidates = err.candidates ? { candidates: err.candidates } : {};
       return c.json({ error: { code: err.code, message: err.message, ...candidates } }, err.status);
     }
-    console.error(err);
+    console.error(loggable(err));
     return c.json({ error: { code: 'INTERNAL', message: 'Internal error' } }, 500);
   });
 

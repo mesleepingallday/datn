@@ -1,7 +1,7 @@
 import type { Translations } from '../vi';
 
 export const onboarding: Translations = {
-  tagline: 'Train times, stations and routes on the North–South line.',
+  tagline: 'Train times, stations and routes on Vietnam’s railway lines.',
   language: 'Language',
   langVi: 'Tiếng Việt',
   langEn: 'English',

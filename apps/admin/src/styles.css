@@ -1,0 +1,110 @@
+@import 'tailwindcss';
+
+/* The colours of apps/mobile/global.css, under the same names (test/tokens.test.ts compares them): change both together. */
+:root {
+  --canvas: 243 245 244;
+  --surface: 255 255 255;
+  --surface-2: 233 238 236;
+  --hairline: 220 226 223;
+  --ink: 20 32 28;
+  --ink-2: 86 99 94;
+  --ink-3: 138 149 144;
+  --go: 11 107 80;
+  --on-go: 255 255 255;
+  --go-soft: 221 240 232;
+  --bol: 246 186 203;
+  --bol-soft: 252 232 238;
+  --on-bol: 20 32 28;
+  --danger: 192 54 44;
+  --warn: 154 91 0;
+  --warn-soft: 251 239 217;
+  --on-warn: 255 255 255;
+  --danger-soft: 251 228 225;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: 0 0 0;
+    --surface: 20 26 24;
+    --surface-2: 30 38 35;
+    --hairline: 42 52 48;
+    --ink: 241 245 243;
+    --ink-2: 166 178 173;
+    --ink-3: 110 122 117;
+    --go: 91 211 164;
+    --on-go: 3 20 14;
+    --go-soft: 18 53 42;
+    --bol: 246 186 203;
+    --bol-soft: 58 37 48;
+    --on-bol: 20 32 28;
+    --danger: 255 138 128;
+    --warn: 242 180 90;
+    --warn-soft: 58 42 16;
+    --on-warn: 26 16 0;
+    --danger-soft: 58 23 20;
+  }
+}
+
+/*
+ * The defaults for colours, text sizes and shadows are cleared, so a class that is not of this design does nothing.
+ * `ink-3` is for placeholders, the edges of fields and disabled things: it is too pale for text to read.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-canvas: rgb(var(--canvas));
+  --color-surface: rgb(var(--surface));
+  --color-surface-2: rgb(var(--surface-2));
+  --color-hairline: rgb(var(--hairline));
+  --color-ink: rgb(var(--ink));
+  --color-ink-2: rgb(var(--ink-2));
+  --color-ink-3: rgb(var(--ink-3));
+  --color-go: rgb(var(--go));
+  --color-on-go: rgb(var(--on-go));
+  --color-go-soft: rgb(var(--go-soft));
+  --color-bol: rgb(var(--bol));
+  --color-bol-soft: rgb(var(--bol-soft));
+  --color-on-bol: rgb(var(--on-bol));
+  --color-danger: rgb(var(--danger));
+  --color-warn: rgb(var(--warn));
+  --color-warn-soft: rgb(var(--warn-soft));
+  --color-on-warn: rgb(var(--on-warn));
+  --color-danger-soft: rgb(var(--danger-soft));
+
+  /* 14, 15, 16, 18 and 24 px */
+  --text-*: initial;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.125rem;
+  --text-xl--line-height: 1.625rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+
+  --shadow-*: initial;
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.28);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply bg-canvas text-base text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-go);
+    outline-offset: 2px;
+  }
+}

@@ -52,12 +52,13 @@ export async function purgeAuthCodesBefore(db: Db, before: Date): Promise<void> 
 
 /**
  * Removes an email sign-up that was never confirmed (its credential account and sessions go with it by cascade).
- * Called when Google has just proven the same address, so a squatter cannot hold it. Returns whether a row was removed.
+ * Called when Google has just proven the same address, so a squatter cannot hold it. A banned one stays: only an
+ * operator ends a ban. Returns whether a row was removed.
  */
 export async function deleteUnverifiedUserByEmail(db: Db, email: string): Promise<boolean> {
   const rows = await db
     .delete(user)
-    .where(and(eq(user.email, email.trim().toLowerCase()), eq(user.emailVerified, false)))
+    .where(and(eq(user.email, email.trim().toLowerCase()), eq(user.emailVerified, false), sql`${user.banned} is not true`))
     .returning({ id: user.id });
   return rows.length > 0;
 }

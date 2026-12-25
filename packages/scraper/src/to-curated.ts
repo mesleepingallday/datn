@@ -1,8 +1,15 @@
-import type { Train } from '@vr/core';
+import { MAIN_LINE_ID, type Train } from '@vr/core';
 import type { StationInput } from '@vr/db';
 
 export type RawStop = { maGa: string; tenGa: string; km: number; gioDi: string; ngaySo: number };
 export type RawTrain = { source: string; train: string; chieu: 'L' | 'C'; stops: RawStop[] };
+/** One row of the official table: a station and the trains that stop there. */
+export type RawRow = {
+  maGa: string;
+  tenGa: string;
+  km: number;
+  gioTaus: Record<string, Pick<RawStop, 'gioDi' | 'ngaySo'>>;
+};
 export type StationCoord = {
   code: string;
   nameVi: string;
@@ -24,14 +31,32 @@ export const STATION_ALIASES: Readonly<Record<string, readonly string[]>> = {
   DNA: ['DN', 'Danang'],
   HUE: ['Hue'],
   NTR: ['Nhatrang'],
-  MMA: ['Mương Mán', 'Muong Man', 'Phan Thiết', 'Phan Thiet'],
+  MMA: ['Mương Mán', 'Muong Man'],
   VIN: ['Vinh'],
+  // The last station passenger trains reach on the Thái Nguyên line.
+  LXA: ['Thái Nguyên', 'Thai Nguyen'],
 };
 
 export function minutes(hhmmss: string): number {
   const m = /^(\d{2}):(\d{2}):00$/.exec(hhmmss);
   if (!m) throw new Error(`invalid time "${hhmmss}" (seconds must be 00)`);
   return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/** Splits one direction of the official table into its trains. */
+export function rawTrainsOf(
+  table: { chieu: 'L' | 'C'; macTaus: string[]; rows: RawRow[] },
+  source: string,
+): RawTrain[] {
+  return table.macTaus.map((train) => ({
+    source,
+    train,
+    chieu: table.chieu,
+    stops: table.rows.flatMap((row) => {
+      const time = row.gioTaus[train];
+      return time ? [{ maGa: row.maGa, tenGa: row.tenGa, km: row.km, ...time }] : [];
+    }),
+  }));
 }
 
 export function convertGiotaugiave(
@@ -45,6 +70,7 @@ export function convertGiotaugiave(
     return {
       code: r.train,
       type: 'SE',
+      lineId: MAIN_LINE_ID,
       operatingDays: 127,
       nameVi: `Tàu Thống Nhất ${r.train}`,
       nameEn: `Reunification Express ${r.train}`,
@@ -63,8 +89,15 @@ export function convertGiotaugiave(
       }),
     };
   });
-  const stations = [...used].map((code): StationInput => {
-    const c = byCode.get(code)!;
+  return { stations: stationInputs(used, coords), trains };
+}
+
+/** The dataset entries of `codes`, in that order. */
+export function stationInputs(codes: Iterable<string>, coords: StationCoord[]): StationInput[] {
+  const byCode = new Map(coords.map((c) => [c.code, c]));
+  return [...codes].map((code): StationInput => {
+    const c = byCode.get(code);
+    if (!c) throw new Error(`missing coordinates for ${code}`);
     const aliases = STATION_ALIASES[code];
     return {
       code,
@@ -77,5 +110,4 @@ export function convertGiotaugiave(
       ...(aliases ? { aliases: [...aliases] } : {}),
     };
   });
-  return { stations, trains };
 }

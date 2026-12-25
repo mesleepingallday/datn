@@ -1,4 +1,3 @@
-import { kmLabel } from '@vr/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Easing, View } from 'react-native';
@@ -16,8 +15,12 @@ type LiveLocatorProps = {
   prev: LocatorStation;
   next: LocatorStation;
   trainKm: number;
+  /** The train's km marker as shown; null on a line without markers. */
+  kmLabel: string | null;
+  /** Said above the rail: where the train is. */
+  heading: string | null;
   /** Where the line is blocked, if it is: drawn as a notch on the rail. */
-  incidentKm?: number | null;
+  incident?: { km: number; kmLabel: string } | null;
   /** The run's status tone (from `statusTone`): colours the marker and the stretch travelled. */
   tone: Tone;
   className?: string;
@@ -30,14 +33,15 @@ const TONE_COLOR: Record<Tone, keyof Palette> = { ok: 'go', warn: 'warn', danger
 
 /**
  * The live card's one bold element: the stretch of line from the last station to the next, the
- * train as a solid marker at its km, an incident as a notch on the rail, and the km as the headline.
- * The marker slides to its new km when the data changes (instantly with reduced motion).
+ * train as a solid marker at its km, an incident as a notch on the rail, and the km or section as
+ * the headline. The marker slides to its new km when the data changes (instantly with reduced motion).
  */
-function LiveLocator({ prev, next, trainKm, incidentKm = null, tone, className }: LiveLocatorProps) {
+function LiveLocator({ prev, next, trainKm, kmLabel, heading, incident = null, tone, className }: LiveLocatorProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const reduce = useReduceMotion();
   const [width, setWidth] = useState(0);
+  const incidentKm = incident ? incident.km : null;
   const marks = useMemo(
     () => locatorMarks({ prevKm: prev.km, nextKm: next.km, trainKm, incidentKm }),
     [prev.km, next.km, trainKm, incidentKm],
@@ -58,20 +62,24 @@ function LiveLocator({ prev, next, trainKm, incidentKm = null, tone, className }
   }, [marks.train, run, reduce, x]);
 
   const color = colors[TONE_COLOR[tone]];
-  const km = kmLabel(trainKm);
   const between = t('live.between', { a: prev.name, b: next.name });
   const incidentX = marks.incident === null ? 0 : marks.incident * run + MARKER / 2 - NOTCH_W / 2;
   return (
     <View
       className={cn('gap-3', className)}
       accessible
-      accessibilityLabel={[t('live.locator', { between, km }), incidentKm != null ? t('live.incidentMark', { km: kmLabel(incidentKm) }) : '']
+      accessibilityLabel={[
+        kmLabel ? t('live.locator', { between, km: kmLabel }) : t('live.locatorNoKm', { between }),
+        incident ? t('live.incidentMark', { km: incident.kmLabel }) : '',
+      ]
         .filter(Boolean)
         .join('. ')}
     >
-      <Text variant="title" className="text-2xl">
-        {km}
-      </Text>
+      {heading ? (
+        <Text variant="title" className="text-2xl">
+          {heading}
+        </Text>
+      ) : null}
       <View style={{ height: NOTCH_H }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         <View
           className="absolute left-0 right-0 rounded-full bg-hairline"
