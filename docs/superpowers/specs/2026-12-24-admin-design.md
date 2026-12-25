@@ -40,6 +40,7 @@ Every request to `/admin` and `/admin/*` passes these checks in order. `/admin/a
 - All 15 of its HTTP routes are switched off with `disabledPaths`, among them impersonation and set-password. A test compares that list with the plugin's endpoints, so an upgrade cannot open one.
 - Our own routes do the work, so every action is logged.
 - A ban deletes the account's sessions in the same transaction. A sign-in under way at that moment can still leave a session, so `/chat` and `/admin/api` refuse a banned user (by the real clock) like a request without a session.
+- A ban also holds for an account whose email was never confirmed: a Google sign-in with that address does not remove it, as it does other unconfirmed sign-ups. If a stranger made and lost that account, its real owner has to ask the operator, who deletes it.
 
 ## 5. Screens (PR 1)
 

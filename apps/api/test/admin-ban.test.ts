@@ -88,6 +88,19 @@ describe('a banned account', () => {
     expect(await codeOf(refused)).toBe('BANNED_USER');
     expect(cookieOf(refused)).toBe('');
   });
+
+  it('does not learn the reason by asking for no session', async () => {
+    const phoneNumber = '+84907654321';
+    const verify = async (count: number) => {
+      await jsonPost(app, '/api/auth/phone-number/send-otp', { phoneNumber });
+      return jsonPost(app, '/api/auth/phone-number/verify', { phoneNumber, disableSession: true, code: await waitForSms(t.sms!, phoneNumber, count) });
+    };
+    const { id } = (await session(cookieOf(await verify(1))))!.user;
+    await banAccount(db, id, 'a private reason', by());
+    const refused = await verify(2);
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).not.toContain('a private reason');
+  });
 });
 
 it('a session made while the ban was written gives no access as long as the ban lasts', async () => {

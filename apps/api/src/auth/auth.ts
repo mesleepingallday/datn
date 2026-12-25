@@ -195,7 +195,8 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
           // The cap is checked here, before the endpoint runs: the endpoint issues a fresh code (and resets the
           // wrong-attempt counter) before it sends, so a capped request that reached it would still reset the guesses.
           if (ctx.path === '/phone-number/send-otp' && !(await limiter.allow('sms', e164, 'phone-sign-in'))) return ctx.json({ message: 'code sent' });
-          return { context: { ...ctx, body: { ...body, phoneNumber: e164 } } };
+          // Without a session the answer would still describe the account, its ban included.
+          return { context: { ...ctx, body: { ...body, phoneNumber: e164, disableSession: false } } };
         }
 
         const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null;
@@ -210,6 +211,11 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
         // The placeholder email of phone accounts must not be claimable by email sign-up.
         if (typeof body?.email === 'string' && isPlaceholderEmail(body.email.trim())) {
           throw APIError.from('BAD_REQUEST', { code: 'INVALID_EMAIL', message: 'Invalid email' });
+        }
+
+        // Better Auth refuses it for a new email only, which tells whether the email has an account.
+        if (ctx.path === '/sign-up/email' && body?.phoneNumber != null) {
+          throw APIError.from('BAD_REQUEST', { code: 'PHONE_NUMBER_CANNOT_BE_SET', message: 'A phone number cannot be set at sign-up' });
         }
 
         const field = PASSWORD_FIELDS[ctx.path];
@@ -250,6 +256,8 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       password: { hash: hashPassword, verify: verifyPassword },
+      // The user described then: as the database would have made it, down to the columns of the plugins.
+      customSyntheticUser: ({ coreFields, additionalFields, id }) => ({ ...coreFields, ...additionalFields, role: 'user', banned: false, phoneNumberVerified: false, id }),
       // Sign-up with a taken email answers like a new one; the owner gets this notice instead.
       onExistingUserSignUp: async ({ user }, request) => {
         await mailer.send({ to: user.email, ...existingAccountEmail(langFrom(request?.headers.get('x-lang'))) });
