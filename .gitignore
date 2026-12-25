@@ -9,3 +9,7 @@ apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/dist/
 .env.local
+
+# The deck with the real names on the cover: this repo is public
+docs/slides/*.co-ten.pptx
+docs/slides/tools/bia.json
