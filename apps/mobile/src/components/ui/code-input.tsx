@@ -33,7 +33,7 @@ const AUTOFILL: Pick<TextInputProps, 'autoComplete' | 'textContentType'> = Platf
 /**
  * Six code cells over one hidden TextInput, so paste, SMS autofill and the number pad all work
  * as for a normal field. The cells (48 wide, at least 56 tall) grow with the font scale; the
- * active one has a go edge. Reads as one text field to screen readers.
+ * active one has a go edge. On a narrow phone they shrink to fit. Reads as one text field to screen readers.
  */
 export function CodeInput({ value, onChange, onComplete, label, invalid, editable = true, autoFocus = true }: CodeInputProps) {
   const { colors } = useTheme();
@@ -48,12 +48,12 @@ export function CodeInput({ value, onChange, onComplete, label, invalid, editabl
   };
 
   return (
-    <Pressable onPress={() => ref.current?.focus()} accessible={false} className="self-center">
+    <Pressable onPress={() => ref.current?.focus()} accessible={false} className="max-w-full self-center">
       <View className="flex-row gap-2" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {Array.from({ length: LENGTH }, (_, i) => {
           const edge = invalid ? 'border-danger' : focused && i === active ? 'border-go' : 'border-transparent';
           return (
-            <View key={i} className={cn('min-h-14 w-12 items-center justify-center rounded-control border-2 bg-surface-2', edge)}>
+            <View key={i} className={cn('min-h-14 w-12 shrink items-center justify-center rounded-control border-2 bg-surface-2', edge)}>
               <Text variant="title" className="text-center" style={{ fontVariant: ['tabular-nums'] }}>
                 {value[i] ?? ''}
               </Text>

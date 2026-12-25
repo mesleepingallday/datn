@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CONTENT_MAX_WIDTH } from '../../lib/breakpoints';
 import { Icon } from '../ui/icon';
-import { contentClassName, Screen } from '../ui/screen';
+import { Screen } from '../ui/screen';
 import { ScreenHeader } from '../ui/screen-header';
 import { Tap } from '../ui/tap';
 import { Text } from '../ui/text';
@@ -28,8 +29,8 @@ export function AuthShell({
   return (
     <Screen>
       <KeyboardAwareScrollView
-        contentContainerClassName={contentClassName()}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 32, flexGrow: 1 }}
+        // A style, not a className: NativeWind does not map contentContainerClassName on this third-party ScrollView.
+        contentContainerStyle={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: insets.bottom + 32, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}
       >
