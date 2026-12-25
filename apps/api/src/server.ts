@@ -80,7 +80,7 @@ else {
 const ingest = createIngestRunner({ db, jobs, now: realNow });
 ingest.start();
 
-const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, publishesNews: newsMode === 'on', bus, opsKey: process.env.OPS_KEY, auth, webOrigins, admin: { emails: adminEmails }, publicBase: env.PUBLIC_BASE_URL || env.BETTER_AUTH_URL || null }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, publishesNews: newsMode === 'on' && newsLlm !== null, bus, opsKey: process.env.OPS_KEY, auth, webOrigins, admin: { emails: adminEmails }, publicBase: env.PUBLIC_BASE_URL || env.BETTER_AUTH_URL || null }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 

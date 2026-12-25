@@ -306,9 +306,9 @@ export async function publishNews(
     const isOver = (m: Match) =>
       isEarlier(m) && isOpen(m.stage) && now.getTime() - m.stageAt.getTime() > OVER_MS;
     const live = await liveIncidents(tx, section, newsItemId, now);
-    // An edited article does not start again what it, or a later one, has already reported open.
+    // An edited article does not start again what it, or a later one, has already reported open there.
     const own = live.find((m) => m.id === article.incidentId);
-    if (own && isOpen(own.stage) && isEarlier(own)) return ignored('earlier_stage', own.id);
+    if (own && own.gap <= MERGE_M && isOpen(own.stage) && isEarlier(own)) return ignored('earlier_stage', own.id);
     const matches = live.filter((m) => m.gap <= MERGE_M || (isOpen(draft.stage) && m.isReported));
     const match = isOpen(draft.stage) ? reopenedOne(matches, report, draft.reopenedOn, article.dateOnly) : matches.find((m) => !isOver(m));
     if (!match && isOpen(draft.stage) && matches.length > 0) return ignored('other_event', matches[0]!.id);

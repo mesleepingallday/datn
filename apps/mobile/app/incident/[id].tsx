@@ -16,7 +16,6 @@ import { ScreenHeader } from '../../src/components/ui/screen-header';
 import { Tap } from '../../src/components/ui/tap';
 import { Text } from '../../src/components/ui/text';
 import { Time } from '../../src/components/ui/time';
-import { ApiError } from '../../src/lib/api';
 import { cn } from '../../src/lib/utils';
 import { localName } from '../../src/lib/i18n';
 import { incidentSteps, sortAffectedRuns } from '../../src/lib/incident';
@@ -110,9 +109,7 @@ export default function IncidentScreen() {
   );
 
   const data = query.data && query.data.id === id ? query.data : undefined;
-  // Withdrawn: what was shown or saved of it is not true any more.
-  const gone = query.error instanceof ApiError && query.error.status === 404;
-  if (query.isError && (!data || gone))
+  if (query.isError && !data)
     return (
       <Screen>
         {header}

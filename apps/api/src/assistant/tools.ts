@@ -367,15 +367,20 @@ const incidentsTool = defineTool({
       .describe('true: only current incidents, not those back to normal or without recent reports. Defaults to all visible incidents.'),
   }),
   async run(db, args, ctx) {
-    const list = await liveService(db, ctx).incidents(args.active);
+    const live = liveService(db, ctx);
+    const list = await live.incidents(args.active);
+    // Gone quiet is not over: without this, "any incidents now?" would get a plain no.
+    const quiet = args.active && list.length === 0 ? (await live.incidents()).filter((i) => i.stale) : [];
     const [name, sources] = await Promise.all([stationNamer(db), newsSources(db, ctx)]);
     return {
       incidents: list.slice(0, MAX_INCIDENTS).map((i) => incidentBrief(i, name, sources)),
+      ...(quiet.length > 0 && { withoutRecentReports: quiet.slice(0, MAX_INCIDENTS).map((i) => incidentBrief(i, name, sources)) }),
       ...(list.length === 0 && {
-        note:
-          ctx.demo || ctx.publishesNews
-            ? 'No incidents reported on the North–South line; incidents on other lines are not tracked.'
-            : NOT_TRACKED,
+        note: !(ctx.demo || ctx.publishesNews)
+          ? NOT_TRACKED
+          : quiet.length > 0
+            ? 'No incident has recent reports. How those in withoutRecentReports ended is not known: the line may still be closed there.'
+            : 'No incidents reported on the North–South line; incidents on other lines are not tracked.',
       }),
       ...(list.length > MAX_INCIDENTS && { note: `Only the ${MAX_INCIDENTS} newest of ${list.length} incidents are listed.` }),
       source: liveNote(ctx),

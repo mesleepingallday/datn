@@ -192,6 +192,12 @@ describe('news incidents', () => {
     expect(r.note).toMatch(/10 newest of 12/);
   });
 
+  it('are named when they went quiet, for a question about now', async () => {
+    const later = { ...ctx, now: vn('2026-12-12 10:00'), today: '2026-12-12' };
+    const r = await runTool(own, 'incidents', { active: true }, later);
+    expect(r).toMatchObject({ incidents: [], withoutRecentReports: [{ id: 'news-1' }], note: expect.stringMatching(/may still be closed/) });
+  });
+
   it('do not exist in a demo', async () => {
     const demo = { ...ctx, demo: true };
     expect(await runTool(own, 'incidents', {}, demo)).toMatchObject({ incidents: [{ id: 'inc-1' }], source: expect.stringMatching(/simulated/i) });

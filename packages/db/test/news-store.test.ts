@@ -168,6 +168,14 @@ describe('publishNews', () => {
     expect(await publish('a', 60 + 420)).toEqual({ action: 'ignored', incidentId: first.incidentId, why: 'earlier_stage' });
   });
 
+  it('takes an edited article that now tells of another place for a new incident', async () => {
+    const first = await publish('a', 0, { stage: 'handling' });
+    await publish('b', 60, { stage: 'reopened' });
+    const second = await publish('a', 90, { stage: 'handling', km: 820 });
+    expect(second.action).toBe('created');
+    expect(second.incidentId).not.toBe(first.incidentId);
+  });
+
   it('ignores an article older than the newest one attached', async () => {
     const first = await publish('a', 60);
     expect(await publish('b', 70, { stage: 'reopened' }, { publishedAt: at(54) })).toEqual({

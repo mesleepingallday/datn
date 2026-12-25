@@ -10,5 +10,5 @@ export const track: Translations = {
   emptyTitle: 'Not tracking any trips',
   empty: 'Open a train and choose Track to see its status here.',
   incidents: 'Ongoing incidents',
-  noIncidents: 'No incidents reported on the North–South line.',
+  noIncidents: 'No incidents reported to the app on the North–South line. There may be some it does not know of.',
 };
