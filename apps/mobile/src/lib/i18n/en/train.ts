@@ -33,4 +33,6 @@ export const train: Translations = {
   bookingOpen: 'Open dsvn.vn',
   bookingLater: 'Later',
   bolTicket: 'Bol holding a train ticket',
+  share: 'Share this train',
+  shareMessage: 'Train {{code}} · {{from}} → {{to}} · {{date}}',
 };

@@ -67,7 +67,7 @@ const ingest = createIngestRunner({ db, jobs, now: realNow });
 console.log(jobs.length > 0 ? 'Timetable sync: enabled' : 'Timetable sync: disabled (set INGEST_TIMETABLE=on in apps/api/.env)');
 ingest.start();
 
-const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, bus, opsKey: process.env.OPS_KEY, auth, webOrigins, admin: { emails: adminEmails } }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, bus, opsKey: process.env.OPS_KEY, auth, webOrigins, admin: { emails: adminEmails }, publicBase: env.PUBLIC_BASE_URL || env.BETTER_AUTH_URL || null }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 

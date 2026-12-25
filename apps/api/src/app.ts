@@ -23,6 +23,7 @@ import { registerOpsRoutes } from './live/ops';
 import { registerLiveRoutes } from './live/routes';
 import { createLiveService, type LiveService } from './live/service';
 import { loggable } from './log';
+import { registerShareRoutes } from './share/routes';
 import { filterStations } from './stations';
 
 const nearestQuery = z.object({
@@ -82,6 +83,8 @@ export type AppOptions = {
   webOrigins?: string[] | undefined;
   /** The caller's address; defaults to the socket's. Tests inject one. */
   clientIp?: ((c: Context) => string | undefined) | undefined;
+  /** Public base of share links (`PUBLIC_BASE_URL`); null: the request's own URL. */
+  publicBase?: string | null | undefined;
   /** Reverse proxies in front of the server (`TRUST_PROXY_HOPS`); 0 (default) ignores X-Forwarded-For. */
   trustProxyHops?: number | undefined;
   /** The admin page and its API at `/admin`, for these accounts (`ADMIN_EMAILS`) on this machine. Without any, 404. */
@@ -184,6 +187,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   });
 
   registerLiveRoutes(app, { live, now, bus, heartbeatMs });
+  registerShareRoutes(app, { db, live, now, publicBase: opts.publicBase ?? null });
   registerDataStatusRoute(app, db);
   if (clock) {
     registerOpsRoutes(app, { db, live, clock, bus, opsKey }); // checks the key for all of /ops/*
