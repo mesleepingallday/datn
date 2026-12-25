@@ -1,7 +1,6 @@
 /**
- * Line geometry along the North–South line. Km are line km from Hà Nội
- * (see live-types.ts); `line` arguments are in increasing km, as `lineOrder`
- * returns them.
+ * Geometry along a rail line. Km are line km from the line's start
+ * (see live-types.ts); `line` and `track` arguments are in increasing km.
  */
 import type { LinePoint } from './live-types';
 import type { NetworkStation } from './network';

@@ -4,6 +4,7 @@ import { fetch as expoFetch } from 'expo/fetch';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import { createApi } from '../lib/api';
+import { isLiveKey } from '../lib/live-keys';
 import { nextBackoffMs, streamLive } from '../lib/live-stream';
 import {
   advanceCursor,
@@ -16,7 +17,6 @@ import {
 } from '../lib/live-sync';
 import { useFollows } from './follows';
 import { failedOn } from '../lib/offline-cache';
-import { LIVE_QUERY_ROOTS } from './queries';
 import { useSettings } from './settings';
 
 export type LiveConnection = 'connecting' | 'open' | 'reconnecting';
@@ -98,10 +98,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
     const invalidate = (withClock: boolean) => {
       void qc.invalidateQueries({
-        predicate: (q) =>
-          q.queryKey[0] === apiUrl &&
-          ((LIVE_QUERY_ROOTS as readonly unknown[]).includes(q.queryKey[1]) ||
-            (withClock && q.queryKey[1] === 'clock')),
+        predicate: ({ queryKey: key }) => isLiveKey(apiUrl, key) || (withClock && key[0] === apiUrl && key[1] === 'clock'),
       });
     };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cachedDataNote, failedOn, readingTime, shouldPersistQuery } from '../src/lib/offline-cache';
+import { cachedDataNote, failedOn, isUnconfirmed, momentLabel, OFFLINE_MAX_AGE_MS, readingTime, shouldPersistQuery, withoutOld } from '../src/lib/offline-cache';
 
 const API = 'http://localhost:3000';
 const DAY = 24 * 60 * 60 * 1000;
@@ -7,11 +7,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const at = Date.UTC(2026, 11, 21, 1, 5);
 
 describe('shouldPersistQuery', () => {
-  it.each([['stations'], ['station'], ['stationTrains'], ['train'], ['search'], ['network'], ['train-runs'], ['train-live'], ['live'], ['incidents'], ['incident']])(
+  it.each([['stations'], ['station'], ['stationTrains'], ['train'], ['search'], ['train-runs'], ['train-live'], ['live'], ['incidents'], ['incident']])(
     'keeps %s',
     (kind) => expect(shouldPersistQuery([API, kind, 'x'])).toBe(true),
   );
-  it.each([['clock'], ['network-track'], ['session'], ['chat']])('skips %s', (kind) =>
+  it.each([['clock'], ['network'], ['live-at'], ['session'], ['chat']])('skips %s', (kind) =>
     expect(shouldPersistQuery([API, kind])).toBe(false),
   );
   it('skips keys of another shape', () => {
@@ -45,6 +45,33 @@ describe('readingTime', () => {
   });
   it('is the demo clock while a demo runs (it jumps, so elapsed time means nothing)', () => {
     expect(readingTime({ dataUpdatedAt: at, localNow: now, serverNow: 5, demo: true })).toBe(5);
+  });
+});
+
+describe('momentLabel', () => {
+  it('has the day only when it is another one', () => {
+    expect(momentLabel(at, at + 3600_000)).toBe('08:05');
+    expect(momentLabel(at, at + DAY)).toBe('08:05, 21/12');
+  });
+});
+
+describe('isUnconfirmed', () => {
+  const saved = { data: {}, isError: false, isFetchedAfterMount: false, dataUpdatedAt: at };
+  it('an old reading until the server answers, and when it does not', () => {
+    expect(isUnconfirmed(saved, at + 5 * 60_000)).toBe(true);
+    expect(isUnconfirmed({ ...saved, isFetchedAfterMount: true, isError: true }, at + 5 * 60_000)).toBe(true);
+  });
+  it('not a recent one, one the server has given since, or none', () => {
+    expect(isUnconfirmed({ ...saved, isError: true }, at + 30_000)).toBe(false);
+    expect(isUnconfirmed({ ...saved, isFetchedAfterMount: true }, at + 5 * 60_000)).toBe(false);
+    expect(isUnconfirmed({ ...saved, data: undefined, isError: true, dataUpdatedAt: 0 }, at)).toBe(false);
+  });
+});
+
+describe('withoutOld', () => {
+  it('drops each answer by its own age', () => {
+    const q = (dataUpdatedAt: number) => ({ state: { dataUpdatedAt } });
+    expect(withoutOld([q(at), q(at + DAY)], at + OFFLINE_MAX_AGE_MS + 1)).toEqual([q(at + DAY)]);
   });
 });
 

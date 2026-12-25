@@ -59,7 +59,7 @@ module.exports = {
       // xs caption, sm footnote, base body, lg headline, 2xl title, 3xl Time XL, 4xl large title.
       fontSize: {
         xs: ['12px', '16px'],
-        sm: ['13px', '18px'],
+        sm: ['14px', '20px'],
         base: ['16px', '24px'],
         lg: ['17px', '22px'],
         '2xl': ['22px', '28px'],

@@ -31,6 +31,7 @@ import { useSystemNotifications } from '../src/state/notifications';
 import { SearchDraftProvider } from '../src/state/search-draft';
 import { GateOverlay } from '../src/components/onboarding/GateOverlay';
 import { GateProvider } from '../src/state/gate';
+import { BoardingReminders } from '../src/state/reminders';
 import { SettingsProvider, useSettings } from '../src/state/settings';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -84,6 +85,7 @@ function RootStack() {
         <>
           <ChatBubble />
           <LiveBanner />
+          <BoardingReminders />
         </>
       ) : null}
     </>

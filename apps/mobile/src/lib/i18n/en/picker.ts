@@ -7,6 +7,6 @@ export const picker: Translations = {
   empty: 'No station matches. Try another name; accents are optional.',
   recent: 'Recent',
   major: 'Major stations',
-  line: 'The whole Hà Nội – Sài Gòn line',
+  line: 'The whole {{line}} line',
   otherSide: '{{name}}, chosen for the other end',
 };

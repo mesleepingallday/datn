@@ -1,0 +1,453 @@
+{
+  "lines": [
+    {
+      "id": "BN",
+      "nameVi": "Hà Nội – Sài Gòn",
+      "nameEn": "Ha Noi – Sai Gon",
+      "shortVi": "Bắc–Nam",
+      "shortEn": "North–South",
+      "kmMarkers": true,
+      "timetableDate": "2026-12-23",
+      "stations": [
+        {
+          "code": "HNO",
+          "km": 0
+        },
+        {
+          "code": "GBA",
+          "km": 4
+        },
+        {
+          "code": "PLY",
+          "km": 56
+        },
+        {
+          "code": "NDI",
+          "km": 87
+        },
+        {
+          "code": "NBI",
+          "km": 115
+        },
+        {
+          "code": "BSO",
+          "km": 141
+        },
+        {
+          "code": "THO",
+          "km": 175
+        },
+        {
+          "code": "MKH",
+          "km": 197
+        },
+        {
+          "code": "CSY",
+          "km": 279
+        },
+        {
+          "code": "VIN",
+          "km": 319
+        },
+        {
+          "code": "YTR",
+          "km": 340
+        },
+        {
+          "code": "HPO",
+          "km": 387
+        },
+        {
+          "code": "DLE",
+          "km": 436
+        },
+        {
+          "code": "MLE",
+          "km": 482
+        },
+        {
+          "code": "TLC",
+          "km": 499
+        },
+        {
+          "code": "DHO",
+          "km": 522
+        },
+        {
+          "code": "MDU",
+          "km": 551
+        },
+        {
+          "code": "MTR",
+          "km": 565
+        },
+        {
+          "code": "DHA",
+          "km": 622
+        },
+        {
+          "code": "HUE",
+          "km": 688
+        },
+        {
+          "code": "LCO",
+          "km": 755
+        },
+        {
+          "code": "DNA",
+          "km": 791
+        },
+        {
+          "code": "TKI",
+          "km": 825
+        },
+        {
+          "code": "TKY",
+          "km": 865
+        },
+        {
+          "code": "NTH",
+          "km": 890
+        },
+        {
+          "code": "QNG",
+          "km": 928
+        },
+        {
+          "code": "DPH",
+          "km": 968
+        },
+        {
+          "code": "BSN",
+          "km": 1017
+        },
+        {
+          "code": "DTR",
+          "km": 1096
+        },
+        {
+          "code": "LHA",
+          "km": 1154
+        },
+        {
+          "code": "THA",
+          "km": 1198
+        },
+        {
+          "code": "GIA",
+          "km": 1254
+        },
+        {
+          "code": "NHO",
+          "km": 1281
+        },
+        {
+          "code": "NTR",
+          "km": 1315
+        },
+        {
+          "code": "TCH",
+          "km": 1408
+        },
+        {
+          "code": "SMA",
+          "km": 1484
+        },
+        {
+          "code": "MMA",
+          "km": 1551
+        },
+        {
+          "code": "SKI",
+          "km": 1603
+        },
+        {
+          "code": "LKH",
+          "km": 1649
+        },
+        {
+          "code": "BHO",
+          "km": 1697
+        },
+        {
+          "code": "DIA",
+          "km": 1707
+        },
+        {
+          "code": "SGO",
+          "km": 1726
+        }
+      ]
+    },
+    {
+      "id": "LC",
+      "nameVi": "Hà Nội – Lào Cai",
+      "nameEn": "Ha Noi – Lao Cai",
+      "shortVi": "Lào Cai",
+      "shortEn": "Lao Cai",
+      "kmMarkers": true,
+      "timetableDate": "2026-12-23",
+      "stations": [
+        {
+          "code": "HNO",
+          "km": 0
+        },
+        {
+          "code": "GLA",
+          "km": 5
+        },
+        {
+          "code": "YVI",
+          "km": 11
+        },
+        {
+          "code": "PYE",
+          "km": 39
+        },
+        {
+          "code": "PTO",
+          "km": 99
+        },
+        {
+          "code": "YBA",
+          "km": 155
+        },
+        {
+          "code": "BHA",
+          "km": 237
+        },
+        {
+          "code": "PLU",
+          "km": 262
+        },
+        {
+          "code": "LCA",
+          "km": 294
+        }
+      ]
+    },
+    {
+      "id": "HP",
+      "nameVi": "Hà Nội – Hải Phòng",
+      "nameEn": "Ha Noi – Hai Phong",
+      "shortVi": "Hải Phòng",
+      "shortEn": "Hai Phong",
+      "kmMarkers": true,
+      "timetableDate": "2026-12-23",
+      "stations": [
+        {
+          "code": "HNO",
+          "km": 0
+        },
+        {
+          "code": "LBI",
+          "km": 2
+        },
+        {
+          "code": "GLA",
+          "km": 5
+        },
+        {
+          "code": "CGA",
+          "km": 40
+        },
+        {
+          "code": "HDU",
+          "km": 57
+        },
+        {
+          "code": "PTA",
+          "km": 78
+        },
+        {
+          "code": "THL",
+          "km": 98
+        },
+        {
+          "code": "HPH",
+          "km": 102
+        }
+      ]
+    },
+    {
+      "id": "DD",
+      "nameVi": "Hà Nội – Đồng Đăng",
+      "nameEn": "Ha Noi – Dong Dang",
+      "shortVi": "Đồng Đăng",
+      "shortEn": "Dong Dang",
+      "kmMarkers": true,
+      "timetableDate": "2026-12-23",
+      "stations": [
+        {
+          "code": "HNO",
+          "km": 0
+        },
+        {
+          "code": "LBI",
+          "km": 2
+        },
+        {
+          "code": "GLA",
+          "km": 5
+        },
+        {
+          "code": "TSO",
+          "km": 17
+        },
+        {
+          "code": "BGI",
+          "km": 49
+        },
+        {
+          "code": "DDA",
+          "km": 162
+        }
+      ]
+    },
+    {
+      "id": "TN",
+      "nameVi": "Hà Nội – Thái Nguyên",
+      "nameEn": "Ha Noi – Thai Nguyen",
+      "shortVi": "Thái Nguyên",
+      "shortEn": "Thai Nguyen",
+      "kmMarkers": true,
+      "timetableDate": "2026-12-23",
+      "stations": [
+        {
+          "code": "HNO",
+          "km": 0
+        },
+        {
+          "code": "LBI",
+          "km": 2
+        },
+        {
+          "code": "GLA",
+          "km": 5
+        },
+        {
+          "code": "DAN",
+          "km": 21
+        },
+        {
+          "code": "PHY",
+          "km": 51
+        },
+        {
+          "code": "LXA",
+          "km": 68
+        }
+      ]
+    },
+    {
+      "id": "PT",
+      "nameVi": "Phan Thiết – Sài Gòn",
+      "nameEn": "Phan Thiet – Sai Gon",
+      "shortVi": "Phan Thiết",
+      "shortEn": "Phan Thiet",
+      "kmMarkers": false,
+      "timetableDate": "2026-12-23",
+      "stations": [
+        {
+          "code": "PTH",
+          "km": 0
+        },
+        {
+          "code": "MMA",
+          "km": 10
+        },
+        {
+          "code": "SKI",
+          "km": 62
+        },
+        {
+          "code": "LKH",
+          "km": 108
+        },
+        {
+          "code": "BHO",
+          "km": 156
+        },
+        {
+          "code": "DIA",
+          "km": 166
+        },
+        {
+          "code": "SGO",
+          "km": 185
+        }
+      ]
+    },
+    {
+      "id": "QN",
+      "nameVi": "Quy Nhơn – Sài Gòn",
+      "nameEn": "Quy Nhon – Sai Gon",
+      "shortVi": "Quy Nhơn",
+      "shortEn": "Quy Nhon",
+      "kmMarkers": false,
+      "timetableDate": "2026-12-23",
+      "stations": [
+        {
+          "code": "QNH",
+          "km": 0
+        },
+        {
+          "code": "DTR",
+          "km": 10
+        },
+        {
+          "code": "LHA",
+          "km": 68
+        },
+        {
+          "code": "THA",
+          "km": 112
+        },
+        {
+          "code": "GIA",
+          "km": 168
+        },
+        {
+          "code": "NHO",
+          "km": 195
+        },
+        {
+          "code": "NTR",
+          "km": 229
+        },
+        {
+          "code": "TCH",
+          "km": 322
+        },
+        {
+          "code": "SMA",
+          "km": 398
+        },
+        {
+          "code": "MMA",
+          "km": 465
+        },
+        {
+          "code": "SKI",
+          "km": 517
+        },
+        {
+          "code": "LKH",
+          "km": 563
+        },
+        {
+          "code": "BHO",
+          "km": 611
+        },
+        {
+          "code": "DIA",
+          "km": 621
+        },
+        {
+          "code": "SGO",
+          "km": 640
+        }
+      ]
+    }
+  ]
+}

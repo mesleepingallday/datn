@@ -4,20 +4,24 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.1"
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -b && pnpm --filter @vr/mobile typecheck",
+    "typecheck": "tsc -b && pnpm --filter @vr/mobile typecheck && pnpm --filter @vr/admin typecheck",
     "mobile": "pnpm --filter @vr/mobile start",
     "mobile:web": "pnpm --filter @vr/mobile web",
+    "admin": "pnpm --filter @vr/admin dev",
+    "admin:build": "pnpm --filter @vr/admin build",
     "dev": "pnpm --filter @vr/api dev",
     "demo": "pnpm --silent --filter @vr/api demo",
+    "ingest": "pnpm --silent --filter @vr/api ingest",
     "db:seed": "pnpm --filter @vr/db db:seed",
     "db:generate": "pnpm --filter @vr/db db:generate",
     "db:migrate": "pnpm --filter @vr/db db:migrate",
     "data:check": "pnpm --filter @vr/db data:check",
     "data:convert": "pnpm --filter @vr/scraper data:convert",
+    "data:network": "pnpm --filter @vr/scraper data:network",
     "data:track": "pnpm --filter @vr/scraper data:track"
   },
   "devDependencies": {

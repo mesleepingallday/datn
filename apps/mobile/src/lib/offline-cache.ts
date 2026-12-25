@@ -5,7 +5,6 @@ const PERSISTED = new Set([
   'stationTrains',
   'train',
   'search',
-  'network',
   'train-runs',
   'train-live',
   'live',
@@ -18,7 +17,7 @@ export const OFFLINE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
  * Query keys look like [apiUrl, kind, ...]. Only the kinds above are saved; the server clock,
- * the large map track, and anything about the account or the chat never are.
+ * the network with the large tracks of its lines, and anything about the account or the chat never are.
  */
 export function shouldPersistQuery(key: readonly unknown[]): boolean {
   return typeof key[0] === 'string' && typeof key[1] === 'string' && PERSISTED.has(key[1]);
@@ -38,11 +37,40 @@ export function cachedDataNote(
   now: number,
 ): CachedNote | null {
   if (!q.hasData || !q.isError || !q.dataUpdatedAt) return null;
-  const d = new Date(q.dataUpdatedAt + VN_OFFSET_MS);
+  return noteOf(q.dataUpdatedAt, now);
+}
+
+function noteOf(ms: number, now: number): CachedNote {
+  const d = new Date(ms + VN_OFFSET_MS);
   const n = new Date(now + VN_OFFSET_MS);
   const time = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
   const sameDay = d.toISOString().slice(0, 10) === n.toISOString().slice(0, 10);
   return sameDay ? { time } : { time, date: `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}` };
+}
+
+/** A moment as text: `HH:mm` in Vietnam time, with `dd/MM` when it is from another day than `now`. */
+export function momentLabel(ms: number, now: number): string {
+  const { time, date } = noteOf(ms, now);
+  return date ? `${time}, ${date}` : time;
+}
+
+/** A live reading may be shown as current for this long without the server confirming it. */
+const CONFIRM_MS = 60_000;
+
+/**
+ * Whether a live reading is an old one that the server has not confirmed: asking failed, or the answer is still
+ * on its way. It must not be shown as how things are now.
+ */
+export function isUnconfirmed(
+  q: { data: unknown; isError: boolean; isFetchedAfterMount: boolean; dataUpdatedAt: number },
+  now: number,
+): boolean {
+  return q.data !== undefined && (q.isError || !q.isFetchedAfterMount) && now - q.dataUpdatedAt > CONFIRM_MS;
+}
+
+/** The saved queries that are not too old. The saved copy as a whole is as new as the last use of the app. */
+export function withoutOld<Q extends { state: { dataUpdatedAt: number } }>(queries: readonly Q[], now: number): Q[] {
+  return queries.filter((q) => now - q.state.dataUpdatedAt <= OFFLINE_MAX_AGE_MS);
 }
 
 /**

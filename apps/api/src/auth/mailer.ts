@@ -7,16 +7,32 @@ export interface Mailer {
   send(mail: Mail): Promise<void>;
 }
 
-export function gmailMailer(user: string, appPassword: string, fromName = 'Tra cứu Đường sắt'): Mailer {
-  const transport = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: { user, pass: appPassword },
-  });
+/** Mail could not be sent. Without the server's own words, which repeat the recipient's address: this reaches the log. */
+export class MailSendError extends Error {
+  constructor(cause: unknown) {
+    const { code, responseCode } = (cause ?? {}) as { code?: unknown; responseCode?: unknown };
+    super(`Mail was not sent (${[code, responseCode].filter((x) => typeof x === 'string' || typeof x === 'number').join(' ') || 'unknown error'})`);
+  }
+}
+
+type Transport = { sendMail(mail: object): Promise<unknown> };
+
+const gmailTransport = (user: string, pass: string): Transport =>
+  nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
+
+export function gmailMailer(
+  user: string,
+  appPassword: string,
+  fromName = 'Tra cứu Đường sắt',
+  transport: Transport = gmailTransport(user, appPassword),
+): Mailer {
   return {
     async send({ to, subject, text, html }) {
-      await transport.sendMail({ from: { name: fromName, address: user }, to, subject, text, html });
+      try {
+        await transport.sendMail({ from: { name: fromName, address: user }, to, subject, text, html });
+      } catch (err) {
+        throw new MailSendError(err);
+      }
     },
   };
 }

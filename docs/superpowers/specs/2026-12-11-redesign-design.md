@@ -74,7 +74,7 @@ All tokens live in one TS module, `src/theme/tokens.ts`, as light and dark dicti
 | Headline | 17/22 | 600 |
 | Body | 16/24 | 400 |
 | Callout | 15/20 | 500 |
-| Footnote | 13/18 | 400 |
+| Footnote | 14/20 | 400 |
 | Caption | 12/16 | 500 |
 | Time XL (results) | 28/32, tabular | 700 |
 | Time (timeline) | 17/22, tabular | 600 |
@@ -268,7 +268,7 @@ See `docs/superpowers/plans/2026-12-11-redesign.md` (14 tasks in 5 waves, verifi
 
 ## 7. Amendments after the planning review (2026-12-11)
 - Be Vietnam Pro has no `tnum`; times render in fixed-width `Time` slots (font-scale aware) instead of relying on `tabular-nums`.
-- Type scale uses Tailwind's standard size keys so `cn()`/tailwind-merge keeps colour and size classes: xs 12/16, sm 13/18, base 16/24, lg 17/22, 2xl 22/28, 3xl 28/32 (Time XL), 4xl 34/41 (large title). No 15 px callout.
+- Type scale uses Tailwind's standard size keys so `cn()`/tailwind-merge keeps colour and size classes: xs 12/16, sm 14/20, base 16/24, lg 17/22, 2xl 22/28, 3xl 28/32 (Time XL), 4xl 34/41 (large title). No 15 px callout.
 - Theming: `global.css` `:root` + `.dark:root` RGB triplets mirrored from `src/design/tokens.ts`; native via NativeWind `colorScheme.set` (Appearance override), web via an explicit `dark` class on `<html>`; non-className consumers read `useTheme().colors`.
 - Onboarding = `onboarding/` routes behind `Stack.Protected`; the gate animation is a root overlay.
 - Station picker = a route (`/pick-station`), fed by a shared search-draft store (also used by Home and the station screen's prefill).

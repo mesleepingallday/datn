@@ -1,4 +1,12 @@
-import type { Incident, IncidentKind, IncidentStage, IncidentUpdate, LinePoint, RunEvent } from '@vr/core';
+import {
+  MAIN_LINE_ID,
+  type Incident,
+  type IncidentKind,
+  type IncidentStage,
+  type IncidentUpdate,
+  type LinePoint,
+  type RunEvent,
+} from '@vr/core';
 import { and, asc, eq, gt, inArray, isNotNull, lte, max } from 'drizzle-orm';
 import type { Db } from './client';
 import { demoClock, incidentUpdates, incidents, linePoints, runEvents } from './schema';
@@ -229,7 +237,8 @@ export async function storedScenarioId(db: Db): Promise<string | null> {
 
 // ------------------------------------------------------------------- track
 
+/** The track of the main line. `listNetworkLines` has every line's. */
 export async function listLinePoints(db: Db): Promise<LinePoint[]> {
-  const rows = await db.select().from(linePoints).orderBy(asc(linePoints.seq));
+  const rows = await db.select().from(linePoints).where(eq(linePoints.lineId, MAIN_LINE_ID)).orderBy(asc(linePoints.seq));
   return rows.map((r) => ({ lat: r.lat, lng: r.lng, km: r.km }));
 }

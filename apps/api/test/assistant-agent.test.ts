@@ -27,6 +27,7 @@ const trains: Train[] = [
     code: 'SE1',
     nameVi: 'Thống Nhất SE1',
     nameEn: 'Reunification SE1',
+    lineId: 'BN',
     operatingDays: 127,
     stops: [
       { stationCode: 'HN', seq: 1, dayOffset: 0, arrMin: null, depMin: 19 * 60, km: 0 },
@@ -436,6 +437,14 @@ describe('system prompt', () => {
     expect(p).not.toContain('gần tôi');
     expect(p).toMatch(/nearest_stations only with a latitude and longitude the passenger gave/);
     expect(p).toMatch(/never guess coordinates/i);
+  });
+
+  it('names the seven lines, tells look-alike codes apart and says where positions come from', () => {
+    const p = systemPrompt({ lang: 'vi', today: '2026-12-02', stations: st });
+    for (const end of ['Lào Cai', 'Hải Phòng', 'Đồng Đăng', 'Thái Nguyên', 'Phan Thiết', 'Quy Nhơn']) expect(p).toContain(end);
+    expect(p).toMatch(/seven lines/);
+    expect(p).toMatch(/HĐ1 and HD2 are different trains/);
+    expect(p).toMatch(/positions .*timetable plus a simulated/i);
   });
 
   it('is pure', () => {

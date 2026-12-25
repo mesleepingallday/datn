@@ -1,5 +1,5 @@
 import { createSign, generateKeyPairSync } from 'node:crypto';
-import { createDb, migrate, type Db } from '@vr/db';
+import { banAccount, createDb, migrate, user, type Db } from '@vr/db';
 import type { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
@@ -106,6 +106,18 @@ describe('Google sign-in with an ID token', () => {
     const login = await jsonPost(app, '/api/auth/sign-in/email', { email, password: mallory });
     expect(login.status).toBeGreaterThanOrEqual(400);
     expect(cookieOf(login)).toBe('');
+  });
+
+  it('keeps a banned account banned, also when its address was never confirmed', async () => {
+    const email = 'banned-unconfirmed@gmail.com';
+    await jsonPost(app, '/api/auth/sign-up/email', { name: 'Spam', email, password: 'spam-password-123' });
+    const rows = async () => (await db.select({ id: user.id, email: user.email, banned: user.banned }).from(user)).filter((u) => u.email === email);
+    const [row] = await rows();
+    await banAccount(db, row!.id, 'spam', { actorId: 'boss', actorEmail: 'boss@example.com', at: new Date() });
+    const g = await googleSignIn(idToken({ aud: WEB, email }));
+    expect(g.status).toBeGreaterThanOrEqual(400);
+    expect(cookieOf(g)).toBe('');
+    expect(await rows()).toEqual([{ ...row!, banned: true }]);
   });
 
   it('leaves the unconfirmed sign-up alone when Google does not vouch for the address', async () => {

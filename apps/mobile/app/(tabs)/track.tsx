@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { DemoClockBadge } from '../../src/components/live/DemoClockBadge';
 import { StatusPill } from '../../src/components/live/StatusPill';
 import { Button } from '../../src/components/ui/button';
@@ -17,16 +18,22 @@ import { ScreenHeader } from '../../src/components/ui/screen-header';
 import { Text } from '../../src/components/ui/text';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { localName } from '../../src/lib/i18n';
-import { arrivalStop } from '../../src/lib/live-join';
-import { vnDayMonth, vnTime } from '../../src/lib/live-format';
+import { arrivalText } from '../../src/lib/live-join';
+import { vnDayMonth } from '../../src/lib/live-format';
 import { normalizeTrainCode, QUICK_TRAINS } from '../../src/lib/incident';
 import type { Follow } from '../../src/lib/follows';
+import { isUnconfirmed, momentLabel } from '../../src/lib/offline-cache';
 import { useFollows } from '../../src/state/follows';
 import { useIncidents, useStationIndex, useTrainLive } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 
-function openTrain(code: string, service?: string) {
-  router.push({ pathname: '/train/[code]', params: service ? { code, service } : { code } });
+function openTrain(code: string) {
+  router.push({ pathname: '/train/[code]', params: { code } });
+}
+
+function openFollow({ trainCode, serviceDate, fromCode, toCode }: Follow) {
+  const params = { code: trainCode, service: serviceDate, ...(fromCode ? { from: fromCode } : {}), ...(toCode ? { to: toCode } : {}) };
+  router.push({ pathname: '/train/[code]', params });
 }
 
 function FollowRow({ follow }: { follow: Follow }) {
@@ -35,28 +42,24 @@ function FollowRow({ follow }: { follow: Follow }) {
   const index = useStationIndex();
   const query = useTrainLive(follow.trainCode, follow.serviceDate);
   const run = query.data && query.data.trainCode === follow.trainCode && query.data.serviceDate === follow.serviceDate ? query.data : undefined;
-  const stop = run ? arrivalStop(run.stops, follow.toCode) : null;
-  const station = stop ? index.get(stop.stationCode) : undefined;
-  const stationName = station ? localName(station, lang) : (stop?.stationCode ?? '');
-  let arrival: string | undefined;
-  if (stop && run && run.phase !== 'arrived') {
-    const scheduled = vnTime(stop.scheduledAt);
-    const when = stop.expectedAt ? vnTime(stop.expectedAt) : '';
-    arrival = when
-      ? t('live.arriveAt', { station: stationName, time: when, scheduled })
-      : t('live.arriveAtUnknown', { station: stationName, scheduled });
-  }
+  const nameOf = (code: string) => {
+    const station = index.get(code);
+    return station ? localName(station, lang) : code;
+  };
+  const now = Date.now();
+  const asOf = run && isUnconfirmed(query, now) ? t('live.updatedAt', { time: momentLabel(query.dataUpdatedAt, now) }) : null;
+  const arrival = run ? arrivalText(t, run, follow.toCode, nameOf) : null;
   return (
     <ListRow
       title={follow.trainCode}
-      subtitle={[t('live.runDate', { date: vnDayMonth(follow.serviceDate) }), arrival].filter(Boolean).join('\n')}
+      subtitle={[t('live.runDate', { date: vnDayMonth(follow.serviceDate) }), arrival, asOf].filter(Boolean).join('\n')}
       trailing={
         <View className="flex-row items-center gap-1">
           {run ? <StatusPill status={run.status} delayMin={run.delayMin} /> : null}
           <Icon as={ChevronRight} size={18} className="text-ink-3" />
         </View>
       }
-      onPress={() => openTrain(follow.trainCode, follow.serviceDate)}
+      onPress={() => openFollow(follow)}
     />
   );
 }
@@ -146,6 +149,7 @@ export default function TrackScreen() {
             <Text variant="headline" accessibilityRole="header">
               {t('track.incidents')}
             </Text>
+            <CachedDataNote query={incidents} />
             {!incidents.data ? null : incidents.data.length === 0 ? (
               <Text className="text-ink-2">{t('track.noIncidents')}</Text>
             ) : (
