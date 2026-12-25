@@ -36,7 +36,9 @@ function saveList() {
   writeFileSync(LIST, `# Ảnh màn hình của ứng dụng
 
 Chụp tự động từ bản web của ứng dụng thật bằng \`docs/slides/tools/capture.mjs\`, không ghép và không sửa nội dung.
-Giờ tàu là dữ liệu thật; ảnh có nhãn "Giờ demo" dùng kịch bản mô phỏng ở \`docs/demo/live-incident.md\`.
+Giờ tàu là dữ liệu thật. Tàu chậm, tàu dừng, sự cố và vị trí trực tiếp là mô phỏng theo \`docs/demo/live-incident.md\`,
+kể cả khi nhãn "Giờ demo" không nằm trong khung ảnh.
+Ảnh mất mạng chụp trên bản web khi chặn dữ liệu tàu; phần kiểm tra đăng nhập vẫn có mạng, vì bản web cần máy chủ cho việc đó.
 Tài khoản "Minh" là tài khoản giả.
 
 | Ảnh | Nội dung | Nguồn |

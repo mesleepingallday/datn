@@ -33,7 +33,7 @@ EXPO_PUBLIC_API_URL=http://localhost:3107 EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=demo.
 # 2. Database tạm (ở gốc kho mã)
 DATABASE_URL=pglite:/duong/dan/pg pnpm db:seed
 
-# 3. API (trong apps/api). Các nhóm bol-* và dan-ve-dsvn cần thêm GEMINI_API_KEY, GEMINI_MODEL.
+# 3. API (trong apps/api). Các nhóm bol-* cần thêm GEMINI_API_KEY, GEMINI_MODEL.
 DATABASE_URL=pglite:/duong/dan/pg PORT=3107 WEB_ORIGINS=http://localhost:8108 OPS_KEY=scratch-ops \
   BETTER_AUTH_SECRET=chuoi-bat-ky-dai-hon-32-ky-tu-de-thu NODE_ENV=development HIBP_CHECK=off INGEST_TIMETABLE=off \
   node --import tsx src/server.ts > /duong/dan/api.log
@@ -47,6 +47,6 @@ node docs/slides/tools/capture.mjs "main@<commit>" dang-ky
 node docs/slides/tools/capture.mjs "main@<commit>" tim-chuyen so-sanh
 ```
 
-Tên các nhóm nằm trong `capture.mjs`. Khi các PR chưa gộp, bốn phần này phải chụp từ bản web của đúng nhánh:
+`session.json` chứa phiên đăng nhập: để ngoài kho mã, đừng commit. Tên các nhóm nằm trong `capture.mjs`. Khi các PR chưa gộp, bốn phần này phải chụp từ bản web của đúng nhánh:
 `mat-mang` (PR #13), `gui-chuyen` (PR #14), `ban-do-1..3` (PR #17, #18), `nhac-ra-ga` và `thong-bao` (PR #19).
 Khi một PR đã gộp: chụp lại nhóm đó từ `main`, đổi tình trạng trong `pain-points.md` mục 6 và `prs` trong `build_deck.py`.

@@ -1,12 +1,12 @@
 """Coverage and consistency check of docs/research/pain-points.md; `--write` fills its generated blocks.
 
-    python docs/slides/tools/coverage.py docs/research/pain-points.md [--write]
+    python docs/slides/tools/coverage.py [docs/research/pain-points.md] [--write]
 """
 import re, sys
 from collections import OrderedDict, Counter
 sys.stdout.reconfigure(encoding='utf-8')
 
-PATH = sys.argv[1]
+PATH = next((a for a in sys.argv[1:] if not a.startswith('--')), 'docs/research/pain-points.md')
 WRITE = '--write' in sys.argv
 doc = open(PATH, encoding='utf-8').read()
 GROUPS = ['SV', 'NN', 'DP', 'ĐĐ', 'CT', 'KT', 'LĐ', 'VK', 'DL', 'BN', 'HD', 'LT']
