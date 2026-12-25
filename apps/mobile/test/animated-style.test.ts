@@ -12,9 +12,9 @@ function screens(dir: string): string[] {
   });
 }
 
-/** The props of each `<Animated.…>` tag, without what is inside their braces. */
-function animatedTags(src: string): string[] {
-  return [...src.matchAll(/<Animated\.\w+/g)].map((m) => {
+/** The props of each tag that `open` finds, without what is inside their braces. */
+function tagsOf(src: string, open: RegExp): string[] {
+  return [...src.matchAll(open)].map((m) => {
     let depth = 0;
     let own = '';
     for (let i = m.index; i < src.length; i++) {
@@ -28,12 +28,15 @@ function animatedTags(src: string): string[] {
   });
 }
 
-describe('animated views', () => {
-  it('are styled with `style`: a className does not reach them', () => {
+describe('views NativeWind does not know', () => {
+  it.each([
+    ['animated views', /<Animated\.\w+/g],
+    ['the scroll view above the keyboard', /<KeyboardAwareScrollView\b/g],
+  ])('%s are styled with `style`: a className does not reach them', (_what, open) => {
     const wrong: string[] = [];
     for (const file of [...screens(join(ROOT, 'app')), ...screens(join(ROOT, 'src'))]) {
-      for (const tag of animatedTags(readFileSync(file, 'utf8'))) {
-        if (/\bclassName=/.test(tag)) wrong.push(`${relative(ROOT, file)}: ${tag.split('\n')[0]}`);
+      for (const tag of tagsOf(readFileSync(file, 'utf8'), open)) {
+        if (/\b\w*[cC]lassName=/.test(tag)) wrong.push(`${relative(ROOT, file)}: ${tag.split('\n')[0]}`);
       }
     }
     expect(wrong).toEqual([]);
