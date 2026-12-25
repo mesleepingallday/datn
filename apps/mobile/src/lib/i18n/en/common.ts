@@ -14,5 +14,6 @@ export const common: Translations = {
   locator: '{{name}}, km {{km}} on the {{line}} line',
   locatorNoKm: '{{name}} on the {{line}} line',
   pickLine: 'Choose a line',
+  allLines: 'All',
   pickDate: 'Choose a date',
 };

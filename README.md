@@ -103,7 +103,7 @@ Run `pnpm dev` (API) and `pnpm mobile` or `pnpm mobile:web` (app). The app reads
 | `/train/:code?service=` | A live status card (km, delay, expected times), a run picker, expected, passed and "here" rows on the timeline, and a Follow button |
 | `/results` | A live chip on each journey: on time, late by N minutes, or stopped |
 | `/incident/:id` | Stage, location with km marker, expected reopening, affected runs, updates |
-| `/map` (tab) | The OSM track, train dots and incident pins |
+| `/map` (tab) | Every train of the seven lines with its code, moving each second, and incident pins; the trains up to 12 hours back or ahead |
 | Banner and notifications | A banner in the app, and on Android a system notification, when a followed run has a notice. Settings -> "Thông báo" turns it on or off |
 
 To try it with the demo scenario:
@@ -149,7 +149,7 @@ The app (named "Tra cứu Đường sắt" on the launcher) follows the redesign
 | `/` (tab) | Home: search card (From, To, date strip), Ask Bol pill, recent and popular routes, gear to Settings |
 | `/assistant` (tab) | "Hỏi Bol": the full-screen assistant |
 | `/track` (tab) | Theo dõi: look up a train, followed runs, current incidents |
-| `/map` (tab) | Network map with the line; tapping a station opens the station sheet |
+| `/map` (tab) | Network map: seven lines on a satellite or street base, a line filter, a list of trains and stations with search, a card for what is pressed, following a train, a time slider, and the line diagram ("Sơ đồ tuyến") |
 | `/incident/:id` | Incident: stage, location, expected reopening, affected runs, updates |
 | `/pick-station?side=` | Station picker: search, recents, major stations and the whole line |
 | `/results?from=&to=&date=` | Journeys for a route and day, with a date switcher |
@@ -166,9 +166,9 @@ Copy `apps/mobile/.env.example` to `apps/mobile/.env.local` (git-ignored) and se
 | Variable | Purpose |
 | --- | --- |
 | `EXPO_PUBLIC_API_URL` | Base URL of the API, default `http://localhost:3000`. On a phone use `http://<laptop-ip>:3000` (emulator: `http://10.0.2.2:3000`). |
-| `EXPO_PUBLIC_TILE_URL`, `EXPO_PUBLIC_TILE_ATTRIBUTION` | Optional map tile source for web and Android (`{z}/{x}/{y}` template, HTML attribution). |
+| `EXPO_PUBLIC_ARCGIS_API_KEY` | Optional. With it the satellite base map is Esri World Imagery; without it, Sentinel-2 cloudless 2024 by EOX (about 10 m a pixel, CC BY-NC-SA 4.0: non-commercial). The key is readable in the built app, so restrict it. |
 
-Both maps (leaflet on web, MapLibre on Android) use OpenStreetMap raster tiles and need no API key. These may not load on some Vietnamese ISPs' DNS. If the map is blank, set `EXPO_PUBLIC_TILE_URL` to another provider's tile template.
+The map is MapLibre on every platform (`maplibre-gl` on web, `@maplibre/maplibre-react-native` on phones) with the same styles from `apps/mobile/src/lib/map/`. The street map, place names and fonts come from OpenFreeMap; no key is needed. If its servers cannot be reached, the railway, stations and trains still show.
 
 ### One-time setup for the Android dev build
 
@@ -211,8 +211,14 @@ On the phone (also with font scale 1.3 and in dark mode), over LAN and then over
 - [ ] Results: the date switcher changes day; a journey opens train detail with the right segment highlighted
 - [ ] Train detail: the timeline is readable and not covered by the "Hỏi Bol" button; "Đặt vé trên dsvn.vn" opens the booking sheet and then the official site
 - [ ] Station detail opens; "Depart from here" / "Arrive here" fill that field on Home
-- [ ] Map shows tiles (not a blank background) with the line and station markers
-- [ ] The whole line fits on first open
+- [ ] Map shows imagery (not a blank background) with all lines, stations and trains; "Nền" switches between Vệ tinh and Đường phố, and the choice persists across an app restart
+- [ ] The whole network fits on first open; a line chip fits that line and leaves only its trains
+- [ ] "Hoàng Sa (Việt Nam)" and "Trường Sa (Việt Nam)" show on both bases; the sea is "Biển Đông"
+- [ ] The note "Vị trí ước tính theo giờ tàu, không phải GPS" with the timetable date shows with the list, a card or the time slider open, and covers neither the map's sources nor the slider
+- [ ] The bar opens the list; searching "hd1" finds HĐ1, and a station is found without accents; pressing a train opens its card
+- [ ] "Bám theo" keeps the train in the middle until the map is dragged
+- [ ] "Chọn giờ": the slider follows the finger without moving the map or the page, the trains change after it stops, and "Hiện tại" goes back; leaving the tab goes back too
+- [ ] Pressing where trains stand close together picks the one meant
 - [ ] Tapping a pin shows the station sheet and does not clear it immediately
 - [ ] Tapping empty map clears the sheet
 - [ ] "Show on map" from a station animates to it
@@ -235,7 +241,7 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 - [ ] With the app open, the banner slides in and goes away after a few seconds; tapping it opens SE1
 - [ ] With the app in the background, tapping the notification opens SE1 (also after a cold start)
 - [ ] Step 2 ("Đang dừng ở Km 765+200"): the card, the map pin and the incident page agree; the incident page shows the stepper and the affected runs
-- [ ] Map: train dots move on `next`; tapping a train or pin shows its code; the OSM credit is visible
+- [ ] Map: train dots move on `next`; tapping a train or pin opens its card; the map's sources are readable
 - [ ] Theo dõi tab lists SE1 and the incident; Unfollow removes SE1
 - [ ] Settings -> Thông báo off: no banner, no notification on the next step
 - [ ] Font scale 1.3 and dark mode: the live card and banner stay readable

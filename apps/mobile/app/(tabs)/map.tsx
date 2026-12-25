@@ -1,109 +1,96 @@
-import { MAIN_LINE_ID, runKey, type NetworkLineDto } from '@vr/core';
+import { parseRunKey, type NetworkLineDto } from '@vr/core';
 import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Map as MapIcon, Route } from 'lucide-react-native';
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import NetworkMap from '../../src/components/NetworkMap';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { LineChips } from '../../src/components/line/LineChips';
 import { LineDiagram } from '../../src/components/line/LineDiagram';
-import { IncidentSheet, TrainSheet } from '../../src/components/live/MapLiveSheet';
+import { IncidentSheet } from '../../src/components/live/MapLiveSheet';
+import { EstimateNote } from '../../src/components/map/EstimateNote';
+import { FollowPill } from '../../src/components/map/FollowPill';
+import { COLUMN_WIDTH, MapBottom, MapColumn } from '../../src/components/map/MapPanel';
+import { SlotCard, TimeRows, TimeStrip } from '../../src/components/map/TimeBar';
+import { AbsentCard, TrainCard } from '../../src/components/map/TrainCard';
+import { TrainPanel } from '../../src/components/map/TrainPanel';
 import { StationSheet } from '../../src/components/station/StationSheet';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { Segmented } from '../../src/components/ui/segmented';
+import { useAppActive } from '../../src/hooks/useAppActive';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
-import { regionFor } from '../../src/lib/map-geometry';
-import { lineById, lineOfStation, stationOnNetwork } from '../../src/lib/network-lines';
-import { useIncidents, useLive, useNetwork } from '../../src/state/queries';
+import { useMapScreen } from '../../src/hooks/useMapScreen';
+import { localName } from '../../src/lib/i18n';
+import { vnTime } from '../../src/lib/live-format';
+import type { MapRoom } from '../../src/lib/map/camera';
+import { readAt } from '../../src/lib/map/positions';
+import { timetableDateOf } from '../../src/lib/map/timetable-date';
+import { heightOf } from '../../src/lib/measured';
+import { lineById, lineOfStation } from '../../src/lib/network-lines';
+import { useFabLift, useFabShift } from '../../src/state/fab-lift';
+import { useLiveStatus } from '../../src/state/live';
+import { useNetwork, useStationIndex } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
-
-type View_ = 'map' | 'line';
 
 const NO_LINES: NetworkLineDto[] = [];
 
 /** Room under the line diagram's last row for the docked station sheet. */
 const SHEET_ROOM = 220;
 
-function SheetSlot({ wide, children }: { wide: boolean; children: ReactNode }) {
-  return (
-    <View
-      pointerEvents="box-none"
-      style={{ zIndex: 1000 }}
-      className={wide ? 'absolute left-4 top-4 w-[360px]' : 'absolute bottom-0 left-0 right-0'}
-    >
-      {children}
-    </View>
-  );
-}
-
 export default function MapScreen() {
   const { t } = useTranslation();
   const { lang } = useSettings();
   const navigation = useNavigation();
   const wide = useBreakpoint() === 'expanded';
-  // `k` is fresh on every "Show on map", so pressing it again for the same station recenters and reselects.
-  const { focus, k, incident } = useLocalSearchParams<{ focus?: string; k?: string; incident?: string }>();
+  const params = useLocalSearchParams<{ focus?: string; k?: string; incident?: string }>();
   const network = useNetwork();
-  // Poll only while this tab is showing; the previous data stays on screen if a refetch fails.
   const focused = useIsFocused();
-  const poll = focused ? 10_000 : false;
-  const live = useLive({ refetchInterval: poll });
-  const activeIncidents = useIncidents(true, { refetchInterval: poll });
-  const runs = live.data?.runs;
-  const incidents = activeIncidents.data ?? live.data?.incidents;
-  const [selectedTrain, setSelectedTrain] = useState<string | null>(null);
-  const [selectedIncident, setSelectedIncident] = useState<string | null>(incident ?? null);
-  const [selectedCode, setSelectedCode] = useState<string | null>(focus ?? null);
-  const [view, setView] = useState<View_>('map');
-  // The line whose diagram is shown; the map itself draws the main line.
-  const [lineId, setLineId] = useState(MAIN_LINE_ID);
+  const appActive = useAppActive();
+  // Not the focus: a page over the tabs takes that, and can choose another tab as it closes.
+  const isChosenTab = useSyncExternalStore(
+    useCallback((changed) => navigation.addListener('state', changed), [navigation]),
+    () => {
+      const tabs = navigation.getState();
+      return tabs?.routes[tabs.index ?? 0]?.name === 'map';
+    },
+    () => true,
+  );
 
   // The segmented control takes the header's place.
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: false });
   }, [navigation]);
 
-  useEffect(() => {
-    setSelectedCode(focus ?? null);
-    setSelectedTrain(null);
-    setSelectedIncident(incident ?? null);
-    if (focus || incident) setView('map');
-  }, [focus, k, incident]);
-
-  const selectStation = (code: string | null) => {
-    setSelectedCode(code);
-    if (code) {
-      setSelectedTrain(null);
-      setSelectedIncident(null);
-    }
-  };
-  const selectTrain = (key: string) => {
-    setSelectedTrain(key);
-    setSelectedCode(null);
-    setSelectedIncident(null);
-  };
-  const selectIncident = (id: string) => {
-    setSelectedIncident(id);
-    setSelectedCode(null);
-    setSelectedTrain(null);
-  };
-  const clearAll = () => {
-    setSelectedCode(null);
-    setSelectedTrain(null);
-    setSelectedIncident(null);
-  };
-
-  const line = network.data?.line;
   const lines = network.data?.lines ?? NO_LINES;
-  const focusStation = stationOnNetwork(lines, focus ?? '') ?? incidents?.find((i) => i.id === incident);
-  // k is a dependency on purpose: a new region object makes the map move again.
-  const region = useMemo(() => regionFor(line ?? [], focusStation), [line, focusStation, k]);
-  // A station the drawn line does not have still gets its marker while it is selected.
-  const markers = useMemo(() => {
-    const off = line?.some((s) => s.code === selectedCode) ? undefined : stationOnNetwork(lines, selectedCode ?? '');
-    return off ? [...(line ?? []), off] : (line ?? []);
-  }, [line, lines, selectedCode]);
+  const screen = useMapScreen({ params, lines, focused, appActive, isChosenTab, wide });
+  const { view, line, selected, select, pickLine, listOpen, lineTrains, shownAt, train, follow, at, live, retry, forecast } = screen;
+  const { snapshot, incidents, state: liveState } = live;
+  const stale = liveState === 'stale' && shownAt ? { at: shownAt, onRetry: retry } : null;
+  // Until the server's clock is known the slider would stand for the hours of the device's.
+  const synced = useLiveStatus().epoch !== null;
+
+  const index = useStationIndex();
+  const nameOf = useCallback(
+    (code: string) => {
+      const s = index.get(code);
+      return s ? localName(s, lang) : code;
+    },
+    [index, lang],
+  );
+
+  // What covers the map: the chips at the top and, on a phone, the bar, the list or a card.
+  const [mapHeight, setMapHeight] = useState(0);
+  // Null until measured: a network of one line has no chips.
+  const [chipsHeight, setChipsHeight] = useState<number | null>(null);
+  const [bottomHeight, setBottomHeight] = useState(0);
+  const [slotHeight, setSlotHeight] = useState(0);
+  const [stripHeight, setStripHeight] = useState(0);
+  const covered = wide ? stripHeight : bottomHeight;
+  const room = useMemo<MapRoom>(() => ({ height: mapHeight, top: (chipsHeight ?? 0) + 4, bottom: covered }), [mapHeight, chipsHeight, covered]);
+  const measured = mapHeight > 0 && chipsHeight !== null && covered > 0;
+  useFabLift(view === 'map' ? covered : 0);
+  useFabShift(view === 'map' && wide ? COLUMN_WIDTH : 0);
 
   const segmented = (
     <View className={contentClassName()}>
@@ -111,7 +98,7 @@ export default function MapScreen() {
         className="my-2"
         accessibilityLabel={t('map.viewLabel')}
         value={view}
-        onChange={setView}
+        onChange={screen.setView}
         options={[
           { value: 'map', label: t('map.viewMap'), icon: MapIcon },
           { value: 'line', label: t('map.viewLine'), icon: Route },
@@ -127,7 +114,7 @@ export default function MapScreen() {
         <ErrorView error={network.error} onRetry={() => void network.refetch()} />
       </Screen>
     );
-  if (!line)
+  if (!network.data)
     return (
       <Screen>
         {segmented}
@@ -135,14 +122,18 @@ export default function MapScreen() {
       </Screen>
     );
 
-  const diagramLine = lineById(lines, lineId) ?? lines[0];
-  const selectedLine = view === 'line' ? diagramLine : lineOfStation(lines, selectedCode ?? '');
-  const selected = selectedLine?.stations.find((s) => s.code === selectedCode);
-  const showKm = selectedLine?.kmMarkers ?? true;
+  // The diagram shows one line: the chosen one, else the first (North–South).
+  const chosenLine = lineById(lines, line ?? undefined);
+  const diagramLine = chosenLine ?? lines[0];
+  const stationCode = selected?.kind === 'station' ? selected.id : '';
+  const stationLine = view === 'line' ? diagramLine : line === null ? lineOfStation(lines, stationCode) : chosenLine;
+  const station = stationLine?.stations.find((s) => s.code === stationCode);
+  const showKm = stationLine?.kmMarkers ?? true;
+  const close = () => select(null);
   const diagram = diagramLine ? (
     <>
-      <LineChips className="pb-2" lines={lines} value={diagramLine.id} onChange={setLineId} />
-      <LineDiagram line={diagramLine} selected={selectedCode ?? undefined} onPick={setSelectedCode} />
+      <LineChips className="pb-2" lines={lines} value={diagramLine.id} onChange={pickLine} />
+      <LineDiagram line={diagramLine} selected={station?.code} onPick={(code) => select({ kind: 'station', id: code })} />
     </>
   ) : null;
 
@@ -153,8 +144,8 @@ export default function MapScreen() {
         {segmented}
         <View className="flex-1 flex-row">
           <View className="w-[392px] p-4">
-            {selected ? (
-              <StationSheet station={selected} showKm={showKm} placement="panel" onClose={() => setSelectedCode(null)} />
+            {station ? (
+              <StationSheet station={station} showKm={showKm} placement="panel" onClose={close} />
             ) : null}
           </View>
           <ScrollView className="flex-1" contentContainerClassName="w-full max-w-[560px] px-5" contentContainerStyle={{ paddingBottom: 96 }}>
@@ -165,58 +156,158 @@ export default function MapScreen() {
     );
   }
 
-  const selectedRun = runs?.find((r) => runKey(r.trainCode, r.serviceDate) === selectedTrain);
-  const selectedInc = incidents?.find((i) => i.id === selectedIncident);
+  const pickedIncident = selected?.kind === 'incident' ? incidents?.find((i) => i.id === selected.id) : undefined;
+  const openTime = synced && view === 'map' && !at && !screen.timeOpen ? () => screen.setTimeOpen(true) : undefined;
+  const absent = screen.absent === null ? null : parseRunKey(screen.absent);
   const placement = wide ? 'panel' : 'sheet';
-  const sheet = selectedRun ? (
-    <SheetSlot wide={wide}>
-      <TrainSheet run={selectedRun} placement={placement} onClose={() => setSelectedTrain(null)} />
-    </SheetSlot>
-  ) : selectedInc ? (
-    <SheetSlot wide={wide}>
-      <IncidentSheet incident={selectedInc} placement={placement} onClose={() => setSelectedIncident(null)} />
-    </SheetSlot>
-  ) : selected ? (
-    <View
-      pointerEvents="box-none"
-      style={{ zIndex: 1000 }}
-      className={wide ? 'absolute left-4 top-4 w-[360px]' : 'absolute bottom-0 left-0 right-0'}
-    >
-      <StationSheet station={selected} showKm={showKm} placement={wide ? 'panel' : 'sheet'} onClose={() => setSelectedCode(null)} />
-    </View>
-  ) : null;
+  const card =
+    train && shownAt && snapshot ? (
+      <TrainCard
+        run={train.run}
+        at={shownAt}
+        readAt={readAt(snapshot)}
+        line={lineById(lines, train.run.lineId)}
+        nameOf={nameOf}
+        stale={stale}
+        forecast={forecast}
+        following={screen.following}
+        onFollow={view === 'map' ? screen.setFollow : undefined}
+        onTime={wide ? undefined : openTime}
+        placement={placement}
+        onClose={close}
+      />
+    ) : absent && shownAt ? (
+      <AbsentCard
+        code={absent.trainCode}
+        serviceDate={absent.serviceDate}
+        at={shownAt}
+        following={screen.following}
+        onStopFollow={() => screen.setFollow(false)}
+        placement={placement}
+        onClose={close}
+      />
+    ) : pickedIncident ? (
+      <IncidentSheet incident={pickedIncident} forecast={forecast} placement={placement} onClose={close} />
+    ) : station ? (
+      <StationSheet station={station} showKm={showKm} placement={placement} onClose={close} />
+    ) : null;
+
+  if (view === 'line')
+    return (
+      <Screen>
+        {segmented}
+        <View className="flex-1">
+          <ScrollView contentContainerClassName={contentClassName()} contentContainerStyle={{ paddingBottom: station ? SHEET_ROOM : 96 }}>
+            {diagram}
+          </ScrollView>
+          {card ? <View className="absolute bottom-0 left-0 right-0">{card}</View> : null}
+        </View>
+      </Screen>
+    );
+
+  const count =
+    liveState === 'loading'
+      ? t('map.trainsLoading')
+      : liveState === 'failed'
+        ? t('map.trainsFailed')
+        : at && shownAt
+          ? lineTrains.length > 0
+            ? t('map.trainsRunningAt', { count: lineTrains.length, time: vnTime(shownAt.toISOString()) })
+            : t('map.noTrainsRunningAt', { time: vnTime(shownAt.toISOString()) })
+          : lineTrains.length > 0
+            ? t('map.trainsRunning', { count: lineTrains.length })
+            : t('map.noTrainsRunning');
+  const timetableDate = timetableDateOf(lines, line);
+  const time = { at, phase: live.phase, shownAt, onChange: screen.setAt, onRetry: retry };
+  // The label is there as long as the map is not at now; the slider when it is open and there is room.
+  const timeRows =
+    synced && (at || (screen.timeOpen && !listOpen)) ? (
+      <TimeRows {...time} open={screen.timeOpen && !listOpen} onOpen={listOpen ? undefined : screen.setTimeOpen} />
+    ) : null;
+  const list =
+    wide || listOpen ? (
+      <TrainPanel
+        trains={lineTrains}
+        at={shownAt}
+        live={liveState}
+        stale={stale}
+        onRetry={retry}
+        travelling={at !== null}
+        forecast={forecast}
+        sort={screen.sort}
+        onSort={screen.setSort}
+        lines={lines}
+        line={chosenLine && line !== null ? chosenLine : null}
+        nameOf={nameOf}
+        selected={selected}
+        onTrain={screen.pickTrain}
+        onStation={screen.pickStation}
+      />
+    ) : null;
 
   return (
     <Screen>
       {segmented}
-      <View className="flex-1">
-        {view === 'map' ? (
-          // Its own stacking context, so leaflet's high z-index panes stay under the sheet.
+      <View className="flex-1 flex-row">
+        <View className="flex-1 overflow-hidden" onLayout={heightOf(setMapHeight)}>
+          {/* Its own stacking context, so the map's controls stay under the list and the cards. */}
           <View className="flex-1" style={{ zIndex: 0 }}>
-            <NetworkMap
-              line={markers}
-              region={region}
-              selectedCode={selectedCode}
-              onSelect={(code) => (code ? selectStation(code) : clearAll())}
-              lang={lang}
-              track={network.data?.track}
-              trains={runs}
-              incidents={incidents}
-              selectedTrainKey={selectedTrain}
-              selectedIncidentId={selectedIncident}
-              onSelectTrain={selectTrain}
-              onSelectIncident={selectIncident}
+            {measured ? (
+              <NetworkMap
+                lines={lines}
+                lineId={line}
+                mainTrack={network.data.track}
+                view={screen.camera}
+                room={room}
+                follow={follow}
+                onPan={() => screen.setFollow(false)}
+                lang={lang}
+                trains={lineTrains}
+                incidents={incidents}
+                selected={selected}
+                onSelect={screen.pressMap}
+              />
+            ) : null}
+            <View pointerEvents="box-none" className="absolute left-0 right-0 top-1" onLayout={heightOf(setChipsHeight)}>
+              <LineChips floating lines={lines} value={line} onChange={pickLine} onAll={() => pickLine(null)} />
+            </View>
+            <FollowPill
+              code={screen.following && selected ? (parseRunKey(selected.id)?.trainCode ?? null) : null}
+              ended={screen.ended}
+              onStop={() => screen.setFollow(false)}
+              onEndedSeen={screen.endedSeen}
+              top={Math.max(64, room.top)}
             />
           </View>
-        ) : (
-          <ScrollView
-            contentContainerClassName={contentClassName()}
-            contentContainerStyle={{ paddingBottom: selected && !wide ? SHEET_ROOM : 96 }}
-          >
-            {diagram}
-          </ScrollView>
-        )}
-        {sheet}
+          {wide ? (
+            // What stands under the map in a wide window; the chat button and the credits are above it.
+            <View className="absolute bottom-0 left-0 right-0 min-h-14 bg-surface" style={{ zIndex: 1000 }} onLayout={heightOf(setStripHeight)}>
+              {synced ? <TimeStrip {...time} /> : null}
+              <EstimateNote timetableDate={timetableDate} className="px-4 pb-2" />
+            </View>
+          ) : (
+            <MapBottom
+              mapHeight={mapHeight}
+              slotHeight={slotHeight}
+              onSlotHeight={setSlotHeight}
+              onHeight={setBottomHeight}
+              aboveBar={
+                <SlotCard>
+                  {timeRows}
+                  <EstimateNote timetableDate={timetableDate} className="py-1.5" />
+                </SlotCard>
+              }
+              count={count}
+              stale={train ? null : stale}
+              open={listOpen}
+              onOpen={screen.setListOpen}
+              onTime={openTime}
+              list={list}
+              card={card}
+            />
+          )}
+        </View>
+        {wide ? <MapColumn count={count} list={list} card={card} /> : null}
       </View>
     </Screen>
   );

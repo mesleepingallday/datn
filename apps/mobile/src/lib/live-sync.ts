@@ -7,7 +7,7 @@ export function watchdogExpired(lastEventMs: number, nowMs: number, timeoutMs: n
   return nowMs - lastEventMs > timeoutMs;
 }
 
-/** A server time reading taken at local time `localMs`; server time runs `speed`× local time. */
+/** A server time reading taken at local time `localMs`; server time runs `speed`× local time, and stands still at 0. */
 export type ClockSample = { serverMs: number; localMs: number; speed: number };
 
 export function clockSample(serverIso: string, speed: number, localMs: number): ClockSample | null {
@@ -16,7 +16,7 @@ export function clockSample(serverIso: string, speed: number, localMs: number): 
   return {
     serverMs,
     localMs,
-    speed: Number.isFinite(speed) && speed > 0 ? speed : 1,
+    speed: Number.isFinite(speed) && speed >= 0 ? speed : 1,
   };
 }
 

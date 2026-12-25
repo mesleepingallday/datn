@@ -105,6 +105,10 @@ function currentClearAt(incident: Incident, stage: string, now: Date): Date | nu
   return clear && clear.getTime() >= now.getTime() ? clear : null;
 }
 
+/** Scheduled times name a run; its status and delay say how it is doing. Every run has stops. */
+const departAt = (r: RunState): string => r.stops[0]!.scheduledAt.toISOString();
+const arriveAt = (r: RunState): string => r.stops[r.stops.length - 1]!.scheduledAt.toISOString();
+
 function stopDto(s: StopEstimate): StopEstimateDto {
   return {
     stationCode: s.stationCode,
@@ -215,6 +219,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       lineId: line.id,
       originCode: train.stops[0]?.stationCode ?? '',
       terminusCode: train.stops[train.stops.length - 1]?.stationCode ?? '',
+      departAt: departAt(st),
       phase: st.phase,
       status: st.status,
       delayMin: st.delayMin,
@@ -369,9 +374,8 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
             phase: r.phase,
             status: r.status,
             delayMin: r.delayMin,
-            // Scheduled times: they name the run; status and delay say how it is doing.
-            departAt: (r.stops[0]?.scheduledAt ?? feed.at).toISOString(),
-            arriveAt: (r.stops[r.stops.length - 1]?.scheduledAt ?? feed.at).toISOString(),
+            departAt: departAt(r),
+            arriveAt: arriveAt(r),
           })),
       });
     },
