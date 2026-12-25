@@ -84,7 +84,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone Asia/Ho_Chi_Minh -change-locale vi-VN
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone Asia/Ho_Chi_Minh
           script: bash docs/slides/tools/phone/run.sh android phone-app/app.apk
       - name: Film on iOS
         if: runner.os == 'macOS'

@@ -3,12 +3,13 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="${OUT:-$PWD/phone-out}"; mkdir -p "$out"
 if [ "$1" = android ]; then
-  # Changing the language restarts Android's services right after boot, which breaks an install under way.
-  for try in 1 2 3 4 5 6; do
-    sleep 10
-    adb wait-for-device
-    [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && adb install -r --no-streaming "$2" && break
-  done
+  # The emulator's own -change-locale restarts Android while the action still sets it up, so do it here.
+  adb root && adb wait-for-device
+  adb shell "setprop persist.sys.locale vi-VN; setprop sys.boot_completed 0; stop; sleep 2; start"
+  for _ in $(seq 60); do sleep 3; [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; done
+  sleep 10
+  adb shell input keyevent 82
+  adb install -r --no-streaming "$2" || { sleep 15; adb install -r --no-streaming "$2"; }
   adb shell pm path vn.datn.vr || exit 1
   adb reverse tcp:3107 tcp:3107
   adb shell settings put system show_touches 1
