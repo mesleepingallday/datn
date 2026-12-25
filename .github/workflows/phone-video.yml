@@ -8,9 +8,6 @@ on:
     paths: ['.github/workflows/phone-video.yml', 'docs/slides/tools/phone/**']
 permissions:
   contents: read
-concurrency:
-  group: phone-video-${{ github.ref }}
-  cancel-in-progress: true
 env:
   EXPO_NO_TELEMETRY: '1'
   EXPO_PUBLIC_API_URL: http://localhost:3107
@@ -19,7 +16,9 @@ env:
   MAESTRO_VERSION: 2.14.0
   MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
 jobs:
+  # A commit message with [ios] or [android] films only that one.
   android:
+    if: "!contains(github.event.head_commit.message, '[ios]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps: &steps
@@ -101,6 +100,7 @@ jobs:
         if: always()
         with: { name: 'phone-${{ runner.os }}', path: phone-out, retention-days: 7, if-no-files-found: ignore }
   ios:
+    if: "!contains(github.event.head_commit.message, '[android]')"
     runs-on: macos-26
     timeout-minutes: 90
     steps: *steps
