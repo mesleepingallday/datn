@@ -41,6 +41,9 @@ jobs:
         with:
           path: phone-app
           key: phone-app-${{ runner.os }}-${{ hashFiles('apps/mobile/**', 'packages/core/src/**', 'pnpm-lock.yaml') }}
+      # Gradle and Xcode call node directly, without the NODE_PATH that pnpm's own commands set,
+      # so Metro does not find babel-preset-expo.
+      - run: echo "NODE_PATH=$GITHUB_WORKSPACE/node_modules/.pnpm/node_modules" >> "$GITHUB_ENV"
       - name: Build the Android app
         if: runner.os == 'Linux' && steps.app.outputs.cache-hit != 'true'
         working-directory: apps/mobile
@@ -53,6 +56,7 @@ jobs:
         working-directory: apps/mobile
         run: |
           npx expo prebuild --platform ios --no-install
+          printf 'export NODE_BINARY=%s\nexport NODE_PATH=%s\n' "$(command -v node)" "$NODE_PATH" > ios/.xcode.env.local
           (cd ios && pod install)
           ws=$(ls -d ios/*.xcworkspace); scheme=$(basename "$ws" .xcworkspace)
           xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
