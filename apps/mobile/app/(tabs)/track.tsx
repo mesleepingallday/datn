@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { DemoClockBadge } from '../../src/components/live/DemoClockBadge';
 import { StatusPill } from '../../src/components/live/StatusPill';
 import { Button } from '../../src/components/ui/button';
@@ -21,6 +22,7 @@ import { arrivalText } from '../../src/lib/live-join';
 import { vnDayMonth } from '../../src/lib/live-format';
 import { normalizeTrainCode, QUICK_TRAINS } from '../../src/lib/incident';
 import type { Follow } from '../../src/lib/follows';
+import { isUnconfirmed, momentLabel } from '../../src/lib/offline-cache';
 import { useFollows } from '../../src/state/follows';
 import { useIncidents, useStationIndex, useTrainLive } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
@@ -44,11 +46,13 @@ function FollowRow({ follow }: { follow: Follow }) {
     const station = index.get(code);
     return station ? localName(station, lang) : code;
   };
+  const now = Date.now();
+  const asOf = run && isUnconfirmed(query, now) ? t('live.updatedAt', { time: momentLabel(query.dataUpdatedAt, now) }) : null;
   const arrival = run ? arrivalText(t, run, follow.toCode, nameOf) : null;
   return (
     <ListRow
       title={follow.trainCode}
-      subtitle={[t('live.runDate', { date: vnDayMonth(follow.serviceDate) }), arrival].filter(Boolean).join('\n')}
+      subtitle={[t('live.runDate', { date: vnDayMonth(follow.serviceDate) }), arrival, asOf].filter(Boolean).join('\n')}
       trailing={
         <View className="flex-row items-center gap-1">
           {run ? <StatusPill status={run.status} delayMin={run.delayMin} /> : null}
@@ -81,6 +85,8 @@ export default function TrackScreen() {
   const wide = useBreakpoint() === 'expanded';
   const { follows, ready } = useFollows();
   const incidents = useIncidents(true);
+  /** Saved, and the server has not answered: that there were none then says nothing about now. */
+  const waiting = !incidents.isError && isUnconfirmed(incidents, Date.now());
   const [text, setText] = useState('');
   const code = normalizeTrainCode(text);
   const go = () => {
@@ -145,7 +151,8 @@ export default function TrackScreen() {
             <Text variant="headline" accessibilityRole="header">
               {t('track.incidents')}
             </Text>
-            {!incidents.data ? null : incidents.data.length === 0 ? (
+            <CachedDataNote query={incidents} live />
+            {!incidents.data ? null : incidents.data.length === 0 ? waiting ? null : (
               <Text className="text-ink-2">{t('track.noIncidents')}</Text>
             ) : (
               <InsetGroup>

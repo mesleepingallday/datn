@@ -16,6 +16,7 @@ import {
   type ClockSample,
 } from '../lib/live-sync';
 import { useFollows } from './follows';
+import { failedOn } from '../lib/offline-cache';
 import { useSettings } from './settings';
 
 export type LiveConnection = 'connecting' | 'open' | 'reconnecting';
@@ -199,6 +200,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
               if (!caughtUp) {
                 caughtUp = true;
                 setConnection('open');
+                // The server answers again: also refresh the timetable screens that failed meanwhile.
+                void qc.invalidateQueries({ predicate: (q) => failedOn(apiUrl, q) });
                 await catchUp();
                 if (life.signal.aborted) break;
                 const cur = getCursor();
@@ -215,6 +218,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         }
         if (life.signal.aborted) break;
         first = false;
+        // Nothing else asks while a screen stays open: the answer, or its failure, tells how old the screen is.
+        if (caughtUp) invalidate(false);
         setConnection('reconnecting');
         // A kick (foreground / watchdog) after a healthy stream reconnects at once.
         const wait = conn.signal.aborted && attempt === 0 ? 0 : nextBackoffMs(attempt);

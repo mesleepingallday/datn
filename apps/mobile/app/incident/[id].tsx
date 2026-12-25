@@ -6,6 +6,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoClockBadge } from '../../src/components/live/DemoClockBadge';
 import { StatusPill } from '../../src/components/live/StatusPill';
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { Button } from '../../src/components/ui/button';
 import { Icon } from '../../src/components/ui/icon';
@@ -104,6 +105,7 @@ export default function IncidentScreen() {
       {header}
       <ScrollView contentContainerClassName={contentClassName()} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         <View className="gap-5 pt-2">
+          <CachedDataNote query={query} live />
           <View className="gap-1">
             <Text variant="title" accessibilityRole="header">
               {title}

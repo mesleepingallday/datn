@@ -82,6 +82,8 @@ export function useLiveAt(at: Date | null, epoch: string | null) {
     queryFn: () => api.live(at ?? undefined),
     enabled: at !== null,
     retry: false,
+    // Not saved for offline use, and every stop of the slider is one more: not kept for days like the others.
+    gcTime: 5 * 60_000,
     // By itself it could ask when the clock has long gone on, out of the server's range.
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -139,7 +141,7 @@ export function useStationIndex(): Map<string, Station> {
   const { data } = useQuery({
     queryKey: [apiUrl, 'stations', ''],
     queryFn: () => api.stations(''),
-    staleTime: Infinity,
+    staleTime: 60 * 60_000, // it is saved: without a limit new stations would stay unknown for days
   });
   return useMemo(() => (data ? new Map(data.map((s) => [s.code, s])) : EMPTY), [data]);
 }

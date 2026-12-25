@@ -17,7 +17,7 @@ type LiveStatusCardProps = {
   to?: string | undefined;
   lang: string;
   nameOf(code: string): string;
-  /** `HH:mm` of the reading the card shows. */
+  /** When the reading the card shows is from: `HH:mm`, with `dd/MM` when that is not today. */
   updatedAt: string;
   /** `28/12`: the run's date, when it is not the one a reader would assume. */
   runDate?: string | null;

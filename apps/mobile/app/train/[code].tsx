@@ -6,6 +6,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoClockBadge } from '../../src/components/live/DemoClockBadge';
 import { LiveStatusCard } from '../../src/components/live/LiveStatusCard';
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { BookingSheet } from '../../src/components/train/BookingSheet';
 import { Timeline } from '../../src/components/train/Timeline';
@@ -19,6 +20,7 @@ import { Button } from '../../src/components/ui/button';
 import { Chip } from '../../src/components/ui/chip';
 import { Text } from '../../src/components/ui/text';
 import { bookingTrip } from '../../src/lib/booking';
+import { momentLabel, readingTime } from '../../src/lib/offline-cache';
 import { formatDate } from '../../src/lib/format';
 import { localName } from '../../src/lib/i18n';
 import { applyLive, stopTimesText } from '../../src/lib/live-join';
@@ -52,7 +54,7 @@ export default function TrainScreen() {
   const liveQuery = useTrainLive(code, service);
   const live =
     !choosing && liveQuery.data && !liveQuery.isPlaceholderData && liveQuery.data.trainCode === code ? liveQuery.data : undefined;
-  const { serverNow } = useLiveStatus();
+  const { serverNow, demo } = useLiveStatus();
   const today = useServerToday();
   const { follow, unfollow, isFollowing } = useFollows();
   const [expanded, setExpanded] = useState<{ before?: boolean; after?: boolean }>({});
@@ -69,8 +71,11 @@ export default function TrainScreen() {
     const base = timelineRows(stops, { from, to, expanded });
     return applyLive(base, live, (times) => stopTimesText(t, times));
   }, [stops, from, to, expanded, live, t]);
-  // The reading's time: the server clock when the data last changed.
-  const updatedAt = useMemo(() => vnTime(serverNow().toISOString()), [live, serverNow]);
+  const fetchedAt = liveQuery.dataUpdatedAt;
+  const updatedAt = useMemo(() => {
+    const now = serverNow().getTime();
+    return momentLabel(readingTime({ dataUpdatedAt: fetchedAt, localNow: Date.now(), serverNow: now, demo }), now);
+  }, [fetchedAt, serverNow, demo]);
   const summary = useMemo(() => (stops ? segmentSummary(stops, from, to) : null), [stops, from, to]);
 
   const name = train.data ? localName(train.data, lang) : '';
@@ -80,6 +85,7 @@ export default function TrainScreen() {
       <View className={contentClassName()}>
         <ScreenHeader variant="back" title={t('train.title')} subtitle={service ? formatDate(service) : undefined} />
         <DemoClockBadge className="mb-2" />
+        <CachedDataNote query={train} className="mb-2" />
       </View>
     </>
   );
@@ -91,7 +97,7 @@ export default function TrainScreen() {
         <LoadingView />
       </Screen>
     );
-  if (train.isError)
+  if (train.isError && !train.data)
     return (
       <Screen>
         {header}
