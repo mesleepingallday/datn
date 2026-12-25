@@ -117,6 +117,9 @@ export function safetySwitches(env: Env): { rateLimitOff: boolean; hibpOff: bool
   return { rateLimitOff, hibpOff, ignored };
 }
 
+/** Text that Postgres and a URL can hold: no NUL and no half of a surrogate pair. */
+const isStorable = (text: string) => !/\0|\p{Surrogate}/u.test(text);
+
 export function createAuth(db: Db, deps: AuthDeps): Auth {
   const { mailer, sms, env } = deps;
   const dev = isLocalDev(env);
@@ -213,6 +216,10 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
           throw APIError.from('BAD_REQUEST', { code: 'INVALID_EMAIL', message: 'Invalid email' });
         }
 
+        // The database or the link in the mail cannot hold such text. Both come into play for a new email only.
+        if (ctx.path === '/sign-up/email' && [body?.name, body?.image, body?.callbackURL].some((v) => typeof v === 'string' && !isStorable(v))) {
+          throw APIError.from('BAD_REQUEST', { code: 'INVALID_TEXT', message: 'Invalid text' });
+        }
         // Better Auth refuses it for a new email only, which tells whether the email has an account.
         if (ctx.path === '/sign-up/email' && body?.phoneNumber != null) {
           throw APIError.from('BAD_REQUEST', { code: 'PHONE_NUMBER_CANNOT_BE_SET', message: 'A phone number cannot be set at sign-up' });
