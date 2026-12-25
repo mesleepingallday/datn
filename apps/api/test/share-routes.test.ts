@@ -1,8 +1,8 @@
-import { formatVnLocal, type RunDetailDto } from '@vr/core';
-import type { Db } from '@vr/db';
+import { buildTripLink, formatVnLocal, type RunDetailDto, type Train } from '@vr/core';
+import { createDb, migrate, seedDataset, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
-import { DATE, insertScript, liveDb, vn } from './live-fixtures';
+import { DATE, insertScript, liveDb, SE3, stations, vn } from './live-fixtures';
 
 const now = () => vn('2026-12-11 09:40');
 let app: ReturnType<typeof createApp>;
@@ -39,10 +39,25 @@ describe('GET /t/:code', () => {
       return { run, page: async (q = query) => (await then.request(`/t/SE3?date=${DATE}${q}`)).text() };
     };
 
-    it('are the arrival at the destination, not the departure from there', async () => {
-      const { run, page } = await at(`${DATE} 20:00`); // before the incident
-      const s = run.stops.find((x) => !x.passed && x.expectedArriveAt && x.expectedAt && hhmm(x.expectedArriveAt) !== hhmm(x.expectedAt))!;
-      expect(await page(`&to=${s.stationCode}`)).toMatch(new RegExp(`<tr><td>Đến [^<]*</td><td>${hhmm(s.expectedArriveAt!)}`));
+    it('are the arrival at the destination, not the departure from there, also for a train with Đ in its code', async () => {
+      const own = await createDb('pglite:memory');
+      await migrate(own);
+      const HD1: Train = {
+        ...SE3,
+        code: 'HĐ1',
+        stops: [
+          { stationCode: 'HUE', seq: 1, dayOffset: 0, arrMin: null, depMin: 8 * 60, km: 688 },
+          { stationCode: 'DNA', seq: 2, dayOffset: 0, arrMin: 10 * 60 + 40, depMin: 11 * 60, km: 791 },
+          { stationCode: 'NTR', seq: 3, dayOffset: 0, arrMin: 20 * 60, depMin: null, km: 1315 },
+        ],
+      };
+      await seedDataset(own, { stations, trains: [HD1] });
+      const then = createApp(own, { now: () => vn(`${DATE} 09:00`) });
+      const res = await then.request(`${buildTripLink('', { code: 'HĐ1', service: DATE, to: 'DNA' })}`);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(html).toContain('<tr><td>Đến Đà Nẵng</td><td>10:40</td></tr>');
+      expect(html).toContain('Ga kế tiếp: <b>Đà Nẵng</b>, đến 10:40');
     });
 
     it('say so when only the earliest is known, and where the train stands', async () => {
