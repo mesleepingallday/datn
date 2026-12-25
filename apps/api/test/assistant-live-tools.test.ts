@@ -194,7 +194,9 @@ describe('news incidents', () => {
 
   it('are named when they went quiet, for a question about now', async () => {
     const later = { ...ctx, now: vn('2026-12-12 10:00'), today: '2026-12-12' };
-    const r = await runTool(own, 'incidents', { active: true }, later);
+    const news = await liveDb();
+    await insertNews(news);
+    const r = await runTool(news, 'incidents', { active: true }, later);
     expect(r).toMatchObject({ incidents: [], withoutRecentReports: [{ id: 'news-1' }], note: expect.stringMatching(/may still be closed/) });
   });
 

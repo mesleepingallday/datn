@@ -218,6 +218,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         }
         if (life.signal.aborted) break;
         first = false;
+        // Nothing else asks while a screen stays open: the answer, or its failure, tells how old the screen is.
+        if (caughtUp) invalidate(false);
         setConnection('reconnecting');
         // A kick (foreground / watchdog) after a healthy stream reconnects at once.
         const wait = conn.signal.aborted && attempt === 0 ? 0 : nextBackoffMs(attempt);

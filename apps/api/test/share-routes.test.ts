@@ -2,6 +2,7 @@ import { buildTripLink, formatVnLocal, type RunDetailDto, type Train } from '@vr
 import { createDb, migrate, seedDataset, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import { DemoClock } from '../src/clock';
 import { DATE, insertScript, liveDb, SE3, stations, vn } from './live-fixtures';
 
 const now = () => vn('2026-12-11 09:40');
@@ -24,7 +25,8 @@ describe('GET /t/:code', () => {
     expect(status).toBe(200);
     expect(type).toContain('text/html');
     expect(html).toContain('<h1>Tàu SE3</h1>');
-    expect(html).toMatch(/Theo lịch|Đúng giờ|Trễ \d+ phút|Đang dừng|Chưa khởi hành|Đã đến/);
+    expect(html).toContain('<div class="status late">Đang dừng');
+    expect(html).not.toContain('mô phỏng');
     expect(html).toContain('property="og:title"');
     expect(html).toContain(`content="https://share.example/t/SE3?date=${DATE}&amp;from=HUE&amp;to=SGO"`);
     expect(html).toContain(`href="vr://train/SE3?service=${DATE}&amp;from=HUE&amp;to=SGO"`);
@@ -77,6 +79,13 @@ describe('GET /t/:code', () => {
       expect(seen.earliest).toBeGreaterThan(0);
       expect(seen.standing).toBeGreaterThan(0);
     });
+  });
+
+  it('says that a demo is a simulation', async () => {
+    const clock = new DemoClock();
+    clock.set(now(), 0);
+    const res = await createApp(db, { now: () => clock.now(), clock }).request(`/t/SE3?date=${DATE}`);
+    expect(await res.text()).toContain('mô phỏng');
   });
 
   it('404s on an unknown train, a bad date or a date with no run', async () => {

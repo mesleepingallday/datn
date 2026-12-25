@@ -87,7 +87,8 @@ export function registerShareRoutes(app: Hono, deps: ShareRouteDeps): void {
       ...(trip.to ? { to: trip.to } : {}),
     }).toString()}`;
     const canonical = deps.publicBase ? buildTripLink(deps.publicBase, trip) : url;
-    const cls = run.status === 'delayed' || run.status === 'stopped' ? 'late' : 'ok';
+    const cls = run.status === 'delayed' || run.status === 'stopped' ? 'late' : run.status === 'on_time' && run.basis === 'reported' ? 'ok' : '';
+    const { demo } = await deps.live.clock();
     const next = run.nextStop;
     const place = run.atStationCode
       ? `<div>Đang ở ga <b>${esc(name(run.atStationCode))}</b></div>`
@@ -100,7 +101,7 @@ export function registerShareRoutes(app: Hono, deps: ShareRouteDeps): void {
 ${place}
 <table>${row('Đi', stop(from), departure)}${row('Đến', stop(to), arrival)}</table>
 <a class="btn" href="${esc(appLink)}">Mở trong ứng dụng</a>
-<p class="muted">Dữ liệu lúc ${esc(formatVnLocal(deps.now()).slice(11))} (giờ Việt Nam). Tải lại trang để cập nhật.</p>`;
+<p class="muted">Dữ liệu lúc ${esc(formatVnLocal(deps.now()).slice(11))} (giờ Việt Nam). Tải lại trang để cập nhật.</p>${demo ? '\n<p class="muted">Bản demo: tình hình chạy tàu là mô phỏng.</p>' : ''}`;
     return page(title, description, body, canonical);
   });
 }

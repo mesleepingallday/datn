@@ -54,6 +54,17 @@ export function momentLabel(ms: number, now: number): string {
   return date ? `${time}, ${date}` : time;
 }
 
+/** Whether the server said that what was asked for does not exist (any more). */
+export const isGone = (error: unknown): boolean => (error as { status?: unknown } | null | undefined)?.status === 404;
+
+/** Drops the answer the app still has of something that is gone: it is not data "as of" any time. */
+export function forgetGone(error: unknown, query: { state: { data: unknown }; setState(state: { data: undefined }): void }): void {
+  if (isGone(error) && query.state.data !== undefined) query.setState({ data: undefined });
+}
+
+/** When this run of the app began: readings from before it are saved ones. */
+const STARTED_MS = Date.now();
+
 /** A live reading may be shown as current for this long without the server confirming it. */
 const CONFIRM_MS = 60_000;
 
@@ -64,8 +75,11 @@ const CONFIRM_MS = 60_000;
 export function isUnconfirmed(
   q: { data: unknown; isError: boolean; isFetchedAfterMount: boolean; dataUpdatedAt: number },
   now: number,
+  startedMs = STARTED_MS,
 ): boolean {
-  return q.data !== undefined && (q.isError || !q.isFetchedAfterMount) && now - q.dataUpdatedAt > CONFIRM_MS;
+  // Restoring the saved answers can count as a fetch for a screen that is already there.
+  const isSaved = q.dataUpdatedAt < startedMs;
+  return q.data !== undefined && (q.isError || !q.isFetchedAfterMount || isSaved) && now - q.dataUpdatedAt > CONFIRM_MS;
 }
 
 /** The saved queries that are not too old. The saved copy as a whole is as new as the last use of the app. */
