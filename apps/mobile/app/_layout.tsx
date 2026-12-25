@@ -8,9 +8,9 @@ import {
   useFonts,
 } from '@expo-google-fonts/be-vietnam-pro';
 import { PortalHost } from '@rn-primitives/portal';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryCache, QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { OFFLINE_MAX_AGE_MS } from '../src/lib/offline-cache';
+import { forgetGone, isGone, OFFLINE_MAX_AGE_MS } from '../src/lib/offline-cache';
 import { persistOptions } from '../src/state/offline-cache';
 import { ThemeProvider as NavThemeProvider, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -128,8 +128,9 @@ function ThemedApp({ client }: { client: QueryClient }) {
 
 export default function RootLayout() {
   const [client] = useState(() => new QueryClient({
+        queryCache: new QueryCache({ onError: forgetGone }),
         // gcTime at least the saved cache's max age, or restored queries are dropped after 5 minutes.
-        defaultOptions: { queries: { networkMode: 'always', gcTime: OFFLINE_MAX_AGE_MS } },
+        defaultOptions: { queries: { networkMode: 'always', gcTime: OFFLINE_MAX_AGE_MS, retry: (failures, error) => failures < 3 && !isGone(error) } },
       }),
   );
   const [fontsLoaded, fontError] = useFonts({

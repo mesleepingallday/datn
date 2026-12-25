@@ -85,6 +85,8 @@ export default function TrackScreen() {
   const wide = useBreakpoint() === 'expanded';
   const { follows, ready } = useFollows();
   const incidents = useIncidents(true);
+  /** Saved, and the server has not answered: that there were none then says nothing about now. */
+  const waiting = !incidents.isError && isUnconfirmed(incidents, Date.now());
   const [text, setText] = useState('');
   const code = normalizeTrainCode(text);
   const go = () => {
@@ -149,8 +151,8 @@ export default function TrackScreen() {
             <Text variant="headline" accessibilityRole="header">
               {t('track.incidents')}
             </Text>
-            <CachedDataNote query={incidents} />
-            {!incidents.data ? null : incidents.data.length === 0 ? (
+            <CachedDataNote query={incidents} live />
+            {!incidents.data ? null : incidents.data.length === 0 ? waiting ? null : (
               <Text className="text-ink-2">{t('track.noIncidents')}</Text>
             ) : (
               <InsetGroup>

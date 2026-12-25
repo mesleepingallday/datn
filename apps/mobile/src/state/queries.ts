@@ -141,7 +141,7 @@ export function useStationIndex(): Map<string, Station> {
   const { data } = useQuery({
     queryKey: [apiUrl, 'stations', ''],
     queryFn: () => api.stations(''),
-    staleTime: Infinity,
+    staleTime: 60 * 60_000, // it is saved: without a limit new stations would stay unknown for days
   });
   return useMemo(() => (data ? new Map(data.map((s) => [s.code, s])) : EMPTY), [data]);
 }
