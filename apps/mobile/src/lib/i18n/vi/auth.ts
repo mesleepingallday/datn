@@ -1,7 +1,7 @@
 export const auth = {
   welcome: {
     title: 'Đăng nhập để tiếp tục',
-    body: 'Mỗi người dùng cần một tài khoản riêng. Sắp tới, tài khoản dùng để đặt vé và theo dõi hành trình cùng bạn bè.',
+    body: 'Đăng nhập để dùng ứng dụng và hỏi Bol. Ứng dụng chỉ giúp tra cứu, không bán vé.',
     google: 'Tiếp tục với Google',
     phone: 'Tiếp tục với số điện thoại',
     email: 'Tiếp tục với email',
@@ -80,7 +80,7 @@ export const auth = {
     storedTitle: 'Dữ liệu được lưu',
     storedBody: 'Tên của bạn; email hoặc số điện thoại; với tài khoản email, mã băm của mật khẩu (không bao giờ lưu mật khẩu); đường dẫn ảnh Google nếu bạn dùng Google; bản ghi phiên đăng nhập gồm địa chỉ IP và loại thiết bị, để bảo mật.',
     whyTitle: 'Để làm gì',
-    whyBody: 'Để bạn đăng nhập, và sắp tới là để đặt vé và theo dõi hành trình cùng bạn bè.',
+    whyBody: 'Để bạn đăng nhập và hỏi Bol. Ứng dụng chỉ giúp tra cứu, không thu thập thông tin đặt vé hay thanh toán.',
     whereTitle: 'Lưu ở đâu',
     whereBody: 'Trên máy chủ của ứng dụng.',
     howLongTitle: 'Lưu bao lâu',

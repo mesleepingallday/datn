@@ -1,0 +1,107 @@
+# Films the Android and iOS apps for docs/slides (docs/slides/tools/README.md).
+# Everything is thrown away with the machine: scratch database, fake accounts, no repository secrets.
+name: Phone videos
+on:
+  workflow_dispatch:
+  push:
+    branches: [docs/design-thinking-lookup]
+    paths: ['.github/workflows/phone-video.yml', 'docs/slides/tools/phone/**']
+permissions:
+  contents: read
+env:
+  EXPO_NO_TELEMETRY: '1'
+  EXPO_PUBLIC_API_URL: http://localhost:3107
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: demo.apps.googleusercontent.com
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000' # the iPhone simulator needs minutes on a fresh Mac
+  MAESTRO_VERSION: 2.14.0
+  MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+jobs:
+  # A commit message with [ios] or [android] films only that one.
+  android:
+    if: "!contains(github.event.head_commit.message, '[ios]')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps: &steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22.23.3, cache: pnpm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME"
+          echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      - id: app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: phone-app
+          key: phone-app-${{ runner.os }}-${{ hashFiles('apps/mobile/**', 'packages/core/src/**', 'pnpm-lock.yaml') }}
+      # Gradle and Xcode call node directly, without the NODE_PATH that pnpm's own commands set,
+      # so Metro does not find babel-preset-expo.
+      - run: echo "NODE_PATH=$GITHUB_WORKSPACE/node_modules/.pnpm/node_modules" >> "$GITHUB_ENV"
+      - name: Build the Android app
+        if: runner.os == 'Linux' && steps.app.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform android --no-install
+          (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -q)
+          mkdir -p ../../phone-app && cp android/app/build/outputs/apk/release/app-release.apk ../../phone-app/app.apk
+      - name: Build the iOS app
+        if: runner.os == 'macOS' && steps.app.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform ios --no-install
+          printf 'export NODE_BINARY=%s\nexport NODE_PATH=%s\n' "$(command -v node)" "$NODE_PATH" > ios/.xcode.env.local
+          (cd ios && pod install)
+          ws=$(ls -d ios/*.xcworkspace); scheme=$(basename "$ws" .xcworkspace)
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/xcode.log" 2>&1 \
+            || { grep -nE "error:|BUILD FAILED" "$RUNNER_TEMP/xcode.log" | head -40; tail -40 "$RUNNER_TEMP/xcode.log"; exit 1; }
+          mkdir -p ../../phone-app && cp -R "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app ../../phone-app/app.app
+      - name: Keep the built app, also when the filming fails
+        if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: phone-app, key: '${{ steps.app.outputs.cache-primary-key }}' }
+      - name: Start the scratch server
+        run: bash docs/slides/tools/phone/api.sh
+      - name: Allow KVM
+        if: runner.os == 'Linux'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Film on Android
+        if: runner.os == 'Linux'
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone Asia/Ho_Chi_Minh
+          script: bash docs/slides/tools/phone/run.sh android phone-app/app.apk
+      - name: Film on iOS
+        if: runner.os == 'macOS'
+        run: |
+          sudo systemsetup -settimezone Asia/Ho_Chi_Minh || true
+          id=$(xcrun simctl list devices available | grep -E 'iPhone 17 \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+          xcrun simctl spawn "$id" defaults write 'Apple Global Domain' AppleLanguages -array vi
+          xcrun simctl spawn "$id" defaults write 'Apple Global Domain' AppleLocale vi_VN
+          xcrun simctl shutdown "$id" && xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+          bash docs/slides/tools/phone/run.sh ios phone-app/app.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'phone-${{ runner.os }}', path: phone-out, retention-days: 7, if-no-files-found: ignore }
+  ios:
+    if: "!contains(github.event.head_commit.message, '[android]')"
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps: *steps

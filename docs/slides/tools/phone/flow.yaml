@@ -1,0 +1,140 @@
+# One passenger uses the phone app from the first launch to dsvn.vn, one recording per chapter.
+# Run by run.sh. The strings are the app's own Vietnamese labels.
+# The pauses are a script, not waitForAnimationToEnd: that takes screenshots, which hang on a busy Mac while it records.
+appId: vn.datn.vr
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions:
+      notifications: unset
+- extendedWaitUntil: { visible: 'Tiếp tục|Continue', timeout: 60000 }
+- tapOn: { text: 'Tiếng Việt', optional: true }
+- runScript: { file: pause.js, env: { MS: '3000' } }
+
+- startRecording: '01'
+- runScript: { file: pause.js, env: { MS: '1500' } }
+- tapOn: 'Tiếp tục'
+- runScript: { file: pause.js, env: { MS: '3000' } }
+- tapOn: 'Bắt đầu'
+- extendedWaitUntil: { visible: 'Tiếp tục với email', timeout: 15000 }
+- runScript: { file: pause.js, env: { MS: '1500' } }
+- stopRecording
+- takeScreenshot: dang-nhap
+
+- startRecording: '02'
+- tapOn: 'Tiếp tục với email'
+- extendedWaitUntil: { visible: 'Mật khẩu', timeout: 15000 }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- inputText: 'minh@example.com'
+- tapOn: { text: 'Mật khẩu', index: 1, optional: true }
+- inputText: 'tau-bac-nam-2026'
+- hideKeyboard: { optional: true }
+- tapOn: { text: 'Đăng nhập', enabled: true }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { text: 'Not Now|Để sau|Lúc khác|Không phải bây giờ', optional: true }
+- extendedWaitUntil: { visible: 'Tìm tàu', timeout: 30000 }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- stopRecording
+
+- startRecording: '03'
+- tapOn: 'Từ:.*'
+- extendedWaitUntil: { visible: 'Ga lớn', timeout: 15000 }
+- inputText: 'danang'
+- tapOn: 'Đà Nẵng, .*'
+- extendedWaitUntil: { visible: 'Tìm tàu', timeout: 15000 }
+- tapOn: 'Đến:.*'
+- extendedWaitUntil: { visible: 'Ga lớn', timeout: 15000 }
+- inputText: 'saigon'
+- tapOn: 'Sài Gòn, .*'
+- extendedWaitUntil: { visible: 'Tìm tàu', timeout: 15000 }
+- tapOn: 'Ngày đi:.*'
+- runScript: { file: pause.js, env: { MS: '1500' } }
+- tapOn: '.*${TOMORROW}.*'
+- runScript: { file: pause.js, env: { MS: '1500' } }
+- takeScreenshot: trang-chu
+- tapOn: 'Tìm tàu'
+- extendedWaitUntil: { visible: '\d+ chuyến', timeout: 20000 }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- stopRecording
+
+- startRecording: '04'
+- swipe: { start: '50%, 75%', end: '50%, 40%', duration: 900 }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- takeScreenshot: ket-qua
+- scrollUntilVisible: { element: { text: '.*SE1[ ,.].*' }, direction: DOWN, speed: 30, timeout: 30000, centerElement: true }
+- tapOn: '.*SE1[ ,.].*'
+- extendedWaitUntil: { visible: 'Theo dõi chuyến này', timeout: 20000 }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- stopRecording
+
+- startRecording: '05'
+- swipe: { start: '50%, 75%', end: '50%, 35%', duration: 1100 }
+- runScript: { file: pause.js, env: { MS: '1500' } }
+- swipe: { start: '50%, 75%', end: '50%, 35%', duration: 1100 }
+- runScript: { file: pause.js, env: { MS: '1500' } }
+- swipe: { start: '50%, 35%', end: '50%, 85%', duration: 700 }
+- swipe: { start: '50%, 35%', end: '50%, 85%', duration: 700 }
+- scrollUntilVisible: { element: 'Theo dõi chuyến này', direction: UP, timeout: 15000 }
+- tapOn: 'Theo dõi chuyến này'
+- extendedWaitUntil: { visible: 'Bật thông báo', timeout: 10000 }
+- runScript: { file: pause.js, env: { MS: '1500' } }
+- tapOn: 'Bật thông báo'
+- tapOn: { text: 'Allow|Cho phép', optional: true }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- takeScreenshot: chi-tiet-tau
+- stopRecording
+
+- startRecording: '06'
+- runScript: next.js
+- extendedWaitUntil: { visible: 'SE1 đang dừng.*', timeout: 20000 }
+- runScript: { file: pause.js, env: { MS: '3000' } }
+- takeScreenshot: thong-bao
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - swipe: { start: '50%, 0%', end: '50%, 70%', duration: 700 }
+      - runScript: { file: pause.js, env: { MS: '2500' } }
+      - takeScreenshot: thong-bao-he-thong
+      - pressKey: Back
+      - runScript: { file: pause.js, env: { MS: '2000' } }
+- runFlow:
+    when: { visible: 'Đóng thông báo' }
+    commands:
+      - tapOn: 'Đóng thông báo'
+- scrollUntilVisible: { element: 'Cây đổ chắn đường.*', direction: DOWN, speed: 30, timeout: 20000, centerElement: true }
+- tapOn: 'Cây đổ chắn đường.*'
+- extendedWaitUntil: { visible: 'Đã ghi nhận.*', timeout: 15000 }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- swipe: { start: '50%, 75%', end: '50%, 35%', duration: 1100 }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- stopRecording
+
+- startRecording: '07'
+- scrollUntilVisible: { element: 'Xem trên bản đồ', direction: UP, speed: 30, timeout: 15000 }
+- tapOn: 'Xem trên bản đồ'
+- extendedWaitUntil: { visible: 'Nền bản đồ', timeout: 15000 }
+- runScript: { file: pause.js, env: { MS: '6000' } }
+- tapOn: 'Nền bản đồ'
+- tapOn: 'Đường phố'
+- runScript: { file: pause.js, env: { MS: '8000' } }
+- takeScreenshot: ban-do
+- swipe: { start: '60%, 45%', end: '40%, 35%', duration: 900 }
+- runScript: { file: pause.js, env: { MS: '4000' } }
+- stopRecording
+
+- startRecording: '08'
+- tapOn: 'Theo dõi'
+- extendedWaitUntil: { visible: 'Đang theo dõi', timeout: 15000 }
+- runScript: { file: pause.js, env: { MS: '2000' } }
+- takeScreenshot: theo-doi
+- tapOn: '.*Chuyến ngày.*'
+- extendedWaitUntil: { visible: 'Chi tiết tàu', timeout: 15000 }
+- scrollUntilVisible: { element: 'Đặt vé trên dsvn.vn', direction: DOWN, speed: 30, timeout: 15000 }
+- runScript: { file: pause.js, env: { MS: '1500' } }
+- tapOn: 'Đặt vé trên dsvn.vn'
+- extendedWaitUntil: { visible: 'Mở dsvn.vn', timeout: 10000 }
+- runScript: { file: pause.js, env: { MS: '3500' } }
+- stopRecording
