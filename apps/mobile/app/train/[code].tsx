@@ -105,7 +105,7 @@ export default function TrainScreen() {
   const fromName = summary ? nameOf(summary.from.stationCode) : '';
   const toName = summary ? nameOf(summary.to.stationCode) : '';
   // With only the boarding station known the trip is the whole run, whose first day need not be the passenger's.
-  const bookingDate = from && whole ? undefined : service;
+  const bookingDate = from && whole && from !== allStops[0]?.stationCode ? undefined : service;
   const trip = bookingTrip({ code, fromName, toName, service: bookingDate, boardDayOffset: allStops[board]?.dayOffset ?? 0 });
 
   const runDates = runChoices(runs.data?.runs ?? [], live?.serviceDate);
