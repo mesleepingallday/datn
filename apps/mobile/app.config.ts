@@ -46,7 +46,7 @@ const config: ExpoConfig = {
     'expo-dev-client',
     // The demo API is plain http:// on the LAN, which Android blocks by default.
     ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
-    // Native map (MapLibre): raster tiles, no API key.
+    // Native map (MapLibre); base maps in src/lib/map.
     '@maplibre/maplibre-react-native',
     // Local notifications for followed runs (channel `train-updates` is created in code).
     'expo-notifications',

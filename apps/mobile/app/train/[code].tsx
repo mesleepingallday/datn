@@ -1,4 +1,4 @@
-import { isValidLocalDate } from '@vr/core';
+import { isValidLocalDate, normalizeTrainCode } from '@vr/core';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { Timeline } from '../../src/components/train/Timeline';
 import { TrainHero } from '../../src/components/train/TrainHero';
 import { useRunToBoard } from '../../src/hooks/useRunToBoard';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
+import { useServerToday } from '../../src/hooks/useServerToday';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { ScreenHeader } from '../../src/components/ui/screen-header';
 import { Button } from '../../src/components/ui/button';
@@ -20,14 +21,16 @@ import { Text } from '../../src/components/ui/text';
 import { bookingTrip } from '../../src/lib/booking';
 import { formatDate } from '../../src/lib/format';
 import { localName } from '../../src/lib/i18n';
-import { applyLive } from '../../src/lib/live-join';
-import { vnDayMonth, vnTime } from '../../src/lib/live-format';
+import { applyLive, stopTimesText } from '../../src/lib/live-join';
+import { unaskedDate, vnDayMonth, vnTime } from '../../src/lib/live-format';
+import { lineById } from '../../src/lib/network-lines';
+import { trainDays } from '../../src/lib/station-calls';
 import { segmentIndexes, segmentSummary, timelineRows } from '../../src/lib/timeline';
 import { runChoices } from '../../src/lib/run-to-board';
 import { useFollows } from '../../src/state/follows';
 import { askOnFirstFollow } from '../../src/state/notifications';
 import { useLiveStatus } from '../../src/state/live';
-import { useStationIndex, useTrain, useTrainLive, useTrainRuns } from '../../src/state/queries';
+import { useNetwork, useStationIndex, useTrain, useTrainLive, useTrainRuns } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 
 export default function TrainScreen() {
@@ -36,10 +39,13 @@ export default function TrainScreen() {
   const insets = useSafeAreaInsets();
   const compact = useBreakpoint() === 'compact';
   const params = useLocalSearchParams<{ code?: string; from?: string; to?: string; service?: string }>();
-  const { code = '', from, to } = params;
+  const { from, to } = params;
+  // As stored, whatever the link spells: answers and follows are matched by code.
+  const code = normalizeTrainCode(params.code ?? '');
   const service = params.service && isValidLocalDate(params.service) ? params.service : undefined;
   const train = useTrain(code);
   const index = useStationIndex();
+  const network = useNetwork();
   const runs = useTrainRuns(code);
   // Until it is known which run is meant, none is shown: following the server's own choice would be for another day.
   const choosing = useRunToBoard(code, from, service);
@@ -47,6 +53,7 @@ export default function TrainScreen() {
   const live =
     !choosing && liveQuery.data && !liveQuery.isPlaceholderData && liveQuery.data.trainCode === code ? liveQuery.data : undefined;
   const { serverNow } = useLiveStatus();
+  const today = useServerToday();
   const { follow, unfollow, isFollowing } = useFollows();
   const [expanded, setExpanded] = useState<{ before?: boolean; after?: boolean }>({});
   const [booking, setBooking] = useState(false);
@@ -60,7 +67,7 @@ export default function TrainScreen() {
   const rows = useMemo(() => {
     if (!stops) return [];
     const base = timelineRows(stops, { from, to, expanded });
-    return applyLive(base, live, (time) => (time ? `${t('live.expected')} ${time}` : t('live.unknown')));
+    return applyLive(base, live, (times) => stopTimesText(t, times));
   }, [stops, from, to, expanded, live, t]);
   // The reading's time: the server clock when the data last changed.
   const updatedAt = useMemo(() => vnTime(serverNow().toISOString()), [live, serverNow]);
@@ -93,6 +100,7 @@ export default function TrainScreen() {
     );
 
   const allStops = train.data.stops;
+  const line = network.data ? lineById(network.data.lines, train.data.lineId) : undefined;
   const { board, whole } = segmentIndexes(allStops, from, to);
   const fromName = summary ? nameOf(summary.from.stationCode) : '';
   const toName = summary ? nameOf(summary.to.stationCode) : '';
@@ -124,7 +132,14 @@ export default function TrainScreen() {
       ) : null}
       {live ? (
         <>
-          <LiveStatusCard run={live} to={to} lang={lang} nameOf={nameOf} updatedAt={updatedAt} />
+          <LiveStatusCard
+            run={live}
+            to={to}
+            lang={lang}
+            nameOf={nameOf}
+            updatedAt={updatedAt}
+            runDate={unaskedDate(live.serviceDate, service, today)}
+          />
           <Button
             variant={followed ? 'secondary' : 'primary'}
             label={followed ? t('live.following') : t('live.follow')}
@@ -148,6 +163,8 @@ export default function TrainScreen() {
         <TrainHero
           code={code}
           name={name}
+          days={trainDays(train.data, lang, from, to)}
+          lineName={line ? localName(line, lang) : undefined}
           summary={summary}
           fromName={fromName}
           toName={toName}

@@ -44,6 +44,7 @@ export const SE3: Train = {
   code: 'SE3',
   nameVi: 'SE3',
   nameEn: 'SE3',
+  lineId: 'BN',
   operatingDays: 127,
   stops: stops([
     ['HNO', 0, null, hm(19, 0), 0],
@@ -60,6 +61,7 @@ export const SE4: Train = {
   code: 'SE4',
   nameVi: 'SE4',
   nameEn: 'SE4',
+  lineId: 'BN',
   operatingDays: 127,
   stops: stops([
     ['SGO', 0, null, hm(19, 0), 0],
@@ -76,6 +78,7 @@ export const SE9: Train = {
   code: 'SE9',
   nameVi: 'SE9',
   nameEn: 'SE9',
+  lineId: 'BN',
   operatingDays: 127,
   stops: stops([
     ['HNO', 0, null, hm(13, 0), 0],

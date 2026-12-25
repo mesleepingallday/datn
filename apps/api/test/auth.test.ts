@@ -102,7 +102,11 @@ describe('email and password accounts', () => {
     expect(taken.status).toBe(fresh.status);
     expect(taken.setCookie).toBe(fresh.setCookie);
     expect({ ...(taken.body as object), user: undefined }).toEqual({ ...(fresh.body as object), user: undefined });
-    expect(Object.keys((taken.body as { user: object }).user ?? {}).sort()).toEqual(Object.keys((fresh.body as { user: object }).user ?? {}).sort());
+    // Values too: a role or a flag only a real account has would give it away.
+    const own = { id: 'own', email: 'own', createdAt: 'own', updatedAt: 'own' };
+    const userOf = (r: typeof fresh) => ({ ...(r.body as { user: object }).user, ...own });
+    expect(userOf(taken)).toEqual(userOf(fresh));
+    expect(Object.keys((taken.body as { user: object }).user).sort()).toEqual(Object.keys((fresh.body as { user: object }).user).sort());
     await waitForMail(() => mailer.sent.length > before);
     expect(mailer.sent.at(-1)!.to).toBe('taken@example.com'); // the owner gets the notice instead
     expect(mailer.sent.length).toBe(before + 1);
@@ -111,6 +115,18 @@ describe('email and password accounts', () => {
     const b = await strip(await post('/api/auth/email-otp/request-password-reset', { email: 'ghost@example.com' }));
     expect(a).toEqual(b);
     expect(mailer.sent.some((m) => m.to === 'ghost@example.com')).toBe(false);
+  });
+
+  it('refuses a phone number at sign-up, whether or not the email has an account', async () => {
+    await signUpAndConfirm(app, mailer, 'has-account@example.com');
+    const answers = await Promise.all(
+      ['has-account@example.com', 'has-none@example.com'].map(async (email) => {
+        const res = await post('/api/auth/sign-up/email', { name: 'X', email, password: PW, phoneNumber: '+84901112223' });
+        return { status: res.status, body: await res.json() };
+      }),
+    );
+    expect(answers[0]!.status).toBe(400);
+    expect(answers[0]).toEqual(answers[1]);
   });
 
   it('deletes the account, its sessions and its data', async () => {

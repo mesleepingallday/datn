@@ -1,4 +1,4 @@
-import { INCIDENT_STAGES, type IncidentStage } from '@vr/core';
+import { INCIDENT_STAGES, normalizeTrainCode as cleanTrainCode, type IncidentStage } from '@vr/core';
 
 export type StepState = 'done' | 'current' | 'todo';
 export type IncidentStep = { n: number; stage: IncidentStage; state: StepState };
@@ -11,8 +11,8 @@ export function incidentSteps(stage: IncidentStage): IncidentStep[] {
 
 /** The train-code box's value → a code to open, or null when it cannot be one. */
 export function normalizeTrainCode(input: string): string | null {
-  const code = input.replace(/\s+/g, '').toUpperCase();
-  return /^[A-Z0-9]{2,8}$/.test(code) ? code : null;
+  const code = cleanTrainCode(input);
+  return /^[A-ZĐ0-9]{2,8}$/.test(code) ? code : null;
 }
 
 export const QUICK_TRAINS: readonly string[] = Array.from({ length: 10 }, (_, i) => `SE${i + 1}`);

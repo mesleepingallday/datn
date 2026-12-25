@@ -9,6 +9,7 @@ export const notify = {
   permissionLater: 'Để sau',
   channel: 'Cập nhật chuyến tàu',
   expectedAt: 'Đến {{station}} dự kiến {{time}}',
+  here: 'Tàu đang ở ga {{station}}',
   expectedUnknown: 'Đến {{station}} chưa xác định',
   banner: 'Mở chuyến {{train}}',
   remindTitle: '{{train}} rời {{station}} lúc {{time}}',

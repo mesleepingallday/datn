@@ -11,6 +11,7 @@ export const notify: Translations = {
   permissionLater: 'Not now',
   channel: 'Train updates',
   expectedAt: 'Expected at {{station}} {{time}}',
+  here: 'The train is at {{station}}',
   expectedUnknown: 'Arrival at {{station}} not yet known',
   banner: 'Open trip {{train}}',
   remindTitle: '{{train}} leaves {{station}} at {{time}}',

@@ -4,9 +4,9 @@ import { cn } from '../../lib/utils';
 import { Text } from '../ui/text';
 
 type LocatorBarProps = {
-  /** Where the station sits on the line, 0 (Hà Nội) to 1 (Sài Gòn); clamped. */
+  /** Where the station sits on the line, 0 (its first station) to 1 (its last); clamped. */
   fraction: number;
-  /** The ends' names, e.g. "Hà Nội" and "Sài Gòn". */
+  /** The ends' names, e.g. "Hà Nội" and "Lào Cai". */
   startLabel: string;
   endLabel: string;
   /** Spoken label for the whole bar (e.g. `common.locator`). */
@@ -17,8 +17,8 @@ type LocatorBarProps = {
 const DOT = 14;
 
 /**
- * Station detail's horizontal line: a hairline track from Hà Nội to Sài Gòn, go up to the
- * station, and a go ring marking it. The ends are labelled below.
+ * Station detail's horizontal line: a hairline track from one end of the line to the other,
+ * go up to the station, and a go ring marking it. The ends are labelled below.
  */
 function LocatorBar({ fraction, startLabel, endLabel, accessibilityLabel, className }: LocatorBarProps) {
   const [width, setWidth] = useState(0);

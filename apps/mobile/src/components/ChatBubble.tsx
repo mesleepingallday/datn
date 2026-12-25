@@ -12,7 +12,7 @@ import { useTheme } from '../design/theme';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { chatWindowFrame, fabBottom, fabVisibleFor, type ChatWindowFrame } from '../lib/chat-fab';
-import { useFabLiftValue } from '../state/fab-lift';
+import { useFabLiftValue, useFabShiftValue } from '../state/fab-lift';
 import { useChat } from '../state/chat';
 import { ArchShape } from './brand/ArchShape';
 import { ChatPanel } from './ChatPanel';
@@ -155,6 +155,7 @@ export function ChatBubble() {
   const expanded = useBreakpoint() === 'expanded';
   const keyboardVisible = useKeyboardState((s) => s.isVisible);
   const lift = useFabLiftValue();
+  const right = RIGHT + useFabShiftValue();
   const barHeight = useSyncExternalStore(subscribeTabBarHeight, readTabBarHeight, readTabBarHeight);
   const visible = fabVisibleFor(pathname);
 
@@ -176,7 +177,7 @@ export function ChatBubble() {
     windowHeight: height,
     bottom: windowBottom,
     topInset: insets.top,
-    right: RIGHT,
+    right,
     expanded,
   });
 
@@ -188,7 +189,7 @@ export function ChatBubble() {
       {keyboardVisible ? null : (
         <Tap
           className="absolute active:opacity-85"
-          style={[styles.fab, { bottom }, ARCH_SHADOW]}
+          style={[styles.fab, { bottom, right }, ARCH_SHADOW]}
           onPress={() => setWindowOpen(!windowOpen)}
           accessibilityRole="button"
           accessibilityLabel={windowOpen ? t('assistant.closeChat') : t('assistant.openChat')}
@@ -214,7 +215,7 @@ export function ChatBubble() {
 }
 
 const styles = StyleSheet.create({
-  fab: { right: RIGHT, width: BUTTON_W, height: BUTTON_H },
+  fab: { width: BUTTON_W, height: BUTTON_H },
   arch: { position: 'absolute', left: 0, top: 0 },
   glyphBox: { position: 'absolute', left: 0, right: 0, top: 14, bottom: 6, alignItems: 'center', justifyContent: 'center' },
   glyph: { width: 32, height: 32 },

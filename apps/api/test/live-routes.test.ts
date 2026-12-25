@@ -65,6 +65,8 @@ describe('GET /live', () => {
     expect(se3).toMatchObject({
       originCode: 'HNO',
       terminusCode: 'SGO',
+      // Scheduled, also for a late train.
+      departAt: '2026-12-10T12:00:00.000Z',
       phase: 'stopped',
       delayMin: 50,
       direction: 'south',

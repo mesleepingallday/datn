@@ -17,7 +17,7 @@ export type Alert = {
 
 export type AlertOpts = {
   lang: 'vi' | 'en';
-  /** i18n `t`, for the `notify.expectedAt` / `notify.expectedUnknown` lines. */
+  /** i18n `t`, for the `notify.here` / `expectedAt` / `expectedUnknown` lines. */
   t(key: string, params: Record<string, string>): string;
   seen: ReadonlySet<string>;
   now: Date;
@@ -42,10 +42,14 @@ export function alertFor(notice: NoticeDto, follows: readonly Follow[], opts: Al
     const exp = notice.expected.find((e) => e.stationCode === follow.toCode);
     if (exp) {
       const name = stationName(follow.toCode);
-      const time = exp.expectedAt ? vnTime(exp.expectedAt) : null;
-      const extra = time
-        ? t('notify.expectedAt', { station: name, time })
-        : t('notify.expectedUnknown', { station: name });
+      // An older API gives one time per stop, and no `here`.
+      const arriveAt = exp.expectedArriveAt ?? exp.expectedAt;
+      const time = arriveAt ? vnTime(arriveAt) : null;
+      const extra = exp.here
+        ? t('notify.here', { station: name })
+        : time
+          ? t('notify.expectedAt', { station: name, time })
+          : t('notify.expectedUnknown', { station: name });
       body = body ? `${body} ${extra}` : extra;
     }
   }
@@ -75,7 +79,7 @@ export function alertData(a: Pick<Alert, 'trainCode' | 'serviceDate'>): Record<s
 export function alertFromData(data: unknown): AlertTarget | null {
   if (!data || typeof data !== 'object') return null;
   const { trainCode, serviceDate } = data as Record<string, unknown>;
-  if (typeof trainCode !== 'string' || !/^[A-Za-z0-9]{1,12}$/.test(trainCode)) return null;
+  if (typeof trainCode !== 'string' || !/^[A-Za-zĐđ0-9]{1,12}$/.test(trainCode)) return null;
   if (typeof serviceDate !== 'string' || !isValidLocalDate(serviceDate)) return null;
   return { trainCode, serviceDate };
 }

@@ -245,9 +245,7 @@
     "facilities": [],
     "aliases": [
       "Mương Mán",
-      "Muong Man",
-      "Phan Thiết",
-      "Phan Thiet"
+      "Muong Man"
     ]
   },
   {
@@ -374,6 +372,244 @@
     "province": "Đà Nẵng",
     "lat": 15.80944,
     "lng": 108.23111,
+    "facilities": []
+  },
+  {
+    "code": "GBA",
+    "nameVi": "Giáp Bát",
+    "nameEn": "Giap Bat",
+    "province": "Hà Nội",
+    "lat": 20.97861,
+    "lng": 105.84,
+    "facilities": []
+  },
+  {
+    "code": "TLC",
+    "nameVi": "Phong Nha",
+    "nameEn": "Phong Nha",
+    "province": "Quảng Trị",
+    "lat": 17.61889,
+    "lng": 106.45861,
+    "facilities": []
+  },
+  {
+    "code": "LCO",
+    "nameVi": "Lăng Cô",
+    "nameEn": "Lang Co",
+    "province": "Thành phố Huế",
+    "lat": 16.22222,
+    "lng": 108.08111,
+    "facilities": []
+  },
+  {
+    "code": "SMA",
+    "nameVi": "Sông Mao",
+    "nameEn": "Song Mao",
+    "province": "Lâm Đồng",
+    "lat": 11.24889,
+    "lng": 108.50667,
+    "facilities": []
+  },
+  {
+    "code": "GLA",
+    "nameVi": "Gia Lâm",
+    "nameEn": "Gia Lam",
+    "province": "Hà Nội",
+    "lat": 21.0525,
+    "lng": 105.88111,
+    "facilities": []
+  },
+  {
+    "code": "YVI",
+    "nameVi": "Yên Viên",
+    "nameEn": "Yen Vien",
+    "province": "Hà Nội",
+    "lat": 21.08694,
+    "lng": 105.9175,
+    "facilities": []
+  },
+  {
+    "code": "PYE",
+    "nameVi": "Phúc Yên",
+    "nameEn": "Phuc Yen",
+    "province": "Phú Thọ",
+    "lat": 21.24028,
+    "lng": 105.71167,
+    "facilities": []
+  },
+  {
+    "code": "PTO",
+    "nameVi": "Phú Thọ",
+    "nameEn": "Phu Tho",
+    "province": "Phú Thọ",
+    "lat": 21.40222,
+    "lng": 105.22417,
+    "facilities": []
+  },
+  {
+    "code": "YBA",
+    "nameVi": "Yên Bái",
+    "nameEn": "Yen Bai",
+    "province": "Lào Cai",
+    "lat": 21.70221,
+    "lng": 104.88057,
+    "facilities": []
+  },
+  {
+    "code": "BHA",
+    "nameVi": "Bảo Hà",
+    "nameEn": "Bao Ha",
+    "province": "Lào Cai",
+    "lat": 22.17861,
+    "lng": 104.355,
+    "facilities": []
+  },
+  {
+    "code": "PLU",
+    "nameVi": "Phố Lu",
+    "nameEn": "Pho Lu",
+    "province": "Lào Cai",
+    "lat": 22.315,
+    "lng": 104.18722,
+    "facilities": []
+  },
+  {
+    "code": "LCA",
+    "nameVi": "Lào Cai",
+    "nameEn": "Lao Cai",
+    "province": "Lào Cai",
+    "lat": 22.4925,
+    "lng": 103.97833,
+    "facilities": []
+  },
+  {
+    "code": "LBI",
+    "nameVi": "Long Biên",
+    "nameEn": "Long Bien",
+    "province": "Hà Nội",
+    "lat": 21.03972,
+    "lng": 105.85028,
+    "facilities": []
+  },
+  {
+    "code": "CGA",
+    "nameVi": "Cẩm Giàng",
+    "nameEn": "Cam Giang",
+    "province": "Hải Phòng",
+    "lat": 20.96583,
+    "lng": 106.17306,
+    "facilities": []
+  },
+  {
+    "code": "HDU",
+    "nameVi": "Hải Dương",
+    "nameEn": "Hai Duong",
+    "province": "Hải Phòng",
+    "lat": 20.94778,
+    "lng": 106.32972,
+    "facilities": []
+  },
+  {
+    "code": "PTA",
+    "nameVi": "Phú Thái",
+    "nameEn": "Phu Thai",
+    "province": "Hải Phòng",
+    "lat": 20.96556,
+    "lng": 106.51139,
+    "facilities": []
+  },
+  {
+    "code": "THL",
+    "nameVi": "Thượng Lý",
+    "nameEn": "Thuong Ly",
+    "province": "Hải Phòng",
+    "lat": 20.86528,
+    "lng": 106.65806,
+    "facilities": []
+  },
+  {
+    "code": "HPH",
+    "nameVi": "Hải Phòng",
+    "nameEn": "Hai Phong",
+    "province": "Hải Phòng",
+    "lat": 20.85611,
+    "lng": 106.6875,
+    "facilities": []
+  },
+  {
+    "code": "TSO",
+    "nameVi": "Từ Sơn",
+    "nameEn": "Tu Son",
+    "province": "Bắc Ninh",
+    "lat": 21.12028,
+    "lng": 105.9625,
+    "facilities": []
+  },
+  {
+    "code": "BGI",
+    "nameVi": "Bắc Giang",
+    "nameEn": "Bac Giang",
+    "province": "Bắc Ninh",
+    "lat": 21.27889,
+    "lng": 106.19139,
+    "facilities": []
+  },
+  {
+    "code": "DDA",
+    "nameVi": "Đồng Đăng",
+    "nameEn": "Dong Dang",
+    "province": "Lạng Sơn",
+    "lat": 21.9439,
+    "lng": 106.697,
+    "facilities": []
+  },
+  {
+    "code": "DAN",
+    "nameVi": "Đông Anh",
+    "nameEn": "Dong Anh",
+    "province": "Hà Nội",
+    "lat": 21.15306,
+    "lng": 105.85194,
+    "facilities": []
+  },
+  {
+    "code": "PHY",
+    "nameVi": "Phổ Yên",
+    "nameEn": "Pho Yen",
+    "province": "Thái Nguyên",
+    "lat": 21.41111,
+    "lng": 105.87694,
+    "facilities": []
+  },
+  {
+    "code": "LXA",
+    "nameVi": "Lưu Xá",
+    "nameEn": "Luu Xa",
+    "province": "Thái Nguyên",
+    "lat": 21.56222,
+    "lng": 105.84722,
+    "facilities": [],
+    "aliases": [
+      "Thái Nguyên",
+      "Thai Nguyen"
+    ]
+  },
+  {
+    "code": "PTH",
+    "nameVi": "Phan Thiết",
+    "nameEn": "Phan Thiet",
+    "province": "Lâm Đồng",
+    "lat": 10.9418,
+    "lng": 108.0824,
+    "facilities": []
+  },
+  {
+    "code": "QNH",
+    "nameVi": "Quy Nhơn",
+    "nameEn": "Quy Nhon",
+    "province": "Gia Lai",
+    "lat": 13.77833,
+    "lng": 109.22333,
     "facilities": []
   }
 ]

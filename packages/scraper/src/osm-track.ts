@@ -347,6 +347,7 @@ export type ValidateInput = {
 
 export const VN_BBOX = { minLat: 8, maxLat: 24, minLng: 102, maxLng: 110 };
 
+/** Lengths may differ by a percentage or, on short stretches, by what whole-km data cannot tell apart. */
 export function validateTrackQuality(input: ValidateInput): TrackReport {
   const { full, stations, anchorIdx, output } = input;
   const errors: string[] = [];
@@ -367,7 +368,7 @@ export function validateTrackQuality(input: ValidateInput): TrackReport {
     const lineKm = b.km - a.km;
     const error = lineKm > 0 ? (pathKm - lineKm) / lineKm : Infinity;
     segments.push({ from: a.code, to: b.code, pathKm, lineKm, error });
-    if (!(Math.abs(error) <= 0.15)) {
+    if (!(Math.abs(pathKm - lineKm) <= Math.max(0.15 * lineKm, 1.5))) {
       errors.push(
         `segment ${a.code}-${b.code}: path ${pathKm.toFixed(1)} km vs line ${lineKm} km (${(error * 100).toFixed(1)}%)`,
       );
@@ -376,8 +377,8 @@ export function validateTrackQuality(input: ValidateInput): TrackReport {
 
   const totalPathKm = (s[s.length - 1] ?? 0) / 1000;
   const totalLineKm = (stations[stations.length - 1]?.km ?? 0) - (stations[0]?.km ?? 0);
-  if (!(Math.abs(totalPathKm - totalLineKm) / totalLineKm <= 0.03)) {
-    errors.push(`total path ${totalPathKm.toFixed(1)} km vs ${totalLineKm} km (max 3% off)`);
+  if (!(Math.abs(totalPathKm - totalLineKm) <= Math.max(0.03 * totalLineKm, 2))) {
+    errors.push(`total path ${totalPathKm.toFixed(1)} km vs ${totalLineKm} km (max 3% or 2 km off)`);
   }
 
   for (let i = 1; i < output.length; i++) {
@@ -396,31 +397,15 @@ export function validateTrackQuality(input: ValidateInput): TrackReport {
   return { errors, segments, maxStationDistM, totalPathKm, totalLineKm };
 }
 
+/** overpass.private.coffee is left out: in December 2026 it served data of May and July. */
 export const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
 ];
 
-export const RELATION_ID = 2709148;
-
-export const relationQuery = `[out:json][timeout:180];rel(${RELATION_ID});way(r);(._;>;);out body;`;
-
-/** Fallback: main-line rail ways in a padded bounding box around each pair of consecutive stations. */
-export function corridorQuery(stations: LatLng[], pad = 0.08): string {
-  const boxes: string[] = [];
-  for (let i = 0; i + 1 < stations.length; i++) {
-    const a = stations[i]!;
-    const b = stations[i + 1]!;
-    const s = Math.min(a.lat, b.lat) - pad;
-    const n = Math.max(a.lat, b.lat) + pad;
-    const w = Math.min(a.lng, b.lng) - pad;
-    const e = Math.max(a.lng, b.lng) + pad;
-    const bb = `(${s.toFixed(4)},${w.toFixed(4)},${n.toFixed(4)},${e.toFixed(4)})`;
-    boxes.push(`way["railway"="rail"]["usage"="main"]${bb};way["railway"="rail"]["ref"~"ĐSBN"]${bb};`);
-  }
-  return `[out:json][timeout:180];(${boxes.join('')});(._;>;);out body;`;
-}
+/** Ways as node ids, and those nodes' coordinates; tags are not used. */
+export const relationQuery = (id: number): string =>
+  `[out:json][timeout:180];rel(${id});way(r);out skel;node(w);out skel qt;`;
 
 export const USER_AGENT = 'vr-thesis-track-import/1.0';
 

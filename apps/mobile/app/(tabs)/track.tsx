@@ -17,8 +17,8 @@ import { ScreenHeader } from '../../src/components/ui/screen-header';
 import { Text } from '../../src/components/ui/text';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { localName } from '../../src/lib/i18n';
-import { arrivalStop } from '../../src/lib/live-join';
-import { vnDayMonth, vnTime } from '../../src/lib/live-format';
+import { arrivalText } from '../../src/lib/live-join';
+import { vnDayMonth } from '../../src/lib/live-format';
 import { normalizeTrainCode, QUICK_TRAINS } from '../../src/lib/incident';
 import type { Follow } from '../../src/lib/follows';
 import { useFollows } from '../../src/state/follows';
@@ -40,17 +40,11 @@ function FollowRow({ follow }: { follow: Follow }) {
   const index = useStationIndex();
   const query = useTrainLive(follow.trainCode, follow.serviceDate);
   const run = query.data && query.data.trainCode === follow.trainCode && query.data.serviceDate === follow.serviceDate ? query.data : undefined;
-  const stop = run ? arrivalStop(run.stops, follow.toCode) : null;
-  const station = stop ? index.get(stop.stationCode) : undefined;
-  const stationName = station ? localName(station, lang) : (stop?.stationCode ?? '');
-  let arrival: string | undefined;
-  if (stop && run && run.phase !== 'arrived') {
-    const scheduled = vnTime(stop.scheduledAt);
-    const when = stop.expectedAt ? vnTime(stop.expectedAt) : '';
-    arrival = when
-      ? t('live.arriveAt', { station: stationName, time: when, scheduled })
-      : t('live.arriveAtUnknown', { station: stationName, scheduled });
-  }
+  const nameOf = (code: string) => {
+    const station = index.get(code);
+    return station ? localName(station, lang) : code;
+  };
+  const arrival = run ? arrivalText(t, run, follow.toCode, nameOf) : null;
   return (
     <ListRow
       title={follow.trainCode}

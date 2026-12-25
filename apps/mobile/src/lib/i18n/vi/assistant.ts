@@ -7,7 +7,7 @@ export const assistant = {
   retry: 'Thử lại',
   name: 'Bol',
   subtitle: 'Trả lời từ lịch tàu chính thức',
-  emptyTitle: 'Hỏi mình bất cứ điều gì về tàu Bắc – Nam',
+  emptyTitle: 'Hỏi mình bất cứ điều gì về tàu hỏa',
   emptyBody: 'Mình tra giờ tàu, ga dừng và chuyến phù hợp cho bạn.',
   suggestionsLabel: 'Câu hỏi gợi ý',
   suggestions: {

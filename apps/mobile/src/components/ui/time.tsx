@@ -13,7 +13,7 @@ const SIZE: Record<TimeSize, { fontSize: number; variant: TextVariant; className
   /** Train timeline: 17/22 semibold. */
   timeline: { fontSize: 17, variant: 'headline', className: '', maxScale: 1.5 },
   body: { fontSize: 16, variant: 'body', className: 'font-medium', maxScale: 1.5 },
-  footnote: { fontSize: 13, variant: 'footnote', className: 'font-medium', maxScale: 1.5 },
+  footnote: { fontSize: 14, variant: 'footnote', className: 'font-medium', maxScale: 1.5 },
 };
 
 type TimeProps = {
