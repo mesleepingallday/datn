@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useTheme } from '../../design/theme';
 import { shadow } from '../../design/tokens';
+import { sectionLabel } from '../../lib/live-format';
 import { momentText } from '../../lib/map/time-slider';
 import { cn } from '../../lib/utils';
 import { useFabLift } from '../../state/fab-lift';
@@ -85,7 +86,7 @@ function IncidentSheet({
         {title}
       </Text>
       <Text variant="footnote" className="text-ink-2">
-        {[t(`incident.kind.${incident.kind}`), incident.kmLabel].filter(Boolean).join(', ')}
+        {[t(`incident.kind.${incident.kind}`), sectionLabel(incident.km, incident.kmEnd)].filter(Boolean).join(', ')}
       </Text>
       {forecast ? (
         <Text variant="footnote">

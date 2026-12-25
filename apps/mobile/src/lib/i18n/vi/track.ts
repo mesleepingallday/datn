@@ -8,5 +8,5 @@ export const track = {
   emptyTitle: 'Chưa theo dõi chuyến nào',
   empty: 'Mở một chuyến tàu và chọn Theo dõi để xem tình trạng tại đây.',
   incidents: 'Sự cố đang diễn ra',
-  noIncidents: 'Không có sự cố nào trên tuyến Bắc – Nam.',
+  noIncidents: 'Chưa nhận được báo cáo sự cố nào trên tuyến Bắc – Nam. Có thể có sự cố mà ứng dụng chưa biết.',
 } as const;

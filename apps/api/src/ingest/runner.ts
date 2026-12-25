@@ -11,12 +11,12 @@ export type JobResult = {
   detail?: string;
 };
 
-/** One source's work. `run` throws when it failed. */
-export type Job = { source: Source; run(): Promise<JobResult | void> };
+/** One source's work. `run` throws when it failed. A long one should end early once `stopping()` is true. */
+export type Job = { source: Source; run(stopping: () => boolean): Promise<JobResult | void> };
 
 export type IngestRunner = {
   start(): void;
-  /** Waits for the running job; those still queued are dropped. */
+  /** Tells the running job to stop and waits for it; those still queued are dropped. */
   stop(): Promise<void>;
   /** Runs the source, or joins its run in progress. Rejects if the run failed. */
   runNow(sourceId: string): Promise<void>;
@@ -106,7 +106,7 @@ export function createIngestRunner(deps: { db: Db; jobs: Job[]; now: () => Date 
     let result: JobResult = {};
     let failure: { error: unknown } | null = null;
     try {
-      result = (await job.run()) ?? {};
+      result = (await job.run(() => stopped)) ?? {};
     } catch (error) {
       failure = { error };
     }

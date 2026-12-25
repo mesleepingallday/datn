@@ -10,6 +10,7 @@
     "capture:giotaugiave": "tsx src/capture-giotaugiave.ts",
     "data:convert": "tsx src/to-curated-cli.ts",
     "data:network": "tsx src/capture-network-cli.ts",
+    "data:places": "tsx src/main-line-places-cli.ts",
     "data:track": "tsx src/osm-track-cli.ts"
   },
   "devDependencies": {

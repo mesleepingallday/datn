@@ -125,7 +125,7 @@ export default function ResultsScreen() {
         renderItem={({ item, index: i }) => {
           const run = liveRuns.get(runKey(item.trainCode, item.serviceDate));
           const statusLabel = run
-            ? runStatusLabel(t, run.status, run.delayMin)
+            ? runStatusLabel(t, run.status, run.delayMin, run.basis)
             : undefined;
           return (
             <View style={{ opacity: stale ? 0.5 : 1 }}>
@@ -134,7 +134,7 @@ export default function ResultsScreen() {
                 fromName={fromName}
                 toName={toName}
                 tags={tags[i] ?? []}
-                status={run ? <StatusPill status={run.status} delayMin={run.delayMin} /> : undefined}
+                status={run ? <StatusPill status={run.status} basis={run.basis} delayMin={run.delayMin} /> : undefined}
                 statusLabel={statusLabel}
                 onPress={() =>
                   router.push({

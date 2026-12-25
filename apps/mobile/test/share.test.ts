@@ -8,7 +8,7 @@ describe('buildShareMessage', () => {
   it('puts summary, status and link on separate lines', () => {
     const msg = buildShareMessage(t, {
       base: 'http://10.0.2.2:3000',
-      run: { trainCode: 'SE1', serviceDate: '2026-12-21', status: 'delayed', delayMin: 12 },
+      run: { trainCode: 'SE1', serviceDate: '2026-12-21', status: 'delayed', basis: 'reported', delayMin: 12 },
       from: 'HNO',
       to: 'DNA',
       fromName: 'Hà Nội',
@@ -22,7 +22,7 @@ describe('buildShareMessage', () => {
   });
 
   it('leaves out a status that is an old reading', () => {
-    const run = { trainCode: 'SE1', serviceDate: '2026-12-21', status: 'delayed', delayMin: 12 } as const;
+    const run = { trainCode: 'SE1', serviceDate: '2026-12-21', status: 'delayed', basis: 'reported', delayMin: 12 } as const;
     const msg = buildShareMessage(t, { base: 'https://x.vn', run, fromName: 'A', toName: 'B', isOld: true });
     expect(msg.split('\n')).toEqual([expect.stringContaining('train.shareMessage'), 'https://x.vn/t/SE1?date=2026-12-21']);
   });
@@ -30,11 +30,16 @@ describe('buildShareMessage', () => {
   it('uses the plain status key when not delayed and omits missing stations', () => {
     const msg = buildShareMessage(t, {
       base: 'https://x.vn/',
-      run: { trainCode: 'SE3', serviceDate: '2026-12-21', status: 'on_time', delayMin: 0 },
+      run: { trainCode: 'SE3', serviceDate: '2026-12-21', status: 'on_time', basis: 'reported', delayMin: 0 },
       fromName: 'A',
       toName: 'B',
     });
     expect(msg).toContain('live.status.on_time{}');
     expect(msg.endsWith('https://x.vn/t/SE3?date=2026-12-21')).toBe(true);
+  });
+
+  it('does not say on time of a train nobody has reported on', () => {
+    const run = { trainCode: 'SE3', serviceDate: '2026-12-21', status: 'on_time', basis: 'timetable', delayMin: 0 } as const;
+    expect(buildShareMessage(t, { base: 'https://x.vn', run, fromName: 'A', toName: 'B' })).toContain('live.scheduled');
   });
 });

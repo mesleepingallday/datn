@@ -31,4 +31,5 @@ Everything assumed one line: km counted from Hà Nội along the North–South l
 - The network timetable is as old as its capture. The app shows the date. It must be captured again for Tết.
 - Old app versions keep working: `/network` still has `line` and `track`, both North–South.
 - `kmLabel` can be null, and every screen must handle that.
+- Incidents, simulated or from news (ADR-0007), are on the North–South line only, and news marks only trains of that line as affected. Phan Thiết and Quy Nhơn trains use part of its track but have their own km axis, so they are not marked.
 - A database that was migrated but not seeded again shows only the North–South line.

@@ -5,6 +5,8 @@ import { formatVnLocal } from '@vr/core';
 import {
   createDb,
   getDemoClock,
+  incidents,
+  incidentUpdates,
   lineStations,
   migrate,
   railLines,
@@ -22,6 +24,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock, loadClock } from '../src/clock';
 import { LiveBus, type BusEvent } from '../src/live/bus';
+import { insertNews, vn } from './live-fixtures';
 
 const dir = fileURLToPath(new URL('../../../data/curated/', import.meta.url));
 const read = (name: string): unknown => JSON.parse(readFileSync(`${dir}${name}`, 'utf8'));
@@ -165,6 +168,63 @@ describe('a full rehearsal', () => {
     expect(rows).toHaveLength(n);
     expect(rows.every((e) => e.id.startsWith(second.body.epoch))).toBe(true);
     expect(await visibleIncidents(db, FAR)).toHaveLength(1);
+  }, 60_000);
+});
+
+describe('with real news stored', () => {
+  it('counts and steps through scenario rows only, and a reset keeps the news', async () => {
+    const own = await curatedDb();
+    await insertNews(own);
+    const app = createApp(own, { opsKey: KEY, clock: new DemoClock() });
+    const idle = await call(app, 'GET', '/ops/scenario/status');
+    expect(idle.body).toMatchObject({ epoch: '', past: [], remaining: [] });
+    expect((await call(app, 'POST', '/ops/scenario/next')).body.error.code).toBe('NO_SCENARIO');
+
+    const start = await call(app, 'POST', '/ops/scenario/start', { id: 'hai-van' });
+    const status = await call(app, 'GET', '/ops/scenario/status');
+    expect([...status.body.past, ...status.body.remaining].map((s: any) => s.at)).toEqual(start.body.steps.map((s: any) => s.at));
+    for (const step of start.body.steps) {
+      const r = await call(app, 'POST', '/ops/scenario/next');
+      expect(r.body.step).toEqual(step);
+      expect(r.body.notices.map(label)).toEqual(KINDS_BY_STEP[hm(step.at)]);
+    }
+    expect((await call(app, 'POST', '/ops/scenario/next')).body.error.code).toBe('SCENARIO_DONE');
+
+    await call(app, 'POST', '/ops/scenario/reset');
+    expect((await visibleIncidents(own, FAR)).map((i) => [i.id, i.updates.length])).toEqual([['news-1', 2]]);
+    expect((await visibleRunEvents(own, FAR)).map((e) => e.id)).toEqual(['news-d']);
+  }, 60_000);
+});
+
+describe('morning news on the real timetable', () => {
+  it('concerns the evening trains, in the notices and on each run', async () => {
+    const own = await curatedDb();
+    const at = vn('2026-12-11 07:00');
+    const text = { titleVi: '', titleEn: '', placeVi: '', placeEn: '' };
+    await own.insert(incidents).values({ ...text, id: 'n', kind: 'landslide', kmM: 765_000, announcedAt: at, origin: 'news', expiresAt: vn('2026-12-12 10:00') });
+    await own.insert(incidentUpdates).values([
+      { id: 'u1', incidentId: 'n', at, stage: 'handling', messageVi: '', messageEn: '' },
+      { id: 'u2', incidentId: 'n', at: vn('2026-12-11 10:00'), stage: 'reopened', messageVi: '', messageEn: '' },
+    ]);
+    let now = at;
+    const app = createApp(own, { now: () => now });
+    const live = (path: string) => call(app, 'GET', path);
+    const keys = (runs: any[]) => runs.map((r) => `${r.trainCode}@${r.serviceDate}`);
+    const evening = ['SE1', 'SE2', 'SE3', 'SE4'].map((c) => `${c}@2026-12-11`);
+
+    const affected = keys((await live('/incidents/n')).body.affected);
+    expect(affected).toEqual(expect.arrayContaining(evening));
+    expect(affected).not.toContain('SE9@2026-12-12'); // leaves 30 h later
+    for (const code of ['SE1', 'SE2', 'SE3', 'SE4']) {
+      expect((await live(`/trains/${code}/live?date=2026-12-11`)).body.routeIncidentIds, code).toEqual(['n']);
+    }
+    expect((await live('/trains/SE9/live?date=2026-12-12')).body.routeIncidentIds).toEqual([]);
+
+    now = vn('2026-12-11 10:00');
+    const { body } = await live('/notices?since=2026-12-10T23:00:00Z');
+    expect(body.map((n: any) => n.stage)).toEqual(['handling', 'reopened']);
+    for (const n of body) expect(keys(n.affected)).toEqual(expect.arrayContaining(evening));
+    expect(keys(body[0].affected)).toEqual(affected);
   }, 60_000);
 });
 

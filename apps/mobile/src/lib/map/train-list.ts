@@ -54,13 +54,13 @@ export function minutesText(t: TFunction, minutes: number): string {
 }
 
 /**
- * "Đúng giờ", "Chậm 25 phút", "Đang dừng, chậm 40 phút". For a moment to come (`forecast`) the delay
+ * "Theo lịch", "Đúng giờ", "Chậm 25 phút", "Đang dừng, chậm 40 phút". For a moment to come (`forecast`) the delay
  * of a stopped train is left out: it only says that the train is taken to stand until then.
  */
-export function runStatusText(t: TFunction, run: Pick<RunSummaryDto, 'status' | 'delayMin'>, forecast = false): string {
-  const status = statusLabel(t, run.status, run.delayMin);
+export function runStatusText(t: TFunction, run: Pick<RunSummaryDto, 'status' | 'basis' | 'delayMin'>, forecast = false): string {
+  const status = statusLabel(t, run.status, run.delayMin, run.basis);
   if (forecast || run.status !== 'stopped' || run.delayMin < DELAYED_FROM_MIN) return status;
-  const late = statusLabel(t, 'delayed', run.delayMin);
+  const late = statusLabel(t, 'delayed', run.delayMin, run.basis);
   return `${status}, ${late.charAt(0).toLowerCase()}${late.slice(1)}`;
 }
 
@@ -137,7 +137,7 @@ export function trainRows(
       route: older && !departs ? `${ends} · ${t('live.runDate', { date: vnDayMonth(run.serviceDate) })}` : ends,
       departs: departs && t('map.departs', { time: departs }),
       status: runStatusText(t, run, forecast),
-      tone: statusTone(run.status),
+      tone: statusTone(run.status, run.basis),
       where: whereText(t, run, where, nameOf),
       names: [run.originCode, run.terminusCode, where?.code].map((c) => (c ? nameOf(c) : '')).join('|'),
     };

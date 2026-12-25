@@ -43,7 +43,7 @@ _Avoid_: Purchase link, checkout
 ### Assistant
 
 **Assistant** (Trợ lý):
-The chat feature that answers passengers' questions about trains and stations in natural language, using only timetable data.
+The chat feature that answers passengers' questions about trains and stations in natural language, using only the app's own data: timetables, live status and incidents. It is one of the two agents.
 _Avoid_: Chatbot, bot
 
 **Bol**:
@@ -57,6 +57,20 @@ _Avoid_: Session, thread
 **Turn** (lượt):
 One passenger message and the assistant's reply to it.
 _Avoid_: Message pair, exchange
+
+### Agents
+
+**Agent**:
+A part of the server that uses an AI model to do one job. There are two: the news agent and the **Assistant**. An agent reads and explains; it never makes up data.
+_Avoid_: AI (for one of the two), orchestrator (there is none)
+
+**News agent** (agent đọc tin):
+The agent that turns news items into incidents, in fixed steps: a first reading, checks by code, a second reading, publication.
+_Avoid_: Crawler (that only fetches), scraper
+
+**Shadow mode** (chạy thử):
+Running every step of the news agent without publishing, to see what it would have done.
+_Avoid_: Dry run, test mode
 
 ### Live status
 
@@ -89,7 +103,7 @@ The time a run is now expected at a station: its timetable time plus its current
 _Avoid_: ETA, live time
 
 **Incident** (sự cố):
-An event on the line that disrupts runs, such as heavy rain, flooding, a fallen tree, a landslide or a technical fault, at a km marker.
+An event on the North–South line that disrupts runs, such as heavy rain, flooding, a fallen tree, a landslide or a technical fault, at a km marker.
 _Avoid_: Problem, event, disruption
 
 **Incident stage** (giai đoạn xử lý):
@@ -97,7 +111,7 @@ How far an incident has got: announced (đã ghi nhận), being handled (đang k
 _Avoid_: Incident status
 
 **Operations feed** (nguồn tin vận hành):
-The reports about runs and incidents that live status is computed from. A scenario simulates it for the demo; ingestion will write real incident reports to it from news items.
+The reports about runs and incidents that live status is computed from. A scenario simulates it for the demo; the **News agent** writes real incident reports to it from news items. Its incidents are on the North–South line only.
 _Avoid_: Data source, live data
 
 **Source** (nguồn):

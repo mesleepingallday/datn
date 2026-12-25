@@ -45,7 +45,7 @@ export type NoticeContext = {
   history: FeedItem[];
   /** The run's state right after the item. */
   runAfter(trainCode: string, serviceDate: LocalDate): RunState | null;
-  /** The runs the incident has stopped. */
+  /** The runs the incident concerns (`affectedRuns`). */
   affectedBy(incidentId: string): RunRef[];
   stationName(code: string, lang: 'vi' | 'en'): string;
   /** The run's km marker, null on a line without markers. Defaults to `kmLabel`. */
@@ -71,6 +71,8 @@ export function buildNotices(item: FeedItem, ctx: NoticeContext): NoticeDto[] {
   const id = item.incident.id;
   const before = feed.slice(0, -1).filter((h): h is IncidentItem => h.kind === 'incident' && h.incident.id === id);
   if (before[before.length - 1]?.update.stage !== item.update.stage) return [stageNotice(item, ctx)];
+  // Only a run it stopped has a resume estimate to revise; news rarely names one.
+  if (!feed.some((h) => h.kind === 'run' && h.event.kind === 'stop' && h.event.incidentId === id)) return [];
   return ctx.affectedBy(id).flatMap((run) => runNotices(item, run, feed, ctx));
 }
 

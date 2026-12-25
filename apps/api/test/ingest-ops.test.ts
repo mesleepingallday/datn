@@ -1,12 +1,13 @@
 // Timetable job, /data/status and /ops/ingest/*, on the curated timetable, in memory only.
 import { readFileSync } from 'node:fs';
-import { createDb, listSourceStates, listTrains, migrate, seedDataset, validateDataset, type Db } from '@vr/db';
+import { createDb, listSourceStates, listTrains, migrate, seedDataset, upsertSource, validateDataset, type Db } from '@vr/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock } from '../src/clock';
 import type { FetchText } from '../src/ingest/http';
 import { parseSwitch, timetableJob } from '../src/ingest/jobs';
 import { createIngestRunner, type IngestRunner } from '../src/ingest/runner';
+import { SOURCES } from '../src/ingest/sources';
 import { createLiveService, type LiveService } from '../src/live/service';
 
 const read = (path: string) => readFileSync(new URL(`../../../data/${path}`, import.meta.url), 'utf8');
@@ -168,6 +169,14 @@ describe('GET /data/status', () => {
     at = new Date(+at + 10 * MIN);
     await run();
     expect((await status()).body.timetable).toEqual({ lastSeenAt: at.toISOString(), changedAt });
+  });
+
+  it('lists the news sources only when their news is published', async () => {
+    await upsertSource(db, SOURCES.find((s) => s.id === 'tuoitre')!);
+    await run();
+    const ids = async (on: ReturnType<typeof createApp>) => (await status(on)).body.sources.map((s: { id: string }) => s.id).sort();
+    expect(await ids(createApp(db))).toEqual(['giotaugiave']);
+    expect(await ids(createApp(db, { publishesNews: true }))).toEqual(['giotaugiave', 'tuoitre']);
   });
 
   it('does not show errors', async () => {

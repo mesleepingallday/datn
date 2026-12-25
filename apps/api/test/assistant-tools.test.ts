@@ -38,7 +38,7 @@ const trains: Train[] = [
   },
 ];
 
-const ctx = { today: '2026-12-02', now: new Date('2026-12-02T05:00:00Z') }; // a Wednesday
+const ctx = { today: '2026-12-02', now: new Date('2026-12-02T05:00:00Z'), demo: false, publishesNews: true }; // a Wednesday
 
 let db: Db;
 beforeAll(async () => {

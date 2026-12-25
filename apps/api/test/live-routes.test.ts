@@ -1,9 +1,9 @@
-import { insertIncident, insertIncidentUpdates, insertRunEvents, type Db } from '@vr/db';
+import { incidents, insertIncident, insertIncidentUpdates, insertRunEvents, newsItems, type Db } from '@vr/db';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock } from '../src/clock';
 import { LiveBus } from '../src/live/bus';
-import { DATE, insertScript, liveDb, SCENARIO, vn } from './live-fixtures';
+import { DATE, insertNews, insertScript, liveDb, SCENARIO, vn } from './live-fixtures';
 
 let t = vn('2026-12-11 09:40');
 const now = () => t;
@@ -97,6 +97,7 @@ describe('GET /trains/:code/runs', () => {
           serviceDate: DATE,
           phase: 'stopped',
           status: 'stopped',
+          basis: 'reported',
           delayMin: 50,
           departAt: '2026-12-10T12:00:00.000Z',
           arriveAt: '2026-12-11T22:00:00.000Z',
@@ -105,6 +106,7 @@ describe('GET /trains/:code/runs', () => {
           serviceDate: '2026-12-11',
           phase: 'not_started',
           status: 'not_started',
+          basis: 'timetable',
           delayMin: 0,
           departAt: '2026-12-11T12:00:00.000Z',
           arriveAt: '2026-12-12T22:00:00.000Z',
@@ -369,6 +371,170 @@ describe('leaks', () => {
     ]);
     expect(await read()).toEqual(before);
   }, 30_000);
+});
+
+describe('news incidents', () => {
+  let own: Db;
+  let news: ReturnType<typeof createApp>;
+  beforeAll(async () => {
+    own = await liveDb();
+    await insertScript(own);
+    await insertNews(own);
+    news = createApp(own, { now });
+  }, 30_000);
+
+  const NOTICES = '/notices?since=2026-12-11T00:00:00Z';
+  /** 09:40: SE3 of the 10th is in the section, SE4 has not reached it, SE9 is beyond it. Every later run has it ahead. */
+  const AHEAD = [
+    { trainCode: 'SE3', serviceDate: DATE },
+    { trainCode: 'SE3', serviceDate: '2026-12-11' },
+    { trainCode: 'SE4', serviceDate: DATE },
+    { trainCode: 'SE4', serviceDate: '2026-12-11' },
+    { trainCode: 'SE9', serviceDate: '2026-12-11' },
+  ];
+
+  it('say what each run status rests on', async () => {
+    const { body } = await get('/live', news);
+    expect(body.runs.map((r: any) => [r.trainCode, r.basis, r.incidentIds, r.routeIncidentIds])).toEqual([
+      ['SE3', 'reported', ['inc-1'], ['news-1']],
+      ['SE4', 'timetable', [], ['news-1']],
+      ['SE9', 'reported', [], []],
+    ]);
+    expect((await get('/trains/SE4/live', news)).body).toMatchObject({ basis: 'timetable', status: 'on_time', lastReportAt: null });
+  });
+
+  it('are listed with their section, the runs that have to pass and the article of each update', async () => {
+    const { body } = await get('/incidents/news-1', news);
+    expect(body).toMatchObject({
+      origin: 'news',
+      stage: 'handling',
+      active: true,
+      stale: false,
+      km: 688,
+      kmEnd: 791,
+      prevStationCode: 'HUE',
+      nextStationCode: 'DNA',
+      affected: AHEAD,
+    });
+    expect(body.updates.map((u: any) => u.source)).toEqual([
+      { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/a', publishedAt: '2026-12-11T01:50:00.000Z', dateOnly: false },
+      { name: 'VnExpress', url: 'https://vnexpress.net/b', publishedAt: '2026-12-11T02:25:00.000Z', dateOnly: false },
+    ]);
+    expect(body.affectedRuns).toHaveLength(AHEAD.length);
+    const scenario = (await get('/incidents/inc-1', news)).body;
+    expect(scenario).toMatchObject({ origin: 'scenario', stale: false, affected: [AHEAD[0]] });
+    expect(scenario.updates.map((u: any) => u.source)).toEqual([null, null, null]);
+  });
+
+  it('takes the next station from the end of the section', async () => {
+    const long = await liveDb();
+    await insertNews(long);
+    await long.update(incidents).set({ kmM: 700_000, kmEndM: 900_000 });
+    const { body } = await get('/incidents/news-1', createApp(long, { now }));
+    expect([body.prevStationCode, body.nextStationCode]).toEqual(['HUE', 'NTR']);
+  });
+
+  it('are in the detail of a run once, next to the one that stopped it', async () => {
+    const { body } = await get('/trains/SE3/live', news);
+    expect(body.incidents.map((i: any) => i.id)).toEqual(['inc-1', 'news-1']);
+    expect((await get('/trains/SE9/live?date=2026-12-10', news)).body.incidents).toEqual([]);
+  });
+
+  it('tell their runs in the notices', async () => {
+    const stage = (await get(NOTICES, news)).body.filter((n: any) => n.incidentId === 'news-1');
+    expect(stage.map((n: any) => [n.id, n.affected])).toEqual([['unews-a:incident_stage', AHEAD]]);
+  });
+
+  it('say when an article has a date but no time', async () => {
+    const own = await liveDb();
+    await insertNews(own);
+    await own.update(newsItems).set({ dateOnly: true });
+    const { body } = await get('/incidents/news-1', createApp(own, { now }));
+    expect(body.updates.map((u: any) => u.source.dateOnly)).toEqual([true, true]);
+  });
+
+  it('concern runs only while announced or being handled, but tell those runs of the reopening', async () => {
+    const later = await liveDb();
+    await insertNews(later);
+    await insertIncidentUpdates(later, [
+      { id: 'open', incidentId: 'news-1', at: vn('2026-12-11 09:35'), stage: 'reopened', messageVi: '', messageEn: '' },
+    ]);
+    const app = createApp(later, { now });
+    expect((await get('/trains/SE4/live', app)).body).toMatchObject({ routeIncidentIds: [], incidents: [] });
+    expect((await get('/incidents?active=1', app)).body).toMatchObject([{ id: 'news-1', stage: 'reopened', active: true, affected: [] }]);
+    expect((await get('/incidents/news-1', app)).body).toMatchObject({ affected: [], affectedRuns: [] });
+    const reopening = (await get(NOTICES, app)).body.find((n: any) => n.stage === 'reopened');
+    expect(reopening.affected).toEqual(AHEAD);
+    const expired = await at('2026-12-12 09:30', () => get('/incidents/news-1', app));
+    expect(expired.body).toMatchObject({ active: false, stale: false });
+  });
+
+  it('expire: readable but not current, with the same stage and no new notice', async () => {
+    const before = await at('2026-12-12 09:29', () => get('/incidents/news-1', news));
+    expect(before.body).toMatchObject({ active: true, stale: false });
+    await at('2026-12-12 09:30', async () => {
+      expect((await get('/incidents/news-1', news)).body).toMatchObject({ stage: 'handling', active: false, stale: true, affected: [] });
+      expect((await get('/incidents', news)).body.map((i: any) => i.id)).toEqual(['news-1', 'inc-1']);
+      expect((await get('/incidents?active=1', news)).body.map((i: any) => i.id)).toEqual(['inc-1']);
+      const { body } = await get('/live', news);
+      expect(body.incidents.map((i: any) => i.id)).toEqual(['inc-1']);
+      expect(body.runs.flatMap((r: any) => r.routeIncidentIds)).toEqual([]);
+      expect((await get('/notices?since=2026-12-12T02:00:00Z', news)).body).toEqual([]);
+    });
+  });
+
+  it('leave the lists 24 h after they expired, but stay readable by id until retracted', async () => {
+    const old = await liveDb();
+    await insertNews(old);
+    const app = createApp(old, { now });
+    await at('2026-12-13 09:30', async () => expect((await get('/incidents', app)).body).toHaveLength(1));
+    await at('2026-12-13 09:31', async () => {
+      expect((await get('/incidents', app)).body).toEqual([]);
+      const { status, body } = await get('/incidents/news-1', app);
+      expect(status).toBe(200);
+      expect(body).toMatchObject({ stage: 'handling', active: false, stale: true, affected: [] });
+      expect(body.updates).toHaveLength(2);
+      const clock = new DemoClock();
+      clock.set(t, 0);
+      expect((await get('/incidents/news-1', createApp(old, { clock }))).status).toBe(404);
+      await old.update(incidents).set({ retractedAt: t });
+      expect((await get('/incidents/news-1', app)).status).toBe(404);
+    });
+  });
+
+  it('give the same notice whatever is reported after it', async () => {
+    const own = await liveDb();
+    await insertNews(own);
+    const app = createApp(own, { now });
+    const first = (await at('2026-12-11 09:25', () => get(NOTICES, app))).body;
+    expect(first.map((n: any) => n.kind)).toEqual(['incident_stage', 'delay']);
+
+    // SE4 becomes 5 h late, the line reopens and the incident lives longer.
+    await insertRunEvents(own, [{ id: 'late', trainCode: 'SE4', serviceDate: DATE, at: vn('2026-12-11 10:00'), kind: 'delay', delayMin: 300 }]);
+    await insertIncidentUpdates(own, [
+      { id: 'open', incidentId: 'news-1', at: vn('2026-12-11 20:00'), stage: 'reopened', messageVi: '', messageEn: '' },
+    ]);
+    await own.update(incidents).set({ expiresAt: vn('2026-12-12 20:00') });
+    const second = (await at('2026-12-11 21:00', () => get(NOTICES, app))).body;
+    expect(second.map((n: any) => n.kind)).toEqual(['incident_stage', 'delay', 'delay', 'incident_stage']);
+    expect(second.slice(0, 2)).toEqual(first);
+  });
+
+  it('do not exist while the clock is a demo clock', async () => {
+    const clock = new DemoClock();
+    clock.set(t, 0);
+    const demo = createApp(own, { clock });
+    const scenario = await liveDb();
+    await insertScript(scenario);
+    const clean = createApp(scenario, { clock });
+    for (const path of ['/live', '/trains/SE3/live', '/trains/SE9/live', '/trains/SE9/runs', '/incidents', '/incidents/inc-1', NOTICES]) {
+      expect(await get(path, demo), path).toEqual(await get(path, clean));
+    }
+    expect((await get('/incidents/news-1', demo)).status).toBe(404);
+    clock.clear();
+    clock.set(t, 1);
+    expect((await get('/live', demo)).body.incidents.map((i: any) => i.id)).toEqual(['inc-1']);
+  });
 });
 
 // ------------------------------------------------------------------ SSE

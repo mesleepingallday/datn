@@ -87,6 +87,8 @@ describe.skipIf(!process.env.GEMINI_LIVE)('Gemini live', () => {
       history: [{ role: 'user', text: 'Tàu SE1 khởi hành từ Hà Nội lúc mấy giờ?' }],
       lang: 'vi',
       now: new Date('2026-12-01T18:30:00Z'),
+      demo: false,
+      publishesNews: true,
     })) {
       events.push(e);
     }

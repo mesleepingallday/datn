@@ -31,7 +31,8 @@ function statusText(run: RunDetailDto): string {
     case 'not_started':
       return 'Chưa khởi hành';
     case 'on_time':
-      return 'Đúng giờ';
+      // Nobody has reported on it: it is only taken to run to the timetable.
+      return run.basis === 'reported' ? 'Đúng giờ' : 'Theo lịch';
     case 'delayed':
       return `Trễ ${run.delayMin} phút`;
     case 'stopped':
@@ -86,7 +87,7 @@ export function registerShareRoutes(app: Hono, deps: ShareRouteDeps): void {
       ...(trip.to ? { to: trip.to } : {}),
     }).toString()}`;
     const canonical = deps.publicBase ? buildTripLink(deps.publicBase, trip) : url;
-    const cls = run.status === 'delayed' || run.status === 'stopped' ? 'late' : run.status === 'on_time' ? 'ok' : '';
+    const cls = run.status === 'delayed' || run.status === 'stopped' ? 'late' : run.status === 'on_time' && run.basis === 'reported' ? 'ok' : '';
     const { demo } = await deps.live.clock();
     const next = run.nextStop;
     const place = run.atStationCode

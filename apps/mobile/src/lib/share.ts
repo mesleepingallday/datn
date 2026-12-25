@@ -5,7 +5,7 @@ import { statusLabel } from './live-format';
 
 export type ShareInput = {
   base: string;
-  run: Pick<RunSummaryDto, 'trainCode' | 'serviceDate' | 'status' | 'delayMin'>;
+  run: Pick<RunSummaryDto, 'trainCode' | 'serviceDate' | 'status' | 'basis' | 'delayMin'>;
   from?: string | undefined;
   to?: string | undefined;
   fromName: string;
@@ -21,7 +21,7 @@ export function shareBase(apiUrl: string): string {
 
 /** The plain-text message sent through the share sheet: a one-line summary, the status, then the link. */
 export function buildShareMessage(t: TFunction, { base, run, from, to, fromName, toName, isOld }: ShareInput): string {
-  const status = statusLabel(t, run.status, run.delayMin);
+  const status = statusLabel(t, run.status, run.delayMin, run.basis);
   const link = buildTripLink(base, { code: run.trainCode, service: run.serviceDate, from, to });
   return `${t('train.shareMessage', { code: run.trainCode, from: fromName, to: toName, date: formatDate(run.serviceDate) })}\n${isOld ? '' : `${status}\n`}${link}`;
 }

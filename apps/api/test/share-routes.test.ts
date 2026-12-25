@@ -60,6 +60,8 @@ describe('GET /t/:code', () => {
       const html = await res.text();
       expect(html).toContain('<tr><td>Đến Đà Nẵng</td><td>10:40</td></tr>');
       expect(html).toContain('Ga kế tiếp: <b>Đà Nẵng</b>, đến 10:40');
+      expect(html).toContain('Theo lịch');
+      expect(html).not.toContain('Đúng giờ');
     });
 
     it('say so when only the earliest is known, and where the train stands', async () => {
