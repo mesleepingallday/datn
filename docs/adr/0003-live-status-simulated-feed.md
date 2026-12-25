@@ -17,7 +17,7 @@ Passengers want to find out for themselves where their train is (km marker, prev
 3. **The feed is simulated in this milestone.** Scripted scenarios write their reports ahead of time with absolute times. A demo clock owned by the server and persisted in the database decides what is visible: every read filters `at ≤ now` in one query module. Step mode jumps the clock to the next report. A real feed would write the same rows, so nothing downstream changes. *Amended by ADR-0007: real incident news will write the same rows.*
 4. **Changes reach clients as notices.** Each newly visible feed item becomes zero or more notices through a significance gate: stops, resumes and incident stage changes always count; a delay counts only when it differs by 10 minutes or more from the last notified delay; a revised reopening or resume estimate counts only when it moves by 10 minutes or more. Notices stream over `GET /live/stream` (SSE with heartbeats); snapshots come from REST endpoints.
 5. **Notifications are app-generated.** The app keeps the runs a passenger follows on the device and raises local Android notifications (expo-notifications) for notices about them, one per run. The web shows in-app notices. There is no remote push and no Firebase for now; a push sender could later subscribe to the same notices.
-6. **Scenario control is not a passenger feature.** The `/ops/*` endpoints that start, step and reset scenarios need the `OPS_KEY` header and are disabled when the key is unset. There are no staff screens.
+6. **Scenario control is not a passenger feature.** The `/ops/*` endpoints that start, step and reset scenarios need the `OPS_KEY` header and are disabled when the key is unset. There are no staff screens. *Amended by ADR-0010: the admin dashboard.*
 7. **The assistant reads the same engine** through two new tools, `train_status` and `incidents`, so it never guesses a delay or a position.
 
 ## Considered options
@@ -30,7 +30,9 @@ Passengers want to find out for themselves where their train is (km marker, prev
 ## Consequences
 
 - Every position and expected time is an estimate from the timetable and the latest report, and the app labels it as one.
-- Notifications arrive only while the app runs (foreground or recently backgrounded), which matches the demo.
+- Notices arrive only while the app runs (foreground or recently backgrounded), which matches the demo.
+- The boarding reminder (added 2026-12-24) also comes with the app closed. Its time is known ahead, so the phone keeps it as a local alarm, which the app moves when the expected time changes. A change reported while the app is closed does not move it: with a new delay it comes too early, with a delay made up it can come too late. On the demo clock only an open app reminds, because the phone's alarms go by real time.
+- For that alarm to be on time to the minute, the app declares Android's exact-alarm permissions; without them Android 12 and later may be up to an hour late with it. Google Play allows `USE_EXACT_ALARM` only for alarm and calendar apps. The app is installed from an EAS build, so that does not apply yet; remove the permission before publishing there.
 - Pre-written future rows must never leak; all live reads go through `packages/db/src/live-queries.ts`, which is tested for it.
 - The demo clock also moves "today" for search and for the assistant, so the whole app agrees on the time.
 - Connecting a real Vietnam Railways feed means writing an adapter that inserts `run_events` and `incident_updates`.

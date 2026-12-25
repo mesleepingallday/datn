@@ -1,13 +1,14 @@
 import { deleteUnverifiedUserByEmail, type Db } from '@vr/db';
 import * as schema from '@vr/db';
 import { expo } from '@better-auth/expo';
-import { betterAuth } from 'better-auth';
+import { betterAuth, createLogger } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { emailOTP, phoneNumber } from 'better-auth/plugins';
+import { admin, emailOTP, phoneNumber } from 'better-auth/plugins';
 import { isPasswordCompromised } from 'better-auth/plugins/haveibeenpwned';
-import { normalizeVnPhone } from '@vr/core';
-import { isLocalDev, parseWebOrigins, type Env } from './env';
+import { isPlaceholderEmail, normalizeVnPhone, PHONE_EMAIL_DOMAIN } from '@vr/core';
+import { adminOrigins, isLocalDev, parseWebOrigins, type Env } from './env';
+import { loggable } from '../log';
 import { createCodeLimiter } from './code-limit';
 import { codeEmail, existingAccountEmail, langFrom, phoneCodeSms } from './messages';
 import type { Mailer } from './mailer';
@@ -32,9 +33,30 @@ export class AuthConfigError extends Error {
 const DEV_SECRET = 'dev-only-secret-do-not-use-in-production-0123456789';
 /** Set by the server from the connection's address; never trusted from the client. */
 export const CLIENT_IP_HEADER = 'x-vr-client-ip';
+/**
+ * Every route of the `admin` plugin. It is used for its ban check only: the routes include impersonation and setting
+ * passwords, and leave no audit entry (ADR-0010). A test compares this list with the plugin's endpoints.
+ */
+export const DISABLED_ADMIN_PATHS = [
+  '/admin/set-role',
+  '/admin/get-user',
+  '/admin/create-user',
+  '/admin/update-user',
+  '/admin/list-users',
+  '/admin/list-user-sessions',
+  '/admin/unban-user',
+  '/admin/ban-user',
+  '/admin/impersonate-user',
+  '/admin/stop-impersonating',
+  '/admin/revoke-user-session',
+  '/admin/revoke-user-sessions',
+  '/admin/remove-user',
+  '/admin/set-user-password',
+  '/admin/has-permission',
+];
+/** Better Auth's own log, which keeps its levels and its look. */
+const authLog = createLogger();
 const DAY = 60 * 60 * 24;
-/** RFC 2606 reserves `.invalid`: a phone-only account's placeholder email can never receive mail. */
-const PHONE_EMAIL_DOMAIN = 'phone.invalid';
 /** Paths whose body carries a password that is about to be stored, and the field that holds it. */
 const PASSWORD_FIELDS: Record<string, string> = {
   '/sign-up/email': 'password',
@@ -95,6 +117,9 @@ export function safetySwitches(env: Env): { rateLimitOff: boolean; hibpOff: bool
   return { rateLimitOff, hibpOff, ignored };
 }
 
+/** Text that Postgres and a URL can hold: no NUL and no half of a surrogate pair. */
+const isStorable = (text: string) => !/\0|\p{Surrogate}/u.test(text);
+
 export function createAuth(db: Db, deps: AuthDeps): Auth {
   const { mailer, sms, env } = deps;
   const dev = isLocalDev(env);
@@ -115,11 +140,14 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
 
   const auth = betterAuth({
     appName: 'Tra cứu Đường sắt',
+    // An unexpected error goes to `app.onError`. Otherwise the router prints it whole, with emails and password hashes.
+    onAPIError: { throw: true },
+    logger: { log: (level, message, ...args) => authLog[level](String(loggable(message)), ...args.map(loggable)) },
     baseURL: env.BETTER_AUTH_URL || `http://localhost:${port}`,
     basePath: '/api/auth',
     secret,
     database: drizzleAdapter(db, { provider: 'pg', schema }),
-    trustedOrigins: ['vr://', ...webOrigins, ...(dev ? ['exp://**', 'exp+nguyen-hai://**'] : [])],
+    trustedOrigins: ['vr://', ...webOrigins, ...adminOrigins(env), ...(dev ? ['exp://**', 'exp+nguyen-hai://**'] : [])],
     // Not used by the app: block the sign-in-by-code and change-email flows.
     // Phone sign-in is code-only: no phone+password sign-in, no phone password reset.
     disabledPaths: [
@@ -131,6 +159,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
       '/phone-number/reset-password',
       // Deprecated alias of /email-otp/request-password-reset: it issues a fresh code without passing the send cap.
       '/forget-password/email-otp',
+      ...DISABLED_ADMIN_PATHS,
     ],
     // Google joins an existing account with the same verified address.
     account: { accountLinking: { enabled: true, trustedProviders: ['google'] } },
@@ -169,7 +198,8 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
           // The cap is checked here, before the endpoint runs: the endpoint issues a fresh code (and resets the
           // wrong-attempt counter) before it sends, so a capped request that reached it would still reset the guesses.
           if (ctx.path === '/phone-number/send-otp' && !(await limiter.allow('sms', e164, 'phone-sign-in'))) return ctx.json({ message: 'code sent' });
-          return { context: { ...ctx, body: { ...body, phoneNumber: e164 } } };
+          // Without a session the answer would still describe the account, its ban included.
+          return { context: { ...ctx, body: { ...body, phoneNumber: e164, disableSession: false } } };
         }
 
         const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null;
@@ -182,8 +212,17 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
         }
 
         // The placeholder email of phone accounts must not be claimable by email sign-up.
-        if (typeof body?.email === 'string' && body.email.trim().toLowerCase().endsWith(`@${PHONE_EMAIL_DOMAIN}`)) {
+        if (typeof body?.email === 'string' && isPlaceholderEmail(body.email.trim())) {
           throw APIError.from('BAD_REQUEST', { code: 'INVALID_EMAIL', message: 'Invalid email' });
+        }
+
+        // The database or the link in the mail cannot hold such text. Both come into play for a new email only.
+        if (ctx.path === '/sign-up/email' && [body?.name, body?.image, body?.callbackURL].some((v) => typeof v === 'string' && !isStorable(v))) {
+          throw APIError.from('BAD_REQUEST', { code: 'INVALID_TEXT', message: 'Invalid text' });
+        }
+        // Better Auth refuses it for a new email only, which tells whether the email has an account.
+        if (ctx.path === '/sign-up/email' && body?.phoneNumber != null) {
+          throw APIError.from('BAD_REQUEST', { code: 'PHONE_NUMBER_CANNOT_BE_SET', message: 'A phone number cannot be set at sign-up' });
         }
 
         const field = PASSWORD_FIELDS[ctx.path];
@@ -224,6 +263,8 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       password: { hash: hashPassword, verify: verifyPassword },
+      // The user described then: as the database would have made it, down to the columns of the plugins.
+      customSyntheticUser: ({ coreFields, additionalFields, id }) => ({ ...coreFields, ...additionalFields, role: 'user', banned: false, phoneNumberVerified: false, id }),
       // Sign-up with a taken email answers like a new one; the owner gets this notice instead.
       onExistingUserSignUp: async ({ user }, request) => {
         await mailer.send({ to: user.email, ...existingAccountEmail(langFrom(request?.headers.get('x-lang'))) });
@@ -238,7 +279,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
       // Mail goes out after the response, so a real account and an unknown one answer in the same time.
       backgroundTasks: {
-        handler: (p) => void p.catch((err) => console.error('[auth] background task failed:', err)),
+        handler: (p) => void p.catch((err) => console.error('[auth] background task failed:', loggable(err))),
       },
     },
     rateLimit: {
@@ -260,6 +301,8 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
     },
     plugins: [
       expo(),
+      // Refuses a new session for a banned account (BANNED_USER).
+      admin(),
       emailOTP({
         otpLength: 6,
         expiresIn: 600,
@@ -267,7 +310,7 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
         overrideDefaultEmailVerification: true,
         async sendVerificationOTP({ email, otp, type }, ctx) {
           if (type === 'sign-in' || type === 'change-email') return;
-          if (email.toLowerCase().endsWith(`@${PHONE_EMAIL_DOMAIN}`)) return;
+          if (isPlaceholderEmail(email)) return;
           // The email-OTP routes were capped in the before-hook; sign-up and sign-in sends are counted here.
           // Over the cap: send nothing (the response is already the same).
           // (Sign-up reaches /email-otp/send-verification-otp internally, without the hooks: compare with the URL requested.)
@@ -303,5 +346,9 @@ export function createAuth(db: Db, deps: AuthDeps): Auth {
  */
 export interface Auth {
   handler(request: Request): Promise<Response>;
-  api: { getSession(ctx: { headers: Headers }): Promise<{ user: { id: string; name: string; email: string } } | null> };
+  api: {
+    getSession(ctx: { headers: Headers }): Promise<{
+      user: { id: string; name: string; email: string; emailVerified: boolean; banned?: boolean | null | undefined; banExpires?: Date | null | undefined };
+    } | null>;
+  };
 }

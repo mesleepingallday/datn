@@ -1,7 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createDb, migrate } from '@vr/db';
 import { AuthConfigError, createAuth, safetySwitches } from './auth/auth';
-import { parseWebOrigins } from './auth/env';
+import { parseAdminEmails, parseWebOrigins } from './auth/env';
 import { mailerFromEnv } from './auth/mailer';
 import { smsFromEnv } from './auth/sms';
 import { createApp } from './app';
@@ -55,6 +55,9 @@ if (clock.demo) console.log(`Demo clock: ${clock.now().toISOString()} at speed $
 const bus = new LiveBus();
 console.log(process.env.OPS_KEY ? 'Scenario controls: /ops/* enabled' : 'Scenario controls: disabled (set OPS_KEY in apps/api/.env)');
 
+const adminEmails = parseAdminEmails(env);
+console.log(adminEmails.length > 0 ? `Admin page: http://localhost:${port}/admin` : 'Admin page: disabled (set ADMIN_EMAILS in apps/api/.env)');
+
 const live = createLiveService(db, { now: () => clock.now(), clock });
 const realNow = () => new Date();
 const fetchText = createFetchText();
@@ -77,7 +80,7 @@ else {
 const ingest = createIngestRunner({ db, jobs, now: realNow });
 ingest.start();
 
-const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, publishesNews: newsMode === 'on', bus, opsKey: process.env.OPS_KEY, auth, webOrigins }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, publishesNews: newsMode === 'on', bus, opsKey: process.env.OPS_KEY, auth, webOrigins, admin: { emails: adminEmails }, publicBase: env.PUBLIC_BASE_URL || env.BETTER_AUTH_URL || null }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 

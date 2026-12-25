@@ -58,6 +58,13 @@ describe('createApi', () => {
     expect(network.lines.map((l) => l.id)).toEqual(['BN']);
   });
 
+  it('asks for the trains now, or at a moment', async () => {
+    const { fetchImpl, urls } = recorder(() => json(200, { runs: [] }));
+    await createApi(base, fetchImpl).live();
+    await createApi(base, fetchImpl).live(new Date('2026-12-24T12:05:00Z'));
+    expect(urls).toEqual([`${base}/live`, `${base}/live?at=2026-12-24T12%3A05%3A00.000Z`]);
+  });
+
   it('rejects with the server error code', async () => {
     const { fetchImpl } = recorder(() => json(404, { error: { code: 'TRAIN_NOT_FOUND', message: 'nope' } }));
     const err = await createApi(base, fetchImpl).train('SE1').catch((e) => e);

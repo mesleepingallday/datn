@@ -9,7 +9,7 @@ function scheduledOnly(status: RunStatus, basis: RunBasis | undefined): boolean 
   return status === 'on_time' && basis !== 'reported';
 }
 
-export function statusTone(status: RunStatus, basis?: RunBasis): Tone {
+export function statusTone(status: RunStatus, basis: RunBasis | undefined): Tone {
   if (scheduledOnly(status, basis)) return 'muted';
   switch (status) {
     case 'on_time':
@@ -29,11 +29,11 @@ export function delayText(min: number): string {
   return m > 0 ? `+${m}'` : m < 0 ? `${m}'` : '';
 }
 
-/** Words for a run's status; `delayed` reads "Chậm N phút" with N floored at 1. */
-export function statusLabel(t: TFunction, status: RunStatus, delayMin = 0, basis?: RunBasis): string {
+/** `basis` is required so that no caller forgets it. Words for a run's status; `delayed` reads "Chậm N phút" with N floored at 1. */
+export function statusLabel(t: TFunction, status: RunStatus, delayMin: number | undefined, basis: RunBasis | undefined): string {
   if (scheduledOnly(status, basis)) return t('live.scheduled');
   return status === 'delayed'
-    ? t('live.status.delayed', { count: Math.max(1, Math.round(delayMin)) })
+    ? t('live.status.delayed', { count: Math.max(1, Math.round(delayMin ?? 0)) })
     : t(`live.status.${status}`);
 }
 

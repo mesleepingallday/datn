@@ -2,6 +2,7 @@ import type { LocalDate, Station } from '@vr/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { createApi, type Api } from '../lib/api';
+import { liveAtKey } from '../lib/live-keys';
 import { useSettings } from './settings';
 
 export function useApi(): Api {
@@ -52,9 +53,6 @@ export function useNetwork() {
   return useQuery({ queryKey: [apiUrl, 'network'], queryFn: () => api.network(), retry: false, staleTime: Infinity });
 }
 
-/** Query-key roots (after the apiUrl) of live data, for invalidation. */
-export const LIVE_QUERY_ROOTS = ['live', 'train-live', 'train-runs', 'incidents', 'incident'] as const;
-
 type LiveOpts = { refetchInterval?: number | false };
 
 export function useClock() {
@@ -72,6 +70,23 @@ export function useLive(opts?: LiveOpts) {
     retry: false,
     placeholderData: keepPreviousData,
     refetchInterval: opts?.refetchInterval ?? false,
+  });
+}
+
+/** The trains at the moment `at`, asked once, and again when something is announced; null asks nothing. */
+export function useLiveAt(at: Date | null, epoch: string | null) {
+  const { apiUrl } = useSettings();
+  const api = useApi();
+  return useQuery({
+    queryKey: liveAtKey(apiUrl, epoch, at),
+    queryFn: () => api.live(at ?? undefined),
+    enabled: at !== null,
+    retry: false,
+    // Not saved for offline use, and every stop of the slider is one more: not kept for days like the others.
+    gcTime: 5 * 60_000,
+    // By itself it could ask when the clock has long gone on, out of the server's range.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

@@ -9,8 +9,9 @@ import type { JsonSchema, LlmToolDecl } from './llm';
  * Per-request context; `today` and `now` are injected so results are
  * deterministic in tests. `now` is the app's clock (the demo clock when set);
  * with `demo` the live tools read the scenario only, no real news.
+ * With `publishesNews` false nothing reports incidents, so that none are known says nothing.
  */
-export type ToolContext = { today: LocalDate; now: Date; demo: boolean };
+export type ToolContext = { today: LocalDate; now: Date; demo: boolean; publishesNews: boolean };
 
 export type ToolErrorCode = 'UNKNOWN_TOOL' | 'INVALID_ARGS' | (string & {});
 /** Expected failures are returned to the model as data, never thrown. */
@@ -206,11 +207,15 @@ const vnTime = (iso: string | null): string | null => {
 };
 
 const ESTIMATES_NOTE = 'Positions are estimates (ước tính) and expected times are forecasts (dự kiến), not guarantees.';
+const NOT_TRACKED =
+  'Incidents and delays are not being tracked at the moment: that none is listed does not mean there is none.';
 const liveNote = (ctx: ToolContext): string =>
   ctx.demo
     ? `Simulated operations feed for the demo. ${ESTIMATES_NOTE}`
-    : 'Vietnam Railways publishes no live positions: this is computed from the public timetable and the reports ' +
-      `received, such as news articles. ${ESTIMATES_NOTE}`;
+    : ctx.publishesNews
+      ? 'Vietnam Railways publishes no live positions: this is computed from the public timetable and the reports ' +
+        `received, such as news articles. ${ESTIMATES_NOTE}`
+      : `Vietnam Railways publishes no live positions: this is computed from the public timetable only. ${NOT_TRACKED} ${ESTIMATES_NOTE}`;
 
 const liveService = (db: Db, ctx: ToolContext) => createLiveService(db, { now: () => ctx.now, clock: { demo: ctx.demo, speed: 1 } });
 
@@ -366,7 +371,12 @@ const incidentsTool = defineTool({
     const [name, sources] = await Promise.all([stationNamer(db), newsSources(db, ctx)]);
     return {
       incidents: list.slice(0, MAX_INCIDENTS).map((i) => incidentBrief(i, name, sources)),
-      ...(list.length === 0 && { note: 'No incidents reported on the North–South line; incidents on other lines are not tracked.' }),
+      ...(list.length === 0 && {
+        note:
+          ctx.demo || ctx.publishesNews
+            ? 'No incidents reported on the North–South line; incidents on other lines are not tracked.'
+            : NOT_TRACKED,
+      }),
       ...(list.length > MAX_INCIDENTS && { note: `Only the ${MAX_INCIDENTS} newest of ${list.length} incidents are listed.` }),
       source: liveNote(ctx),
     };

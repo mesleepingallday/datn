@@ -1,6 +1,8 @@
 import type { Translations } from '../vi';
 
 export const common: Translations = {
+  cachedAt: 'Offline: showing data from {{time}}',
+  cachedAtDate: 'Offline: showing data from {{time}} on {{date}}',
   retry: 'Retry',
   loading: 'Loading…',
   back: 'Back',
@@ -14,5 +16,6 @@ export const common: Translations = {
   locator: '{{name}}, km {{km}} on the {{line}} line',
   locatorNoKm: '{{name}} on the {{line}} line',
   pickLine: 'Choose a line',
+  allLines: 'All',
   pickDate: 'Choose a date',
 };

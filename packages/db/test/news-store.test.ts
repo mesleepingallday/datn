@@ -162,6 +162,12 @@ describe('publishNews', () => {
     expect(await publish('d', 60 + 430)).toEqual({ action: 'updated', incidentId: second.incidentId });
   });
 
+  it('does not start again from an edited article what has been reported open since, however long ago', async () => {
+    const first = await publish('a', 0, { stage: 'handling' });
+    await publish('b', 60, { stage: 'reopened' });
+    expect(await publish('a', 60 + 420)).toEqual({ action: 'ignored', incidentId: first.incidentId, why: 'earlier_stage' });
+  });
+
   it('ignores an article older than the newest one attached', async () => {
     const first = await publish('a', 60);
     expect(await publish('b', 70, { stage: 'reopened' }, { publishedAt: at(54) })).toEqual({

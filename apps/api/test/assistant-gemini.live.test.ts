@@ -88,6 +88,7 @@ describe.skipIf(!process.env.GEMINI_LIVE)('Gemini live', () => {
       lang: 'vi',
       now: new Date('2026-12-01T18:30:00Z'),
       demo: false,
+      publishesNews: true,
     })) {
       events.push(e);
     }

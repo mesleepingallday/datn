@@ -41,6 +41,8 @@ function Segmented<T extends string>({ options, value, onChange, accessibilityLa
             accessibilityRole="tab"
             accessibilityLabel={o.label}
             accessibilityState={{ selected }}
+            // react-native-web reads this one.
+            aria-selected={selected}
             ring="inside"
           >
             <View

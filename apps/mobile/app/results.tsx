@@ -9,12 +9,14 @@ import { JourneyRow } from '../src/components/results/JourneyRow';
 import { RouteHeader } from '../src/components/results/RouteHeader';
 import { DemoClockBadge } from '../src/components/live/DemoClockBadge';
 import { StatusPill } from '../src/components/live/StatusPill';
+import { CachedDataNote } from '../src/components/CachedDataNote';
 import { EmptyView, ErrorView } from '../src/components/StateViews';
 import { Content, contentClassName, Screen } from '../src/components/ui/screen';
 import { Skeleton } from '../src/components/ui/skeleton';
 import { Text } from '../src/components/ui/text';
 import { localName } from '../src/lib/i18n';
 import { journeyTags } from '../src/lib/journey';
+import { isUnconfirmed } from '../src/lib/offline-cache';
 import { liveByRun } from '../src/lib/live-join';
 import { statusLabel as runStatusLabel } from '../src/lib/live-format';
 import { searchProblem } from '../src/lib/search-form';
@@ -49,7 +51,9 @@ export default function ResultsScreen() {
   const today = useServerToday();
   const day: LocalDate = date && !dateInvalid ? date : today;
   const live = useLive();
-  const liveRuns = useMemo(() => liveByRun(live.data?.runs ?? []), [live.data]);
+  // No room here to say from when an old status is: none is better.
+  const oldStatus = isUnconfirmed(live, Date.now());
+  const liveRuns = useMemo(() => liveByRun((oldStatus ? undefined : live.data?.runs) ?? []), [live.data, oldStatus]);
 
   const nameOf = (code: string) => {
     const s = index.get(code);
@@ -69,6 +73,7 @@ export default function ResultsScreen() {
     <View className="gap-3 pb-3">
       <RouteHeader fromName={fromName} toName={toName} />
       <DemoClockBadge />
+      <CachedDataNote query={search} />
       {switcher}
       {journeys && journeys.length > 0 && !stale ? (
         <Text variant="footnote" className="text-ink-2">
@@ -81,7 +86,7 @@ export default function ResultsScreen() {
   let body;
   if (problem || dateInvalid) {
     body = <EmptyView pose="oops" message={problem ? t(`search.problems.${problem}`) : t('results.invalidDate')} />;
-  } else if (search.isError) {
+  } else if (search.isError && !search.data) {
     body = (
       <>
         <Content>

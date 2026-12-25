@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { errorStatus, type Candidate, type ServiceResult } from './services';
 
-export type ErrorStatus = 400 | 401 | 404 | 409 | 502 | 503;
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 502 | 503;
 
 /** An error the API answers with `{ error: { code, message, candidates? } }`. */
 export class ApiError extends Error {

@@ -15,7 +15,7 @@ import { DATE, insertNews, insertScript, liveDb, SE3, stations, vn } from './liv
 
 // SE3 of the 10th is stopped by the fallen tree; its 10:05 reopening and 10:10 resume are still ahead.
 const now = vn('2026-12-11 09:40');
-const ctx = { today: '2026-12-11', now, demo: false };
+const ctx = { today: '2026-12-11', now, demo: false, publishesNews: true };
 
 let db: Db;
 beforeAll(async () => {
@@ -126,6 +126,14 @@ describe('train_status', () => {
 });
 
 describe('incidents', () => {
+  it('does not pass "none known" for "none" while no news is published, except in a demo', async () => {
+    const early = { ...ctx, now: vn('2026-12-01 09:00'), today: '2026-12-01', publishesNews: false };
+    const answer = (c: typeof ctx) => runTool(db, 'incidents', {}, c);
+    expect(await answer(early)).toMatchObject({ incidents: [], note: expect.stringMatching(/not being tracked/), source: expect.stringMatching(/not being tracked/) });
+    expect(JSON.stringify(await answer({ ...early, demo: true }))).not.toContain('not being tracked');
+    expect(JSON.stringify(await answer({ ...early, publishesNews: true }))).not.toContain('not being tracked');
+  });
+
   it('lists visible incidents only, with stage, clear time and affected runs', async () => {
     expect(await runTool(db, 'incidents', {}, ctx)).toEqual({ incidents: [fallenTree], source: expect.any(String) });
     expect(await runTool(db, 'incidents', { active: true }, ctx)).toMatchObject({ incidents: [fallenTree] });

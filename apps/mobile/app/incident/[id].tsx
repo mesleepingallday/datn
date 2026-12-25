@@ -6,6 +6,7 @@ import { Linking, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoClockBadge } from '../../src/components/live/DemoClockBadge';
 import { StatusPill } from '../../src/components/live/StatusPill';
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { Button } from '../../src/components/ui/button';
 import { Icon } from '../../src/components/ui/icon';
@@ -15,6 +16,7 @@ import { ScreenHeader } from '../../src/components/ui/screen-header';
 import { Tap } from '../../src/components/ui/tap';
 import { Text } from '../../src/components/ui/text';
 import { Time } from '../../src/components/ui/time';
+import { ApiError } from '../../src/lib/api';
 import { cn } from '../../src/lib/utils';
 import { localName } from '../../src/lib/i18n';
 import { incidentSteps, sortAffectedRuns } from '../../src/lib/incident';
@@ -108,7 +110,9 @@ export default function IncidentScreen() {
   );
 
   const data = query.data && query.data.id === id ? query.data : undefined;
-  if (query.isError && !data)
+  // Withdrawn: what was shown or saved of it is not true any more.
+  const gone = query.error instanceof ApiError && query.error.status === 404;
+  if (query.isError && (!data || gone))
     return (
       <Screen>
         {header}
@@ -138,6 +142,7 @@ export default function IncidentScreen() {
       {header}
       <ScrollView contentContainerClassName={contentClassName()} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         <View className="gap-5 pt-2">
+          <CachedDataNote query={query} />
           <View className="gap-1">
             <Text variant="title" accessibilityRole="header">
               {title}

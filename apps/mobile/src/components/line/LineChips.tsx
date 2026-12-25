@@ -1,16 +1,22 @@
 import type { RailLine } from '@vr/core';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
+import { shadow } from '../../design/tokens';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { shortLineName } from '../../lib/network-lines';
+import { cn } from '../../lib/utils';
 import { useSettings } from '../../state/settings';
 import { Chip } from '../ui/chip';
 
 type LineChipsProps = {
   lines: readonly RailLine[];
-  /** The chosen line's id. */
-  value: string;
+  /** The chosen line's id; null for all of them. */
+  value: string | null;
   onChange(id: string): void;
+  /** Adds a first chip "Tất cả" / All. */
+  onAll?(): void;
+  /** Over a map: solid chips with a shadow. */
+  floating?: boolean;
   className?: string;
 };
 
@@ -18,30 +24,37 @@ type LineChipsProps = {
  * One chip per rail line, to choose whose stations are shown. A row that scrolls sideways on
  * phones and wraps on wider screens, where a mouse cannot swipe. Nothing when there is no choice.
  */
-function LineChips({ lines, value, onChange, className }: LineChipsProps) {
+function LineChips({ lines, value, onChange, onAll, floating = false, className }: LineChipsProps) {
   const { t } = useTranslation();
   const { lang } = useSettings();
   const compact = useBreakpoint() === 'compact';
   if (lines.length < 2) return null;
-  const chips = lines.map((line) => (
+  const chip = (key: string, label: string, selected: boolean, onPress: () => void) => (
     <Chip
-      key={line.id}
-      label={shortLineName(line, lang)}
-      selected={line.id === value}
-      onPress={() => onChange(line.id)}
+      key={key}
+      label={label}
+      selected={selected}
+      onPress={onPress}
+      className={floating ? cn('web:hover:opacity-100', !selected && 'bg-surface') : undefined}
+      style={floating ? shadow : undefined}
       accessibilityRole="tab"
       // react-native-web reads this one, not `accessibilityState`.
-      aria-selected={line.id === value}
+      aria-selected={selected}
     />
-  ));
+  );
+  const row = cn('gap-2', floating ? 'px-3 py-2' : 'py-1');
+  const chips = [
+    onAll && chip('all', t('common.allLines'), value === null, onAll),
+    ...lines.map((line) => chip(line.id, shortLineName(line, lang), line.id === value, () => onChange(line.id))),
+  ];
   return (
-    <View className={className} accessibilityRole="tablist" accessibilityLabel={t('common.pickLine')}>
+    <View pointerEvents="box-none" className={className} accessibilityRole="tablist" accessibilityLabel={t('common.pickLine')}>
       {compact ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 py-1">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName={row}>
           {chips}
         </ScrollView>
       ) : (
-        <View className="flex-row flex-wrap gap-2 py-1">{chips}</View>
+        <View pointerEvents="box-none" className={cn('flex-row flex-wrap', row)}>{chips}</View>
       )}
     </View>
   );

@@ -123,8 +123,9 @@ Run `pnpm dev` (API) and `pnpm mobile` or `pnpm mobile:web` (app). The app reads
 | `/train/:code?service=` | A live status card (km, delay, expected times), a run picker, expected, passed and "here" rows on the timeline, and a Follow button |
 | `/results` | A live chip on each journey: on time, late by N minutes, or stopped |
 | `/incident/:id` | Stage, location with km marker, expected reopening, affected runs, updates |
-| `/map` (tab) | The OSM track, train dots and incident pins |
+| `/map` (tab) | Every train of the seven lines with its code, moving each second, and incident pins; the trains up to 12 hours back or ahead |
 | Banner and notifications | A banner in the app, and on Android a system notification, when a followed run has a notice. Settings -> "Thông báo" turns it on or off |
+| Boarding reminder | The same way, once, 45 minutes before a followed run leaves your boarding station: the one you searched from, or whose board you opened the train from. On a phone also with the app closed. The same switch turns it off |
 
 To try it with the demo scenario:
 
@@ -169,7 +170,7 @@ The app (named "Tra cứu Đường sắt" on the launcher) follows the redesign
 | `/` (tab) | Home: search card (From, To, date strip), Ask Bol pill, recent and popular routes, gear to Settings |
 | `/assistant` (tab) | "Hỏi Bol": the full-screen assistant |
 | `/track` (tab) | Theo dõi: look up a train, followed runs, current incidents |
-| `/map` (tab) | Network map with the line; tapping a station opens the station sheet |
+| `/map` (tab) | Network map: seven lines on a satellite or street base, a line filter, a list of trains and stations with search, a card for what is pressed, following a train, a time slider, and the line diagram ("Sơ đồ tuyến") |
 | `/incident/:id` | Incident: stage, location, expected reopening, affected runs, updates |
 | `/pick-station?side=` | Station picker: search, recents, major stations and the whole line |
 | `/results?from=&to=&date=` | Journeys for a route and day, with a date switcher |
@@ -186,9 +187,9 @@ Copy `apps/mobile/.env.example` to `apps/mobile/.env.local` (git-ignored) and se
 | Variable | Purpose |
 | --- | --- |
 | `EXPO_PUBLIC_API_URL` | Base URL of the API, default `http://localhost:3000`. On a phone use `http://<laptop-ip>:3000` (emulator: `http://10.0.2.2:3000`). |
-| `EXPO_PUBLIC_TILE_URL`, `EXPO_PUBLIC_TILE_ATTRIBUTION` | Optional map tile source for web and Android (`{z}/{x}/{y}` template, HTML attribution). |
+| `EXPO_PUBLIC_ARCGIS_API_KEY` | Optional. With it the satellite base map is Esri World Imagery; without it, Sentinel-2 cloudless 2024 by EOX (about 10 m a pixel, CC BY-NC-SA 4.0: non-commercial). The key is readable in the built app, so restrict it. |
 
-Both maps (leaflet on web, MapLibre on Android) use OpenStreetMap raster tiles and need no API key. These may not load on some Vietnamese ISPs' DNS. If the map is blank, set `EXPO_PUBLIC_TILE_URL` to another provider's tile template.
+The map is MapLibre on every platform (`maplibre-gl` on web, `@maplibre/maplibre-react-native` on phones) with the same styles from `apps/mobile/src/lib/map/`. The street map, place names and fonts come from OpenFreeMap; no key is needed. If its servers cannot be reached, the railway, stations and trains still show.
 
 ### One-time setup for the Android dev build
 
@@ -231,8 +232,14 @@ On the phone (also with font scale 1.3 and in dark mode), over LAN and then over
 - [ ] Results: the date switcher changes day; a journey opens train detail with the right segment highlighted
 - [ ] Train detail: the timeline is readable and not covered by the "Hỏi Bol" button; "Đặt vé trên dsvn.vn" opens the booking sheet and then the official site
 - [ ] Station detail opens; "Depart from here" / "Arrive here" fill that field on Home
-- [ ] Map shows tiles (not a blank background) with the line and station markers
-- [ ] The whole line fits on first open
+- [ ] Map shows imagery (not a blank background) with all lines, stations and trains; "Nền" switches between Vệ tinh and Đường phố, and the choice persists across an app restart
+- [ ] The whole network fits on first open; a line chip fits that line and leaves only its trains
+- [ ] "Hoàng Sa (Việt Nam)" and "Trường Sa (Việt Nam)" show on both bases; the sea is "Biển Đông"
+- [ ] The note "Vị trí ước tính theo giờ tàu, không phải GPS" with the timetable date shows with the list, a card or the time slider open, and covers neither the map's sources nor the slider
+- [ ] The bar opens the list; searching "hd1" finds HĐ1, and a station is found without accents; pressing a train opens its card
+- [ ] "Bám theo" keeps the train in the middle until the map is dragged
+- [ ] "Chọn giờ": the slider follows the finger without moving the map or the page, the trains change after it stops, and "Hiện tại" goes back; leaving the tab goes back too
+- [ ] Pressing where trains stand close together picks the one meant
 - [ ] Tapping a pin shows the station sheet and does not clear it immediately
 - [ ] Tapping empty map clears the sheet
 - [ ] "Show on map" from a station animates to it
@@ -255,9 +262,15 @@ Needs a new EAS dev build (expo-notifications is a new native module): `npx eas-
 - [ ] With the app open, the banner slides in and goes away after a few seconds; tapping it opens SE1
 - [ ] With the app in the background, tapping the notification opens SE1 (also after a cold start)
 - [ ] Step 2 ("Đang dừng ở Km 765+200"): the card, the map pin and the incident page agree; the incident page shows the stepper and the affected runs
-- [ ] Map: train dots move on `next`; tapping a train or pin shows its code; the OSM credit is visible
+- [ ] Map: train dots move on `next`; tapping a train or pin opens its card; the map's sources are readable
 - [ ] Theo dõi tab lists SE1 and the incident; Unfollow removes SE1
 - [ ] Settings -> Thông báo off: no banner, no notification on the next step
+- [ ] The boarding reminder on the demo clock: open SE1 from Đà Nẵng's board and follow it; at 13:52 "SE1 rời Đà Nẵng lúc 14:37" comes once, beside SE1's own notification
+- [ ] The boarding reminder in real time (`pnpm demo reset`): from a station's board follow a train that leaves there in about 50 minutes, then close the app; the phone reminds you 45 minutes before it leaves. It may be up to an hour late unless the build has the exact-alarm permissions in `app.config.ts`
+- [ ] Swipe that reminder away and open the app before the train leaves: its banner shows once, and nothing comes back to the tray
+- [ ] The same with the app closed, then opened again in airplane mode before that moment: the phone shows the reminder, with its sound
+- [ ] Unfollow such a train, or turn Thông báo off, before then: no reminder. Unfollow it after the reminder came: the reminder leaves the tray
+- [ ] On Android 13 or later, with the app's data cleared: from a station's board follow a train that leaves there in less than 45 minutes. The question comes first and no banner shows behind it. After "Cho phép" and the phone's own question the banner shows and one reminder is in the tray; after "Để sau" (clear the data again) only the banner shows
 - [ ] Font scale 1.3 and dark mode: the live card and banner stay readable
 - [ ] Stop the API: the last data stays on screen, then it recovers when the API is back
 - [ ] `pnpm demo reset` at the end; the notification goes away
@@ -297,6 +310,25 @@ Set these in `apps/api/.env` (see `.env.example`):
 | `BETTER_AUTH_URL`, `WEB_ORIGINS` | Optional: the API's public URL, and the web origins allowed to send cookies. Sign-in from the web fails with 403 INVALID_ORIGIN unless the page's origin (also the Google callback origin) is listed here. |
 | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID` | Google sign-in. Blank web client ID turns Google off. The secret is only for the web redirect flow. |
 | `SMS_ENDPOINT`, `SMS_TOKEN` | Phone sign-in. The API POSTs `{ "to": "+84...", "text": "..." }` with `Authorization: Bearer <SMS_TOKEN>`; adapt `httpSmsSender` in `apps/api/src/auth/sms.ts` to your provider. Without an endpoint, codes print to the console only when `NODE_ENV=development` and `BETTER_AUTH_URL` is unset or localhost; anywhere else phone sign-in is disabled (503 `SMS_UNAVAILABLE`). |
+
+## Admin page
+
+The operator's page ([ADR 0010](docs/adr/0010-admin-dashboard.md)) shows what needs attention, manages accounts and keeps a log of every action. It is **off by default** and opens only on the machine that runs the API.
+
+1. In `apps/api/.env` set `ADMIN_EMAILS` to your email (several: comma-separated). It must belong to an account of the app with a confirmed email and a password. An account made with Google sets a password through "Quên mật khẩu" in the app.
+2. Run `pnpm admin:build`, then `pnpm dev`. The API prints `Admin page: http://localhost:3000/admin`.
+3. Open that address and sign in with the email and password.
+
+| Page | What it does |
+| --- | --- |
+| Tổng quan | What needs attention, the trains running now, how fresh the data is, the latest actions |
+| Tài khoản | Search accounts; sign one out everywhere, ban it, lift the ban or delete it. On an account in `ADMIN_EMAILS` you can only lift a ban |
+| Nhật ký | Who did what, when and to which account. Entries stay after the account is deleted |
+
+- From another machine, through the LAN address or through a tunnel, `/admin` answers 404 like any unknown address.
+- The page and the passenger web on `localhost:8081` share one sign-in in the same browser: signing out of one signs out of both.
+- A banned account loses its sessions at once and cannot sign in until the ban is lifted.
+- To work on the page itself, run `pnpm dev` and `pnpm admin`, and open `http://localhost:5174/admin/` (with the last slash).
 
 ## Assistant
 

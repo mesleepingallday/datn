@@ -54,7 +54,7 @@ afterEach(() => {
 
 async function collect(
   steps: ScriptedStep[],
-  opts: { history?: ChatMessage[]; lang?: 'vi' | 'en'; signal?: AbortSignal; demo?: boolean } = {},
+  opts: { history?: ChatMessage[]; lang?: 'vi' | 'en'; signal?: AbortSignal; demo?: boolean; publishesNews?: boolean } = {},
 ) {
   const llm = new ScriptedLlm(steps);
   const events: AgentEvent[] = [];
@@ -65,6 +65,7 @@ async function collect(
     lang: opts.lang ?? 'vi',
     now,
     demo: opts.demo ?? false,
+    publishesNews: opts.publishesNews ?? true,
     signal: opts.signal,
   })) {
     events.push(e);
@@ -360,7 +361,7 @@ describe('abort', () => {
       ],
     ]);
     const events: AgentEvent[] = [];
-    for await (const e of runAgent({ llm, db, history: ask('hi'), lang: 'vi', now, demo: false, signal: ctrl.signal })) {
+    for await (const e of runAgent({ llm, db, history: ask('hi'), lang: 'vi', now, demo: false, publishesNews: true, signal: ctrl.signal })) {
       events.push(e);
       ctrl.abort();
     }
@@ -371,7 +372,7 @@ describe('abort', () => {
     const ctrl = new AbortController();
     const llm = new ScriptedLlm([[call('c1', 'booking_link', {})], [{ type: 'text', delta: 'never' }]]);
     const events: AgentEvent[] = [];
-    for await (const e of runAgent({ llm, db, history: ask('vé'), lang: 'vi', now, demo: false, signal: ctrl.signal })) {
+    for await (const e of runAgent({ llm, db, history: ask('vé'), lang: 'vi', now, demo: false, publishesNews: true, signal: ctrl.signal })) {
       events.push(e);
       if (e.type === 'tool' && e.phase === 'end') ctrl.abort();
     }

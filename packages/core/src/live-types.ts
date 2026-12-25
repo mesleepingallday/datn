@@ -201,6 +201,8 @@ export type RunSummaryDto = {
   lineId: string;
   originCode: string;
   terminusCode: string;
+  /** The scheduled departure from the origin, however late the run is. */
+  departAt: Iso;
   phase: RunPhase;
   status: RunStatus;
   /** `timetable`: nobody reported on this run, so `on_time` only means "as scheduled". */

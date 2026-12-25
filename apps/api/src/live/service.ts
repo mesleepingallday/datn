@@ -131,6 +131,10 @@ function stationsAround(line: NetworkStation[], km: number, kmEnd: number | null
   return { prev, next: line.find((s) => s.km >= kmEnd - HALF_METRE) ?? sectionAt(line, kmEnd).next };
 }
 
+/** Scheduled times name a run; its status and delay say how it is doing. Every run has stops. */
+const departAt = (r: RunState): string => r.stops[0]!.scheduledAt.toISOString();
+const arriveAt = (r: RunState): string => r.stops[r.stops.length - 1]!.scheduledAt.toISOString();
+
 function stopDto(s: StopEstimate): StopEstimateDto {
   return {
     stationCode: s.stationCode,
@@ -274,6 +278,7 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
       lineId: line.id,
       originCode: train.stops[0]?.stationCode ?? '',
       terminusCode: train.stops[train.stops.length - 1]?.stationCode ?? '',
+      departAt: departAt(st),
       phase: st.phase,
       status: st.status,
       basis: basisOf(st),
@@ -437,9 +442,8 @@ export function createLiveService(db: Db, opts: LiveServiceOptions) {
             status: r.status,
             basis: basisOf(r),
             delayMin: r.delayMin,
-            // Scheduled times: they name the run; status and delay say how it is doing.
-            departAt: (r.stops[0]?.scheduledAt ?? feed.at).toISOString(),
-            arriveAt: (r.stops[r.stops.length - 1]?.scheduledAt ?? feed.at).toISOString(),
+            departAt: departAt(r),
+            arriveAt: arriveAt(r),
           })),
       });
     },

@@ -32,6 +32,10 @@ describe('server clock', () => {
     expect(serverNowMs(s!, 2000)).toBe(base + 60_000);
     expect(serverNowMs(clockSample('2026-12-11T05:00:00.000Z', 1, 0)!, 500)).toBe(base + 500);
   });
+  it('stands still with a frozen clock', () => {
+    const s = clockSample('2026-12-11T05:00:00.000Z', 0, 1000)!;
+    expect(serverNowMs(s, 60_000)).toBe(Date.parse('2026-12-11T05:00:00.000Z'));
+  });
   it('rejects bad input', () => {
     expect(clockSample('nope', 1, 0)).toBeNull();
     expect(clockSample('2026-12-11T05:00:00.000Z', Number.NaN, 0)?.speed).toBe(1);

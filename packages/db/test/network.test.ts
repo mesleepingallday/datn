@@ -1,6 +1,3 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { MAIN_LINE_ID } from '@vr/core';
 import { migrate as drizzleMigrate } from 'drizzle-orm/pglite/migrator';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -21,6 +18,7 @@ import {
   type Db,
 } from '../src/index';
 import { mainTrains, network, station, stations, train } from './network-fixtures';
+import { migrationsBefore } from './older-migrations';
 
 const MAIN_NAMES = { id: 'BN', nameVi: 'Hà Nội – Sài Gòn', nameEn: 'Ha Noi – Sai Gon', shortVi: 'Bắc–Nam', shortEn: 'North–South' };
 const codes = (list: { code: string }[]) => list.map((x) => x.code);
@@ -112,19 +110,9 @@ describe('rail lines in the database', () => {
 });
 
 describe('migration 0006', () => {
-  /** The migrations as they were before this one. */
-  function olderMigrations(): string {
-    const dir = mkdtempSync(join(tmpdir(), 'vr-drizzle-'));
-    cpSync(join(import.meta.dirname, '../drizzle'), dir, { recursive: true });
-    const file = join(dir, 'meta/_journal.json');
-    const journal = JSON.parse(readFileSync(file, 'utf8')) as { entries: { idx: number }[] };
-    writeFileSync(file, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx < 6) }));
-    return dir;
-  }
-
   it('puts the trains and the track of an existing database on the main line', async () => {
     db = await createDb('pglite:memory');
-    await drizzleMigrate(db, { migrationsFolder: olderMigrations() });
+    await drizzleMigrate(db, { migrationsFolder: migrationsBefore(6) });
     await db.$client.exec(`
       insert into stations (code, name_vi, name_en, name_search, province, lat, lng) values
         ('AAA', 'A', 'A', 'a', 'P', 21, 107), ('BBB', 'B', 'B', 'b', 'P', 11, 107);

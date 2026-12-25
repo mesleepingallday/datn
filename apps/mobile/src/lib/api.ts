@@ -47,7 +47,8 @@ export type Api = {
   search(p: { from: string; to: string; date?: LocalDate }): Promise<JourneyDto[]>;
   network(): Promise<NetworkDto>;
   clock(): Promise<ClockDto>;
-  live(): Promise<LiveSnapshotDto>;
+  /** The trains now, or at a moment within 24 h of now. */
+  live(at?: Date): Promise<LiveSnapshotDto>;
   trainRuns(code: string): Promise<TrainRunsDto>;
   trainLive(code: string, date?: LocalDate): Promise<RunDetailDto>;
   incidents(active?: boolean): Promise<IncidentSummaryDto[]>;
@@ -171,7 +172,7 @@ export function createApi(baseUrl: string, fetchImpl: typeof fetch = fetch, time
     search: ({ from, to, date }) => request('/search', { from, to, date }),
     network: () => request<NetworkResponse>('/network').then(toNetwork),
     clock: () => request('/clock'),
-    live: () => request('/live'),
+    live: (at) => request('/live', { at: at?.toISOString() }),
     trainRuns: (code) => request(`/trains/${seg(code)}/runs`),
     trainLive: (code, date) => request(`/trains/${seg(code)}/live`, { date }),
     incidents: (active) => request('/incidents', { active: active ? '1' : undefined }),

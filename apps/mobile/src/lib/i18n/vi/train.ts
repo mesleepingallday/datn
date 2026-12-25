@@ -29,4 +29,6 @@ export const train = {
   bookingOpen: 'Mở dsvn.vn',
   bookingLater: 'Để sau',
   bolTicket: 'Bol cầm vé tàu',
+  share: 'Gửi chuyến tàu',
+  shareMessage: 'Tàu {{code}} · {{from}} → {{to}} · ngày {{date}}',
 } as const;

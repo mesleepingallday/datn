@@ -1,3 +1,15 @@
+export type {
+  AdminAccountDto,
+  AdminAccountPageDto,
+  AdminMeDto,
+  AdminOverviewDto,
+  AttentionDto,
+  AuditAction,
+  AuditEntryDto,
+  AuditPageDto,
+  OverviewPart,
+  SignInMethod,
+} from './admin-types';
 export type { LocalDate } from './time';
 export { addDays, formatVnLocal, isOperating, isValidLocalDate, toInstant, vnToday } from './time';
 export type { Journey, Station, Stop, Train } from './schedule';
@@ -17,7 +29,7 @@ export { searchJourneys } from './search';
 export { normalizeTrainCode, normalizeVi } from './text';
 export type { StopChange, TimetableDiff } from './timetable-diff';
 export { diffTimetable, isEmptyDiff, tenthsOfKm } from './timetable-diff';
-export { formatVnPhone, maskEmail, normalizeVnPhone } from './phone';
+export { confirmsAccount, formatVnPhone, isPlaceholderEmail, maskEmail, normalizeVnPhone, PHONE_EMAIL_DOMAIN } from './phone';
 export type {
   ClockDto,
   HeartbeatDto,
@@ -50,3 +62,5 @@ export type {
   TrainRunsDto,
 } from './live-types';
 export { DELAYED_FROM_MIN, INCIDENT_STAGES, kmLabel, parseRunKey, runKey } from './live-types';
+export type { TripLink } from './share';
+export { buildTripLink, parseTripParams } from './share';

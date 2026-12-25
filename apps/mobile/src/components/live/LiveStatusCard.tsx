@@ -14,7 +14,7 @@ type LiveStatusCardProps = {
   to?: string | undefined;
   lang: string;
   nameOf(code: string): string;
-  /** `HH:mm` of the reading the card shows. */
+  /** When the reading the card shows is from: `HH:mm`, with `dd/MM` when that is not today. */
   updatedAt: string;
   /** `28/12`: the run's date, when it is not the one a reader would assume. */
   runDate?: string | null;
@@ -44,7 +44,7 @@ function LiveStatusCard({ run, to, lang, nameOf, updatedAt, runDate = null }: Li
         <StatusPill status={run.status} basis={run.basis} delayMin={run.delayMin} />
         {stoppedLate ? (
           <Text variant="footnote" className="text-ink-2">
-            {statusLabel(t, 'delayed', run.delayMin)}
+            {statusLabel(t, 'delayed', run.delayMin, run.basis)}
           </Text>
         ) : null}
       </View>
