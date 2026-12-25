@@ -13,6 +13,7 @@ env:
   EXPO_PUBLIC_API_URL: http://localhost:3107
   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: demo.apps.googleusercontent.com
   MAESTRO_CLI_NO_ANALYTICS: '1'
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000' # the iPhone simulator needs minutes on a fresh Mac
   MAESTRO_VERSION: 2.14.0
   MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
 jobs:
