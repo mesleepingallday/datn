@@ -2,8 +2,23 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { formatVnLocal } from '@vr/core';
-import { createDb, getDemoClock, migrate, seedDataset, storedScenarioId, validateDataset, visibleIncidents, visibleRunEvents, type Db } from '@vr/db';
-import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  createDb,
+  getDemoClock,
+  lineStations,
+  migrate,
+  railLines,
+  seedDataset,
+  stations,
+  storedScenarioId,
+  trains,
+  trainStops,
+  validateDataset,
+  visibleIncidents,
+  visibleRunEvents,
+  type Db,
+} from '@vr/db';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { DemoClock, loadClock } from '../src/clock';
 import { LiveBus, type BusEvent } from '../src/live/bus';
@@ -150,6 +165,68 @@ describe('a full rehearsal', () => {
     expect(rows).toHaveLength(n);
     expect(rows.every((e) => e.id.startsWith(second.body.epoch))).toBe(true);
     expect(await visibleIncidents(db, FAR)).toHaveLength(1);
+  }, 60_000);
+});
+
+describe('a database without the main line', () => {
+  it('fails the start and stores nothing', async () => {
+    const bare = await createDb('pglite:memory');
+    await migrate(bare);
+    await bare.delete(lineStations);
+    await bare.delete(railLines);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp(bare, { opsKey: KEY, clock: new DemoClock() });
+    expect((await call(app, 'POST', '/ops/scenario/start', { id: 'hai-van' })).status).toBe(500);
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ message: 'No rail line BN in the database' }));
+    log.mockRestore();
+    expect(await storedScenarioId(bare)).toBeNull();
+  }, 60_000);
+});
+
+describe('a start that fails', () => {
+  it('leaves the running scenario and its clock', async () => {
+    const own = await curatedDb();
+    const clock = new DemoClock();
+    const app = createApp(own, { opsKey: KEY, clock });
+    const { epoch, clockStart } = (await call(app, 'POST', '/ops/scenario/start', { id: 'hai-van' })).body;
+    const rows = (await visibleRunEvents(own, FAR)).length;
+
+    await own.delete(trainStops);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await call(app, 'POST', '/ops/scenario/start', { id: 'hai-van' })).status).toBe(500);
+    log.mockRestore();
+
+    expect(await storedScenarioId(own)).toBe(epoch);
+    expect(await visibleRunEvents(own, FAR)).toHaveLength(rows);
+    expect(clock.now().toISOString()).toBe(clockStart);
+  }, 60_000);
+});
+
+describe('a train with a stop off its line', () => {
+  it('is left out and reported once; /live, /notices and the scenario still answer', async () => {
+    const own = await curatedDb();
+    await own.insert(stations).values({ code: 'ZZZ', nameVi: 'Lạc', nameEn: 'Lost', nameSearch: 'lac', province: 'Lạc', lat: 16, lng: 108, facilities: [] });
+    await own.insert(trains).values({ code: 'BAD1', nameVi: 'BAD1', nameEn: 'BAD1', type: 'BAD', source: 'network' });
+    await own.insert(trainStops).values([
+      { trainCode: 'BAD1', seq: 1, stationCode: 'HUE', dayOffset: 0, arrMin: null, depMin: 0, km: 0 },
+      { trainCode: 'BAD1', seq: 2, stationCode: 'ZZZ', dayOffset: 0, arrMin: 1439, depMin: null, km: 100 },
+    ]);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp(own, { opsKey: KEY, clock: new DemoClock() });
+
+    expect((await call(app, 'POST', '/ops/scenario/start', { id: 'hai-van' })).status).toBe(200);
+    const next = await call(app, 'POST', '/ops/scenario/next');
+    expect(next.body.notices.map(label)).toEqual(['delay SE1']);
+    const live = await call(app, 'GET', '/live');
+    expect(live.status).toBe(200);
+    const codes = live.body.runs.map((r: any) => r.trainCode);
+    expect(codes).toContain('SE1');
+    expect(codes).not.toContain('BAD1');
+    const since = new Date(Date.parse(next.body.now) - 60_000).toISOString();
+    expect((await call(app, 'GET', `/notices?since=${since}`)).status).toBe(200);
+
+    expect(log.mock.calls).toEqual([[expect.stringMatching(/BAD1.*ZZZ/)]]);
+    log.mockRestore();
   }, 60_000);
 });
 

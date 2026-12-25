@@ -5,6 +5,6 @@ export const picker = {
   empty: 'Không có ga nào khớp. Thử tên khác, có dấu hoặc không dấu đều được.',
   recent: 'Gần đây',
   major: 'Ga lớn',
-  line: 'Toàn tuyến Hà Nội – Sài Gòn',
+  line: 'Toàn tuyến {{line}}',
   otherSide: '{{name}}, đã chọn ở đầu kia',
 } as const;

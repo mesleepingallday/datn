@@ -1,4 +1,4 @@
-import type { Train } from '@vr/core';
+import { MAIN_LINE_ID, type Train } from '@vr/core';
 import type { StationInput } from '@vr/db';
 
 export type RawStop = { maGa: string; tenGa: string; km: number; gioDi: string; ngaySo: number };
@@ -31,8 +31,10 @@ export const STATION_ALIASES: Readonly<Record<string, readonly string[]>> = {
   DNA: ['DN', 'Danang'],
   HUE: ['Hue'],
   NTR: ['Nhatrang'],
-  MMA: ['Mương Mán', 'Muong Man', 'Phan Thiết', 'Phan Thiet'],
+  MMA: ['Mương Mán', 'Muong Man'],
   VIN: ['Vinh'],
+  // The last station passenger trains reach on the Thái Nguyên line.
+  LXA: ['Thái Nguyên', 'Thai Nguyen'],
 };
 
 export function minutes(hhmmss: string): number {
@@ -68,6 +70,7 @@ export function convertGiotaugiave(
     return {
       code: r.train,
       type: 'SE',
+      lineId: MAIN_LINE_ID,
       operatingDays: 127,
       nameVi: `Tàu Thống Nhất ${r.train}`,
       nameEn: `Reunification Express ${r.train}`,
@@ -86,8 +89,15 @@ export function convertGiotaugiave(
       }),
     };
   });
-  const stations = [...used].map((code): StationInput => {
-    const c = byCode.get(code)!;
+  return { stations: stationInputs(used, coords), trains };
+}
+
+/** The dataset entries of `codes`, in that order. */
+export function stationInputs(codes: Iterable<string>, coords: StationCoord[]): StationInput[] {
+  const byCode = new Map(coords.map((c) => [c.code, c]));
+  return [...codes].map((code): StationInput => {
+    const c = byCode.get(code);
+    if (!c) throw new Error(`missing coordinates for ${code}`);
     const aliases = STATION_ALIASES[code];
     return {
       code,
@@ -100,5 +110,4 @@ export function convertGiotaugiave(
       ...(aliases ? { aliases: [...aliases] } : {}),
     };
   });
-  return { stations, trains };
 }

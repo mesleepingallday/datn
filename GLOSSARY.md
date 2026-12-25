@@ -19,7 +19,7 @@ The weekdays on which a service runs, counted on the service date.
 _Avoid_: Schedule days, frequency
 
 **Estimated arrival** (giờ đến dự kiến):
-The arrival time at an intermediate stop. VNR publishes only departure times there, so arrival is an estimate.
+The arrival time at an intermediate stop of SE1–SE10. VNR publishes only departure times there, so arrival is an estimate. Almost every other train has published arrivals.
 _Avoid_: Arrival time (when the stop is intermediate)
 
 **Timetable version** (phiên bản giờ tàu):
@@ -27,6 +27,10 @@ One fetched copy of the official timetable, kept as history with what changed an
 _Avoid_: Snapshot, release
 
 ### Stations and booking
+
+**Rail line** (tuyến):
+One of the seven lines trains are shown on, such as Hà Nội – Sài Gòn or Hà Nội – Lào Cai. It has its own stations, track and km axis. Every train belongs to one.
+_Avoid_: Route (that is the way one train goes), network (all lines together)
 
 **Station code** (mã ga):
 The official VNR short code for a station, such as HNO (Hà Nội), SGO (Sài Gòn) or DNA (Đà Nẵng).
@@ -69,12 +73,16 @@ How many minutes a run is behind its timetable. It keeps growing while the run i
 _Avoid_: Lateness, lag
 
 **Km marker** (lý trình):
-A position along the line, counted in km from Hà Nội whichever way the train runs, written `Km 765+200`.
+A position along a rail line, counted in km from Hà Nội whichever way the train runs, written `Km 765+200`. The Phan Thiết and Quy Nhơn lines have none: a position there is given as "between A and B".
 _Avoid_: Distance, mileage
 
 **Estimated position** (vị trí ước tính):
 Where a run is computed to be from its timetable and the latest reports. VNR publishes no live positions.
 _Avoid_: GPS position, live location
+
+**Time travel** (tua thời gian):
+Looking at the map as it was, or is expected to be, at another moment. It never changes the app's clock and never shows reports that are not public yet.
+_Avoid_: Demo clock (that moves the whole app), replay
 
 **Expected time** (giờ dự kiến):
 The time a run is now expected at a station: its timetable time plus its current delay, or unknown while it is stopped with no estimate.

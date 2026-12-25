@@ -9,6 +9,7 @@ function train(codes: string[], minutes: number, code = 'SE1'): Train {
     code,
     nameVi: code,
     nameEn: code,
+    lineId: 'BN',
     operatingDays: 127,
     stops: codes.map((stationCode, i) => {
       const at = Math.round((minutes * i) / last);

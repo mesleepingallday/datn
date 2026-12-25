@@ -1,4 +1,4 @@
-import { runKey } from '@vr/core';
+import { MAIN_LINE_ID, runKey, type NetworkLineDto } from '@vr/core';
 import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Map as MapIcon, Route } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import NetworkMap from '../../src/components/NetworkMap';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
+import { LineChips } from '../../src/components/line/LineChips';
 import { LineDiagram } from '../../src/components/line/LineDiagram';
 import { IncidentSheet, TrainSheet } from '../../src/components/live/MapLiveSheet';
 import { StationSheet } from '../../src/components/station/StationSheet';
@@ -13,10 +14,13 @@ import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { Segmented } from '../../src/components/ui/segmented';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
 import { regionFor } from '../../src/lib/map-geometry';
-import { useIncidents, useLive, useNetwork, useNetworkTrack } from '../../src/state/queries';
+import { lineById, lineOfStation, stationOnNetwork } from '../../src/lib/network-lines';
+import { useIncidents, useLive, useNetwork } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 
 type View_ = 'map' | 'line';
+
+const NO_LINES: NetworkLineDto[] = [];
 
 /** Room under the line diagram's last row for the docked station sheet. */
 const SHEET_ROOM = 220;
@@ -46,13 +50,14 @@ export default function MapScreen() {
   const poll = focused ? 10_000 : false;
   const live = useLive({ refetchInterval: poll });
   const activeIncidents = useIncidents(true, { refetchInterval: poll });
-  const osm = useNetworkTrack();
   const runs = live.data?.runs;
   const incidents = activeIncidents.data ?? live.data?.incidents;
   const [selectedTrain, setSelectedTrain] = useState<string | null>(null);
   const [selectedIncident, setSelectedIncident] = useState<string | null>(incident ?? null);
   const [selectedCode, setSelectedCode] = useState<string | null>(focus ?? null);
   const [view, setView] = useState<View_>('map');
+  // The line whose diagram is shown; the map itself draws the main line.
+  const [lineId, setLineId] = useState(MAIN_LINE_ID);
 
   // The segmented control takes the header's place.
   useLayoutEffect(() => {
@@ -89,10 +94,16 @@ export default function MapScreen() {
     setSelectedIncident(null);
   };
 
-  const line = network.data;
-  const focusStation = line?.find((s) => s.code === focus) ?? incidents?.find((i) => i.id === incident);
+  const line = network.data?.line;
+  const lines = network.data?.lines ?? NO_LINES;
+  const focusStation = stationOnNetwork(lines, focus ?? '') ?? incidents?.find((i) => i.id === incident);
   // k is a dependency on purpose: a new region object makes the map move again.
   const region = useMemo(() => regionFor(line ?? [], focusStation), [line, focusStation, k]);
+  // A station the drawn line does not have still gets its marker while it is selected.
+  const markers = useMemo(() => {
+    const off = line?.some((s) => s.code === selectedCode) ? undefined : stationOnNetwork(lines, selectedCode ?? '');
+    return off ? [...(line ?? []), off] : (line ?? []);
+  }, [line, lines, selectedCode]);
 
   const segmented = (
     <View className={contentClassName()}>
@@ -124,7 +135,16 @@ export default function MapScreen() {
       </Screen>
     );
 
-  const selected = line.find((s) => s.code === selectedCode);
+  const diagramLine = lineById(lines, lineId) ?? lines[0];
+  const selectedLine = view === 'line' ? diagramLine : lineOfStation(lines, selectedCode ?? '');
+  const selected = selectedLine?.stations.find((s) => s.code === selectedCode);
+  const showKm = selectedLine?.kmMarkers ?? true;
+  const diagram = diagramLine ? (
+    <>
+      <LineChips className="pb-2" lines={lines} value={diagramLine.id} onChange={setLineId} />
+      <LineDiagram line={diagramLine} selected={selectedCode ?? undefined} onPick={setSelectedCode} />
+    </>
+  ) : null;
 
   if (view === 'line' && wide) {
     // Wide line view: the panel gets its own column instead of covering the diagram.
@@ -134,11 +154,11 @@ export default function MapScreen() {
         <View className="flex-1 flex-row">
           <View className="w-[392px] p-4">
             {selected ? (
-              <StationSheet station={selected} placement="panel" onClose={() => setSelectedCode(null)} />
+              <StationSheet station={selected} showKm={showKm} placement="panel" onClose={() => setSelectedCode(null)} />
             ) : null}
           </View>
           <ScrollView className="flex-1" contentContainerClassName="w-full max-w-[560px] px-5" contentContainerStyle={{ paddingBottom: 96 }}>
-            <LineDiagram stations={line} selected={selectedCode ?? undefined} onPick={setSelectedCode} />
+            {diagram}
           </ScrollView>
         </View>
       </Screen>
@@ -162,7 +182,7 @@ export default function MapScreen() {
       style={{ zIndex: 1000 }}
       className={wide ? 'absolute left-4 top-4 w-[360px]' : 'absolute bottom-0 left-0 right-0'}
     >
-      <StationSheet station={selected} placement={wide ? 'panel' : 'sheet'} onClose={() => setSelectedCode(null)} />
+      <StationSheet station={selected} showKm={showKm} placement={wide ? 'panel' : 'sheet'} onClose={() => setSelectedCode(null)} />
     </View>
   ) : null;
 
@@ -174,12 +194,12 @@ export default function MapScreen() {
           // Its own stacking context, so leaflet's high z-index panes stay under the sheet.
           <View className="flex-1" style={{ zIndex: 0 }}>
             <NetworkMap
-              line={line}
+              line={markers}
               region={region}
               selectedCode={selectedCode}
               onSelect={(code) => (code ? selectStation(code) : clearAll())}
               lang={lang}
-              track={osm.data?.track}
+              track={network.data?.track}
               trains={runs}
               incidents={incidents}
               selectedTrainKey={selectedTrain}
@@ -193,7 +213,7 @@ export default function MapScreen() {
             contentContainerClassName={contentClassName()}
             contentContainerStyle={{ paddingBottom: selected && !wide ? SHEET_ROOM : 96 }}
           >
-            <LineDiagram stations={line} selected={selectedCode ?? undefined} onPick={setSelectedCode} />
+            {diagram}
           </ScrollView>
         )}
         {sheet}

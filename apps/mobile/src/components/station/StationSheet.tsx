@@ -16,6 +16,8 @@ import { Text } from '../ui/text';
 
 type StationSheetProps = {
   station: NetworkStation;
+  /** Whether its km is a marker passengers can be shown (`RailLine.kmMarkers`). */
+  showKm: boolean;
   onClose(): void;
   /**
    * `sheet`: docked at the bottom of its parent (phones), raising the floating chat button.
@@ -32,7 +34,7 @@ const FAB_GAP = 12;
  * Modal and owns no global slot: the parent positions it, and other sheets (M4's train and
  * incident sheets) can sit beside it. The chat button lift is registered per instance.
  */
-function StationSheet({ station, onClose, placement }: StationSheetProps) {
+function StationSheet({ station, showKm, onClose, placement }: StationSheetProps) {
   const { t } = useTranslation();
   const { lang } = useSettings();
   const { colors } = useTheme();
@@ -53,7 +55,7 @@ function StationSheet({ station, onClose, placement }: StationSheetProps) {
             {name}
           </Text>
           <Text variant="footnote" className="text-ink-2">
-            {[station.province, station.code, t('common.km', { km: formatKm(station.km, lang) })]
+            {[station.province, station.code, showKm ? t('common.km', { km: formatKm(station.km, lang) }) : null]
               .filter(Boolean)
               .join(', ')}
           </Text>

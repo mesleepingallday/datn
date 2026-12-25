@@ -36,10 +36,14 @@ describe('createApi', () => {
     expect(urls[0]).toBe(`${base}/trains`);
   });
 
-  it('unwraps network line', async () => {
-    const { urls, fetchImpl } = recorder(() => json(200, { line: [{ code: 'HNO' }] }));
-    await expect(createApi(base, fetchImpl).network()).resolves.toEqual([{ code: 'HNO' }]);
-    expect(urls[0]).toBe(`${base}/network`);
+  it('gives the network, and one line from an old server', async () => {
+    const sent = { line: [], track: [], lines: [{ id: 'LC' }] };
+    const now = recorder(() => json(200, sent));
+    await expect(createApi(base, now.fetchImpl).network()).resolves.toEqual(sent);
+    expect(now.urls).toEqual([`${base}/network`]);
+    const old = recorder(() => json(200, { line: [{ code: 'HNO' }] }));
+    const network = await createApi(base, old.fetchImpl).network();
+    expect(network.lines.map((l) => l.id)).toEqual(['BN']);
   });
 
   it('rejects with the server error code', async () => {

@@ -1,4 +1,4 @@
-import type { NetworkStation } from '@vr/core';
+import type { NetworkLine } from '@vr/core';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -11,8 +11,8 @@ import { Text } from '../ui/text';
 import { RailCell } from './TimelineRail';
 
 type LineDiagramProps = {
-  /** From `useNetwork()`; any order, sorted by km here. */
-  stations: readonly NetworkStation[];
+  /** From `useNetwork()`; its stations in any order, sorted by km here. */
+  line: Pick<NetworkLine, 'id' | 'stations' | 'kmMarkers'>;
   /** Makes each row a button. */
   onPick?(code: string): void;
   /** Highlighted (a go ring, go name). */
@@ -23,19 +23,20 @@ type LineDiagramProps = {
 };
 
 /**
- * The whole network as one vertical line ordered by km: a rail on the left, the station name
- * (major stations in semibold, with a bigger dot) and the km aligned right. Renders every row
- * (≈150), so put it in a ScrollView, not a FlatList.
+ * A rail line as one vertical line ordered by km: a rail on the left, the station name
+ * (major stations in semibold, with a bigger dot) and, where the line has km markers, the km
+ * aligned right. Renders every row, so put it in a ScrollView, not a FlatList.
  */
-function LineDiagram({ stations, onPick, selected, disabled = [], className }: LineDiagramProps) {
+function LineDiagram({ line, onPick, selected, disabled = [], className }: LineDiagramProps) {
   const { t } = useTranslation();
   const { lang } = useSettings();
-  const rows = useMemo(() => diagramRows(stations), [stations]);
+  const rows = useMemo(() => diagramRows(line.stations, line.id), [line]);
   return (
     <View className={className}>
       {rows.map((r) => {
         const name = localName(r, lang);
-        const km = t('common.km', { km: formatKm(r.km, lang) });
+        const km = line.kmMarkers ? t('common.km', { km: formatKm(r.km, lang) }) : null;
+        const label = km ? `${name}, ${km}` : name;
         const off = disabled.includes(r.code);
         const isSelected = r.code === selected;
         const body = (
@@ -52,16 +53,18 @@ function LineDiagram({ stations, onPick, selected, disabled = [], className }: L
               >
                 {name}
               </Text>
-              <Text variant="footnote" className="text-right text-ink-2">
-                {km}
-              </Text>
+              {km ? (
+                <Text variant="footnote" className="text-right text-ink-2">
+                  {km}
+                </Text>
+              ) : null}
             </View>
           </>
         );
         const rowClass = cn('min-h-12 flex-row', off && 'opacity-40');
         if (!onPick) {
           return (
-            <View key={r.code} className={rowClass} accessible accessibilityLabel={`${name}, ${km}`}>
+            <View key={r.code} className={rowClass} accessible accessibilityLabel={label}>
               {body}
             </View>
           );
@@ -74,7 +77,7 @@ function LineDiagram({ stations, onPick, selected, disabled = [], className }: L
             onPress={() => onPick(r.code)}
             disabled={off}
             accessibilityRole="button"
-            accessibilityLabel={`${name}, ${km}`}
+            accessibilityLabel={label}
             accessibilityState={{ selected: isSelected }}
           >
             {body}

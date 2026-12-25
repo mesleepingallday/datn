@@ -3,9 +3,10 @@
  * docs/adr/0003-live-status-simulated-feed.md). Domain types use `Date`;
  * the `*Dto` types are the JSON wire shapes, with instants as ISO strings.
  *
- * Km values are **line km**: distance along the North–South line from Hà Nội
- * (HNO = 0, SGO = 1726), whatever the train's direction. This is the railway
- * km marker (lý trình) shown to passengers as `Km 765+200`.
+ * Km values are **line km**: distance along the train's rail line from that
+ * line's start, whatever the train's direction. On the North–South line (from
+ * Hà Nội: HNO = 0, SGO = 1726) this is the railway km marker (lý trình) shown
+ * to passengers as `Km 765+200`. Some lines have no markers (`RailLine.kmMarkers`).
  */
 import type { LocalDate } from './time';
 
@@ -99,10 +100,26 @@ export type StopEstimate = {
   expectedAt: Date | null;
   /** When `expectedAt` is null: the earliest the run can be there. */
   notBefore: Date | null;
+  /** Timetable arrival; `scheduledAt` at the origin and where no arrival is published. */
+  scheduledArriveAt: Date;
+  /**
+   * When the run got to this stop, or is expected to (null as for `expectedAt`).
+   * It stays once the run is there, however long it is held; where no arrival is
+   * published it is `expectedAt`.
+   */
+  expectedArriveAt: Date | null;
+  /** When `expectedArriveAt` is null: the earliest the run can arrive. */
+  arriveNotBefore: Date | null;
   /** Expected minus scheduled, in whole minutes (from `notBefore` when `expectedAt` is null). */
   delayMin: number;
   /** The run is strictly beyond this stop; the terminus counts once the run has arrived. */
   passed: boolean;
+};
+
+/** Where a running run is heading in a straight line of km over time, and when it gets there. */
+export type RunMotion = {
+  toKm: number;
+  toAt: Date;
 };
 
 export type RunState = {
@@ -114,6 +131,8 @@ export type RunState = {
   delayMin: number;
   /** Estimated position, line km. */
   km: number;
+  /** To the next stop, or standing at a station until it leaves; null unless running. */
+  motion: RunMotion | null;
   direction: 'south' | 'north';
   /**
    * The last line station strictly behind the train (stations it runs through
@@ -123,8 +142,9 @@ export type RunState = {
   /** The next line station strictly ahead, null after arrival. */
   next: StationRef | null;
   /**
-   * The station the train is at: at the scheduled instant of a stop, or held
-   * there by a stop event (the origin included). Null otherwise and after arrival.
+   * The station the train is at: from arrival to departure (one instant when
+   * the timetable has no arrival), or held there by a stop event
+   * (the origin included). Null otherwise and after arrival.
    */
   atStationCode: string | null;
   /** The next stop not yet passed (the stop the train is at, if any). */
@@ -144,12 +164,17 @@ export type RunState = {
 /** ISO 8601 instant, e.g. `2026-12-11T03:52:00.000Z`. */
 export type Iso = string;
 
+export type RunMotionDto = { toKm: number; toAt: Iso };
+
 export type StopEstimateDto = {
   stationCode: string;
   km: number;
   scheduledAt: Iso;
   expectedAt: Iso | null;
   notBefore: Iso | null;
+  scheduledArriveAt: Iso;
+  expectedArriveAt: Iso | null;
+  arriveNotBefore: Iso | null;
   delayMin: number;
   passed: boolean;
 };
@@ -157,15 +182,20 @@ export type StopEstimateDto = {
 export type RunSummaryDto = {
   trainCode: string;
   serviceDate: LocalDate;
+  /** The rail line `km` is on. */
+  lineId: string;
   originCode: string;
   terminusCode: string;
   phase: RunPhase;
   status: RunStatus;
   delayMin: number;
   km: number;
-  kmLabel: string;
+  /** Null on a line without km markers. */
+  kmLabel: string | null;
   lat: number;
   lng: number;
+  /** For `positionAt`, read at the snapshot's `at` (not at the moment of the answer); null unless running. */
+  motion: RunMotionDto | null;
   direction: 'south' | 'north';
   prev: StationRef | null;
   next: StationRef | null;
@@ -226,7 +256,10 @@ export type RunDetailDto = RunSummaryDto & {
 
 /** `GET /live`. */
 export type LiveSnapshotDto = {
+  /** The server's clock. */
   now: Iso;
+  /** The moment shown: `?at=`, else `now`. */
+  at: Iso;
   demo: boolean;
   runs: RunSummaryDto[];
   /** Incidents not yet at stage `normal`. */
@@ -271,8 +304,11 @@ export type NoticeDto = {
   titleEn: string;
   bodyVi: string;
   bodyEn: string;
-  /** For run notices: the expected time at each stop not yet passed. */
-  expected: { stationCode: string; expectedAt: Iso | null }[];
+  /**
+   * For run notices: the expected times at each stop not yet passed (see
+   * `StopEstimate`). `here`: the train stands at this stop.
+   */
+  expected: { stationCode: string; expectedAt: Iso | null; expectedArriveAt: Iso | null; here: boolean }[];
 };
 
 /**

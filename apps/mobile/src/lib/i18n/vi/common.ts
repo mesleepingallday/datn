@@ -9,6 +9,8 @@ export const common = {
   approxTime: 'khoảng {{time}}',
   routeLine: 'Đi {{dep}}, đến {{arr}}, {{duration}}',
   dayDivider: 'Ngày {{day}}',
-  locator: '{{name}}, km {{km}} trên tuyến Hà Nội – Sài Gòn',
+  locator: '{{name}}, km {{km}} trên tuyến {{line}}',
+  locatorNoKm: '{{name}} trên tuyến {{line}}',
+  pickLine: 'Chọn tuyến',
   pickDate: 'Chọn ngày',
 } as const;

@@ -1,6 +1,6 @@
 # Vietnam Railways
 
-Vietnam railway information platform built as a thesis MVP. An HTTP API (Hono, TypeScript) serves stations, trains and journey search over the North-South line, backed by a PGlite database seeded from curated timetable data. An Android app consumes this API, and an AI assistant (Gemini) answers timetable questions from it.
+Vietnam railway information platform built as a thesis MVP. An HTTP API (Hono, TypeScript) serves stations, trains and journey search over the seven lines with passenger trains, backed by a PGlite database seeded from curated timetable data. An Android app consumes this API, and an AI assistant (Gemini) answers timetable questions from it.
 
 ## Prerequisites
 
@@ -18,9 +18,14 @@ pnpm dev        # API on http://0.0.0.0:3000 (override with PORT)
 
 The database is PGlite stored in `.data/pglite` (no Docker needed). PGlite is single-process: stop `pnpm dev` before running `pnpm db:seed` or `pnpm db:migrate`.
 
+**Upgrading an existing database** to the whole network: run `pnpm db:migrate`, then `pnpm db:seed`. Without the seed the app shows only the North-South line. With the timetable sync on, seeding puts the stored SE1-SE10 times back until the sync has seen an official change twice again (see [Real data](#real-data)).
+
 ## Data pipeline
 
 `data/raw/giotaugiave` (scraped) -> `pnpm data:convert` -> `data/curated` -> `pnpm data:check` -> `pnpm db:seed`
+
+- SE1-SE10 come from the North-South table, `banggiotau-*.json`.
+- Every other train and the seven lines come from the network capture, `data/raw/giotaugiave/network/`. `pnpm data:network` fetches it again and rebuilds `network-trains.json` and `lines.json`; `pnpm data:convert` rebuilds them offline from the stored capture.
 
 Provenance of the data is described in [data/curated/SOURCES.md](data/curated/SOURCES.md).
 
@@ -37,7 +42,7 @@ Station codes are the official Vietnam Railways codes (Ha Noi `HNO`, Sai Gon `SG
 | `GET /stations/:code/trains` | `/stations/DNA/trains` |
 | `GET /network` | `/network` |
 | `GET /trains/:code` | `/trains/SE1` |
-| `GET /trains` | `/trains` (code and names of every train) |
+| `GET /trains` | `/trains` (code, names and line of every train) |
 | `GET /search?from=&to=&date=` | `/search?from=HNO&to=SGO&date=2026-12-01` |
 | `GET /data/status` | `/data/status`, see [Real data](#real-data) |
 | `POST /chat` | SSE stream, see [Assistant](#assistant) |
@@ -71,12 +76,12 @@ Rehearse and present the demo scenario with `INGEST_TIMETABLE=off`, after `pnpm 
 
 ## Live status
 
-Live status shows where a train is, its delay, the expected times ahead, and any incident on the line. Vietnam Railways publishes no live data, so M4 computes all of this from the timetable and a **simulated operations feed** (ADR-0003). The track shape comes from OpenStreetMap: run `pnpm data:track`, or `pnpm data:track --offline` to reuse the committed capture.
+Live status shows where a train is, its delay, the expected times ahead, and any incident on the line. Vietnam Railways publishes no live data, so M4 computes all of this from the timetable and a **simulated operations feed** (ADR-0003). The track shape comes from OpenStreetMap: run `pnpm data:track` to rebuild it from the committed captures, or `pnpm data:track --refresh` to query Overpass again.
 
 | Endpoint | What it returns |
 |---|---|
 | `GET /clock` | Server time, demo flag, speed, scenario epoch |
-| `GET /live` | Every run on the line, plus the active incidents |
+| `GET /live?at=` | Every run on the line, plus the active incidents, now or at an ISO time within 24 h of now |
 | `GET /trains/:code/runs` | Runs of one train that are on the line or leave next |
 | `GET /trains/:code/live?date=` | One run: position, stops with expected times, incidents |
 | `GET /incidents?active=1` | Incidents and their stage |
