@@ -149,8 +149,9 @@ describe('search and pages', () => {
     await user.clear(searchBox());
     await user.type(searchBox(), 'Anh');
     await waitFor(() => expect(params()).toEqual({ q: 'Anh' }));
+    // The address changes a moment before the page is drawn again; the answer is held until below.
+    await screen.findByText('Đang tải…');
     expect(screen.queryByText(/khớp với/)).toBeNull();
-    expect(screen.getByText('Đang tải…')).toBeTruthy();
     await act(async () => send({ body: { accounts: [MANY[0]], total: 1, page: 1, pageSize: 2 } }));
     await screen.findByText('1 tài khoản khớp với “Anh”');
   });
