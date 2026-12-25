@@ -2,7 +2,7 @@
 
 > Tài liệu phục vụ bảo vệ đồ án: mỗi tính năng của ứng dụng phải trả lời được câu hỏi "giải quyết vấn đề thật nào của người dùng?". Cách làm theo học phần ET3262 *Tư duy công nghệ và thiết kế kỹ thuật* (Design Thinking: Thấu cảm → Xác định → Ý tưởng → Mẫu thử → Kiểm tra).
 >
-> Ngày lập: 18/12/2026, cập nhật 25/12/2026. Trạng thái mã nguồn được đối chiếu: nhánh `main` (PR #1–#12) và các PR tính năng **đã làm xong, chờ gộp**: #13 (còn để nháp), #14, #17, #18, #19. #17 và #18 xếp trên PR #15 (đồng bộ giờ tàu), nên #15 phải gộp trước. Các PR này mới thử trên bản web và bằng kiểm thử tự động; còn chờ thử trên điện thoại thật.
+> Ngày lập: 18/12/2026, cập nhật 25/12/2026. Trạng thái mã nguồn được đối chiếu: nhánh `main` (đến PR #20) và hai PR tính năng **đã làm xong, chờ gộp**: #13 (còn để nháp) và #14, cả hai còn chờ thử trên điện thoại thật.
 >
 > Phạm vi: ứng dụng **chỉ để tra cứu**. Ứng dụng không bán vé, không giữ chỗ, không thu tiền; phần mua vé dừng ở nút mở dsvn.vn.
 >
@@ -32,9 +32,9 @@
 
 | Độ phủ | Số điểm đau | Tỷ lệ |
 |---|---|---|
-| Đã giải quyết (toàn phần hoặc một phần) bởi `main` | <!--COV_MAIN-->39 | <!--PCT_MAIN-->40% |
-| Thêm bởi các PR đang chờ gộp (#13, #14, #17–#19) | <!--COV_PR-->+8 | <!--PCT_PR-->+8% |
-| Còn lại, nằm trong backlog "làm sớm" (mục 7) | <!--COV_BL-->43 | <!--PCT_BL-->44% |
+| Đã giải quyết (toàn phần hoặc một phần) bởi `main` | <!--COV_MAIN-->43 | <!--PCT_MAIN-->44% |
+| Thêm bởi các PR đang chờ gộp (#13, #14) | <!--COV_PR-->+5 | <!--PCT_PR-->+5% |
+| Còn lại, nằm trong backlog "làm sớm" (mục 7) | <!--COV_BL-->42 | <!--PCT_BL-->43% |
 | Ngoài phạm vi có lý do (W1–W6, mục 7.4) | <!--COV_OUT-->7 | <!--PCT_OUT-->7% |
 
 **10 điểm đau hàng đầu** (Mức nghiêm trọng S = Tần suất × Tác động, nhân với số nhóm bị ảnh hưởng; xem mục 1.4):
@@ -43,7 +43,7 @@
 | # | ID | Điểm đau | S | Số nhóm | Bằng chứng | Giải bởi |
 |---|---|---|---|---|---|---|
 | 1 | H01 | Chậm tàu không được báo trước | 9 | 9 | B | T17, L02, L03, L05 |
-| 2 | B01 | Không có vị trí tàu theo thời gian thực công khai | 6 | 9 | A | T17, L01, L02, L06; L09 (PR #17, #18) |
+| 2 | B01 | Không có vị trí tàu theo thời gian thực công khai | 6 | 9 | A | T17, L01, L02, L06, L09 |
 | 3 | F01 | Biển báo, thông báo chủ yếu tiếng Việt | 9 | 5 | A | N06 (backlog) |
 | 4 | A03 | Ga dọc đường chỉ công bố giờ đi, không có giờ đến | 6 | 7 | A | T04, T06 |
 | 5 | C01 | Quá nhiều kênh bán: dsvn.vn, VNeID | 6 | 7 | A | T10; N04, N05 |
@@ -91,7 +91,7 @@ ISO 9241-210 yêu cầu hiểu bối cảnh sử dụng (context of use) trướ
 | CLO | Yêu cầu | Phần tương ứng |
 |---|---|---|
 | CLO1 | Xác định yêu cầu từ góc nhìn lấy người dùng làm trung tâm | Mục 2–5: nhóm người dùng, persona, hành trình, điểm đau, POV/HMW, user story ở mục 6–7 |
-| CLO2 | Đánh giá các phương án | Mục 6 (giới hạn trung thực của từng tính năng), mục 7 (MoSCoW, công sức, phụ thuộc native, cờ ADR), các phương án bị loại trong ADR-0001…0005 |
+| CLO2 | Đánh giá các phương án | Mục 6 (giới hạn trung thực của từng tính năng), mục 7 (MoSCoW, công sức, phụ thuộc native, cờ ADR), các phương án bị loại trong ADR-0001…0005, 0007, 0009, 0010 |
 | CLO3 | Kiểm chứng từ phản hồi của người dùng | Mục 9: khảo sát, phỏng vấn, kiểm thử khả dụng, SUS |
 | CLO4 | Trình bày, làm việc có hệ thống | Tài liệu này, slide `docs/slides/diem-dau-nguoi-dung.pptx`, ma trận truy vết |
 
@@ -368,7 +368,7 @@ Chín giai đoạn: **S1** Khám phá → **S2** Tra cứu/lập kế hoạch �
 | K05 | Cuộc trò chuyện mất khi khởi động lại ứng dụng | Tất cả | S2 | A — mã nguồn (lịch sử giữ ở client, không lưu bền) | 2 | 1 | 2 | Tin cậy |
 | K06 | Thông báo tàu chậm, sự cố chỉ đến khi ứng dụng đang chạy (riêng lời nhắc ra ga L08 đến cả khi đóng ứng dụng) | ĐĐ, DP | S7, S9 | A — R26 (ADR-0003 hệ quả) | 2 | 2 | 4 | Tin cậy |
 | K07 | Mục hoãn của phần trực tiếp (PR #8): màn hình trực tiếp chưa có trạng thái lỗi | ĐĐ, DP | S7 | A — `docs/superpowers/plans/2026-12-11-m4-followups.md` | 1 | 2 | 2 | Tin cậy |
-| K08 | Bảng giờ chỉ lấy một lần (26/11/2026); giả định "chạy hằng ngày" chưa kiểm | Tất cả | S2 | A — R24 (SOURCES.md) | 1 | 3 | 3 | Tin cậy |
+| K08 | Bảng giờ có thể cũ: SE1–SE10 lấy ngày 26/11/2026, các tàu khác lấy ngày 23/12/2026; với SE1–SE10, giả định "chạy hằng ngày" chưa kiểm | Tất cả | S2 | A — R24 (SOURCES.md) | 1 | 3 | 3 | Tin cậy |
 | K09 | Ô bản đồ OSM không tải được trên một số nhà mạng | Tất cả | S2 | A — quan sát trên VNPT | 2 | 1 | 2 | Tin cậy |
 | K10 | Hạn mức miễn phí Gemini có thể hết giữa buổi demo | Hội đồng (demo) | — | A — R28 (ADR-0002) | 1 | 3 | 3 | Tin cậy |
 
@@ -406,7 +406,7 @@ Trạng thái: **main** = đã hợp nhất vào `main`; **PR #n** = đã làm x
 | T05 | Ngày lên tàu tách khỏi ngày chạy (ADR-0001) | main | A02, B09 | Tìm theo ngày tàu đi qua ga của mình | Là hành khách lên tàu ở Vinh lúc 2 giờ sáng, tôi muốn tìm theo ngày tôi lên tàu, để không chọn nhầm tàu hôm trước | Giả định chạy hằng ngày (K08) |
 | T06 | Chi tiết tàu: dòng thời gian, vạch phân ngày, chú thích "~"/"—" | main | A02, A03, A05, F07 | Thấy rõ ngày thứ mấy của hành trình; giải thích ký hiệu | Là khách đi tàu >30 giờ, tôi muốn thấy vạch sang ngày mới, để biết mình đến ngày nào | Không có ngày hiệu lực chính thức để hiển thị |
 | T07 | Chi tiết ga: tàu theo hướng, vị trí km, "Đi từ đây/Đến đây" | main | A11 | Ga nhỏ thấy ngay những tàu dừng | Là người sống gần ga nhỏ, tôi muốn xem mọi tàu dừng ở ga mình, để khỏi dò cả bảng giờ | Tiện ích ga để trống (K03) |
-| T08 | Bản đồ + Sơ đồ tuyến (chạy được khi không có ô bản đồ) | main | B03, K09 | Hình dung tuyến; không phụ thuộc máy chủ ô bản đồ | Là khách lần đầu, tôi muốn thấy ga mình nằm đâu trên tuyến, để hình dung hành trình | Ô OSM phụ thuộc nhà mạng |
+| T08 | Bản đồ + Sơ đồ tuyến (chạy được khi không có ô bản đồ) | main | B03, K09 | Hình dung tuyến; không phụ thuộc máy chủ ô bản đồ | Là khách lần đầu, tôi muốn thấy ga mình nằm đâu trên tuyến, để hình dung hành trình | Ảnh nền bản đồ cần mạng |
 | T09 | Bol: ngôn ngữ tự nhiên vi/en, chỉ trả lời từ 7 công cụ, hỏi lại khi chưa rõ, mã tàu bấm được, bong bóng nổi | main | A07, A12, A01, A04, G01, G02, G07 | Hỏi như hỏi người; không đoán giờ | Là sinh viên, tôi muốn hỏi "Tối thứ Sáu có tàu nào đi Huế?", để khỏi dò bảng giờ | Cần mạng; phụ thuộc hạn mức Gemini (K10); không nhớ hội thoại (K05) |
 | T10 | Chuyển sang dsvn.vn kèm hướng dẫn chọn gì ở đó | main | C01, C02, C08 | Dẫn đến kênh chính thức, không qua trung gian | Là người mua vé lần đầu, tôi muốn được dẫn đến trang chính thức kèm hướng dẫn, để không mua nhầm trang giả | Chỉ mở trang chủ (K01) |
 | T11 | Hướng dẫn mở đầu: ngôn ngữ, Bol, ý nghĩa "~", mua vé ở dsvn.vn | main | F05, G12 | Người mới biết ứng dụng làm được gì | Là người dùng mới, tôi muốn biết ứng dụng làm được gì trong 30 giây, để dùng ngay | — |
@@ -416,6 +416,7 @@ Trạng thái: **main** = đã hợp nhất vào `main`; **PR #n** = đã làm x
 | T15 | Giữ ít dữ liệu: tên, email hoặc số điện thoại, mã băm mật khẩu, đường dẫn ảnh Google, phiên đăng nhập (địa chỉ IP, loại thiết bị); không xin vị trí, tự xóa được tài khoản, có trang Quyền riêng tư | main | G10 | Nói rõ lưu gì, để làm gì, bao lâu | Là hành khách, tôi muốn biết ứng dụng lưu gì về mình và tự xóa được, để yên tâm dùng | **Bắt buộc đăng nhập** mới dùng được (ADR-0005), nên G04 chưa được giải (N18). Câu hỏi cho Bol được gửi đến Gemini; ở gói miễn phí, Google có thể dùng để huấn luyện (README), mà trang Quyền riêng tư chưa nói |
 | T16 | Web đáp ứng (responsive) | main | G05 | Dùng được trên trình duyệt, không cần cài | Là người dùng điện thoại cũ, tôi muốn mở trên trình duyệt, để khỏi cài ứng dụng | Web không có thông báo hệ thống |
 | T17 | Trạng thái trực tiếp qua Bol (`train_status`, `incidents`) | main | B01, H01, H07 | Hỏi "SE3 đang ở đâu?" | Là người đón tàu, tôi muốn hỏi Bol tàu đang ở đâu, để biết khi nào ra ga | Nguồn tin vận hành là **mô phỏng** (ADR-0003) |
+| T20 | Tự đồng bộ giờ SE1–SE10 từ trang chính thức, 6 giờ một lần; chỉ áp dụng khi thấy hai lần giống nhau (ADR-0007) | main | K08 | Giờ tàu theo kịp thay đổi của đường sắt | Là hành khách, tôi muốn giờ tàu trong ứng dụng khớp với trang chính thức, để không ra ga sai giờ | Mặc định tắt, phải bật `INGEST_TIMETABLE`; 62 tàu còn lại phải lấy lại bằng tay |
 | L01 | Tab "Theo dõi" | main | B01, H04 | Danh sách chuyến đang theo dõi | Là người đón, tôi muốn theo dõi một chuyến tàu, để xem nhanh mỗi khi mở ứng dụng | Nguồn tin vận hành là mô phỏng (ADR-0003) |
 | L02 | Thẻ trực tiếp: lý trình, thời gian chậm, giờ dự kiến, "Vị trí ước tính · cập nhật HH:MM", ga đã qua / "đang ở đây", chọn chuyến | main | B01, H01, H04, A09, I03 | Biết tàu ở đâu, chậm bao nhiêu, dữ liệu mới đến đâu | Là người đón ở ga Sài Gòn, tôi muốn thấy giờ dự kiến tàu đến ga mình, để ra ga đúng lúc | Vị trí là ước tính; nguồn mô phỏng |
 | L03 | Nhãn trực tiếp trên kết quả tìm | main | H01 | Thấy tàu đang chậm ngay khi tìm | Là hành khách, tôi muốn thấy tàu nào đang chậm ngay trong kết quả, để tính toán | Nguồn tin vận hành là mô phỏng (ADR-0003) |
@@ -423,8 +424,8 @@ Trạng thái: **main** = đã hợp nhất vào `main`; **PR #n** = đã làm x
 | L05 | Banner + thông báo cục bộ cho chuyến đang theo dõi: một thông báo mỗi chuyến, chỉ khi thay đổi đáng kể (≥10 phút) | main | H01, G11, B02 | Được báo, không bị làm phiền | Là người đón, tôi muốn được báo khi tàu chậm thêm, nhưng không bị báo từng phút | Chỉ khi ứng dụng đang chạy (K06); không phải báo thức xuống ga |
 | L06 | Lớp phủ trực tiếp trên bản đồ | main | B01, B03 | Thấy vị trí ước tính trên tuyến | Là khách du lịch, tôi muốn thấy tàu trên bản đồ, để biết sắp tới đâu | Cần kiểm bản đồ native trên điện thoại |
 | L07 | Nhãn "Giờ demo" cho nguồn mô phỏng | main | A09 | Không giả vờ là dữ liệu thật | Là hội đồng chấm, tôi muốn biết dữ liệu nào là mô phỏng, để đánh giá đúng | — |
-| L08 | Nhắc ra ga trước 45 phút cho chuyến đang theo dõi, theo giờ dự kiến | PR #19 | H09 | Nhắc một lần; tàu chậm thì lời nhắc lùi theo | Là hành khách, tôi muốn được nhắc trước khi tàu rời ga 45 phút, để không đến ga muộn | Khi ứng dụng đóng, lời nhắc giữ giờ đã biết, không theo được phần chậm mới (ADR-0003); Android có thể báo muộn cho đến bản dựng EAS mới; chưa có báo thức xuống ga (N01) |
-| L09 | Tra cứu 72 tàu trên 7 tuyến (tìm chuyến, trang ga, trang tàu, Bol) và bản đồ 7 tuyến: tàu đang chạy, bám theo tàu, xem giờ khác trong ngày | PR #17, #18 | B01, B03, B10, D03 | Thấy cả các tuyến Hải Phòng, Lào Cai… trên một bản đồ | Là khách du lịch, tôi muốn thấy tàu của mọi tuyến trên bản đồ, để biết nơi mình đến có tàu không | Vị trí tính theo giờ tàu, không phải GPS; chưa lập kế hoạch nối chuyến |
+| L08 | Nhắc ra ga trước 45 phút cho chuyến đang theo dõi, theo giờ dự kiến | main | H09 | Nhắc một lần; tàu chậm thì lời nhắc lùi theo | Là hành khách, tôi muốn được nhắc trước khi tàu rời ga 45 phút, để không đến ga muộn | Khi ứng dụng đóng, lời nhắc giữ giờ đã biết, không theo được phần chậm mới (ADR-0003); Android có thể báo muộn cho đến bản dựng EAS mới; chưa có báo thức xuống ga (N01) |
+| L09 | Tra cứu 72 tàu trên 7 tuyến (tìm chuyến, trang ga, trang tàu, Bol) và bản đồ 7 tuyến: tàu đang chạy, bám theo tàu, xem giờ khác trong ngày | main | B01, B03, B10, D03 | Thấy cả các tuyến Hải Phòng, Lào Cai… trên một bản đồ | Là khách du lịch, tôi muốn thấy tàu của mọi tuyến trên bản đồ, để biết nơi mình đến có tàu không | Vị trí tính theo giờ tàu, không phải GPS; chưa lập kế hoạch nối chuyến |
 | T18 | Xem lại nội dung đã tra khi mất mạng, ghi rõ "đang hiện dữ liệu lúc HH:MM" | PR #13 | B06, G06, A09, G05 | Giữ trên máy tối đa 3 ngày | Là khách đi qua hầm Hải Vân, tôi muốn vẫn xem được lịch tàu đã tra khi mất sóng, để biết sắp đến ga nào | Chỉ có những gì đã mở trước đó |
 | T19 | Gửi chuyến tàu cho người khác kèm liên kết; người nhận xem trên web, không cần cài ứng dụng | PR #14 | H04, H10, I04, I08 | Người đón tự xem tàu chậm bao nhiêu | Là người con lo chuyến đi cho mẹ, tôi muốn gửi chuyến tàu của mẹ cho anh trai đi đón, để anh ấy tự theo dõi | Cần máy chủ có địa chỉ công khai; người nhận phải tải lại trang để cập nhật |
 
@@ -457,7 +458,7 @@ N02 (xem khi mất mạng) và N03 (gửi chuyến) đã làm xong, nay là T18 
 
 | ID | Hạng mục | User story | Điểm đau | Dữ liệu & phụ thuộc | EAS mới? | Công sức |
 |---|---|---|---|---|---|---|
-| N01 | Báo thức xuống ga (nửa "nhắc giờ đi" đã làm: L08) | Là hành khách tàu đêm, tôi muốn được báo trước khi đến ga mình 30 phút, để không ngủ quên | B02, H05, I03, K06 | Dùng lại cách đặt thông báo của L08, tính theo giờ dự kiến đến ga | Không (sau PR #19) | S–M |
+| N01 | Báo thức xuống ga (nửa "nhắc giờ đi" đã làm: L08) | Là hành khách tàu đêm, tôi muốn được báo trước khi đến ga mình 30 phút, để không ngủ quên | B02, H05, I03, K06 | Dùng lại cách đặt thông báo của L08, tính theo giờ dự kiến đến ga | Không | S–M |
 | N04 | "Cẩm nang đi tàu": hỏi đáp có ghi ngày và nguồn (kênh chính thức và dấu hiệu lừa đảo, thông tin vé trùng giấy tờ, loại chỗ, ưu đãi, đổi/trả, hành lý, trẻ em, cấp cứu, sạc pin trên tàu), kèm công cụ `travel_guide` cho Bol | Là người mua vé Tết lần đầu, tôi muốn biết kênh nào là thật và dấu hiệu trang giả, để không mất tiền cọc | C01, C02, C03, C04, C05, C06, C07, C08, C09, C11, C12, F02, F07, I05, I06, I10, A04, D05, B07 | Nội dung tĩnh có ngày cập nhật và nguồn (mục 10); thêm công cụ thứ 8 cho Bol — **cờ ADR**: sửa ADR-0002/0003 về số công cụ | Không | M |
 
 ### 7.2 Should
@@ -478,7 +479,7 @@ N02 (xem khi mất mạng) và N03 (gửi chuyến) đã làm xong, nay là T18 
 |---|---|---|---|---|---|
 | N11 | Thêm ngôn ngữ giao diện zh/ko/ja | F06 | Dịch chuỗi; tên ga đã có bản Latin | Không | M |
 | N12 | Nhập bằng giọng nói, đọc to câu trả lời | G02, G03, G09 | Cần module native (nhận dạng/tổng hợp giọng nói) | **Có** | M |
-| N13 | Nối chuyến giữa các tuyến; thêm tàu thuê bao và tàu du lịch chạy theo ngày | B10, D03, D06, A11 | Tìm chuyến trên từng tuyến trong 7 tuyến đã có ở PR #17 (L09); còn thiếu nối tuyến và SE45–SE48, SE61 | Không | L |
+| N13 | Nối chuyến giữa các tuyến; thêm tàu thuê bao và tàu du lịch chạy theo ngày | B10, D03, D06, A11 | Tìm chuyến trên từng tuyến trong 7 tuyến đã có (L09); còn thiếu nối tuyến và SE45–SE48, SE61 | Không | L |
 | N14 | Giá vé tham khảo và loại chỗ | E02, C05, E04 | **Cờ:** ngoài phạm vi MVP (đặc tả 2026-11-25); cần ADR mới | Không | M |
 | N15 | 👍/👎 cho câu trả lời của Bol + biểu mẫu góp ý ứng dụng. **Không** phải báo cáo sự cố của hành khách (ADR-0003 đã loại) | I07 | Phục vụ trực tiếp CLO3 | Không | S |
 | N16 | Thêm vào lịch | H09, I04, H05 | Tệp .ics hoặc expo-calendar (expo-calendar cần EAS) | Có thể | S |
@@ -513,9 +514,9 @@ N02 (xem khi mất mạng) và N03 (gửi chuyến) đã làm xong, nay là T18 
 | Điểm đau không có tính năng, mục backlog hay lý do ngoài phạm vi | 0 |
 | Tính năng T/L và mục N không gắn điểm đau nào | 0 |
 | Tham chiếu đến ID không tồn tại | 0 |
-| Giải bởi `main` | 39 (40%) |
-| Thêm bởi các PR đang chờ gộp | 8 (8%) |
-| Chỉ có trong backlog | 43 (44%) |
+| Giải bởi `main` | 43 (44%) |
+| Thêm bởi các PR đang chờ gộp | 5 (5%) |
+| Chỉ có trong backlog | 42 (43%) |
 | Ngoài phạm vi (W) | 7 (7%) |
 | Mức bằng chứng A / B / C | 37 / 14 / 46 |
 <!--/COVERAGE-->

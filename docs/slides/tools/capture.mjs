@@ -184,7 +184,7 @@ const GROUPS = {
     await p.mouse.move(5, 5);
     await p.waitForTimeout(400);
     await p.shot('02-so-sanh/ket-qua-cuoi.png', 'Cuối danh sách: lời giải thích dấu "~" là giờ ước tính');
-    await scenario(8);
+    await scenario(9);
     await p.visit(`/results?from=DNA&to=SGO&date=${day(1)}`);
     await p.scrollTo('SE1', 330);
     await p.shot('02-so-sanh/tau-cham.png', 'Đà Nẵng → Sài Gòn trong kịch bản Hải Vân: tàu chậm có nhãn ngay ở danh sách');
@@ -330,14 +330,13 @@ const GROUPS = {
     await p.done();
   },
 
-  // ---- features still in open pull requests: run on that branch's build and API
   async 'nhac-ra-ga'() {
     await scenario(1);
     const p = await open({ store: { 'vr.follows': JSON.stringify([run('SE1', day(0), 'DNA', 'SGO')]) } });
     await p.visit(`/train/SE1?from=DNA&to=SGO&service=${day(0)}`);
     await p.shot('09-nhac-ra-ga/chuyen-theo-doi.png', 'Đang theo dõi SE1, lên tàu ở Đà Nẵng: lúc này tàu còn cách ga, chưa tới lúc nhắc');
     await p.done();
-    await scenario(8);
+    await scenario(9);
     const q = await open({ store: { 'vr.follows': JSON.stringify([run('SE1', day(0), 'DNA', 'SGO')]) } });
     await q.visit('/track', 0);
     await q.getByText(/SE1 rời Đà Nẵng/).first().waitFor({ timeout: 9000 });
@@ -358,6 +357,7 @@ const GROUPS = {
     await ops('reset');
   },
 
+  // ---- features still in open pull requests: run on that branch's build and API
   async 'gui-chuyen'() {
     await scenario(1);
     const p = await open();

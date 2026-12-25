@@ -47,6 +47,6 @@ node docs/slides/tools/capture.mjs "main@<commit>" dang-ky
 node docs/slides/tools/capture.mjs "main@<commit>" tim-chuyen so-sanh
 ```
 
-`session.json` chứa phiên đăng nhập: để ngoài kho mã, đừng commit. Tên các nhóm nằm trong `capture.mjs`. Khi các PR chưa gộp, bốn phần này phải chụp từ bản web của đúng nhánh:
-`mat-mang` (PR #13), `gui-chuyen` (PR #14), `ban-do-1..3` (PR #17, #18), `nhac-ra-ga` và `thong-bao` (PR #19).
+`session.json` chứa phiên đăng nhập: để ngoài kho mã, đừng commit. Tên các nhóm nằm trong `capture.mjs`. Khi hai PR này chưa gộp, hai nhóm phải chụp từ bản web của đúng nhánh:
+`mat-mang` (PR #13) và `gui-chuyen` (PR #14).
 Khi một PR đã gộp: chụp lại nhóm đó từ `main`, đổi tình trạng trong `pain-points.md` mục 6 và `prs` trong `build_deck.py`.

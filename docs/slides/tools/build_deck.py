@@ -305,7 +305,7 @@ for col in range(2):
 s = new_slide('Xác định: mười điểm đau hàng đầu',
     'Mười điểm đau xếp theo mức nghiêm trọng nhân số nhóm bị ảnh hưởng. Đứng đầu là chậm tàu không được báo trước và không biết tàu đang ở đâu. '
     'Ba con số bên phải có nguồn, kiểm tra ngày 18/12/2026: năm 2025 thiên tai làm dừng 121 đoàn tàu khách, theo Bộ Xây dựng; trang vé nhái đội giá 8 đến 10 phần trăm, theo VOH; '
-    'và trong dữ liệu chính thức em lấy về, cả 229 điểm dừng dọc đường chỉ có giờ đi.')
+    'và trong dữ liệu chính thức em lấy về, cả 229 điểm dừng dọc đường của SE1 đến SE10 chỉ có giờ đi.')
 text(s, X0, 0.98, W0, 0.32, 'Thứ tự = mức nghiêm trọng S × số nhóm bị ảnh hưởng', size=14, bold=True)
 for i, (_, pid, _, S, reach, lvl, _) in enumerate(top_rows):
     y = 1.38 + i * 0.52
@@ -314,7 +314,7 @@ for i, (_, pid, _, S, reach, lvl, _) in enumerate(top_rows):
     text(s, X0 + 0.42, y, 4.2, 0.46, [[(pid + '  ', {'bold': True, 'color': RED}), (short(pid), {})]], anchor=MID)
     text(s, X0 + 4.45, y, 1.4, 0.46, [[(f'{S}×{reach}', {'bold': True}), (f'  mức {lvl}', {'size': 12, 'color': GRAY})]], align=RIGHT, anchor=MID)
 for j, (big, desc, src) in enumerate([('121', 'đoàn tàu khách dừng vì thiên tai năm 2025', 'Bộ Xây dựng, 12/2025'), ('+8–10%', 'giá vé trên trang nhái', 'VOH, 11/2024'),
-                                      ('229/229', 'điểm dừng dọc đường chỉ có giờ đi', 'giotaugiave, 11/2026')]):
+                                      ('229/229', 'điểm dừng dọc đường của SE1–SE10 chỉ có giờ đi', 'giotaugiave, 11/2026')]):
     y, first = 1.38 + j * 1.75, j == 0
     box(s, 6.4, y, 3.3, 1.63, RED if first else LIGHT)
     text(s, 6.5, y, 3.1, 1.63, [[(big, {'bold': True, 'size': 28, 'color': WHITE if first else RED})], [(desc, {})], [('Nguồn: ' + src, {'size': 12, 'space': 3})]],
@@ -345,39 +345,39 @@ for i, (who, need, q) in enumerate(needs):
 FEATURES = [
     dict(title='Tìm chuyến tàu', prs=[], q='tìm được chuyến tàu chỉ với vài chạm?', brief='tìm được tàu chỉ với vài chạm?', pains=['A01', 'G01', 'F03', 'A08'],
          does=['Chọn ga đi, ga đến; đổi chiều một chạm', 'Dải 14 ngày, tính theo ngày lên tàu', 'Chặng vừa tìm nằm sẵn ở trang chủ', 'Gõ "danang" vẫn ra ga Đà Nẵng'],
-         limit='Trên main chỉ có SE1–SE10 tuyến Bắc – Nam. PR #17 mở rộng thành 72 tàu, 7 tuyến.', shots=[('01-tim-chuyen/trang-chu.png', [(1, .165), (2, .27), (3, .61)]), ('01-tim-chuyen/chon-ga-khong-dau.png', [(4, .10)])],
+         limit='72 tàu trên 7 tuyến. Chưa tìm được hành trình phải đổi tàu giữa hai tuyến (N13).', shots=[('01-tim-chuyen/trang-chu.png', [(1, .165), (2, .27), (3, .61)]), ('01-tim-chuyen/chon-ga-khong-dau.png', [(4, .10)])],
          notes='Đây là màn đầu tiên. Hành khách chọn ga đi, ga đến, ngày rồi bấm Tìm tàu. Ô tìm ga chấp nhận gõ không dấu và tên gọi khác như Saigon hay TP.HCM, nên khách nước ngoài cũng tìm được. Danh sách chỉ hiện tàu đi qua cả hai ga theo đúng chiều.'),
     dict(title='So sánh các chuyến', prs=[], q='chọn được chuyến phù hợp trong vài giây?', brief='chọn được chuyến phù hợp trong vài giây?', pains=['A01', 'A03', 'E01', 'H01'],
          does=['Giờ đi, giờ đến, thời gian chạy trên một thẻ', 'Nhãn "Nhanh nhất" và "Tàu đêm"', 'Dấu "~" báo giờ đến là ước tính', 'Tàu đang chậm có nhãn ngay ở danh sách'],
-         limit='Không có giá vé và chỗ trống. Tàu chậm trong ảnh là kịch bản mô phỏng.', shots=[('02-so-sanh/ket-qua-cuoi.png', [(1, .16), (2, .545), (3, .965)]), ('02-so-sanh/tau-cham.png', [(4, .577)])],
-         notes='Mỗi chuyến là một thẻ. Đường sắt chỉ công bố giờ đi ở ga dọc đường, nên giờ đến là ước tính và luôn có dấu ngã, có dòng giải thích ở cuối danh sách. Ảnh bên phải dùng kịch bản Hải Vân: SE1 chậm 68 phút và người dùng thấy ngay khi tìm.'),
+         limit='Không có giá vé và chỗ trống. Tàu chậm trong ảnh là kịch bản mô phỏng.', shots=[('02-so-sanh/ket-qua-cuoi.png', [(1, .355), (3, .96)]), ('02-so-sanh/tau-cham.png', [(2, .388), (4, .446)])],
+         notes='Mỗi chuyến là một thẻ. Với SE1 đến SE10, đường sắt chỉ công bố giờ đi ở ga dọc đường, nên giờ đến là ước tính và luôn có dấu ngã; các tàu khác có giờ đến chính thức thì không có dấu này. Ứng dụng có dòng giải thích ở cuối danh sách. Ảnh bên phải dùng kịch bản Hải Vân: SE1 chậm 68 phút và người dùng thấy ngay khi tìm.'),
     dict(title='Dòng thời gian chuyến tàu', prs=[], q='biết mình đến ga nào, ngày nào, giờ nào?', brief='biết đến ga nào, ngày nào, giờ nào?', pains=['A02', 'A03', 'B09', 'F07'],
          does=['Mọi ga dừng kèm giờ và số km', 'Vạch ngăn khi tàu sang ngày mới', 'Chú thích ký hiệu "~" và "—"', 'Chọn đúng chuyến theo ngày khởi hành'],
-         limit='Giả định tàu chạy hằng ngày, chưa kiểm với nhà ga.', shots=[('03-dong-thoi-gian/cac-ga-dung.png', [(1, .35), (2, .407), (3, .195)]), ('03-dong-thoi-gian/chi-tiet-tau.png', [(4, .30)])],
+         limit='SE1–SE10 được giả định chạy hằng ngày, chưa kiểm với nhà ga.', shots=[('03-dong-thoi-gian/cac-ga-dung.png', [(1, .35), (2, .407), (3, .195)]), ('03-dong-thoi-gian/chi-tiet-tau.png', [(4, .37)])],
          notes='SE1 rời Hà Nội tối 25/12 và đến Huế sáng hôm sau. Vạch "Thứ Bảy, 26/12" cho thấy đúng lúc sang ngày mới, nên khách lên giữa đường không nhầm ngày. Chặng của hành khách được tô đậm, các ga sau thu gọn lại.'),
     dict(title='Trang ga', prs=[], q='người ở ga nhỏ biết ngay tàu nào dừng?', brief='người ở ga nhỏ biết tàu nào dừng?', pains=['A11'],
          does=['Ga nằm ở đâu trên tuyến Hà Nội – Sài Gòn', 'Lấy ga này làm ga đi hoặc ga đến', 'Tàu xếp theo giờ, chia hai hướng', 'Cùng một cách xem cho ga lớn'],
-         limit='Chưa có cổng vào, chỗ gửi đồ, lối xe lăn (N07).', shots=[('04-trang-ga/ga-nho.png', [(1, .2), (2, .295), (3, .42)]), ('04-trang-ga/ga-hue.png', [(4, .136)])],
-         notes='Ở ga nhỏ như Đồng Lê, mỗi hướng chỉ có ba tàu dừng. Trước đây người dân phải dò cả bảng giờ mới biết. Trang ga trả lời thẳng câu hỏi "tàu nào dừng ở ga tôi, lúc mấy giờ".'),
+         limit='Chưa có cổng vào, chỗ gửi đồ, lối xe lăn (N07).', shots=[('04-trang-ga/ga-nho.png', [(1, .2), (2, .295), (3, .42)]), ('04-trang-ga/ga-hue.png', [(4, .107)])],
+         notes='Ở ga nhỏ như Đồng Lê, mỗi ngày chỉ có vài tàu dừng theo mỗi hướng. Trước đây người dân phải dò cả bảng giờ mới biết. Trang ga trả lời thẳng câu hỏi "tàu nào dừng ở ga tôi, lúc mấy giờ".'),
     dict(title='Hỏi Bol', prs=[], q='hỏi giờ tàu như hỏi một người quen?', brief='hỏi giờ tàu như hỏi người quen?', pains=['A07', 'A12', 'A04', 'G02'],
          does=['Hỏi bằng lời thường, tiếng Việt hoặc Anh', 'Mã tàu trong câu trả lời bấm được', 'Biết tàu đang ở đâu, vì sao dừng'],
-         limit='Ảnh phải: tàu dừng theo kịch bản mô phỏng. Cần mạng và hạn mức Gemini miễn phí. Chưa nói ga đi thì Bol có thể tự lấy Hà Nội.', shots=[('05-hoi-bol/toi-thu-sau.png', [(1, .127), (2, .286)]), ('05-hoi-bol/se1-dang-o-dau.png', [(3, .2)])],
+         limit='Ảnh phải: tàu dừng theo kịch bản mô phỏng. Cần mạng và hạn mức Gemini miễn phí. Chưa nói ga đi thì Bol có thể tự lấy Hà Nội.', shots=[('05-hoi-bol/toi-thu-sau.png', [(1, .127), (2, .314)]), ('05-hoi-bol/se1-dang-o-dau.png', [(3, .2)])],
          notes='Hai câu trả lời này do Bol tự sinh ra, chụp ngày 25/12/2026; giờ tàu là dữ liệu thật, còn việc SE1 đang dừng ở ảnh phải là kịch bản mô phỏng. Bol chỉ trả lời từ bảy công cụ tra dữ liệu của ứng dụng, không tự nghĩ ra giờ tàu, và ghi "dự kiến" khi giờ là ước tính.'),
     dict(title='Theo dõi và trạng thái trực tiếp', prs=[], q='người đi và người đón biết tàu đang ở đâu?', brief='người đi, người đón biết tàu ở đâu?', pains=['H01', 'B01', 'H04', 'A09'],
          does=['Thông báo khi tàu dừng hoặc chậm thêm', 'Các chuyến đang theo dõi ở một chỗ', 'Vị trí ước tính theo km, giữa hai ga nào', 'Giờ đến dự kiến so với giờ theo lịch'],
-         limit='Nguồn vận hành là mô phỏng. Ảnh trái chụp ở PR #19, bản đã sửa chỗ hiện thông báo.', shots=[('06-theo-doi/thong-bao.png', [(1, .06), (2, .56)]), ('06-theo-doi/the-truc-tiep.png', [(3, .49), (4, .6)])],
-         notes='Đây là câu trả lời cho hai điểm đau đứng đầu. Thông báo đến khi tàu dừng, chạy lại, hoặc giờ đổi từ mười phút trở lên, để không làm phiền. Mọi vị trí đều ghi "ước tính" và giờ cập nhật. Trên main, thông báo ở bản web bị lệch xuống đáy màn hình; PR 19 đã sửa, nên ảnh này chụp từ PR 19. Trên điện thoại còn có thông báo hệ thống, nhưng bản web không chụp được.'),
+         limit='Nguồn vận hành là mô phỏng.', shots=[('06-theo-doi/thong-bao.png', [(1, .06), (2, .574)]), ('06-theo-doi/the-truc-tiep.png', [(3, .57), (4, .70)])],
+         notes='Đây là câu trả lời cho hai điểm đau đứng đầu. Thông báo đến khi tàu dừng, chạy lại, hoặc giờ đổi từ mười phút trở lên, để không làm phiền. Mọi vị trí đều ghi "ước tính" và giờ cập nhật. Trên điện thoại còn có thông báo hệ thống, nhưng bản web không chụp được.'),
     dict(title='Khi có sự cố', prs=[], q='sự cố được kể theo từng giai đoạn?', brief='sự cố được kể theo từng giai đoạn?', pains=['H02', 'H07', 'H08'],
          does=['Bốn giai đoạn xử lý, đang ở bước nào', 'Vị trí và giờ thông tuyến dự kiến', 'Các chuyến bị ảnh hưởng', 'Diễn biến theo giờ'],
-         limit='Sự cố là kịch bản mô phỏng. Chưa có hướng dẫn chuyển tải (N09).', shots=[('07-su-co/cac-giai-doan.png', [(1, .335), (2, .63)]), ('07-su-co/tau-bi-anh-huong.png', [(3, .262), (4, .584)])],
+         limit='Sự cố là kịch bản mô phỏng. Chưa có hướng dẫn chuyển tải (N09).', shots=[('07-su-co/cac-giai-doan.png', [(1, .335), (2, .66)]), ('07-su-co/tau-bi-anh-huong.png', [(3, .244), (4, .577)])],
          notes='Kịch bản: cây đổ ở đèo Hải Vân lúc 12:54. Trang sự cố kể theo bốn giai đoạn, từ ghi nhận đến chạy bình thường, kèm giờ thông tuyến dự kiến và cập nhật khi giờ đó thay đổi. Người dùng thấy ngay chuyến của mình có bị ảnh hưởng không.'),
-    dict(title='Bản đồ tàu chạy', prs=[17, 18], q='hình dung cả mạng lưới và tàu đang chạy ở đâu?', brief='hình dung mạng lưới và tàu đang chạy?', pains=['B01', 'B03', 'B10', 'D03'], w=1.85,
+    dict(title='Bản đồ tàu chạy', prs=[], q='hình dung cả mạng lưới và tàu đang chạy ở đâu?', brief='hình dung mạng lưới và tàu đang chạy?', pains=['B01', 'B03', 'B10', 'D03'], w=1.85,
          does=['Bảy tuyến, các tàu đang chạy trên một bản đồ', 'Bám theo một tàu', 'Ga tiếp theo, tốc độ ước tính', 'Kéo thanh giờ để xem giờ khác'],
-         limit='Vị trí tính theo giờ tàu, không phải GPS. Trên main mới có tuyến Bắc – Nam. Nền: OpenFreeMap © OpenMapTiles © OpenStreetMap (ODbL).', shots=[('08-ban-do/toan-mang-luoi.png', [(1, .4)]), ('08-ban-do/bam-theo-tau.png', [(2, .177), (3, .755)]), ('08-ban-do/gio-khac.png', [(4, .753)])],
-         notes='Trên main đã có bản đồ tuyến Bắc – Nam và sơ đồ tuyến. PR 17 thêm dữ liệu bảy tuyến, 72 tàu; PR 18 thêm giao diện bản đồ mới: bám theo tàu và xem giờ khác trong ngày. Hai PR này xếp trên PR 15, nên PR 15 phải gộp trước. Vị trí được tính từ giờ tàu nên luôn ghi là ước tính.'),
-    dict(title='Nhắc ra ga trước 45 phút', prs=[19], q='không ai lỡ tàu vì đến ga muộn?', brief='không ai lỡ tàu vì đến ga muộn?', pains=['H09'],
+         limit='Vị trí tính theo giờ tàu, không phải GPS. Nền: OpenFreeMap © OpenMapTiles © OpenStreetMap (ODbL).', shots=[('08-ban-do/toan-mang-luoi.png', [(1, .4)]), ('08-ban-do/bam-theo-tau.png', [(2, .177), (3, .755)]), ('08-ban-do/gio-khac.png', [(4, .753)])],
+         notes='Bản đồ có 72 tàu trên bảy tuyến, chọn được từng tuyến, bám theo một tàu và xem giờ khác trong vòng mười hai tiếng trước hoặc sau. Vị trí được tính từ giờ tàu nên luôn ghi là ước tính.'),
+    dict(title='Nhắc ra ga trước 45 phút', prs=[], q='không ai lỡ tàu vì đến ga muộn?', brief='không ai lỡ tàu vì đến ga muộn?', pains=['H09'],
          does=['Chỉ cần theo dõi chuyến, không phải đặt giờ', 'Nhắc một lần, 45 phút trước giờ tàu rời ga', 'Ứng dụng đang mở: tàu chậm thì nhắc lùi theo'],
-         limit='Ứng dụng đóng thì lời nhắc giữ giờ đã biết, không theo được phần chậm mới; Android có thể báo muộn cho đến bản cài mới. Chưa có báo thức xuống ga (N01). Tàu chậm trong ảnh là kịch bản mô phỏng.', shots=[('09-nhac-ra-ga/chuyen-theo-doi.png', [(1, .72)]), ('09-nhac-ra-ga/loi-nhac.png', [(2, .06), (3, .565)])],
+         limit='Ứng dụng đóng thì lời nhắc giữ giờ đã biết, không theo được phần chậm mới; Android có thể báo muộn cho đến bản cài mới. Chưa có báo thức xuống ga (N01). Tàu chậm trong ảnh là kịch bản mô phỏng.', shots=[('09-nhac-ra-ga/chuyen-theo-doi.png', [(1, .817)]), ('09-nhac-ra-ga/loi-nhac.png', [(2, .06), (3, .574)])],
          notes='Hành khách theo dõi SE1 và lên tàu ở Đà Nẵng, giờ theo lịch là 13:29. Trong kịch bản mô phỏng, tàu chậm 68 phút, nên lời nhắc báo giờ rời ga là 14:37. Nhờ vậy khách không ra ga quá sớm. Lời nhắc chỉ dời theo khi ứng dụng đang mở; nếu đóng, nó giữ giờ đã biết lần cuối. Ảnh là thông báo trong ứng dụng; thông báo hệ thống của Android không chụp được từ bản web.'),
     dict(title='Mất mạng vẫn xem; gửi chuyến', prs=[13, 14], q='xem được khi mất sóng, và để người nhà cùng theo dõi?', brief='xem khi mất sóng, người nhà cùng theo dõi?', pains=['B06', 'G06', 'H10', 'I04', 'I08'],
          does=['Mất mạng vẫn xem lại được, ghi rõ giờ của dữ liệu', 'Gửi chuyến qua Zalo, Messenger…', 'Người nhận xem trên web, không cần cài'],
@@ -409,7 +409,7 @@ for f in FEATURES:  # a slide may only claim what the document claims
 status = lambda f: ('Đã làm, chờ gộp: ' if f['prs'] else 'Đã có trên main') + ', '.join(f'PR #{n}' for n in f['prs'])
 waiting = [f for f in FEATURES if f['prs']]
 s = new_slide('Ý tưởng: mười ba nhóm tính năng',
-    f'Mỗi câu hỏi dẫn đến một nhóm tính năng. {13 - len(waiting)} nhóm đã có trên nhánh chính; {len(waiting)} nhóm đã làm xong nhưng còn chờ gộp, em ghi rõ số pull request và không tính là đã phát hành. PR 13 còn để nháp, PR 17 và 18 phải chờ PR 15 gộp trước, và cả năm PR còn chờ thử trên điện thoại thật. '
+    f'Mỗi câu hỏi dẫn đến một nhóm tính năng. {13 - len(waiting)} nhóm đã có trên nhánh chính; {len(waiting)} nhóm đã làm xong nhưng còn chờ gộp; em ghi rõ số pull request và không tính là đã phát hành. Đó là PR 13, còn để nháp, và PR 14; cả hai còn chờ thử trên điện thoại thật. '
     'Mười ba slide tiếp theo trình bày từng nhóm, kèm ảnh chụp ứng dụng thật.')
 table(s, 1.0, [4.0, 3.3, 2.1], ['Làm thế nào để…', 'Tính năng', 'Tình trạng'],
       [[('…' + f['brief'], DARK), f['title'].replace(': dẫn về', ', dẫn về'), (('Chờ gộp ' + ', '.join(f'#{n}' for n in f['prs']), '8A5A00') if f['prs'] else 'Đã có trên main')] for f in FEATURES], 0.4, size=13)
@@ -447,22 +447,22 @@ x = X0
 for lab, n, col, fg in [('trên main', cov['COV_MAIN'], RED, WHITE), ('chờ gộp', cov['COV_PR'], GOLD, DARK), ('backlog', cov['COV_BL'], GRAY, WHITE), ('ngoài', cov['COV_OUT'], 'D0D0D0', DARK)]:
     w = W0 * n / NP
     box(s, x, 1.05, w, 0.55, col, RECT)
-    text(s, x, 1.05, w, 0.55, f'{n} {lab}' if n > 20 else [[(str(n), {'bold': True, 'size': 14})], lab], size=15 if n > 20 else 12, bold=True, color=fg, align=CENTER, anchor=MID, margin=0)
+    text(s, x, 1.05, w, 0.55, f'{n} {lab}' if n > 20 else str(n), size=15, bold=True, color=fg, align=CENTER, anchor=MID, margin=0)
     x += w
 NAMES = {'T01': 'tìm chuyến', 'T04': 'kết quả', 'T06': 'dòng thời gian', 'T09': 'Bol', 'T10': 'dẫn về dsvn.vn', 'T17': 'hỏi Bol', 'L01': 'tab Theo dõi', 'L02': 'thẻ trực tiếp', 'L03': 'nhãn chậm',
-         'L04': 'trang sự cố', 'L05': 'thông báo', 'L06': 'tàu trên bản đồ', 'L09': 'bản đồ 7 tuyến', 'N01': 'báo thức xuống ga', 'N04': 'cẩm nang', 'N05': 'mang chuyến sang dsvn.vn', 'N06': 'thẻ song ngữ', 'N09': 'hướng dẫn chuyển tải'}
+         'L04': 'trang sự cố', 'L05': 'thông báo', 'L06': 'tàu trên bản đồ', 'L08': 'nhắc ra ga', 'L09': 'bản đồ 7 tuyến', 'T18': 'xem khi mất mạng', 'T19': 'gửi chuyến', 'N01': 'báo thức xuống ga', 'N04': 'cẩm nang', 'N05': 'mang chuyến sang dsvn.vn', 'N06': 'thẻ song ngữ', 'N09': 'hướng dẫn chuyển tải'}
 cell = lambda ids, k=2: ', '.join(NAMES[i] for i in ids[:k]) or '—'
 rows = []
 for r in top_rows:
     p = r[1]
-    rows.append([f'{p} {short(p)}', cell([k for k, v in feats.items() if p in v['pains'] and v['status'] == 'main']),
-                 cell([k for k, v in feats.items() if p in v['pains'] and v['status'] != 'main']), cell([k for k, v in backlog.items() if p in v], 1)])
-text(s, X0, 1.63, W0, 0.3, 'Một điểm đau được tính khi tính năng giải quyết toàn phần hoặc một phần.', size=13, color=GRAY)
-table(s, 2.0, [3.2, 2.5, 1.5, 2.2], ['Điểm đau', 'Đã có trên main', 'Chờ gộp', 'Backlog'], rows, 0.41, size=12.5)
+    rows.append([f'{p} {short(p)}', cell([k for k, v in feats.items() if p in v['pains'] and v['status'] == 'main'], 3),
+                 cell([k for k, v in backlog.items() if p in v], 1)])
+text(s, X0, 1.63, W0, 0.3, f'Vàng: {cov["COV_PR"]} chờ gộp (PR #13, #14). Xám nhạt: {cov["COV_OUT"]} ngoài phạm vi. Tính cả điểm đau mới giải quyết một phần.', size=13, color=GRAY)
+table(s, 2.0, [3.4, 3.4, 2.6], ['Điểm đau', 'Đã có trên main', 'Backlog'], rows, 0.41, size=12.5)
 
 # ================================================================ 23 demo
 s = new_slide('Tổng kết: ba kịch bản demo',
-    'Ba luồng demo, mỗi bước gắn với một điểm đau. Cả ba dùng tính năng đã có trên nhánh chính và cần đăng nhập. Riêng bước nhận thông báo của anh Hùng nên demo trên điện thoại, vì ở bản web của nhánh chính thông báo bị lệch xuống đáy màn hình. Luồng của anh Hùng dùng kịch bản Hải Vân với đồng hồ demo. '
+    'Ba luồng demo, mỗi bước gắn với một điểm đau. Cả ba dùng tính năng đã có trên nhánh chính và cần đăng nhập. Luồng của anh Hùng dùng kịch bản Hải Vân với đồng hồ demo. '
     'Luồng của Minh kết thúc khi ứng dụng dẫn sang dsvn.vn; việc mua vé không nằm trong demo.')
 flows = [('Minh, sinh viên', 'Tối thứ Sáu đi Huế', RED, WHITE, [('Hỏi Bol bằng lời thường', 'A07'), ('Bol trả lời từ dữ liệu', 'A12'), ('Mở tàu, xem dòng thời gian', 'A02, A03'), ('"~" là giờ ước tính', 'A03'), ('Hết tra cứu: dẫn về dsvn.vn', 'C01, C02')]),
          ('Emma, khách nước ngoài', 'Tìm tàu đêm', GOLD, DARK, [('Mở bằng tiếng Anh', 'F05'), ('Gõ "Danang" không dấu', 'F03'), ('Thấy nhãn "Overnight"', 'E01'), ('Xem sơ đồ tuyến', 'B03'), ('Bật giao diện tối', 'G08')]),
