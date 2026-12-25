@@ -377,12 +377,12 @@ export function isOnLine(state: RunState): boolean {
 
 /**
  * VN service dates whose run of `train` could be on the line at `now` or leave
- * within 12 h, allowing up to 24 h of delay: operating dates D, oldest first,
- * with scheduled departure − 12 h ≤ now ≤ scheduled arrival + 24 h. D ranges
+ * within `aheadMs` (12 h, at most 24 h), allowing up to 24 h of delay: operating
+ * dates D, oldest first, with scheduled departure − ahead ≤ now ≤ scheduled arrival + 24 h. D ranges
  * from today − (max day offset + 1) to tomorrow (a run leaving before noon
  * tomorrow is within 12 h this evening). Callers compute `runState` and filter.
  */
-export function candidateServiceDates(train: Train, now: Date): LocalDate[] {
+export function candidateServiceDates(train: Train, now: Date, aheadMs = 12 * HOUR): LocalDate[] {
   const first = train.stops[0];
   const last = train.stops[train.stops.length - 1];
   const departMin = first?.depMin ?? first?.arrMin ?? null;
@@ -398,7 +398,7 @@ export function candidateServiceDates(train: Train, now: Date): LocalDate[] {
     if (!isOperating(train.operatingDays, date)) continue;
     const departAt = toInstant(date, first.dayOffset, departMin).getTime();
     const arriveAt = toInstant(date, last.dayOffset, arriveMin).getTime();
-    if (departAt - 12 * HOUR <= t && t <= arriveAt + 24 * HOUR) dates.push(date);
+    if (departAt - aheadMs <= t && t <= arriveAt + 24 * HOUR) dates.push(date);
   }
   return dates;
 }

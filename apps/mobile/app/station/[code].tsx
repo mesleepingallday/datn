@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { DepartureGroups } from '../../src/components/station/DepartureGroups';
 import { LocatorBar } from '../../src/components/line/LocatorBar';
@@ -55,7 +56,8 @@ export default function StationScreen() {
   // The stack header is off: this screen draws its own back row and large title.
   const header = <Stack.Screen options={{ headerShown: false, title: station.data ? localName(station.data, lang) : code }} />;
 
-  const failed = station.isError ? station : calls.isError ? calls : null;
+  // Saved data (offline) still shows, with a note; the error view is only for nothing to show.
+  const failed = station.isError && !station.data ? station : calls.isError && !calls.data ? calls : null;
   if (failed)
     return (
       <Screen>
@@ -101,6 +103,7 @@ export default function StationScreen() {
           subtitle={s.province ? t('station.subtitle', { province: s.province, code: s.code }) : s.code}
           back
         />
+        <CachedDataNote query={station.isError ? station : calls} className="mt-2" />
 
         {position ? (
           <View className="mt-3 gap-1.5">

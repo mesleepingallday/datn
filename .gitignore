@@ -13,3 +13,6 @@ apps/mobile/dist/
 # The deck with the real names on the cover: this repo is public
 docs/slides/*.co-ten.pptx
 docs/slides/tools/bia.json
+# News accuracy set: saved article pages (never published) and measurements
+data/eval/news/pages/
+data/eval/news/results/

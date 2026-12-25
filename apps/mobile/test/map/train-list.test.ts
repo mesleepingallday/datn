@@ -33,6 +33,7 @@ const run = (p: Partial<RunSummaryDto> = {}): RunSummaryDto =>
     terminusCode: 'SGO',
     phase: 'running',
     status: 'on_time',
+    basis: 'reported',
     delayMin: 0,
     km: 781,
     motion: { toKm: 791, toAt: iso(12) },
@@ -86,6 +87,8 @@ describe('texts', () => {
   });
   it('says the status in words, with the delay of a stopped train', () => {
     expect(runStatusText(vi, run())).toBe('Đúng giờ');
+    // Nobody has reported on it.
+    expect(runStatusText(vi, run({ basis: 'timetable' }))).toBe('Theo lịch');
     expect(runStatusText(vi, run({ status: 'delayed', delayMin: 25 }))).toBe('Chậm 25 phút');
     expect(runStatusText(vi, run({ status: 'stopped', delayMin: 2 }))).toBe('Đang dừng');
     expect(runStatusText(vi, run({ status: 'stopped', delayMin: 40 }))).toBe('Đang dừng, chậm 40 phút');
@@ -96,6 +99,9 @@ describe('texts', () => {
 });
 
 describe('trainRows', () => {
+  it('does not call a train on time that nobody has reported on', () => {
+    expect(rowsOf([{ basis: 'timetable' }])[0]).toMatchObject({ status: 'Theo lịch', tone: 'muted' });
+  });
   it('has the route, the status and the next station', () => {
     expect(rowsOf([{}])[0]).toMatchObject({
       key: 'SE1@2026-12-23',

@@ -95,7 +95,7 @@ export function trainsGeoJson(trains: readonly PlacedTrain[], selectedKey: strin
     type: 'FeatureCollection',
     features: [...trains.filter((t) => !selected(t)), ...trains.filter(selected)].map((t) => ({
       type: 'Feature',
-      properties: { key: t.key, code: t.run.trainCode, status: t.run.status, tone: statusTone(t.run.status), selected: selected(t) },
+      properties: { key: t.key, code: t.run.trainCode, status: t.run.status, tone: statusTone(t.run.status, t.run.basis), selected: selected(t) },
       geometry: { type: 'Point', coordinates: [t.lng, t.lat] },
     })),
   };

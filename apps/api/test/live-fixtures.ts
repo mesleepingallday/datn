@@ -1,11 +1,16 @@
 import type { LinePoint, Train } from '@vr/core';
 import {
   createDb,
+  incidents,
+  incidentUpdates,
   insertIncident,
   insertIncidentUpdates,
   insertRunEvents,
   migrate,
+  newsItems,
+  runEvents,
   seedDataset,
+  upsertSource,
   type Db,
   type IncidentUpdateInput,
   type RunEventInput,
@@ -153,4 +158,46 @@ export async function insertScript(db: Db): Promise<void> {
     ev('2', '2026-12-11 09:00', { kind: 'stop', incidentId: 'inc-1' }),
     ev('3', '2026-12-11 10:10', { kind: 'resume' }),
   ]);
+}
+
+/**
+ * Real news on 11 Dec, in the shape `publishNews` stores: a landslide on
+ * Km 688–791 (Huế – Đà Nẵng), published 09:20 from Tuổi Trẻ and 09:30 from
+ * VnExpress, expiring 24 h later; SE9 of the 10th reported 40 min late at 09:20.
+ */
+export async function insertNews(db: Db): Promise<void> {
+  await upsertSource(db, { id: 'tuoitre', name: 'Tuổi Trẻ', kind: 'rss', url: 'https://tuoitre.vn/rss' });
+  await upsertSource(db, { id: 'vnexpress', name: 'VnExpress', kind: 'rss', url: 'https://vnexpress.net/rss' });
+  const article = { status: 'published' as const, firstSeenAt: vn('2026-12-11 09:00') };
+  await db.insert(newsItems).values([
+    { ...article, id: 'a', sourceId: 'tuoitre', url: 'https://tuoitre.vn/a', title: 'Bài a', publishedAt: vn('2026-12-11 08:50') },
+    { ...article, id: 'b', sourceId: 'vnexpress', url: 'https://vnexpress.net/b', title: 'Bài b', publishedAt: vn('2026-12-11 09:25') },
+  ]);
+  await db.insert(incidents).values({
+    id: 'news-1',
+    kind: 'landslide',
+    kmM: 688_000,
+    kmEndM: 791_000,
+    titleVi: 'Sạt lở, đoạn ga Huế – ga Đà Nẵng',
+    titleEn: 'Landslide, between Huế and Đà Nẵng stations',
+    placeVi: 'đoạn ga Huế – ga Đà Nẵng',
+    placeEn: 'between Huế and Đà Nẵng stations',
+    announcedAt: vn('2026-12-11 09:20'),
+    origin: 'news',
+    expiresAt: vn('2026-12-12 09:30'),
+  });
+  await db.insert(incidentUpdates).values([
+    { id: 'news-a', incidentId: 'news-1', at: vn('2026-12-11 09:20'), stage: 'handling', messageVi: 'Theo Tuổi Trẻ: Bài a', messageEn: 'a', newsItemId: 'a' },
+    { id: 'news-b', incidentId: 'news-1', at: vn('2026-12-11 09:30'), stage: 'handling', messageVi: 'Theo VnExpress: Bài b', messageEn: 'b', newsItemId: 'b' },
+  ]);
+  await db.insert(runEvents).values({
+    id: 'news-d',
+    trainCode: 'SE9',
+    serviceDate: DATE,
+    at: vn('2026-12-11 09:20'),
+    kind: 'delay',
+    delayMin: 40,
+    incidentId: 'news-1',
+    newsItemId: 'a',
+  });
 }

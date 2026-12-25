@@ -58,10 +58,12 @@ The API can keep its timetable in sync with the official one ([ADR 0007](docs/ad
 
 | Command | What it does |
 | --- | --- |
-| `pnpm ingest status` | Each source with its last attempt, error and next run, and the timetable versions |
+| `pnpm ingest status` | Each source with its last attempt, error and next run, the timetable versions, and the latest news articles with what became of them |
 | `pnpm ingest run giotaugiave` | Fetches the timetable now and prints the outcome |
+| `pnpm ingest run tuoitre` | Reads one news source now (also `vnexpress`, `baochinhphu`, `vr`) |
+| `pnpm ingest retract <id>` | Withdraws a news incident and the delays reported with it |
 
-The API must be running: the commands go through `/ops/ingest/*`. The outcomes are:
+The API must be running: the commands go through `/ops/ingest/*`. The outcomes for the timetable are:
 
 - **unchanged**: the official timetable is the one in use.
 - **candidate**: it differs. Nothing changes yet: it is fetched again after 10 minutes and applied only if that gives the same timetable. Running the command again also confirms it.
@@ -70,9 +72,27 @@ The API must be running: the commands go through `/ops/ingest/*`. The outcomes a
 
 After `pnpm db:seed` with the sync on, run `pnpm ingest run giotaugiave` twice: seeding puts the stored times back, and an official change must be seen twice to be applied again.
 
-Rehearse and present the demo scenario with `INGEST_TIMETABLE=off`, after `pnpm db:seed`.
+Rehearse and present the demo scenario with `INGEST_TIMETABLE=off` and `INGEST_NEWS=off`, after `pnpm db:seed`.
 
-`GET /data/status` is public: when each source was last read, and when the timetable was last seen and changed. Incident news is not read yet; it will also be off by default.
+### Incident news
+
+The API can also turn railway news from Tuổi Trẻ, VnExpress, Báo Chính phủ and `vr.com.vn` into incidents on the North-South line; news about other lines is not used. Gemini reads the articles, so `GEMINI_API_KEY` and `GEMINI_MODEL` must be set. Reading news was measured with `gemini-3.1-flash-lite` only, so for `shadow` and `on` also set `GEMINI_MODEL_NEWS=gemini-3.1-flash-lite`; when it is empty, news is read by `GEMINI_MODEL`. Use the free tier only. `INGEST_NEWS` in `apps/api/.env` is one of:
+
+- **off** (default): no news site is contacted.
+- **shadow**: articles are read and checked, but nothing is published. `pnpm ingest status` shows what would have been.
+- **on**: incidents that pass the checks are published automatically, **with no human review**.
+
+To withdraw a wrong incident, find its id (`news-…`) in `pnpm ingest status` and run `pnpm ingest retract <id>`. Edits of the article do not bring it back, and for 24 hours no other article can report an incident within 5 km of it. Article text is never stored, only the title, the link and short quotes.
+
+**Leave it off, or in shadow, for now:** measured on 2026-12-25 it missed the goal, and on articles it had never seen it found 4 of 11 incidents (ADR-0007, Accuracy). Once it meets the goal, run it in shadow for 48 hours before turning it on. To measure how well the articles are read, with real calls to Gemini (one to three for each article, so at most 210 for all cases, plus one more for each invalid answer, on the free tier):
+
+```
+GEMINI_LIVE=1 GEMINI_MODEL=gemini-3.1-flash-lite node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run apps/api/test/news-eval.live.test.ts --reporter=default
+```
+
+It measures `GEMINI_MODEL`, not `GEMINI_MODEL_NEWS`; what the command line sets wins over the file. `EVAL_RPM` is the most calls per minute (default 10) and `EVAL_ONLY=articles` leaves out the made-up sentences. When the quota runs out, the same command goes on later from where it stopped. The cases are in `data/eval/news/cases.json`; the results stay on this computer, in `data/eval/news/results/`.
+
+`GET /data/status` is public: when each source was last read (news sources only with `INGEST_NEWS=on`), and when the timetable was last seen and changed.
 
 ## Live status
 
@@ -324,6 +344,7 @@ The assistant answers timetable questions in Vietnamese or English. It calls fiv
 | --- | --- |
 | `GEMINI_API_KEY` | The AI Studio key. Leave empty to run without the assistant (`/chat` returns 503). |
 | `GEMINI_MODEL` | Required when a key is set; there is no default. Pick a Flash model that AI Studio lists for the free tier. Tested 2026-12-02: `gemini-3.5-flash-lite` answers in 1–4 s; `gemini-3.5-flash` took ~30 s per question (it hits the 30 s timeout); `gemini-3.8-flash` and `gemini-flash-latest` often return 503 "high demand"; `gemini-2.5-flash` is closed to new keys. |
+| `GEMINI_MODEL_NEWS` | The model that reads [incident news](#incident-news). Empty means `GEMINI_MODEL`. Set `gemini-3.1-flash-lite`, the only one measured for it, before `INGEST_NEWS=shadow` or `on`. |
 
 `pnpm dev` loads `apps/api/.env` and prints one of:
 

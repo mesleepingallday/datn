@@ -22,6 +22,7 @@
     "data:check": "pnpm --filter @vr/db data:check",
     "data:convert": "pnpm --filter @vr/scraper data:convert",
     "data:network": "pnpm --filter @vr/scraper data:network",
+    "data:places": "pnpm --filter @vr/scraper data:places",
     "data:track": "pnpm --filter @vr/scraper data:track"
   },
   "devDependencies": {

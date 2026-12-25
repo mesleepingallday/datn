@@ -1,30 +1,33 @@
-import { kmLabel, type IncidentDetailDto } from '@vr/core';
+import type { IncidentDetailDto } from '@vr/core';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Check, Map as MapIcon } from 'lucide-react-native';
+import { Check, ExternalLink, Map as MapIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoClockBadge } from '../../src/components/live/DemoClockBadge';
 import { StatusPill } from '../../src/components/live/StatusPill';
+import { CachedDataNote } from '../../src/components/CachedDataNote';
 import { ErrorView, LoadingView } from '../../src/components/StateViews';
 import { Button } from '../../src/components/ui/button';
 import { Icon } from '../../src/components/ui/icon';
 import { InsetGroup, ListRow } from '../../src/components/ui/list';
 import { contentClassName, Screen } from '../../src/components/ui/screen';
 import { ScreenHeader } from '../../src/components/ui/screen-header';
+import { Tap } from '../../src/components/ui/tap';
 import { Text } from '../../src/components/ui/text';
 import { Time } from '../../src/components/ui/time';
 import { cn } from '../../src/lib/utils';
 import { localName } from '../../src/lib/i18n';
 import { incidentSteps, sortAffectedRuns } from '../../src/lib/incident';
-import { vnDayMonth, vnTime } from '../../src/lib/live-format';
+import { newsSource, sectionLabel, vnDayMonth, vnStamp, vnTime } from '../../src/lib/live-format';
 import { useFollows } from '../../src/state/follows';
 import { useIncident, useStationIndex } from '../../src/state/queries';
 import { useSettings } from '../../src/state/settings';
 
-function Stepper({ stage }: { stage: IncidentDetailDto['stage'] }) {
+/** `stale`: the news went quiet, so the last stage heard of is not shown as the current one. */
+function Stepper({ stage, stale }: { stage: IncidentDetailDto['stage']; stale: boolean }) {
   const { t } = useTranslation();
-  const steps = incidentSteps(stage);
+  const steps = incidentSteps(stage).map((s) => (stale && s.state === 'current' ? { ...s, state: 'last' as const } : s));
   return (
     <View className="gap-1 rounded-card bg-surface p-4" accessibilityLabel={`${t('incident.stageLabel')}: ${t(`incident.stage.${stage}`)}`}>
       <Text variant="footnote" className="pb-1 text-ink-2">
@@ -36,6 +39,7 @@ function Stepper({ stage }: { stage: IncidentDetailDto['stage'] }) {
             className={cn(
               'h-8 w-8 items-center justify-center rounded-full',
               s.state === 'current' ? 'bg-go' : s.state === 'done' ? 'bg-go-soft' : 'bg-surface-2',
+              s.state === 'last' && 'border-2 border-ink-3',
             )}
           >
             {s.state === 'done' ? (
@@ -52,6 +56,32 @@ function Stepper({ stage }: { stage: IncidentDetailDto['stage'] }) {
         </View>
       ))}
     </View>
+  );
+}
+
+function SourceLine({ source }: { source: IncidentDetailDto['updates'][number]['source'] | undefined }) {
+  const { t } = useTranslation();
+  const line = newsSource(t, source);
+  if (!line) return null;
+  const { label, url } = line;
+  if (!url)
+    return (
+      <Text variant="footnote" className="text-ink-2">
+        {label}
+      </Text>
+    );
+  return (
+    <Tap
+      className="min-h-12 flex-row items-center gap-2 self-start"
+      onPress={() => void Linking.openURL(url).catch(() => {})}
+      accessibilityRole="link"
+      accessibilityLabel={label}
+    >
+      <Text variant="footnote" className="shrink text-go underline">
+        {label}
+      </Text>
+      <Icon as={ExternalLink} size={16} className="text-go" />
+    </Tap>
   );
 }
 
@@ -96,6 +126,11 @@ export default function IncidentScreen() {
 
   const title = lang === 'vi' ? data.titleVi : data.titleEn;
   const between = t('live.between', { a: nameOf(data.prevStationCode), b: nameOf(data.nextStationCode) });
+  const place = sectionLabel(data.km, data.kmEnd);
+  // Both absent from an old server or a cached response.
+  const stale = data.stale ?? false;
+  const news = data.origin === 'news';
+  const isOpen = data.stage === 'reopened' || data.stage === 'normal';
   const reopening = data.expectedClearAt ? vnTime(data.expectedClearAt) : '';
   const runs = sortAffectedRuns(data.affectedRuns);
 
@@ -104,6 +139,7 @@ export default function IncidentScreen() {
       {header}
       <ScrollView contentContainerClassName={contentClassName()} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         <View className="gap-5 pt-2">
+          <CachedDataNote query={query} live />
           <View className="gap-1">
             <Text variant="title" accessibilityRole="header">
               {title}
@@ -113,14 +149,20 @@ export default function IncidentScreen() {
             </Text>
           </View>
 
-          <Stepper stage={data.stage} />
+          {stale ? (
+            <View className="rounded-control bg-warn-soft px-3 py-2">
+              <Text className="font-medium text-warn">{t('incident.noNews', { time: vnStamp(data.updatedAt) })}</Text>
+            </View>
+          ) : null}
+
+          <Stepper stage={data.stage} stale={stale} />
 
           <View className="gap-3 rounded-card bg-surface p-4">
             <Text variant="title" className="text-2xl">
-              {data.kmLabel || kmLabel(data.km)}
+              {place}
             </Text>
-            <Text>{t('incident.location', { km: data.kmLabel || kmLabel(data.km), between })}</Text>
-            {reopening ? (
+            <Text>{t('incident.location', { km: place, between })}</Text>
+            {stale || isOpen ? null : reopening ? (
               <View className="flex-row flex-wrap items-center gap-x-1">
                 <Text className="font-medium">{t('incident.reopening', { time: '' }).trimEnd()}</Text>
                 <Time value={reopening} size="body" />
@@ -136,22 +178,32 @@ export default function IncidentScreen() {
             />
           </View>
 
-          <InsetGroup title={`${t('incident.affectedTrains')} (${t('incident.affectedCount', { count: runs.length })})`}>
-            {runs.map((r) => (
-              <ListRow
-                key={`${r.trainCode}@${r.serviceDate}`}
-                title={r.trainCode}
-                subtitle={[
-                  t('live.runDate', { date: vnDayMonth(r.serviceDate) }),
-                  isFollowing(r.trainCode, r.serviceDate) ? t('incident.yourTrain') : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                trailing={<StatusPill status={r.status} delayMin={r.delayMin} />}
-                onPress={() => router.push({ pathname: '/train/[code]', params: { code: r.trainCode, service: r.serviceDate } })}
-              />
-            ))}
-          </InsetGroup>
+          {/* The news does not say which trains it holds up: these only have to pass the place. An empty list
+              (no fresh news, or the line is open again) does not mean that no train is late, so it is not shown. */}
+          {news && runs.length === 0 ? null : (
+            <InsetGroup
+              title={
+                news
+                  ? `${t('incident.possibleTrains')} (${t('incident.possibleCount', { count: runs.length })})`
+                  : `${t('incident.affectedTrains')} (${t('incident.affectedCount', { count: runs.length })})`
+              }
+            >
+              {runs.map((r) => (
+                <ListRow
+                  key={`${r.trainCode}@${r.serviceDate}`}
+                  title={r.trainCode}
+                  subtitle={[
+                    t('live.runDate', { date: vnDayMonth(r.serviceDate) }),
+                    isFollowing(r.trainCode, r.serviceDate) ? t('incident.yourTrain') : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  trailing={<StatusPill status={r.status} basis={r.basis} delayMin={r.delayMin} />}
+                  onPress={() => router.push({ pathname: '/train/[code]', params: { code: r.trainCode, service: r.serviceDate } })}
+                />
+              ))}
+            </InsetGroup>
+          )}
 
           <View className="gap-2">
             <Text variant="headline" accessibilityRole="header">
@@ -167,6 +219,7 @@ export default function IncidentScreen() {
                     </Text>
                   </View>
                   <Text>{lang === 'vi' ? u.messageVi : u.messageEn}</Text>
+                  <SourceLine source={u.source} />
                 </View>
               ))}
             </View>

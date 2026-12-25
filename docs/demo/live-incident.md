@@ -3,7 +3,7 @@
 This script demos M4's live status. Vietnam Railways publishes no live data, so the operations feed is simulated. The Hải Vân scenario writes its reports ahead of time, and `pnpm demo next` moves a frozen demo clock forward one step at a time. Nothing appears before its time (ADR-0003).
 
 ## Before the defense
-1. Put `OPS_KEY=<any secret>` in `apps/api/.env`. The file is git-ignored. Rehearse and present with `INGEST_TIMETABLE=off`, after `pnpm db:seed` (step 2), so the timetable is the stored one.
+1. Put `OPS_KEY=<any secret>` in `apps/api/.env`. The file is git-ignored. Rehearse and present with `INGEST_TIMETABLE=off` and `INGEST_NEWS=off`, after `pnpm db:seed` (step 2), so the timetable is the stored one.
 2. Stop the API, then run `pnpm db:seed`. PGlite allows one process at a time. The seed loads the OpenStreetMap track from `data/curated/line-tracks.json`.
 3. Start the API with `pnpm dev`, then run `./scripts/smoke.sh`. It should print `SMOKE OK`.
 4. Rehearse once: `pnpm demo start`, then `next` until the CLI says the scenario is done, then `pnpm demo reset`. Each `start` uses new ids, so a rehearsal never hides later notices.

@@ -1,4 +1,6 @@
 export const common = {
+  cachedAt: 'Mất kết nối, đang hiện dữ liệu lúc {{time}}',
+  cachedAtDate: 'Mất kết nối, đang hiện dữ liệu lúc {{time}} ngày {{date}}',
   retry: 'Thử lại',
   loading: 'Đang tải…',
   back: 'Quay lại',

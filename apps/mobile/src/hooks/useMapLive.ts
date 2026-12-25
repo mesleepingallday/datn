@@ -1,6 +1,6 @@
 import type { IncidentSummaryDto, LiveSnapshotDto } from '@vr/core';
 import { useEffect, useRef, useState } from 'react';
-import type { LiveState } from '../lib/map/live-state';
+import { STALE_MS, type LiveState } from '../lib/map/live-state';
 import { travelPhase, type TravelPhase } from '../lib/map/time-slider';
 import { useLiveStatus } from '../state/live';
 import { useIncidents, useLive, useLiveAt } from '../state/queries';
@@ -58,6 +58,9 @@ export function useMapLive(at: Date | null, showing: boolean): MapLive {
   const { waiting, shownSince } = useFreshOnReturn(live, showingNow, POLL_MS);
   useFreshOnReturn(active, showingNow, POLL_MS);
   const liveState = useLiveState(live, showingNow, shownSince);
+  // Asked for apart from the trains: the list that came with them serves until its own answer, or when that is old.
+  const oldList = live.data !== undefined && live.dataUpdatedAt - active.dataUpdatedAt > STALE_MS;
+  const incidentsNow = active.data && !oldList ? active.data : live.data?.incidents;
 
   const asked = useSettled(at);
   const travel = useLiveAt(asked, epoch);
@@ -65,7 +68,7 @@ export function useMapLive(at: Date | null, showing: boolean): MapLive {
 
   const shown = useRef<Shown>({ snapshot: undefined, receivedMs: 0, incidents: undefined });
   if (phase === 'now')
-    shown.current = { snapshot: live.data, receivedMs: live.dataUpdatedAt, incidents: active.data ?? live.data?.incidents };
+    shown.current = { snapshot: live.data, receivedMs: live.dataUpdatedAt, incidents: incidentsNow };
   else if (phase !== 'loading' && travel.data)
     shown.current = { snapshot: travel.data, receivedMs: travel.dataUpdatedAt, incidents: travel.data?.incidents };
 

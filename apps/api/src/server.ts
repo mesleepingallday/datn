@@ -8,8 +8,9 @@ import { createApp } from './app';
 import { geminiFromEnv } from './assistant/gemini';
 import { loadClock } from './clock';
 import { createFetchText } from './ingest/http';
-import { parseSwitch, timetableJob } from './ingest/jobs';
+import { newsJob, newsModel, parseNewsMode, parseSwitch, timetableJob } from './ingest/jobs';
 import { createIngestRunner, type Job } from './ingest/runner';
+import { SOURCES } from './ingest/sources';
 import { LiveBus } from './live/bus';
 import { createLiveService } from './live/service';
 import { parsePort } from './port';
@@ -59,19 +60,34 @@ console.log(adminEmails.length > 0 ? `Admin page: http://localhost:${port}/admin
 
 const live = createLiveService(db, { now: () => clock.now(), clock });
 const realNow = () => new Date();
+const fetchText = createFetchText();
 const jobs: Job[] = [];
 if (parseSwitch('INGEST_TIMETABLE', env.INGEST_TIMETABLE)) {
-  jobs.push(timetableJob({ db, fetchText: createFetchText(), now: realNow, clock, live }));
+  jobs.push(timetableJob({ db, fetchText, now: realNow, clock, live }));
+  console.log('Timetable sync: enabled');
+} else console.log('Timetable sync: disabled (set INGEST_TIMETABLE=on in apps/api/.env)');
+
+const newsMode = parseNewsMode(env.INGEST_NEWS);
+const newsLlm = geminiFromEnv({ ...env, GEMINI_MODEL: newsModel(env) });
+if (newsMode === 'off') console.log('Incident news: disabled (set INGEST_NEWS=shadow or on in apps/api/.env)');
+else if (!newsLlm) console.log(`Incident news: disabled (INGEST_NEWS=${newsMode} needs GEMINI_API_KEY in apps/api/.env to read the articles)`);
+else {
+  for (const source of SOURCES) {
+    if (source.kind !== 'timetable') jobs.push(newsJob({ source, db, fetchText, llm: newsLlm, mode: newsMode, now: realNow, clock, live, bus }));
+  }
+  console.log(`Incident news: ${newsMode === 'on' ? 'enabled, published automatically' : 'shadow (nothing is published)'}, read by Gemini ${newsModel(env)}`);
 }
 const ingest = createIngestRunner({ db, jobs, now: realNow });
-console.log(jobs.length > 0 ? 'Timetable sync: enabled' : 'Timetable sync: disabled (set INGEST_TIMETABLE=on in apps/api/.env)');
 ingest.start();
 
-const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, bus, opsKey: process.env.OPS_KEY, auth, webOrigins, admin: { emails: adminEmails } }).fetch, hostname: '0.0.0.0', port }, (info) => {
+const server = serve({ fetch: createApp(db, { llm, clock, live, ingest, publishesNews: newsMode === 'on' && newsLlm !== null, bus, opsKey: process.env.OPS_KEY, auth, webOrigins, admin: { emails: adminEmails }, publicBase: env.PUBLIC_BASE_URL || env.BETTER_AUTH_URL || null }).fetch, hostname: '0.0.0.0', port }, (info) => {
   console.log(`API listening on http://${info.address}:${info.port}`);
 });
 
-/** `tsx watch` kills the process after 5 s. A job still fetching by then has written nothing, so it can be cut off. */
+/**
+ * `tsx watch` kills the process after 5 s. A news sync ends after the article in progress. One that takes
+ * longer can be cut off: it is published whole or not at all, and one not finished waits for the next sync.
+ */
 const STOP_MS = 4_000;
 
 // PGlite is single-process and file-backed: close it cleanly so the data dir is not left locked or torn.

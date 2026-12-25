@@ -273,7 +273,7 @@ describe('GET /admin/api/overview', () => {
   it.each([
     ['admin_audit', ['audit']],
     ['timetable_versions', ['timetable']],
-    ['sources', ['sources']],
+    ['sources', ['live', 'sources']], // incidents name the outlets that reported them
     ['trains', ['trains', 'live']],
   ])('answers with the other parts when %s cannot be read, and says so', async (table, unreadable) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -288,7 +288,7 @@ describe('GET /admin/api/overview', () => {
         ...(table === 'timetable_versions' ? [] : ['timetable_rejected']),
       ]);
       expect(body.unreadable).toEqual(unreadable);
-      expect(body.live === null).toBe(table === 'trains');
+      expect(body.live === null).toBe(unreadable.includes('live'));
       expect(body.sources).toMatchObject([{ id: TIMETABLE, enabled: true }]);
       expect(body.recent).toHaveLength(table === 'admin_audit' ? 0 : 1);
       expect(log).toHaveBeenCalled();

@@ -73,6 +73,13 @@ describe('trainsGeoJson', () => {
     ]);
     expect(fc.features[0]!.properties).toMatchObject({ key: 'SE3@2026-12-10', status: 'delayed', tone: 'warn' });
   });
+  it('is green only for a train reported on time', () => {
+    const toneOf = (basis: 'reported' | 'timetable') => {
+      const train = placed('SE1');
+      return trainsGeoJson([{ ...train, run: { ...train.run, status: 'on_time', basis } }], null).features[0]!.properties.tone;
+    };
+    expect([toneOf('reported'), toneOf('timetable')]).toEqual(['ok', 'muted']);
+  });
 });
 
 describe('appLayers', () => {

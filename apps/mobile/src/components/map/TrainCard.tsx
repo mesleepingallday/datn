@@ -88,7 +88,7 @@ export function TrainCard({ run, at, readAt, line, nameOf, stale, forecast, foll
         <Text variant="title" accessibilityRole="header">
           {run.trainCode}
         </Text>
-        <StatusPill status={run.status} delayMin={run.delayMin} label={status} />
+        <StatusPill status={run.status} basis={run.basis} delayMin={run.delayMin} label={status} />
       </View>
       <Text variant="footnote" className="text-ink-2">
         {[line ? t('map.lineName', { line: localName(line, lang) }) : null, t('live.runDate', { date: vnDayMonth(run.serviceDate) })]
@@ -103,7 +103,7 @@ export function TrainCard({ run, at, readAt, line, nameOf, stale, forecast, foll
       {stale ? <StaleNote stale={stale} /> : null}
       <View className="gap-0.5">
         {place || km ? (
-          <Text variant="footnote" className={cn('font-medium', statusTone(run.status) === 'danger' && 'text-danger')}>
+          <Text variant="footnote" className={cn('font-medium', statusTone(run.status, run.basis) === 'danger' && 'text-danger')}>
             {[place, km].filter(Boolean).join(', ')}
           </Text>
         ) : null}

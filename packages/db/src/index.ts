@@ -3,6 +3,21 @@ export { getStation, getTrain, listNetworkLines, listStations, listTrains, loadT
 export * from './schema';
 export * from './live-queries';
 export { listSourceStates, recordAttempt, upsertSource, type SourceState } from './source-state';
+export {
+  KIND_NAMES,
+  newsRunEvents,
+  pendingNews,
+  publishNews,
+  recentNews,
+  retractIncident,
+  updateNewsItem,
+  upsertNewsItem,
+  type IgnoredWhy,
+  type NewsDelay,
+  type NewsDraft,
+  type NewsItem,
+  type PublishResult,
+} from './news-store';
 export { validateDataset, validateNetwork, type NetworkValidationResult, type ValidationResult } from './dataset';
 export { readCurated, type CuratedDataset } from './curated';
 export { seedDataset, type NetworkSeed } from './seed';

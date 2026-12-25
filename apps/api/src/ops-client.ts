@@ -34,6 +34,8 @@ export async function callOps(
   const code: string = json?.error?.code ?? `HTTP_${res.status}`;
   const message: string = json?.error?.message ?? res.statusText;
   if (res.status === 401) fail('OPS_KEY sai (wrong OPS_KEY): khoá ở CLI phải trùng với khoá của API.');
+  const explained = explain(code, message);
+  if (explained) fail(explained);
   if (res.status === 404) fail('API chưa bật /ops (ops disabled): đặt OPS_KEY trong apps/api/.env rồi khởi động lại API.');
-  fail(explain(code, message) ?? `${code}: ${message}`);
+  fail(`${code}: ${message}`);
 }

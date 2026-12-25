@@ -4,16 +4,19 @@ import {
   createDb,
   deleteScenarioRows,
   getDemoClock,
+  incidents,
   incidentUpdates,
   insertIncident,
   insertIncidentUpdates,
   insertRunEvents,
   listLinePoints,
   migrate,
+  newsItems,
   runEvents,
   seedDataset,
   setDemoClock,
   storedScenarioId,
+  upsertSource,
   visibleIncidents,
   visibleIncidentUpdates,
   visibleRunEvents,
@@ -148,14 +151,89 @@ describe('incidents', () => {
     ]);
     const now = t('11:30');
     expect((await visibleIncidentUpdates(db, now)).map((u) => u.id)).toEqual(['u1', 'u2']);
-    const since = await visibleIncidentUpdates(db, now, t('10:00'));
+    const since = await visibleIncidentUpdates(db, now, { since: t('10:00') });
     expect(since).toEqual([
       {
         id: 'u2',
         incidentId: 'i',
-        update: { at: t('11:00'), stage: 'handling', messageVi: 'vi u2', messageEn: 'en u2', expectedClearAt: null },
+        update: { at: t('11:00'), stage: 'handling', messageVi: 'vi u2', messageEn: 'en u2', expectedClearAt: null, source: null },
       },
     ]);
+  });
+});
+
+describe('news rows', () => {
+  const expiresAt = t('22:00');
+  beforeEach(async () => {
+    await upsertSource(db, { id: 'tuoitre', name: 'Tuổi Trẻ', kind: 'rss', url: 'https://tuoitre.vn/rss' });
+    const article = { sourceId: 'tuoitre', status: 'published' as const, firstSeenAt: t('10:00') };
+    await db.insert(newsItems).values([
+      { ...article, id: 'n1', url: 'https://tuoitre.vn/n1', title: 'Bài 1', publishedAt: t('09:50') },
+      { ...article, id: 'n2', url: 'https://tuoitre.vn/n2', title: 'Bài 2', publishedAt: null, dateOnly: true },
+    ]);
+    await insertIncident(db, incident('sc', { scenarioId: 'hai-van' }));
+    await insertIncidentUpdates(db, [update('sc-u', 'sc', '10:00', 'announced')]);
+    const { kind, titleVi, titleEn, placeVi, placeEn, announcedAt } = incident('news');
+    await db.insert(incidents).values({ id: 'news', kind, titleVi, titleEn, placeVi, placeEn, announcedAt, kmM: 765200, origin: 'news', expiresAt });
+    await db.insert(incidentUpdates).values([
+      { ...update('news-u1', 'news', '10:00'), newsItemId: 'n1' },
+      { ...update('news-u2', 'news', '10:30'), newsItemId: 'n2' },
+    ]);
+    await insertRunEvents(db, [
+      { id: 'sc-e', trainCode: 'SE3', serviceDate: '2026-12-10', at: t('10:00'), kind: 'resume', scenarioId: 'hai-van' },
+      { id: 'news-e', trainCode: 'SE3', serviceDate: '2026-12-10', at: t('10:00'), kind: 'delay', delayMin: 30, incidentId: 'news' },
+    ]);
+  });
+
+  it('carry their origin, expiry and article; scenario rows have none', async () => {
+    const [news, sc] = await visibleIncidents(db, t('23:00'));
+    expect(news).toMatchObject({ id: 'news', origin: 'news', expiresAt });
+    const source = { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/n1', publishedAt: t('09:50'), dateOnly: false };
+    expect(news?.updates.map((u) => u.source)).toEqual([source, { name: 'Tuổi Trẻ', url: 'https://tuoitre.vn/n2', publishedAt: null, dateOnly: true }]);
+    expect(sc).toMatchObject({ id: 'sc', origin: 'scenario', expiresAt: null, updates: [{ source: null }] });
+    const updates = await visibleIncidentUpdates(db, t('10:00'));
+    expect(updates.map((u) => [u.id, u.update.source])).toEqual([
+      ['news-u1', source],
+      ['sc-u', null],
+    ]);
+  });
+
+  it('scenarioOnly leaves them out of every read', async () => {
+    const now = t('23:00');
+    const only = { scenarioOnly: true };
+    expect((await visibleRunEvents(db, now, only)).map((e) => e.id)).toEqual(['sc-e']);
+    expect((await visibleIncidents(db, now, only)).map((i) => i.id)).toEqual(['sc']);
+    expect(await visibleIncidents(db, now, { ...only, id: 'news' })).toEqual([]);
+    expect((await visibleIncidentUpdates(db, now, only)).map((u) => u.id)).toEqual(['sc-u']);
+    expect(await visibleRunEvents(db, now)).toHaveLength(2);
+  });
+
+  it('skipOldNews leaves out news expired more than 24 h ago and reports of runs long gone', async () => {
+    await insertRunEvents(db, [
+      { id: 'sc-old', trainCode: 'SE3', serviceDate: '2026-12-01', at: t('01:00'), kind: 'resume', scenarioId: 'hai-van' },
+    ]);
+    const report = { trainCode: 'SE3', at: t('01:00'), kind: 'delay' as const, delayMin: 5, newsItemId: 'n1' };
+    await db.insert(runEvents).values([
+      { ...report, id: 'gone', serviceDate: '2026-12-01' },
+      { ...report, id: 'near', serviceDate: '2026-12-07' },
+    ]);
+    const old = new Date(expiresAt.getTime() + 24 * 3_600_000);
+    const later = new Date(old.getTime() + 1);
+    const skip = { skipOldNews: true };
+    expect((await visibleIncidents(db, old, skip)).map((i) => i.id)).toEqual(['news', 'sc']);
+    expect((await visibleIncidentUpdates(db, old, skip)).map((u) => u.id)).toEqual(['news-u1', 'sc-u', 'news-u2']);
+    expect((await visibleIncidents(db, later, skip)).map((i) => i.id)).toEqual(['sc']);
+    expect((await visibleIncidentUpdates(db, later, skip)).map((u) => u.id)).toEqual(['sc-u']);
+    expect((await visibleRunEvents(db, later, skip)).map((e) => e.id)).toEqual(['near', 'sc-old', 'news-e', 'sc-e']);
+    // Without it, and by id, an old incident is still there.
+    expect((await visibleIncidents(db, later, { id: 'news' })).map((i) => i.updates.length)).toEqual([2]);
+  });
+
+  it('stay when a scenario is deleted', async () => {
+    await deleteScenarioRows(db, 'hai-van');
+    expect(await storedScenarioId(db)).toBeNull();
+    expect((await visibleIncidents(db, t('23:00'))).map((i) => [i.id, i.updates.length])).toEqual([['news', 2]]);
+    expect((await visibleRunEvents(db, t('23:00'))).map((e) => e.id)).toEqual(['news-e']);
   });
 });
 

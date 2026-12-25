@@ -292,7 +292,7 @@ describe('GET /live?at=', () => {
 });
 
 describe('the assistant on another line', () => {
-  const ctx = { today: '2026-12-11', now: NOW };
+  const ctx = { today: '2026-12-11', now: NOW, demo: false, publishesNews: true };
 
   it('train_status names the line, and leaves out the km where it has no markers', async () => {
     const spt1 = await runTool(db, 'train_status', { code: 'SPT1' }, ctx);
