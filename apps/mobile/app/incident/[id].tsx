@@ -105,7 +105,7 @@ export default function IncidentScreen() {
       {header}
       <ScrollView contentContainerClassName={contentClassName()} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         <View className="gap-5 pt-2">
-          <CachedDataNote query={query} />
+          <CachedDataNote query={query} live />
           <View className="gap-1">
             <Text variant="title" accessibilityRole="header">
               {title}
