@@ -1,4 +1,4 @@
-import { createDb, migrate, type Db } from '@vr/db';
+import { createDb, migrate, user, type Db } from '@vr/db';
 import type { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
@@ -117,16 +117,28 @@ describe('email and password accounts', () => {
     expect(mailer.sent.some((m) => m.to === 'ghost@example.com')).toBe(false);
   });
 
-  it('refuses a phone number at sign-up, whether or not the email has an account', async () => {
-    await signUpAndConfirm(app, mailer, 'has-account@example.com');
+  it.each([
+    ['a phone number', { phoneNumber: '+84901112223' }],
+    ['a NUL in the name', { name: 'a\u0000b' }],
+    ['half a character in the name', { name: 'a\ud800b' }],
+    ['a NUL in the image', { image: 'a\u0000b' }],
+    ['half a character in the link', { callbackURL: '/\ud800' }],
+  ])('refuses %s at sign-up, whether or not the email has an account', async (_what, extra) => {
+    const taken = 'has-account@example.com';
+    if (!(await db.select({ email: user.email }).from(user)).some((u) => u.email === taken)) await signUpAndConfirm(app, mailer, taken);
     const answers = await Promise.all(
-      ['has-account@example.com', 'has-none@example.com'].map(async (email) => {
-        const res = await post('/api/auth/sign-up/email', { name: 'X', email, password: PW, phoneNumber: '+84901112223' });
+      [taken, 'has-none@example.com'].map(async (email) => {
+        const res = await post('/api/auth/sign-up/email', { name: 'X', email, password: PW, ...extra });
         return { status: res.status, body: await res.json() };
       }),
     );
     expect(answers[0]!.status).toBe(400);
     expect(answers[0]).toEqual(answers[1]);
+  });
+
+  it('takes a name with marks and emoji', async () => {
+    const res = await post('/api/auth/sign-up/email', { name: 'Nguyễn 🚆', email: 'emoji@example.com', password: PW });
+    expect(((await res.json()) as { user: { name: string } }).user.name).toBe('Nguyễn 🚆');
   });
 
   it('deletes the account, its sessions and its data', async () => {
