@@ -1,3 +1,5 @@
+import { parsePort } from '../port';
+
 export type Env = Record<string, string | undefined>;
 
 const DEFAULT_WEB_ORIGINS = ['http://localhost:8081', 'http://127.0.0.1:8081'];
@@ -9,6 +11,20 @@ export function parseWebOrigins(env: Env): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
   return list.length > 0 ? list : DEFAULT_WEB_ORIGINS;
+}
+
+/** `ADMIN_EMAILS` as a list (comma-separated), lower case. Empty: there is no admin page. */
+export function parseAdminEmails(env: Env): string[] {
+  return (env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** Where the admin page is opened from: this server, or its Vite dev server (5174). None without `ADMIN_EMAILS`. */
+export function adminOrigins(env: Env): string[] {
+  if (parseAdminEmails(env).length === 0) return [];
+  return [parsePort(env.PORT), 5174].flatMap((port) => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]).map((url) => new URL(url).origin);
 }
 
 /**

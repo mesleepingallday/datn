@@ -95,6 +95,7 @@ export const auth = {
     notConfigured: 'Máy chủ này chưa bật tài khoản.',
     badLogin: 'Email hoặc mật khẩu không đúng. Kiểm tra lại hoặc chọn Quên mật khẩu.',
     unverified: 'Email này chưa được xác minh. Mã mới vừa được gửi.',
+    banned: 'Tài khoản này đã bị khóa nên không đăng nhập được.',
     breached: 'Mật khẩu này đã bị lộ trong các vụ rò rỉ dữ liệu. Hãy chọn mật khẩu khác.',
     shortPassword: 'Mật khẩu cần ít nhất 8 ký tự.',
     badEmail: 'Email chưa đúng định dạng, ví dụ ten@gmail.com.',

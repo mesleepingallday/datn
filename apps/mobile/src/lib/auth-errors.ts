@@ -64,6 +64,8 @@ function classify(err: unknown, context: AuthErrorContext): Omit<AuthErrorInfo, 
       return { key: 'auth.errors.notConfigured', notConfigured: true };
     case 'INVALID_EMAIL_OR_PASSWORD':
       return { key: 'auth.errors.badLogin' };
+    case 'BANNED_USER':
+      return { key: 'auth.errors.banned' };
     case 'EMAIL_NOT_VERIFIED':
       return { key: 'auth.errors.unverified', unverified: true };
     case 'PASSWORD_COMPROMISED':
