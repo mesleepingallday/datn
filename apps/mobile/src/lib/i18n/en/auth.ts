@@ -3,7 +3,7 @@ import type { Translations } from '../vi';
 export const auth: Translations = {
   welcome: {
     title: 'Sign in to continue',
-    body: "Everyone needs their own account. Soon you'll use it to book tickets and follow journeys with friends.",
+    body: 'Sign in to use the app and ask Bol. The app only looks things up; it sells no tickets.',
     google: 'Continue with Google',
     phone: 'Continue with phone number',
     email: 'Continue with email',
@@ -82,7 +82,7 @@ export const auth: Translations = {
     storedTitle: 'What is stored',
     storedBody: 'Your name; your email or phone number; for email accounts, a password hash (never the password); the link to your Google photo if you use Google; and session records with IP address and device type, for security.',
     whyTitle: 'Why',
-    whyBody: 'So you can sign in, and soon to book tickets and follow journeys with friends.',
+    whyBody: 'So you can sign in and ask Bol. The app only looks things up; it collects no booking or payment details.',
     whereTitle: 'Where',
     whereBody: "On the app's server.",
     howLongTitle: 'How long',

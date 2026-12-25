@@ -41,6 +41,13 @@ describe('i18n', () => {
     expect(createI18n('vi').t('results.duration', { hours: 31, minutes: 5 })).toBe('31 giờ 5 phút');
     expect(createI18n('en').t('results.duration', { hours: 31, minutes: 5 })).toBe('31h 5m');
   });
+  // Lookup only: a text may name booking to hand over to the official site, or to say the app doesn't do it.
+  it('no text promises booking or payment in the app', () => {
+    const booking = /đặt vé|mua vé|bán vé|thanh toán|\bbook|\bbuy|\btickets\b|payment/i;
+    const allowed = /dsvn\.vn|trang chính thức|official site|liên kết đặt vé|booking link|không (bán|thu thập)|\b(sells|collects) no\b/i;
+    const promises = [...leaves(vi), ...leaves(en)].filter(([, text]) => booking.test(String(text)) && !allowed.test(String(text)));
+    expect(promises).toEqual([]);
+  });
   it('localName', () => {
     expect(localName({ nameVi: 'Hà Nội', nameEn: 'Ha Noi' }, 'en')).toBe('Ha Noi');
     expect(localName({ nameVi: 'Hà Nội', nameEn: 'Ha Noi' }, 'vi')).toBe('Hà Nội');
