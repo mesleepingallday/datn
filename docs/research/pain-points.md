@@ -2,7 +2,7 @@
 
 > Tài liệu phục vụ bảo vệ đồ án: mỗi tính năng của ứng dụng phải trả lời được câu hỏi "giải quyết vấn đề thật nào của người dùng?". Cách làm theo học phần ET3262 *Tư duy công nghệ và thiết kế kỹ thuật* (Design Thinking: Thấu cảm → Xác định → Ý tưởng → Mẫu thử → Kiểm tra).
 >
-> Ngày lập: 18/12/2026, cập nhật 25/12/2026. Trạng thái mã nguồn được đối chiếu: nhánh `main` (đến PR #20) và hai PR tính năng **đã làm xong, chờ gộp**: #13 (còn để nháp) và #14, cả hai còn chờ thử trên điện thoại thật.
+> Ngày lập: 18/12/2026, cập nhật 25/12/2026. Trạng thái mã nguồn được đối chiếu: nhánh `main` (đến PR #22). Xem khi mất mạng, gửi chuyến và nhắc ra ga còn chờ thử trên điện thoại thật.
 >
 > Phạm vi: ứng dụng **chỉ để tra cứu**. Ứng dụng không bán vé, không giữ chỗ, không thu tiền; phần mua vé dừng ở nút mở dsvn.vn.
 >
@@ -32,8 +32,8 @@
 
 | Độ phủ | Số điểm đau | Tỷ lệ |
 |---|---|---|
-| Đã giải quyết (toàn phần hoặc một phần) bởi `main` | <!--COV_MAIN-->43 | <!--PCT_MAIN-->44% |
-| Thêm bởi các PR đang chờ gộp (#13, #14) | <!--COV_PR-->+5 | <!--PCT_PR-->+5% |
+| Đã giải quyết (toàn phần hoặc một phần) bởi `main` | <!--COV_MAIN-->48 | <!--PCT_MAIN-->49% |
+| Thêm bởi các PR đang chờ gộp (hiện không có) | <!--COV_PR-->+0 | <!--PCT_PR-->+0% |
 | Còn lại, nằm trong backlog "làm sớm" (mục 7) | <!--COV_BL-->42 | <!--PCT_BL-->43% |
 | Ngoài phạm vi có lý do (W1–W6, mục 7.4) | <!--COV_OUT-->7 | <!--PCT_OUT-->7% |
 
@@ -71,7 +71,7 @@ Theo Woolery, *Design Thinking Handbook* (tài liệu tham khảo duy nhất c�
 | Thấu cảm (Empathize) | Thấu cảm gián tiếp từ báo chí, văn bản, dữ liệu chính thức; proto-persona; kịch bản bối cảnh | 2, 3 |
 | Xác định (Define) | Danh mục điểm đau có mức bằng chứng và mức nghiêm trọng; POV | 4, 5 |
 | Ý tưởng (Ideate) | Câu hỏi HMW ("Làm thế nào để…"); backlog MoSCoW | 5, 7 |
-| Mẫu thử (Prototype) | Ứng dụng đã có (`main` và các PR chờ gộp), ảnh ở `docs/slides/anh-man-hinh/`; truy vết tính năng → điểm đau | 6, 8 |
+| Mẫu thử (Prototype) | Ứng dụng đã có (`main`), ảnh ở `docs/slides/anh-man-hinh/`, video thao tác ở `docs/slides/video/`; truy vết tính năng → điểm đau | 6, 8 |
 | Kiểm tra (Test) | **Chưa làm.** Chỉ có kế hoạch và bộ công cụ | 9 |
 
 Lưu ý trung thực: ứng dụng được xây trước, phân tích này làm sau. Thứ tự đó tạo **rủi ro thiên kiến xác nhận** (confirmation bias), tức là có xu hướng tìm điểm đau khớp với tính năng đã có. Để giảm rủi ro: (a) danh mục được lập theo 9 khía cạnh của hành trình chứ không theo danh sách tính năng; (b) có hẳn nhóm K "điểm đau do chính ứng dụng gây ra"; (c) mọi điểm đau chưa được giải đều được liệt kê công khai trong backlog hoặc danh sách ngoài phạm vi (mục 7).
@@ -426,25 +426,26 @@ Trạng thái: **main** = đã hợp nhất vào `main`; **PR #n** = đã làm x
 | L07 | Nhãn "Giờ demo" cho nguồn mô phỏng | main | A09 | Không giả vờ là dữ liệu thật | Là hội đồng chấm, tôi muốn biết dữ liệu nào là mô phỏng, để đánh giá đúng | — |
 | L08 | Nhắc ra ga trước 45 phút cho chuyến đang theo dõi, theo giờ dự kiến | main | H09 | Nhắc một lần; tàu chậm thì lời nhắc lùi theo | Là hành khách, tôi muốn được nhắc trước khi tàu rời ga 45 phút, để không đến ga muộn | Khi ứng dụng đóng, lời nhắc giữ giờ đã biết, không theo được phần chậm mới (ADR-0003); Android có thể báo muộn cho đến bản dựng EAS mới; chưa có báo thức xuống ga (N01) |
 | L09 | Tra cứu 72 tàu trên 7 tuyến (tìm chuyến, trang ga, trang tàu, Bol) và bản đồ 7 tuyến: tàu đang chạy, bám theo tàu, xem giờ khác trong ngày | main | B01, B03, B10, D03 | Thấy cả các tuyến Hải Phòng, Lào Cai… trên một bản đồ | Là khách du lịch, tôi muốn thấy tàu của mọi tuyến trên bản đồ, để biết nơi mình đến có tàu không | Vị trí tính theo giờ tàu, không phải GPS; chưa lập kế hoạch nối chuyến |
-| T18 | Xem lại nội dung đã tra khi mất mạng, ghi rõ "đang hiện dữ liệu lúc HH:MM" | PR #13 | B06, G06, A09, G05 | Giữ trên máy tối đa 3 ngày | Là khách đi qua hầm Hải Vân, tôi muốn vẫn xem được lịch tàu đã tra khi mất sóng, để biết sắp đến ga nào | Chỉ có những gì đã mở trước đó |
-| T19 | Gửi chuyến tàu cho người khác kèm liên kết; người nhận xem trên web, không cần cài ứng dụng | PR #14 | H04, H10, I04, I08 | Người đón tự xem tàu chậm bao nhiêu | Là người con lo chuyến đi cho mẹ, tôi muốn gửi chuyến tàu của mẹ cho anh trai đi đón, để anh ấy tự theo dõi | Cần máy chủ có địa chỉ công khai; người nhận phải tải lại trang để cập nhật |
+| L10 | Đọc tin sự cố từ báo bằng AI, mã nguồn kiểm tra lại trước khi hiện (ADR-0007) | main | H08 | Sự cố thật vào ứng dụng, ghi rõ tên báo | Là hành khách, tôi muốn thấy sự cố thật mà báo đã đưa, để biết chuyến của mình có bị ảnh hưởng | **Mặc định tắt**: đo ngày 25/12/2026 chỉ tìm được 4 trên 11 sự cố ở bài chưa từng thấy, chưa đạt mục tiêu |
+| T18 | Xem lại nội dung đã tra khi mất mạng, ghi rõ "đang hiện dữ liệu lúc HH:MM" | main | B06, G06, A09, G05 | Giữ trên máy tối đa 3 ngày | Là khách đi qua hầm Hải Vân, tôi muốn vẫn xem được lịch tàu đã tra khi mất sóng, để biết sắp đến ga nào | Chỉ có những gì đã mở trước đó |
+| T19 | Gửi chuyến tàu cho người khác kèm liên kết; người nhận xem trên web, không cần cài ứng dụng | main | H04, H10, I04, I08 | Người đón tự xem tàu chậm bao nhiêu | Là người con lo chuyến đi cho mẹ, tôi muốn gửi chuyến tàu của mẹ cho anh trai đi đón, để anh ấy tự theo dõi | Cần máy chủ có địa chỉ công khai; người nhận phải tải lại trang để cập nhật |
 
 ### 6.2 Đặc tính chất lượng và ràng buộc di động → điểm đau → tính năng
 
 | Đặc tính ISO/IEC 25010:2023 hoặc ràng buộc Wasserman | Điểm đau | Tính năng (đã có) | Backlog |
 |---|---|---|---|
 | Phù hợp chức năng: đúng và đủ | A02, A03, B09, B01 | T05, T06, T04, L02 | N13 |
-| Tin cậy: dữ liệu mới, ghi rõ ước tính | A09, A12, A05, K08 | T09 (chỉ dùng công cụ), L02 ("cập nhật HH:MM"), L07; T18 (chờ gộp) | Q3 |
+| Tin cậy: dữ liệu mới, ghi rõ ước tính | A09, A12, A05, K08 | T09 (chỉ dùng công cụ), L02 ("cập nhật HH:MM"), L07; T18 | Q3 |
 | Khả năng tương tác: học nhanh, ít lỗi, trợ năng | A07, F03, G03, G12, G01 | T02, T09, T11, T14 | N06, N12 |
 | Bảo mật / quyền riêng tư | C02, G10, G04 | T10, T15 | N04, N10 (vị trí thô, chỉ khi chạm), N18 |
-| Hiệu năng | G05, B07 | T16; T18 (chờ gộp, G05) | N04 (B07) |
+| Hiệu năng | G05, B07 | T16; T18 (G05) | N04 (B07) |
 | Tương thích | C03, K01 | T10 | N05 |
 | An toàn | I01, I05 | — | N06, N07, N04 |
-| Wasserman: mạng không ổn định | B06, G06 | T08 (sơ đồ tuyến không cần ô bản đồ); T18 (chờ gộp) | — |
+| Wasserman: mạng không ổn định | B06, G06 | T08 (sơ đồ tuyến không cần ô bản đồ); T18 | — |
 | Wasserman: màn hình nhỏ | A01, G01 | T01, T04, T09 | — |
 | Wasserman: pin | B07 | — | N04 (mẹo sạc pin trên tàu) |
 | Wasserman: ngữ cảnh di động (ồn, một tay, ban đêm) | G08, G09, B02 | T13, T14 | N01, N12 |
-| Yêu cầu phi chức năng của bài giảng: "không hiển thị dữ liệu cũ như dữ liệu mới" | A09 | L02, L07; T18 (chờ gộp) | — |
+| Yêu cầu phi chức năng của bài giảng: "không hiển thị dữ liệu cũ như dữ liệu mới" | A09 | L02, L07; T18 | — |
 
 ---
 
@@ -454,7 +455,7 @@ Trạng thái: **main** = đã hợp nhất vào `main`; **PR #n** = đã làm x
 
 ### 7.1 Must (làm sớm nhất)
 
-N02 (xem khi mất mạng) và N03 (gửi chuyến) đã làm xong, nay là T18 và T19 ở mục 6.1, chờ gộp.
+N02 (xem khi mất mạng) và N03 (gửi chuyến) đã làm xong, nay là T18 và T19 ở mục 6.1.
 
 | ID | Hạng mục | User story | Điểm đau | Dữ liệu & phụ thuộc | EAS mới? | Công sức |
 |---|---|---|---|---|---|---|
@@ -514,8 +515,8 @@ N02 (xem khi mất mạng) và N03 (gửi chuyến) đã làm xong, nay là T18 
 | Điểm đau không có tính năng, mục backlog hay lý do ngoài phạm vi | 0 |
 | Tính năng T/L và mục N không gắn điểm đau nào | 0 |
 | Tham chiếu đến ID không tồn tại | 0 |
-| Giải bởi `main` | 43 (44%) |
-| Thêm bởi các PR đang chờ gộp | 5 (5%) |
+| Giải bởi `main` | 48 (49%) |
+| Thêm bởi các PR đang chờ gộp | 0 (0%) |
 | Chỉ có trong backlog | 42 (43%) |
 | Ngoài phạm vi (W) | 7 (7%) |
 | Mức bằng chứng A / B / C | 37 / 14 / 46 |

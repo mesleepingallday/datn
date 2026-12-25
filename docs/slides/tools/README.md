@@ -3,9 +3,12 @@
 | File | Việc |
 |---|---|
 | `capture.mjs` | Chụp ảnh từ bản web thật vào `../anh-man-hinh/`, ghi mỗi ảnh và nguồn vào `danh-sach.md` |
+| `record.mjs`, `video.mjs` | Quay video bản web và trang quản trị vào `../video/`, ghép và ghi tên chức năng |
+| `phone.mjs`, `phone/` | Kịch bản quay Android, iPhone trên GitHub Actions và phần ghép video |
+| `list.mjs` | Đọc và ghi `danh-sach.md` |
 | `serve.mjs` | Phục vụ bản web đã xuất ở cổng 8108 |
 | `coverage.py` | Tính lại độ phủ trong `docs/research/pain-points.md` và báo điểm đau bị sót |
-| `build_deck.py` | Dựng `../diem-dau-nguoi-dung.pptx` từ `pain-points.md`, các ảnh và mẫu của `../bao-cao-tien-do.pptx` |
+| `build_deck.py` | Dựng `../diem-dau-nguoi-dung.pptx` từ `pain-points.md`, các ảnh, video và mẫu của `../bao-cao-tien-do.pptx` |
 | `check_deck.py` | Kiểm tra số slide, ghi chú, cỡ chữ từ 12 pt, câu đã cũ |
 
 ## Chỉ sửa chữ hoặc số liệu
@@ -20,6 +23,9 @@ python docs/slides/tools/check_deck.py
 ```
 
 Sau đó mở file bằng PowerPoint và xem từng slide.
+
+Tên trên bìa để trống vì kho mã công khai. Muốn có bản điền sẵn, tạo `docs/slides/tools/bia.json` (git bỏ qua) dạng
+`{"sinh_vien": "Sinh viên: …", "gvhd": "GVHD: …"}`; script ghi thêm `diem-dau-nguoi-dung.31-slide.co-ten.pptx`, cũng chỉ nằm trên máy.
 
 ## Chụp lại ảnh
 
@@ -47,6 +53,29 @@ node docs/slides/tools/capture.mjs "main@<commit>" dang-ky
 node docs/slides/tools/capture.mjs "main@<commit>" tim-chuyen so-sanh
 ```
 
-`session.json` chứa phiên đăng nhập: để ngoài kho mã, đừng commit. Tên các nhóm nằm trong `capture.mjs`. Khi hai PR này chưa gộp, hai nhóm phải chụp từ bản web của đúng nhánh:
-`mat-mang` (PR #13) và `gui-chuyen` (PR #14).
-Khi một PR đã gộp: chụp lại nhóm đó từ `main`, đổi tình trạng trong `pain-points.md` mục 6 và `prs` trong `build_deck.py`.
+`session.json` chứa phiên đăng nhập: để ngoài kho mã, đừng commit. Tên các nhóm nằm trong `capture.mjs`.
+
+## Quay lại video
+
+**Web và Quản trị** quay trên máy, dùng API và máy chủ web ở các bước 2–4 với một database mới. API cần thêm
+`AUTH_RATE_LIMIT=off`, `ADMIN_EMAILS=quantri@example.com` và khóa Gemini; dựng trang quản trị trước bằng `pnpm --filter ./apps/admin build`.
+Cần `ffmpeg`.
+
+```bash
+export API_LOG=/duong/dan/api.log SOURCE="main@<commit>"
+node docs/slides/tools/record.mjs accounts   # một lần cho mỗi database
+node docs/slides/tools/record.mjs admin
+FAST=1 node docs/slides/tools/record.mjs web # chạy thử nhanh, không ghi video
+node docs/slides/tools/record.mjs web
+```
+
+**Android và iPhone** quay trên máy của GitHub, workflow `.github/workflows/phone-video.yml`: dựng ứng dụng, chạy API với database tạm,
+rồi Maestro làm theo `phone/flow.yaml`. Workflow chạy khi nhánh `docs/design-thinking-lookup` có thay đổi trong `phone/`,
+hoặc bấm chạy tay khi file đã có trên `main`. Workflow không dùng khóa bí mật nào. Sau đó:
+
+```bash
+gh run download <run id> --name phone-Linux --dir /duong/dan/android   # phone-macOS cho iPhone
+node docs/slides/tools/phone.mjs android /duong/dan/android "main@<commit>"
+```
+
+Slide nhúng sẵn video, nên quay lại xong phải chạy lại `build_deck.py`.

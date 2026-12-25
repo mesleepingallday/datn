@@ -15,6 +15,7 @@ if [ "$1" = android ]; then
   adb shell settings put system show_touches 1
 else
   xcrun simctl install booted "$2"
+  xcrun simctl status_bar booted override --batteryState charged --batteryLevel 100 --cellularMode active --cellularBars 4
 fi
 # The demo clock runs on the day after today, Vietnam time.
 tomorrow="$(TZ=Asia/Ho_Chi_Minh node -p "new Date(Date.now()+31*36e5).toISOString().slice(5,10).split('-').reverse().join('/')")"

@@ -35,3 +35,25 @@ export function encode({ frames, chapters, end, out, size }) {
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
   console.log('  ', out, `${(end - t0).toFixed(0)} s, ${used.length} frames`);
 }
+
+/** Joins finished clips, one per chapter; each caption shows for the length of its clip. */
+export function joinClips({ clips, width, out, dir }) {
+  const probe = (file, entries) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', entries, '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim();
+  const [w, h] = probe(clips[0].file, 'stream=width,height').split(',').map(Number);
+  const height = Math.round((width * h) / w / 2) * 2;
+  let at = 0;
+  const chapters = clips.map((c, i) => {
+    const part = join(dir, `part-${i}.mp4`);
+    // A phone records only when the screen changes, so give each clip a steady rate,
+    // and hold its last picture: the still time after the last change is not in the file.
+    ff(['-i', c.file, '-an', '-vf', `fps=30,scale=${width}:${height},setsar=1,tpad=stop_mode=clone:stop_duration=1.5`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', part]);
+    const chapter = { title: c.title, at };
+    at += Number(probe(part, 'format=duration').split('\n').at(-1));
+    return chapter;
+  });
+  const list = join(dir, 'parts.txt');
+  writeFileSync(list, clips.map((_, i) => `file '${join(dir, `part-${i}.mp4`).replace(/\\/g, '/')}'`).join('\n'));
+  mkdirSync(dirname(out), { recursive: true });
+  ff(['-f', 'concat', '-safe', '0', '-i', list, '-vf', captions(chapters, at, { width, height }, dir), '-c:v', 'libx264', '-preset', 'medium', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
+  console.log('  ', out, `${at.toFixed(0)} s`);
+}

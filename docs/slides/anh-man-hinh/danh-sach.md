@@ -1,10 +1,11 @@
 # Ảnh màn hình của ứng dụng
 
-Chụp tự động từ bản web của ứng dụng thật bằng `docs/slides/tools/capture.mjs`, không ghép và không sửa nội dung.
+Chụp tự động từ ứng dụng thật, không ghép và không sửa nội dung. Nhóm 01–13 chụp từ bản web ở cỡ điện thoại,
+14 từ máy ảo Android, 15 từ máy ảo iPhone, 16 từ bản web trên máy tính, 17 từ trang quản trị.
 Giờ tàu là dữ liệu thật. Tàu chậm, tàu dừng, sự cố và vị trí trực tiếp là mô phỏng theo `docs/demo/live-incident.md`,
 kể cả khi nhãn "Giờ demo" không nằm trong khung ảnh.
 Ảnh mất mạng chụp trên bản web khi chặn dữ liệu tàu; phần kiểm tra đăng nhập vẫn có mạng, vì bản web cần máy chủ cho việc đó.
-Tài khoản "Minh" là tài khoản giả.
+"Minh" và mọi tài khoản trong ảnh trang quản trị là tài khoản giả.
 
 | Ảnh | Nội dung | Nguồn |
 |---|---|---|
@@ -36,10 +37,10 @@ Tài khoản "Minh" là tài khoản giả.
 | [08-ban-do/toan-mang-luoi.png](08-ban-do/toan-mang-luoi.png) | Toàn mạng lưới 7 tuyến với các tàu đang chạy | main@2f3cdf3 |
 | [09-nhac-ra-ga/chuyen-theo-doi.png](09-nhac-ra-ga/chuyen-theo-doi.png) | Đang theo dõi SE1, lên tàu ở Đà Nẵng: lúc này tàu còn cách ga, chưa tới lúc nhắc | main@2f3cdf3 |
 | [09-nhac-ra-ga/loi-nhac.png](09-nhac-ra-ga/loi-nhac.png) | Lời nhắc ra ga, giờ đã cộng phần tàu chậm (kịch bản Hải Vân, giờ demo 13:52) | main@2f3cdf3 |
-| [10-mat-mang-gui-chuyen/chi-tiet-mat-mang.png](10-mat-mang-gui-chuyen/chi-tiet-mat-mang.png) | Mất mạng: chi tiết tàu đã xem vẫn hiện, kèm giờ của dữ liệu | feat/n02-offline-cache@9791082 (PR #13) |
-| [10-mat-mang-gui-chuyen/ket-qua-mat-mang.png](10-mat-mang-gui-chuyen/ket-qua-mat-mang.png) | Mất mạng: danh sách chuyến đã xem vẫn hiện, kèm giờ của dữ liệu | feat/n02-offline-cache@9791082 (PR #13) |
-| [10-mat-mang-gui-chuyen/nut-gui.png](10-mat-mang-gui-chuyen/nut-gui.png) | Nút "Gửi chuyến tàu" trên trang chi tiết tàu | feat/n03-share-trip@04d182a (PR #14) |
-| [10-mat-mang-gui-chuyen/trang-nguoi-nhan.png](10-mat-mang-gui-chuyen/trang-nguoi-nhan.png) | Trang web người nhận thấy khi chưa cài ứng dụng | feat/n03-share-trip@04d182a (PR #14) |
+| [10-mat-mang-gui-chuyen/chi-tiet-mat-mang.png](10-mat-mang-gui-chuyen/chi-tiet-mat-mang.png) | Mất mạng: chi tiết tàu đã xem vẫn hiện, kèm giờ của dữ liệu | main@6a06325 |
+| [10-mat-mang-gui-chuyen/ket-qua-mat-mang.png](10-mat-mang-gui-chuyen/ket-qua-mat-mang.png) | Mất mạng: danh sách chuyến đã xem vẫn hiện, kèm giờ của dữ liệu | main@6a06325 |
+| [10-mat-mang-gui-chuyen/nut-gui.png](10-mat-mang-gui-chuyen/nut-gui.png) | Nút "Gửi chuyến tàu" trên trang chi tiết tàu | main@6a06325 |
+| [10-mat-mang-gui-chuyen/trang-nguoi-nhan.png](10-mat-mang-gui-chuyen/trang-nguoi-nhan.png) | Trang web người nhận thấy khi chưa cài ứng dụng | main@6a06325 |
 | [11-ai-cung-dung/chu-phong-to.png](11-ai-cung-dung/chu-phong-to.png) | Trang ga với chữ phóng to 1,3 lần (mô phỏng cài đặt cỡ chữ của điện thoại) | main@2f3cdf3 |
 | [11-ai-cung-dung/giao-dien-toi.png](11-ai-cung-dung/giao-dien-toi.png) | Danh sách chuyến ở giao diện tối | main@2f3cdf3 |
 | [11-ai-cung-dung/may-tinh.png](11-ai-cung-dung/may-tinh.png) | Trên máy tính: thanh điều hướng bên trái, thẻ ga cạnh sơ đồ tuyến | main@2f3cdf3 |
@@ -51,3 +52,20 @@ Tài khoản "Minh" là tài khoản giả.
 | [12-mo-dau/tai-khoan.png](12-mo-dau/tai-khoan.png) | Trang tài khoản của người dùng giả "Minh" | main@2f3cdf3 |
 | [13-dan-ve-dsvn/bang-huong-dan.png](13-dan-ve-dsvn/bang-huong-dan.png) | Bảng hướng dẫn trước khi mở dsvn.vn: cần chọn chặng, ngày và tàu nào | main@2f3cdf3 |
 | [13-dan-ve-dsvn/bol-mua-ve.png](13-dan-ve-dsvn/bol-mua-ve.png) | Hỏi mua vé: Bol nói rõ ứng dụng không bán vé và dẫn sang dsvn.vn | main@2f3cdf3 |
+| [14-android/ban-do.png](14-android/ban-do.png) | Vị trí ước tính của tàu trên bản đồ (máy ảo Android 14) | main@6a06325 |
+| [14-android/chi-tiet-tau.png](14-android/chi-tiet-tau.png) | Chi tiết tàu SE1, đang theo dõi (máy ảo Android 14) | main@6a06325 |
+| [14-android/ket-qua.png](14-android/ket-qua.png) | Danh sách chuyến để so sánh (máy ảo Android 14) | main@6a06325 |
+| [14-android/theo-doi.png](14-android/theo-doi.png) | Tab Theo dõi (máy ảo Android 14) | main@6a06325 |
+| [14-android/thong-bao-he-thong.png](14-android/thong-bao-he-thong.png) | Thông báo của ứng dụng trong ngăn thông báo Android (mô phỏng) (máy ảo Android 14) | main@6a06325 |
+| [14-android/thong-bao.png](14-android/thong-bao.png) | Thông báo SE1 dừng vì cây đổ (mô phỏng) (máy ảo Android 14) | main@6a06325 |
+| [14-android/trang-chu.png](14-android/trang-chu.png) | Trang chủ: đã chọn Đà Nẵng → Sài Gòn (máy ảo Android 14) | main@6a06325 |
+| [16-web-app/ban-do.png](16-web-app/ban-do.png) | Bản web trên máy tính: bản đồ, SE1 dừng ở đèo Hải Vân (mô phỏng) | main@6a06325 |
+| [16-web-app/chi-tiet-tau.png](16-web-app/chi-tiet-tau.png) | Bản web trên máy tính: chi tiết tàu SE1, đang theo dõi | main@6a06325 |
+| [16-web-app/hoi-bol.png](16-web-app/hoi-bol.png) | Bản web trên máy tính: Bol trả lời SE1 đang ở đâu | main@6a06325 |
+| [16-web-app/ket-qua.png](16-web-app/ket-qua.png) | Bản web trên máy tính: so sánh các chuyến Đà Nẵng → Sài Gòn | main@6a06325 |
+| [16-web-app/trang-chu.png](16-web-app/trang-chu.png) | Bản web trên máy tính: trang chủ | main@6a06325 |
+| [17-admin/dang-nhap.png](17-admin/dang-nhap.png) | Trang quản trị: đăng nhập | main@6a06325 |
+| [17-admin/khoa-tai-khoan.png](17-admin/khoa-tai-khoan.png) | Trang quản trị: khóa tài khoản phải ghi lý do | main@6a06325 |
+| [17-admin/nhat-ky.png](17-admin/nhat-ky.png) | Trang quản trị: nhật ký thao tác | main@6a06325 |
+| [17-admin/tai-khoan.png](17-admin/tai-khoan.png) | Trang quản trị: danh sách tài khoản (giả) | main@6a06325 |
+| [17-admin/tong-quan.png](17-admin/tong-quan.png) | Trang quản trị: việc cần xử lý, tàu đang chạy, dữ liệu | main@6a06325 |

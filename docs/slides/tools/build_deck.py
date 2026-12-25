@@ -1,12 +1,16 @@
-"""Build docs/slides/diem-dau-nguoi-dung.pptx: the Design Thinking deck, 26 slides.
+"""Build docs/slides/diem-dau-nguoi-dung.pptx: the Design Thinking deck, 31 slides.
 
     python docs/slides/tools/build_deck.py
 
 Template, cover and closing come from bao-cao-tien-do.pptx; every number comes from
-docs/research/pain-points.md; pictures come from docs/slides/anh-man-hinh/.
+docs/research/pain-points.md; pictures come from docs/slides/anh-man-hinh/ and videos from docs/slides/video/.
+With a local tools/bia.json ({"sinh_vien": ..., "gvhd": ...}) it also writes a copy with that cover; git ignores both.
 """
+import json
 import re
+import subprocess
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -21,6 +25,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 REPO = Path(__file__).resolve().parents[3]
 SLIDES = REPO / 'docs/slides'
 SHOTS = SLIDES / 'anh-man-hinh'
+VIDEOS = SLIDES / 'video'
 OUT = SLIDES / 'diem-dau-nguoi-dung.pptx'
 DOC = (REPO / 'docs/research/pain-points.md').read_text(encoding='utf-8')
 
@@ -58,7 +63,7 @@ top_rows = [r for r in table_rows(re.search(r'<!--TOP10-->(.*?)<!--/TOP10-->', D
 cov = {k: int(v) for k, v in re.findall(r'<!--(COV_\w+)-->\+?(\d+)', DOC)}
 levels = re.search(r'Mức bằng chứng A / B / C \| (\d+) / (\d+) / (\d+)', DOC).groups()
 NP = len(pains)
-assert sum(cov.values()) == NP, cov
+assert sum(cov.values()) == NP and cov['COV_PR'] == 0, cov  # a waiting PR needs its own colour on the coverage slide
 
 SHORT = {
     'H01': 'Chậm tàu không được báo trước', 'B01': 'Không biết tàu đang ở đâu', 'F01': 'Biển báo chủ yếu tiếng Việt',
@@ -184,6 +189,7 @@ def picture(s, file, x, y, w, marks=()):
     return h
 
 
+CLIP_AT = {'android': 1, 'ios': 1, 'web-app': 55, 'admin': 12}  # seconds: the still a video shows before it plays
 SHOT_LIST = (SHOTS / 'danh-sach.md').read_text(encoding='utf-8')
 
 # ================================================================ 1 cover
@@ -379,7 +385,7 @@ FEATURES = [
          does=['Chỉ cần theo dõi chuyến, không phải đặt giờ', 'Nhắc một lần, 45 phút trước giờ tàu rời ga', 'Ứng dụng đang mở: tàu chậm thì nhắc lùi theo'],
          limit='Ứng dụng đóng thì lời nhắc giữ giờ đã biết, không theo được phần chậm mới; Android có thể báo muộn cho đến bản cài mới. Chưa có báo thức xuống ga (N01). Tàu chậm trong ảnh là kịch bản mô phỏng.', shots=[('09-nhac-ra-ga/chuyen-theo-doi.png', [(1, .817)]), ('09-nhac-ra-ga/loi-nhac.png', [(2, .06), (3, .574)])],
          notes='Hành khách theo dõi SE1 và lên tàu ở Đà Nẵng, giờ theo lịch là 13:29. Trong kịch bản mô phỏng, tàu chậm 68 phút, nên lời nhắc báo giờ rời ga là 14:37. Nhờ vậy khách không ra ga quá sớm. Lời nhắc chỉ dời theo khi ứng dụng đang mở; nếu đóng, nó giữ giờ đã biết lần cuối. Ảnh là thông báo trong ứng dụng; thông báo hệ thống của Android không chụp được từ bản web.'),
-    dict(title='Mất mạng vẫn xem; gửi chuyến', prs=[13, 14], q='xem được khi mất sóng, và để người nhà cùng theo dõi?', brief='xem khi mất sóng, người nhà cùng theo dõi?', pains=['B06', 'G06', 'H10', 'I04', 'I08'],
+    dict(title='Mất mạng vẫn xem; gửi chuyến', prs=[], q='xem được khi mất sóng, và để người nhà cùng theo dõi?', brief='xem khi mất sóng, người nhà cùng theo dõi?', pains=['B06', 'G06', 'H10', 'I04', 'I08'],
          does=['Mất mạng vẫn xem lại được, ghi rõ giờ của dữ liệu', 'Gửi chuyến qua Zalo, Messenger…', 'Người nhận xem trên web, không cần cài'],
          limit='Chỉ xem lại được những gì đã mở, trên ứng dụng điện thoại. Gửi chuyến cần máy chủ công khai. Tàu chậm trong ảnh là mô phỏng.', w=1.85, shots=[('10-mat-mang-gui-chuyen/ket-qua-mat-mang.png', [(1, .17)]), ('10-mat-mang-gui-chuyen/nut-gui.png', [(2, .555)]), ('10-mat-mang-gui-chuyen/trang-nguoi-nhan.png', [(3, .18)])],
          notes='Hai tính năng cho lúc trên tàu. Khi mất sóng ở hầm hay đèo, ứng dụng hiện dữ liệu đã tải và ghi rõ dữ liệu lúc mấy giờ. Nút Gửi chuyến tàu gửi một liên kết; người đón mở trên trình duyệt là thấy tàu chậm bao nhiêu, không cần cài ứng dụng hay có tài khoản. Khi chụp ảnh mất mạng trên bản web, em chỉ chặn dữ liệu tàu và vẫn cho kiểm tra đăng nhập, vì bản web cần máy chủ để biết ai đang đăng nhập; điện thoại lưu phiên trên máy. Vì vậy nên demo phần này trên điện thoại.'),
@@ -409,7 +415,8 @@ for f in FEATURES:  # a slide may only claim what the document claims
 status = lambda f: ('Đã làm, chờ gộp: ' if f['prs'] else 'Đã có trên main') + ', '.join(f'PR #{n}' for n in f['prs'])
 waiting = [f for f in FEATURES if f['prs']]
 s = new_slide('Ý tưởng: mười ba nhóm tính năng',
-    f'Mỗi câu hỏi dẫn đến một nhóm tính năng. {13 - len(waiting)} nhóm đã có trên nhánh chính; {len(waiting)} nhóm đã làm xong nhưng còn chờ gộp; em ghi rõ số pull request và không tính là đã phát hành. Đó là PR 13, còn để nháp, và PR 14; cả hai còn chờ thử trên điện thoại thật. '
+    'Mỗi câu hỏi dẫn đến một nhóm tính năng. Cả mười ba nhóm đã có trên nhánh chính. Xem khi mất mạng, gửi chuyến và nhắc ra ga còn chờ thử trên điện thoại thật. '
+    'Ngoài mười ba nhóm này, máy chủ còn có phần đọc tin sự cố từ báo bằng AI. Phần đó đang tắt, vì khi đo chỉ tìm được 4 trên 11 sự cố ở bài chưa từng thấy, chưa đạt mục tiêu. '
     'Mười ba slide tiếp theo trình bày từng nhóm, kèm ảnh chụp ứng dụng thật.')
 table(s, 1.0, [4.0, 3.3, 2.1], ['Làm thế nào để…', 'Tính năng', 'Tình trạng'],
       [[('…' + f['brief'], DARK), f['title'].replace(': dẫn về', ', dẫn về'), (('Chờ gộp ' + ', '.join(f'#{n}' for n in f['prs']), '8A5A00') if f['prs'] else 'Đã có trên main')] for f in FEATURES], 0.4, size=13)
@@ -439,12 +446,78 @@ for f in FEATURES:
     parts += [[('GIỚI HẠN', {'bold': True, 'color': GRAY, 'space': 9})], [(f['limit'], {'size': 13, 'color': GRAY})]]
     text(s, X0, top - 0.03, lw, 5.2, parts, size=14)
 
-# ================================================================ 22 traceability
+# ================================================================ 22-26 the four versions, with a film each
+def clip(s, name, x, y, w=None, h=None, at=1.0):
+    """Embeds ../video/<name>.mp4, so it plays offline; the frame at `at` seconds is the still shown before it plays."""
+    path = VIDEOS / f'{name}.mp4'
+    info = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', str(path)],
+                                     capture_output=True, check=True, text=True).stdout)
+    ratio = info['streams'][0]['height'] / info['streams'][0]['width']
+    w, h = (w, w * ratio) if w else (h / ratio, h)
+    poster = Path(tempfile.mkdtemp()) / f'{name}.png'
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(at), '-i', str(path), '-frames:v', '1', str(poster)], check=True)
+    movie = s.shapes.add_movie(str(path), E(x), E(y), E(w), E(h), poster_frame_image=str(poster), mime_type='video/mp4')
+    movie._element.nvPicPr.cNvPr.set('descr', f'Video thao tác: {name}. Bấm để chạy.')
+    return w, h, float(info['format']['duration'])
+
+
+def lines(does, limit):
+    return ([[('TRONG VIDEO', {'bold': True, 'color': RED})]] + [[(t, {'space': 4})] for t in does]
+            + [[('GIỚI HẠN', {'bold': True, 'color': GRAY, 'space': 10})], [(limit, {'size': 13, 'color': GRAY})]])
+
+
+s = new_slide('Bốn phiên bản của sản phẩm',
+    'Hành khách dùng cùng một ứng dụng trên Android, iPhone và trình duyệt; ba bản này dựng từ một mã nguồn Expo. Trang quản trị là trang web riêng cho người vận hành. '
+    'Cả bốn dùng chung một máy chủ và một cơ sở dữ liệu. Bốn slide sau có video quay thao tác lần lượt qua các chức năng chính.')
+versions = [('Android', 'Hành khách', '14-android/trang-chu.png', 'Quay trên máy ảo'), ('iPhone', 'Hành khách', '15-ios/trang-chu.png', 'Quay trên máy ảo'),
+            ('Web', 'Hành khách, không cần cài', '16-web-app/ban-do.png', 'Quay trên trình duyệt'), ('Quản trị', 'Người vận hành', '17-admin/tong-quan.png', 'Quay trên trình duyệt')]
+text(s, X0, 0.98, W0, 0.36, 'Một mã nguồn cho ba nền tảng, thêm một trang quản trị', size=16, bold=True, color=RED, anchor=MID)
+x = X0
+for (name, who, file, how), w in zip(versions, [1.6, 1.6, 2.86, 2.86]):
+    text(s, x, 1.45, w, 0.75, [[(name, {'bold': True, 'size': 17, 'color': RED})], who], size=13)
+    picture(s, file, x, 2.3, w)
+    text(s, x, 5.95, w, 0.3, how, size=12, color=GRAY)
+    x += w + 0.16
+box(s, 3.82, 4.5, 5.88, 1.1, PINK)
+text(s, 3.92, 4.5, 5.68, 1.1, [[('Dùng chung', {'bold': True, 'color': RED})], 'Một máy chủ (Hono), một cơ sở dữ liệu (PostgreSQL); trợ lý Bol dùng Gemini'], anchor=MID)
+
+PHONE = ['1. Mở lần đầu, Bol giới thiệu', '2. Đăng nhập bằng email', '3. Tìm tàu, gõ tên ga không dấu', '4. So sánh các chuyến', '5. Xem chi tiết, theo dõi SE1', '6. Nhận thông báo sự cố', '7. Xem tàu trên bản đồ', '8. Dẫn sang dsvn.vn']
+for name, title, folder, device, shots, limit, extra in [
+    ('android', 'Bản Android', '14-android', 'máy ảo Android 14', ['thong-bao-he-thong', 'ban-do'], 'Quay trên máy ảo, chưa phải điện thoại thật. Sự cố là mô phỏng.',
+     'Ảnh cạnh video là thông báo thật của hệ thống Android, do ứng dụng gửi khi SE1 dừng.'),
+    ('ios', 'Bản iPhone', '15-ios', 'máy ảo iPhone 17, iOS 26', ['chi-tiet-tau', 'ban-do'], 'Quay trên máy ảo, chưa cài thử lên iPhone thật và chưa có trên App Store. Sự cố là mô phỏng.',
+     'Đây là lần đầu bản iPhone được dựng và chạy; mã nguồn giống hệt bản Android.')]:
+    s = new_slide(title, f'Bấm vào video để chạy; video nằm sẵn trong slide nên không cần mạng. Các bước do kịch bản tự động bấm trên {device}, trên ứng dụng thật. {extra} '
+                  'Việc SE1 bị dừng là kịch bản mô phỏng ở đèo Hải Vân. Video không có phần hỏi Bol, vì máy quay không được giữ khóa Gemini; phần đó có trong video bản web.')
+    tag(s, device[0].upper() + device[1:], False)
+    w, h, sec = clip(s, name, 7.38, 1.05, h=5.35, at=CLIP_AT[name])
+    text(s, 7.2, 6.4, 2.6, 0.28, f'Bấm để chạy · {sec:.0f} giây', size=12, color=GRAY, align=CENTER)
+    for i, f in enumerate(shots):
+        picture(s, f'{folder}/{f}.png', 3.62 + i * 1.87, 1.5, 1.72)
+    text(s, X0, 1.0, 3.2, 5.6, lines(PHONE, limit), size=14)
+
+for name, title, file, does, limit, notes in [
+    ('web-app', 'Bản web', ['ket-qua', 'chi-tiet-tau', 'hoi-bol'], ['1–2. Mở lần đầu, đăng nhập', '3–4. Tìm tàu, so sánh', '5–6. Theo dõi SE1, sự cố', '7. Bản đồ, bám theo SE3', '8. Hỏi Bol', '9. Dẫn sang dsvn.vn'],
+     'Con trỏ chuột do kịch bản vẽ. Sự cố là mô phỏng.',
+     'Bản web chạy trên máy tính, không cần cài. Video đi hết các chức năng chính, gồm một câu hỏi thật cho Bol: "SE1 đang ở đâu, bao giờ tới Đà Nẵng?".'),
+    ('admin', 'Trang quản trị', ['tong-quan', 'tai-khoan', 'nhat-ky'], ['1. Đăng nhập', '2. Tổng quan', '3. Tìm tài khoản', '4. Khóa, phải ghi lý do', '5. Mở khóa', '6. Nhật ký thao tác'],
+     'Mới chạy trên máy của nhóm, chưa đưa lên mạng.',
+     'Trang này cho người vận hành, không phải hành khách. Tổng quan cho biết việc cần xử lý và số tàu đang chạy. Khóa tài khoản phải ghi lý do, và mọi thao tác được ghi vào nhật ký. Mọi tài khoản trong video là tài khoản giả.')]:
+    folder = {'web-app': '16-web-app', 'admin': '17-admin'}[name]
+    s = new_slide(title, 'Bấm vào video để chạy; video nằm sẵn trong slide nên không cần mạng. ' + notes)
+    tag(s, 'Trên trình duyệt', False)
+    w, h, sec = clip(s, name, 3.3, 1.05, w=6.4, at=CLIP_AT[name])
+    text(s, 0.3, 6.3, 2.9, 0.28, f'Bấm vào video để chạy · {sec:.0f} giây', size=12, color=GRAY)
+    for i, f in enumerate(file):
+        picture(s, f'{folder}/{f}.png', 3.3 + i * 2.16, 1.05 + h + 0.12, 2.08)
+    text(s, X0, 1.0, 2.9, 5.2, lines(does, limit), size=14)
+
+# ================================================================ 27 traceability
 s = new_slide('Tổng kết: truy vết và độ phủ',
     f'Cả {NP} điểm đau đều có tính năng, mục backlog hoặc lý do để ngoài phạm vi; một script kiểm tra không sót mục nào. Nhánh chính giải quyết {cov["COV_MAIN"]} điểm đau, toàn phần hoặc một phần. '
-    f'Các pull request đang chờ gộp thêm {cov["COV_PR"]} điểm nữa. {cov["COV_BL"]} điểm nằm trong backlog, {cov["COV_OUT"]} điểm ở ngoài phạm vi, ví dụ bán vé. Bảng dưới lấy mười điểm đau hàng đầu.')
+    f'{cov["COV_BL"]} điểm nằm trong backlog, {cov["COV_OUT"]} điểm ở ngoài phạm vi, ví dụ bán vé. Bảng dưới lấy mười điểm đau hàng đầu.')
 x = X0
-for lab, n, col, fg in [('trên main', cov['COV_MAIN'], RED, WHITE), ('chờ gộp', cov['COV_PR'], GOLD, DARK), ('backlog', cov['COV_BL'], GRAY, WHITE), ('ngoài', cov['COV_OUT'], 'D0D0D0', DARK)]:
+for lab, n, col, fg in [('trên main', cov['COV_MAIN'], RED, WHITE), ('backlog', cov['COV_BL'], GRAY, WHITE), ('ngoài', cov['COV_OUT'], 'D0D0D0', DARK)]:
     w = W0 * n / NP
     box(s, x, 1.05, w, 0.55, col, RECT)
     text(s, x, 1.05, w, 0.55, f'{n} {lab}' if n > 20 else str(n), size=15, bold=True, color=fg, align=CENTER, anchor=MID, margin=0)
@@ -457,10 +530,10 @@ for r in top_rows:
     p = r[1]
     rows.append([f'{p} {short(p)}', cell([k for k, v in feats.items() if p in v['pains'] and v['status'] == 'main'], 3),
                  cell([k for k, v in backlog.items() if p in v], 1)])
-text(s, X0, 1.63, W0, 0.3, f'Vàng: {cov["COV_PR"]} chờ gộp (PR #13, #14). Xám nhạt: {cov["COV_OUT"]} ngoài phạm vi. Tính cả điểm đau mới giải quyết một phần.', size=13, color=GRAY)
+text(s, X0, 1.63, W0, 0.3, f'Xám nhạt: {cov["COV_OUT"]} ngoài phạm vi. Tính cả điểm đau mới giải quyết một phần.', size=13, color=GRAY)
 table(s, 2.0, [3.4, 3.4, 2.6], ['Điểm đau', 'Đã có trên main', 'Backlog'], rows, 0.41, size=12.5)
 
-# ================================================================ 23 demo
+# ================================================================ 28 demo
 s = new_slide('Tổng kết: ba kịch bản demo',
     'Ba luồng demo, mỗi bước gắn với một điểm đau. Cả ba dùng tính năng đã có trên nhánh chính và cần đăng nhập. Luồng của anh Hùng dùng kịch bản Hải Vân với đồng hồ demo. '
     'Luồng của Minh kết thúc khi ứng dụng dẫn sang dsvn.vn; việc mua vé không nằm trong demo.')
@@ -477,7 +550,7 @@ for i, (who, what, col, fg, steps) in enumerate(flows):
         badge(s, x + 0.1, y + 0.23, str(j + 1), col if col != GOLD else 'B07A10', d=0.36, size=14)
         text(s, x + 0.52, y, 2.45, 0.82, [[(step, {'bold': True})], [(ids, {'size': 13, 'color': RED})]], anchor=MID)
 
-# ================================================================ 24 gaps
+# ================================================================ 29 gaps
 s = new_slide('Tổng kết: phần còn thiếu',
     'Những gì chưa làm được xếp theo MoSCoW; slide chọn các mục chính, danh sách đủ ở mục 7 của tài liệu. Quan trọng nhất là báo thức xuống ga cho tàu đêm và cẩm nang đi tàu có nguồn. '
     'Em cũng đề xuất cho tra cứu không cần đăng nhập, vì lý do ban đầu của tài khoản là đặt vé, nay không còn. Bán vé và sơ đồ chỗ nằm ngoài phạm vi.')
@@ -497,7 +570,7 @@ for i, (head, col, fg, items) in enumerate(gaps):
 box(s, X0, 5.6, W0, 0.98, PINK)
 text(s, X0 + 0.15, 5.6, W0 - 0.3, 0.98, [[('Giới hạn chung', {'bold': True, 'color': RED})], 'Vị trí tàu và sự cố đến từ nguồn mô phỏng. Đường sắt Việt Nam chưa công bố dữ liệu trực tiếp; khi có, chỉ cần thay nguồn.'], anchor=MID)
 
-# ================================================================ 25 validation plan
+# ================================================================ 30 validation plan
 s = new_slide('Kiểm tra: kế hoạch kiểm định với người dùng',
     f'Đây là bước còn thiếu. {levels[2]} điểm đau mức C mới là giả thuyết. Em dự định dùng ba công cụ: khảo sát, phỏng vấn theo kỹ thuật sự cố then chốt, và kiểm thử khả dụng với năm người mỗi nhóm, đo bằng thang SUS, mục tiêu từ 68 trở lên. '
     'Mục nào được xác nhận thì lên mức A, mục nào bị bác bỏ thì loại, rồi sắp lại thứ tự ưu tiên.')
@@ -512,15 +585,30 @@ for i, (head, sub, pts) in enumerate(plans):
 box(s, X0, 5.5, W0, 1.08, RED)
 text(s, X0 + 0.2, 5.5, W0 - 0.4, 1.08, [[('Sau kiểm định', {'bold': True, 'size': 16})], [('Xác nhận được thì lên mức A, bị bác bỏ thì loại; tính lại S bằng dữ liệu thật và sắp lại backlog.', {'space': 3})]], size=14, color=WHITE, anchor=MID)
 
-# ================================================================ 26 closing
+# ================================================================ 31 closing
 closing = list(sld_ids)[1]
 sld_ids.remove(closing)
 sld_ids.append(closing)
-prs.slides[-1].notes_slide.notes_text_frame.text = 'Em xin cảm ơn hội đồng và sẵn sàng trả lời câu hỏi. Tài liệu đầy đủ, ma trận truy vết và nguồn tham khảo ở docs/research/pain-points.md; toàn bộ ảnh ở docs/slides/anh-man-hinh.'
+prs.slides[-1].notes_slide.notes_text_frame.text = 'Em xin cảm ơn hội đồng và sẵn sàng trả lời câu hỏi. Tài liệu đầy đủ, ma trận truy vết và nguồn tham khảo ở docs/research/pain-points.md; toàn bộ ảnh ở docs/slides/anh-man-hinh, video ở docs/slides/video.'
 for sh in prs.slides[-1].shapes:
     if sh.is_placeholder and sh.placeholder_format.idx == 12:
         sh.text_frame.text = str(len(prs.slides))
-assert len(prs.slides) == 26
+assert len(prs.slides) == 31
 prs.core_properties.author = prs.core_properties.last_modified_by = ''  # the template carries other people's names
 prs.save(OUT)
 print('saved', OUT.name, len(prs.slides), 'slides')
+
+COVER = SLIDES / 'tools/bia.json'
+if COVER.exists():
+    names = json.loads(COVER.read_text(encoding='utf-8'))
+    for sh in cover.shapes:
+        if sh.has_text_frame:
+            for p in sh.text_frame.paragraphs:
+                for start, key in [('Sinh viên:', 'sinh_vien'), ('GVHD:', 'gvhd')]:
+                    if p.text.startswith(start):
+                        p.runs[0].text = names[key]
+                        for run in p.runs[1:]:
+                            run.text = ''
+    named = SLIDES / 'diem-dau-nguoi-dung.31-slide.co-ten.pptx'
+    prs.save(named)
+    print('saved', named.name, '(local only)')

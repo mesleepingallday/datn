@@ -2,9 +2,10 @@
 //   node capture.mjs <source, e.g. "main@8ff4e63"> <group> [<group>...]
 // Needs the web build on APP and its API on API (see README.md). Each group takes under a minute.
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OUT, rows, saveList } from './list.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(join(HERE, '../../../packages/scraper/package.json'));
@@ -15,37 +16,11 @@ const API = process.env.API ?? 'http://localhost:3107';
 const OPS_KEY = process.env.OPS_KEY ?? 'scratch-ops';
 const API_LOG = process.env.API_LOG; // the API prints the email code here (development only)
 const SESSION = process.env.SESSION ?? 'session.json';
-const OUT = join(HERE, '../anh-man-hinh');
-const LIST = join(OUT, 'danh-sach.md');
 const DEMO = { name: 'Minh', email: 'minh@example.com', password: 'tau-bac-nam-2026' };
 
 const [, , source, ...groups] = process.argv;
 const day = (offset) => new Date(Date.now() + 7 * 36e5 + offset * 864e5).toISOString().slice(0, 10);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// ---- the list file: one row per image, kept when other groups run
-const rows = new Map();
-if (existsSync(LIST)) {
-  for (const line of readFileSync(LIST, 'utf8').split('\n')) {
-    const m = line.match(/^\| \[(.+?)\]\(.+?\) \| (.+) \| (.+) \|$/);
-    if (m) rows.set(m[1], [m[2], m[3]]);
-  }
-}
-function saveList() {
-  const body = [...rows].sort(([a], [b]) => a.localeCompare(b)).map(([f, [caption, src]]) => `| [${f}](${f}) | ${caption} | ${src} |`);
-  writeFileSync(LIST, `# Ảnh màn hình của ứng dụng
-
-Chụp tự động từ bản web của ứng dụng thật bằng \`docs/slides/tools/capture.mjs\`, không ghép và không sửa nội dung.
-Giờ tàu là dữ liệu thật. Tàu chậm, tàu dừng, sự cố và vị trí trực tiếp là mô phỏng theo \`docs/demo/live-incident.md\`,
-kể cả khi nhãn "Giờ demo" không nằm trong khung ảnh.
-Ảnh mất mạng chụp trên bản web khi chặn dữ liệu tàu; phần kiểm tra đăng nhập vẫn có mạng, vì bản web cần máy chủ cho việc đó.
-Tài khoản "Minh" là tài khoản giả.
-
-| Ảnh | Nội dung | Nguồn |
-|---|---|---|
-${body.join('\n')}
-`);
-}
 
 // ---- scenario controls
 async function ops(path, body = {}) {
