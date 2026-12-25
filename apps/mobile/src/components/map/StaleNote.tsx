@@ -1,7 +1,7 @@
 import { CloudOff, RotateCcw } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { vnTime } from '../../lib/live-format';
+import { momentText } from '../../lib/map/time-slider';
 import { cn } from '../../lib/utils';
 import { Icon } from '../ui/icon';
 import { Tap } from '../ui/tap';
@@ -16,7 +16,7 @@ export function StaleNote({ stale, className }: { stale: Stale; className?: stri
     <View className={cn('flex-row items-center gap-2', className)}>
       <Icon as={CloudOff} size={16} className="text-warn" />
       <Text variant="footnote" className="flex-1 text-warn" accessibilityLiveRegion="polite">
-        {t('map.trainsStale', { time: vnTime(stale.at.toISOString()) })}
+        {t('map.trainsStale', { time: momentText(stale.at) })}
       </Text>
       <Tap
         ring="inside"

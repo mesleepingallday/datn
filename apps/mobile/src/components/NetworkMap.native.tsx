@@ -84,6 +84,9 @@ export default function NetworkMap(props: NetworkMapProps) {
         mapStyle={styleJson}
         logo={false}
         attribution={false}
+        // As on the web: nothing in the app turns the map back to north.
+        touchRotate={false}
+        touchPitch={false}
         // It fails only while the map goes away.
         onPress={(e) => void press(e.nativeEvent).catch(() => {})}
         onRegionWillChange={moved}

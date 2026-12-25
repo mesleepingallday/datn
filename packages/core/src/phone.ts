@@ -1,3 +1,9 @@
+/** RFC 2606 reserves `.invalid`: a phone-only account's placeholder email can never receive mail. */
+export const PHONE_EMAIL_DOMAIN = 'phone.invalid';
+
+/** Whether an address is the placeholder of a phone-only account, which nobody may see and no mail may go to. */
+export const isPlaceholderEmail = (email: string): boolean => email.toLowerCase().endsWith(`@${PHONE_EMAIL_DOMAIN}`);
+
 /**
  * Vietnamese mobile number to E.164 (`+84XXXXXXXXX`), or null.
  * Accepts a leading 0, 84 or +84 and spaces, dots and dashes. The first digit after the
@@ -19,6 +25,15 @@ export function normalizeVnPhone(input: string): string | null {
 export function formatVnPhone(e164: string): string {
   const m = /^\+84([35789]\d{2})(\d{3})(\d{3})$/.exec(e164);
   return m ? `0${m[1]} ${m[2]} ${m[3]}` : e164;
+}
+
+/**
+ * Whether what was typed names the account to delete: its email, in any letter case, or, only if it has none,
+ * its phone number in any form `normalizeVnPhone` reads. `phone` is E.164.
+ */
+export function confirmsAccount(typed: string, { email, phone }: { email: string | null; phone: string | null }): boolean {
+  if (email !== null) return typed.trim().toLowerCase() === email.toLowerCase();
+  return phone !== null && normalizeVnPhone(typed) === phone;
 }
 
 /** "nguyen@gmail.com" -> "ng•••@gmail.com". Without an "@", returned as given. */

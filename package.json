@@ -8,9 +8,11 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -b && pnpm --filter @vr/mobile typecheck",
+    "typecheck": "tsc -b && pnpm --filter @vr/mobile typecheck && pnpm --filter @vr/admin typecheck",
     "mobile": "pnpm --filter @vr/mobile start",
     "mobile:web": "pnpm --filter @vr/mobile web",
+    "admin": "pnpm --filter @vr/admin dev",
+    "admin:build": "pnpm --filter @vr/admin build",
     "dev": "pnpm --filter @vr/api dev",
     "demo": "pnpm --silent --filter @vr/api demo",
     "ingest": "pnpm --silent --filter @vr/api ingest",

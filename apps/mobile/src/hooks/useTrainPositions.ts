@@ -6,6 +6,8 @@ import { useLiveStatus } from '../state/live';
 /** `at`: the moment the trains are shown at; null before the first answer. */
 export type TrainPositions = { trains: PlacedTrain[]; at: Date | null };
 
+const NONE: TrainPositions = { trains: [], at: null };
+
 /**
  * Where the trains are now by the server's clock, every second. The list keeps its identity while
  * no train moves, and the whole answer while the clock stands still too. With `active: false` nothing ticks: the trains stay, and a new snapshot is shown
@@ -19,11 +21,16 @@ export function useTrainPositions(
   const { serverNow, epoch, speed } = useLiveStatus();
   // Until the server's clock is known `serverNow` is the device's, which a demo clock can be days from.
   const synced = epoch !== null;
-  const [shownNow, setShownNow] = useState<TrainPositions>({ trains: [], at: null });
+  const [shownNow, setShownNow] = useState(NONE);
   const shown = useRef({ trains: shownNow.trains, snapshot: undefined as LiveSnapshotDto | undefined });
 
   useEffect(() => {
-    if (!snapshot) return;
+    if (!snapshot) {
+      // Back to now before the first live answer: the trains of the chosen moment are not those of now.
+      shown.current = { trains: NONE.trains, snapshot };
+      setShownNow(NONE);
+      return;
+    }
     const show = (next: PlacedTrain[], at: Date) => {
       shown.current = { trains: keepIfSame(shown.current.trains, next), snapshot };
       const { trains } = shown.current;

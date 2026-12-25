@@ -5,6 +5,9 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
+import { adminGate } from './admin/access';
+import { ADMIN_DIST, adminHeaders, registerAdminPage } from './admin/page';
+import { registerAdminRoutes } from './admin/routes';
 import { runAgent } from './assistant/agent';
 import type { LlmClient } from './assistant/llm';
 import { DemoClock } from './clock';
@@ -19,6 +22,7 @@ import { LiveBus } from './live/bus';
 import { registerOpsRoutes } from './live/ops';
 import { registerLiveRoutes } from './live/routes';
 import { createLiveService, type LiveService } from './live/service';
+import { loggable } from './log';
 import { filterStations } from './stations';
 
 const nearestQuery = z.object({
@@ -80,6 +84,8 @@ export type AppOptions = {
   clientIp?: ((c: Context) => string | undefined) | undefined;
   /** Reverse proxies in front of the server (`TRUST_PROXY_HOPS`); 0 (default) ignores X-Forwarded-For. */
   trustProxyHops?: number | undefined;
+  /** The admin page and its API at `/admin`, for these accounts (`ADMIN_EMAILS`) on this machine. Without any, 404. */
+  admin?: { emails: string[]; distDir?: string; realNow?: () => Date } | undefined;
 };
 
 /** `TRUST_PROXY_HOPS` as a non-negative integer; anything else is 0 (off). */
@@ -111,6 +117,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
   const live = opts.live ?? createLiveService(db, { now, clock });
   const app = new Hono();
   const hops = opts.trustProxyHops ?? parseTrustProxyHops(process.env.TRUST_PROXY_HOPS);
+  const clientIp = opts.clientIp ?? ((c: Context) => forwardedClientIp(c.req.header('x-forwarded-for'), hops, socketIp(c)));
 
   // Public reads work from any origin; only the allowlisted web origins may send credentials (the session cookie).
   app.use(
@@ -128,7 +135,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
     // Overwrite any client-sent value: the rate limiter must key on the socket address, not on X-Forwarded-For.
     const headers = new Headers(c.req.raw.headers);
     headers.delete(CLIENT_IP_HEADER);
-    const ip = opts.clientIp ? opts.clientIp(c) : forwardedClientIp(c.req.header('x-forwarded-for'), hops, socketIp(c));
+    const ip = clientIp(c);
     if (ip) headers.set(CLIENT_IP_HEADER, ip);
     return auth.handler(new Request(c.req.raw, { headers }));
   });
@@ -183,6 +190,11 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
     registerIngestOpsRoutes(app, { db, ingest: opts.ingest });
   }
 
+  const { emails = [], distDir = ADMIN_DIST, realNow = () => new Date() } = opts.admin ?? {};
+  app.use('/admin/*', adminGate({ emails, clientIp }), adminHeaders); // `/admin` too
+  registerAdminRoutes(app, { db, auth, emails, realNow, live, clock, ingest: opts.ingest });
+  registerAdminPage(app, distDir);
+
   app.post('/chat', requireSession(auth), async (c) => {
     if (!llm) throw new ApiError(503, 'ASSISTANT_UNAVAILABLE', 'The assistant is not configured');
     const json: unknown = await c.req.json().catch(() => undefined);
@@ -208,7 +220,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Hono {
       const candidates = err.candidates ? { candidates: err.candidates } : {};
       return c.json({ error: { code: err.code, message: err.message, ...candidates } }, err.status);
     }
-    console.error(err);
+    console.error(loggable(err));
     return c.json({ error: { code: 'INTERNAL', message: 'Internal error' } }, 500);
   });
 

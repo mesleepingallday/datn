@@ -8,3 +8,17 @@ export { readCurated, type CuratedDataset } from './curated';
 export { seedDataset, type NetworkSeed } from './seed';
 export { applyTimetable, findRejection, findVersion, insertVersion, latestVersion, updateVersion, type TimetableVersion } from './timetable-store';
 export { countAuthFailuresSince, deleteUnverifiedUserByEmail, logAuthFailure, purgeAuthCodesBefore, tryLogAuthCode, VERIFY_FAIL } from './auth-code-log';
+export {
+  banAccount,
+  deleteAccount,
+  getAccount,
+  listAccounts,
+  listAudit,
+  recordAudit,
+  revokeAccountSessions,
+  unbanAccount,
+  type AccountRow,
+  type AuditBy,
+  type AuditRow,
+  type AuditTarget,
+} from './admin-queries';
