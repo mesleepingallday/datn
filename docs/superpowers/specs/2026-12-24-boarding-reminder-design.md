@@ -59,4 +59,5 @@ A also keeps a timer (B) while the app is open, because it needs one there anywa
 - Android 12 and later deliver an alarm up to an hour late unless the app may set exact alarms. The permission is declared in this change and works from the next EAS build. Until then the reminder is on time only while the app is open.
 - `USE_EXACT_ALARM` is allowed on Google Play only for alarm and calendar apps. This app is not on Play; before publishing there, drop it and ask the user for `SCHEDULE_EXACT_ALARM` instead.
 - A phone that is off at that moment does not remind later. Opening the app before the train leaves still does, in its banner. So does it for a passenger who swiped the reminder away, once.
+- A train that makes up a delay while the app is closed leaves earlier than the alarm assumes: it can then come less than 45 minutes before, or after the train has left. Only opening the app moves it.
 - With real time and a stop with no known restart, an alarm already set stays: coming too early is better than not at all.

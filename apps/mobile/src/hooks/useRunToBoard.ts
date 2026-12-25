@@ -17,10 +17,12 @@ export function useRunToBoard(code: string, from: string | undefined, service: s
   const runs = useTrainRuns(code);
 
   const undated = from !== undefined && service === undefined;
+  // Not `isPending`: runs kept from an earlier visit have the delays of then.
+  const asking = !runs.isFetchedAfterMount;
   const run =
-    undated && train.data && !runs.isPending ? runToBoard(train.data, from, runs.data?.runs ?? [], serverNow()) : undefined;
+    undated && train.data && !asking ? runToBoard(train.data, from, runs.data?.runs ?? [], serverNow()) : undefined;
   useEffect(() => {
     if (run) navigation.setParams({ service: run });
   }, [navigation, run]);
-  return undated && (runs.isPending || run !== undefined);
+  return undated && (asking || run !== undefined);
 }

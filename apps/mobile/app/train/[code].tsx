@@ -93,10 +93,12 @@ export default function TrainScreen() {
     );
 
   const allStops = train.data.stops;
-  const { board } = segmentIndexes(allStops, from, to);
+  const { board, whole } = segmentIndexes(allStops, from, to);
   const fromName = summary ? nameOf(summary.from.stationCode) : '';
   const toName = summary ? nameOf(summary.to.stationCode) : '';
-  const trip = bookingTrip({ code, fromName, toName, service, boardDayOffset: allStops[board]?.dayOffset ?? 0 });
+  // With only the boarding station known the trip is the whole run, whose first day need not be the passenger's.
+  const bookingDate = from && whole ? undefined : service;
+  const trip = bookingTrip({ code, fromName, toName, service: bookingDate, boardDayOffset: allStops[board]?.dayOffset ?? 0 });
 
   const runDates = runChoices(runs.data?.runs ?? [], live?.serviceDate);
   const selected = live?.serviceDate ?? service ?? runDates[0];
