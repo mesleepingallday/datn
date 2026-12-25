@@ -104,7 +104,7 @@ appId: vn.datn.vr
     when: { visible: 'Đóng thông báo' }
     commands:
       - tapOn: 'Đóng thông báo'
-- scrollUntilVisible: { element: 'Cây đổ chắn đường.*', direction: DOWN, speed: 30, timeout: 20000, centerElement: true }
+- scrollUntilVisible: { element: 'Cây đổ chắn đường.*', direction: DOWN, speed: 30, timeout: 20000 }
 - tapOn: 'Cây đổ chắn đường.*'
 - extendedWaitUntil: { visible: 'Đã ghi nhận.*', timeout: 15000 }
 - runScript: { file: pause.js, env: { MS: '2000' } }
@@ -126,7 +126,7 @@ appId: vn.datn.vr
 - stopRecording
 
 - startRecording: '08'
-- tapOn: 'Theo dõi'
+- tapOn: 'Theo dõi(,.*)?'
 - extendedWaitUntil: { visible: 'Đang theo dõi', timeout: 15000 }
 - runScript: { file: pause.js, env: { MS: '2000' } }
 - takeScreenshot: theo-doi
